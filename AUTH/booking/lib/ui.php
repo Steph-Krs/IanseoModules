@@ -80,6 +80,29 @@ function bk_public_url($page = '')
     return $CFG->ROOT_DIR . 'Modules/Custom/AUTH/booking/public/' . $page;
 }
 
+/**
+ * Absolute address of a public page for what leaves the server: invitation, its QR code, links
+ * to copy, calendar file. Short form (https://host/competition.php?t=138) when the web server
+ * says it redirects it — "SetEnv IANSEO_SHORT_URLS 1" next to the RewriteRules of
+ * serveur/apache/ianseo-ssl.conf —, the module's own path otherwise (XAMPP, server not set up).
+ * Navigation inside the module keeps bk_public_url(): the short forms are only redirections.
+ */
+function bk_share_url($page)
+{
+    global $CFG;
+    static $short = array('competition.php' => 'competition.php', 'mandate.php' => 'invitation.php');
+    // bytes: ASCII server variables
+    $scheme = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off') ? 'https' : 'http';
+    // The Host header comes from the client: host name, port or IPv6 brackets only.
+    $base = $scheme . '://' . (preg_replace('/[^A-Za-z0-9.\-:\[\]]/', '', (string) ($_SERVER['HTTP_HOST'] ?? '')) ?: 'localhost');
+    $parts = explode('?', (string) $page, 2);
+    $on = !empty($_SERVER['IANSEO_SHORT_URLS']) || !empty($_SERVER['REDIRECT_IANSEO_SHORT_URLS']) || getenv('IANSEO_SHORT_URLS');
+    if ($on && isset($short[$parts[0]])) {
+        return $base . $CFG->ROOT_DIR . $short[$parts[0]] . (isset($parts[1]) ? '?' . $parts[1] : '');
+    }
+    return $base . bk_public_url($page);
+}
+
 /** Navigation icon (inline SVG, stroke = current colour). On a phone the text label is
  *  hidden and only the icon stays, to fit the width. */
 function bk_nav_icon($name)

@@ -308,6 +308,13 @@ echo aut_adm_open_plain('admin/index.php');
 .aut-banner.ok  { background:#e8f4e8; color:#1a5c1a; border:1px solid #9ccf9c; }
 .aut-banner.err { background:#fde8e8; color:#8b1a1a; border:1px solid #e0a0a0; }
 .aut-banner.pwd { background:#fff6df; color:#6b5a1a; border:1px solid #e6d18a; }
+table.aut-acc th.aut-fold, table.aut-acc th.aut-sort { cursor:pointer; user-select:none; }
+table.aut-acc th.aut-sort { white-space:nowrap; }
+table.aut-acc .aut-fold-mark::before { content:'\25BE\00A0'; }
+table.aut-acc.aut-folded .aut-fold-mark::before { content:'\25B8\00A0'; }
+table.aut-acc.aut-folded > tbody + tbody { display:none; }
+table.aut-acc th.aut-sort.asc::after { content:'\00A0\25B2'; }
+table.aut-acc th.aut-sort.desc::after { content:'\00A0\25BC'; }
 </style>
 <?php
 $e = function ($s) { return htmlspecialchars((string) $s, ENT_QUOTES); };
@@ -346,16 +353,31 @@ echo '<div id="aut-tabs">'
     . ($hasArchers ? '<button type="button" data-pane="archers" class="' . ($activeTab === 'archers' ? 'on' : '') . '">🎯 ' . $e(aut_t('UsTabArc', count($archers))) . '</button>' : '')
     . "</div>\n";
 
+// Account tables: the title row folds the table (to reach the log below), every column but
+// Actions sorts the rows (script at the end of the page). Values that a cell does not show as
+// plain text are given in data-sort; an empty data-sort always goes last.
+$foldHead = function ($id, $cols, $label) use ($e) {
+    return '<table class="Tabella aut-acc" id="' . $id . '">' . "\n"
+        . '<tbody><tr><th class="Title aut-fold" colspan="' . $cols . '" title="' . $e(aut_t('UsFoldTip')) . '">'
+        . '<span class="aut-fold-mark"></span>' . $e($label) . "</th></tr></tbody>\n";
+};
+$sortHead = function ($keys) use ($e) {
+    $out = '<tr>';
+    foreach ($keys as $k) {
+        // Dates, counts and yes/no columns: the most useful order first is "latest / most / yes".
+        $desc = in_array($k, array('UsColLastLogin', 'UsColCgu', 'UsColSessions', 'UsCol2fa', 'UsColActive'), true);
+        $out .= $k === 'UsColActions' ? '<th class="Title">' . $e(aut_t($k)) . '</th>'
+            : '<th class="Title aut-sort"' . ($desc ? ' data-first="desc"' : '') . ' title="' . $e(aut_t('UsSortTip')) . '">' . $e(aut_t($k)) . '</th>';
+    }
+    return $out . "</tr>\n";
+};
+
 /* ---- Organisers ---- */
 echo '<div class="aut-pane' . ($activeTab === 'org' ? ' on' : '') . '" id="pane-org">' . "\n"
-    . '<table class="Tabella">' . "\n"
-    . '<tr><th class="Title" colspan="11">' . $e(aut_t('UsOrgTitle')) . "</th></tr>\n"
-    . '<tr><td colspan="11" style="font-size:11px;">' . aut_t('UsOrgIntro') . "</td></tr>\n"
-    . '<tr>';
-foreach (array('UsColId', 'UsColName', 'UsColEmail', 'UsColRole', 'UsColScope', 'UsColActive', 'UsCol2fa', 'UsColSessions', 'UsColLastLogin', 'UsColCgu', 'UsColActions') as $k) {
-    echo '<th class="Title">' . $e(aut_t($k)) . '</th>';
-}
-echo "</tr>\n";
+    . $foldHead('acc-org', 11, aut_t('UsOrgTitle'))
+    . '<tbody><tr><td colspan="11" style="font-size:11px;">' . aut_t('UsOrgIntro') . "</td></tr>\n"
+    . $sortHead(array('UsColId', 'UsColName', 'UsColEmail', 'UsColRole', 'UsColScope', 'UsColActive', 'UsCol2fa', 'UsColSessions', 'UsColLastLogin', 'UsColCgu', 'UsColActions'))
+    . "</tbody>\n<tbody class=\"aut-rows\">\n";
 foreach ($users as $u) {
     $isSso = ($u->AuPassword === '');
     $f = 'f' . $u->AuId;
@@ -364,7 +386,7 @@ foreach ($users as $u) {
     foreach ($roles as $k => $lbl) $roleOpts .= '<option value="' . $k . '"' . ($u->AuRole == $k ? ' selected' : '') . '>' . $e($lbl) . '</option>';
     $cgu = $cguCell($u->AuCguVer ?? '', $u->AuCguAt ?? '', '');
     echo '<tr>'
-        . '<td><b>' . $name . '</b>'
+        . '<td data-sort="' . $name . '"><b>' . $name . '</b>'
         . ($isSso ? ' <span style="background:#1a4f8b; color:#fff; font-size:9px; padding:1px 6px; border-radius:8px;">SSO</span>' : '')
         . '<form method="post" action="" id="' . $f . '">' . aut_csrf_field()
         . '<input type="hidden" name="id" value="' . $u->AuId . '"><input type="hidden" name="action" value="save"></form></td>'
@@ -373,11 +395,11 @@ foreach ($users as $u) {
         . '<td><select form="' . $f . '" name="role">' . $roleOpts . '</select></td>'
         . '<td><input form="' . $f . '" type="text" name="scope" size="8" value="' . $e($u->AuScope) . '"></td>'
         . '<td class="Center"><input form="' . $f . '" type="checkbox" name="active"' . ($u->AuActive ? ' checked' : '') . '></td>'
-        . '<td class="Center" style="white-space:nowrap;">' . ($u->AuTotpEnabled ? '✅ ' . $btn($f, 'reset2fa', aut_t('UsReset'), aut_t('UsConfirm2fa', $u->AuUsername)) : '—') . '</td>'
-        . '<td class="Center" style="white-space:nowrap;">' . ($sessCount[$u->AuId] ?? 0)
+        . '<td class="Center" style="white-space:nowrap;" data-sort="' . ($u->AuTotpEnabled ? '1' : '') . '">' . ($u->AuTotpEnabled ? '✅ ' . $btn($f, 'reset2fa', aut_t('UsReset'), aut_t('UsConfirm2fa', $u->AuUsername)) : '—') . '</td>'
+        . '<td class="Center" style="white-space:nowrap;" data-sort="' . ($sessCount[$u->AuId] ?? 0) . '">' . ($sessCount[$u->AuId] ?? 0)
         . (!empty($sessCount[$u->AuId]) ? ' ' . $btn($f, 'killsessions', aut_t('UsSignOut'), aut_t('UsConfirmSessions', $u->AuUsername)) : '') . '</td>'
-        . '<td class="Center">' . ($u->AuLastLogin ? $e($u->AuLastLogin) : '—') . '</td>'
-        . '<td class="Center" style="white-space:nowrap; font-size:11px;">'
+        . '<td class="Center" data-sort="' . $e($u->AuLastLogin) . '">' . ($u->AuLastLogin ? $e($u->AuLastLogin) : '—') . '</td>'
+        . '<td class="Center" style="white-space:nowrap; font-size:11px;" data-sort="' . $e($u->AuCguAt ?? '') . '">'
         . ($cgu !== null ? $cgu : '<span style="color:#a0006d">' . $e(aut_t('UsCguNotAccepted')) . '</span>') . '</td>'
         . '<td class="Center" style="white-space:nowrap;">'
         . $btn($f, '', aut_t('ShSave')) . ' '
@@ -387,6 +409,7 @@ foreach ($users as $u) {
         . "</td></tr>\n";
 }
 if (!count($users)) echo '<tr><td colspan="11" class="Center">' . $e(aut_t('UsNone')) . "</td></tr>\n";
+echo "</tbody>\n<tbody>\n";
 
 $roleOpts = '';
 foreach ($roles as $k => $lbl) $roleOpts .= '<option value="' . $k . '">' . $e($lbl) . '</option>';
@@ -400,7 +423,7 @@ echo '<tr><th class="Title" colspan="11">' . $e(aut_t('UsCreate')) . "</th></tr>
     . '<td colspan="5" style="font-size:10px;">' . $e(aut_t('UsTmpPwdNote')) . '</td>'
     . '<td class="Center"><form method="post" action="" id="fnew">' . aut_csrf_field() . '<input type="hidden" name="action" value="create"></form>'
     . $btn('fnew', '', aut_t('UsCreateBtn')) . '</td>'
-    . "</tr>\n</table>\n";
+    . "</tr>\n</tbody>\n</table>\n";
 
 echo aut_journal_block($CFG->ROOT_DIR . 'Modules/Custom/AUTH/admin/', aut_t('UsLogOrg'),
     $orgLogs, $orgMore, $orgEvents, $oEv, $oU, $oOff, $LOG_LIM, 'oev', 'ou', 'ooff', 'org');
@@ -409,31 +432,28 @@ echo "</div>\n";
 /* ---- Archers ---- */
 if ($hasArchers) {
     echo '<div class="aut-pane' . ($activeTab === 'archers' ? ' on' : '') . '" id="pane-archers">' . "\n"
-        . '<table class="Tabella">' . "\n"
-        . '<tr><th class="Title" colspan="9">' . $e(aut_t('UsArcTitle')) . "</th></tr>\n"
-        . '<tr><td colspan="9" style="font-size:11px;">' . aut_t('UsArcIntro') . "</td></tr>\n"
-        . '<tr>';
-    foreach (array('UsColLicence', 'UsColName', 'UsColClub', 'UsColEmail', 'UsColActive', 'UsColSessions', 'UsColLastLogin', 'UsColCgu', 'UsColActions') as $k) {
-        echo '<th class="Title">' . $e(aut_t($k)) . '</th>';
-    }
-    echo "</tr>\n";
+        . $foldHead('acc-arc', 9, aut_t('UsArcTitle'))
+        . '<tbody><tr><td colspan="9" style="font-size:11px;">' . aut_t('UsArcIntro') . "</td></tr>\n"
+        . $sortHead(array('UsColLicence', 'UsColName', 'UsColClub', 'UsColEmail', 'UsColActive', 'UsColSessions', 'UsColLastLogin', 'UsColCgu', 'UsColActions'))
+        . "</tbody>\n<tbody class=\"aut-rows\">\n";
     foreach ($archers as $a) {
         $aid = intval($a->BaId);
         $f = 'a' . $aid;
         $cgu = $cguCell($a->BaCguVer ?? '', $a->BaCguAt ?? '',
             '<br>' . $btn($f, 'archer_resetcgu', aut_t('UsReset'), aut_t('UsConfirmCgu', $a->BaLicence)));
+        $aName = $e(trim($a->BaFamilyName . ' ' . $a->BaName));
         echo '<tr>'
-            . '<td><b>' . $e($a->BaLicence) . '</b>'
+            . '<td data-sort="' . $e($a->BaLicence) . '"><b>' . $e($a->BaLicence) . '</b>'
             . '<form method="post" action="" id="' . $f . '">' . aut_csrf_field()
             . '<input type="hidden" name="tab" value="archers"><input type="hidden" name="id" value="' . $aid . '"></form></td>'
-            . '<td>' . ($e(trim($a->BaFamilyName . ' ' . $a->BaName)) ?: '—') . '</td>'
-            . '<td>' . ($e($a->BaClubCode) ?: '—') . '</td>'
-            . '<td>' . ($e($a->BaEmail) ?: '—') . '</td>'
+            . '<td data-sort="' . $aName . '">' . ($aName ?: '—') . '</td>'
+            . '<td data-sort="' . $e($a->BaClubCode) . '">' . ($e($a->BaClubCode) ?: '—') . '</td>'
+            . '<td data-sort="' . $e($a->BaEmail) . '">' . ($e($a->BaEmail) ?: '—') . '</td>'
             . '<td class="Center"><input form="' . $f . '" type="checkbox" name="active"' . ($a->BaActive ? ' checked' : '') . '></td>'
-            . '<td class="Center" style="white-space:nowrap;">' . ($arcSess[$aid] ?? 0)
+            . '<td class="Center" style="white-space:nowrap;" data-sort="' . ($arcSess[$aid] ?? 0) . '">' . ($arcSess[$aid] ?? 0)
             . (!empty($arcSess[$aid]) ? ' ' . $btn($f, 'archer_killsessions', aut_t('UsSignOut'), aut_t('UsConfirmSessions', $a->BaLicence)) : '') . '</td>'
-            . '<td class="Center">' . ($a->BaLastLogin ? $e($a->BaLastLogin) : '—') . '</td>'
-            . '<td class="Center" style="white-space:nowrap; font-size:11px;">'
+            . '<td class="Center" data-sort="' . $e($a->BaLastLogin) . '">' . ($a->BaLastLogin ? $e($a->BaLastLogin) : '—') . '</td>'
+            . '<td class="Center" style="white-space:nowrap; font-size:11px;" data-sort="' . $e($a->BaCguAt ?? '') . '">'
             . ($cgu !== null ? $cgu : '<span style="color:#a0006d">' . $e(aut_t('UsCguNo')) . '</span>') . '</td>'
             . '<td class="Center" style="white-space:nowrap;">'
             . $btn($f, 'archer_save', aut_t('ShSave')) . ' '
@@ -444,7 +464,7 @@ if ($hasArchers) {
             . "</td></tr>\n";
     }
     if (!count($archers)) echo '<tr><td colspan="9" class="Center">' . $e(aut_t('UsArcNone')) . "</td></tr>\n";
-    echo "</table>\n";
+    echo "</tbody>\n</table>\n";
     if ($hasBkLog) {
         echo aut_journal_block($CFG->ROOT_DIR . 'Modules/Custom/AUTH/admin/', aut_t('UsLogArc'),
             $arcLogs, $arcMore, $arcEvents, $aEv, $aU, $aOff, $LOG_LIM, 'aev', 'au', 'aoff', 'archers');
@@ -466,6 +486,64 @@ echo '<script>var AUT_TAB = ' . json_encode($activeTab) . ";</script>\n";
   }
   tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.getAttribute('data-pane')); }); });
   show(active);
+})();
+
+// Account tables: fold from the title row, sort by any column. Both choices are remembered
+// in this browser (per table); without storage the page simply starts unfolded and unsorted.
+(function () {
+  function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function save(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  function key(td) {
+    if (!td) return '';
+    if (td.hasAttribute('data-sort')) return td.getAttribute('data-sort').trim();
+    var c = td.querySelector('input[type=checkbox]');
+    if (c) return c.checked ? '1' : '';
+    c = td.querySelector('select');
+    if (c) return c.selectedIndex >= 0 ? c.options[c.selectedIndex].text : '';
+    c = td.querySelector('input[type=text]');
+    if (c) return c.value.trim();
+    return td.textContent.trim();
+  }
+  function cmp(a, b) {
+    var na = Number(a), nb = Number(b);
+    if (!isNaN(na) && !isNaN(nb)) return na - nb;
+    return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+  }
+  [].forEach.call(document.querySelectorAll('table.aut-acc'), function (table) {
+    var foldKey = 'aut_acc_fold_' + table.id, sortKey = 'aut_acc_sort_' + table.id;
+    var body = table.querySelector('tbody.aut-rows');
+    var heads = [].slice.call(table.querySelectorAll('th.aut-sort'));
+
+    if (load(foldKey) === '1') table.classList.add('aut-folded');
+    table.querySelector('th.aut-fold').addEventListener('click', function () {
+      var folded = table.classList.toggle('aut-folded');
+      save(foldKey, folded ? '1' : null);
+    });
+
+    function sortBy(th, dir) {
+      var col = th.cellIndex, sign = dir === 'desc' ? -1 : 1;
+      var rows = [].slice.call(body.rows).map(function (tr) { return { tr: tr, k: key(tr.cells[col]) }; });
+      rows.sort(function (a, b) {
+        if (a.k === '' || b.k === '') return a.k === b.k ? 0 : (a.k === '' ? 1 : -1);   // empty always last
+        return sign * cmp(a.k, b.k);
+      });
+      var frag = document.createDocumentFragment();
+      rows.forEach(function (r) { frag.appendChild(r.tr); });
+      body.appendChild(frag);
+      heads.forEach(function (h) { h.classList.remove('asc', 'desc'); });
+      th.classList.add(dir);
+      save(sortKey, col + ':' + dir);
+    }
+    heads.forEach(function (th) {
+      th.addEventListener('click', function () {
+        var dir = th.classList.contains('asc') ? 'desc' : th.classList.contains('desc') ? 'asc'
+          : (th.getAttribute('data-first') || 'asc');
+        sortBy(th, dir);
+      });
+    });
+    var last = (load(sortKey) || '').split(':');
+    heads.forEach(function (th) { if (String(th.cellIndex) === last[0] && /^(asc|desc)$/.test(last[1])) sortBy(th, last[1]); });
+  });
 })();
 </script>
 <?php

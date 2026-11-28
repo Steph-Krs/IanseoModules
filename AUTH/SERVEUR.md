@@ -272,6 +272,31 @@ With PHP-FPM: replace `php_admin_flag engine off` with an equivalent
 remove it (comfort for clubs) — the module+WAF layers take over — or
 keep it on `/Update` as an extra belt.
 
+### 5.1 Short public addresses (optional)
+
+`https://YOUR-DOMAIN/competition.php?t=138` instead of
+`https://YOUR-DOMAIN/Modules/Custom/AUTH/booking/public/competition.php?t=138` (likewise
+`/invitation.php?t=138` for the invitation). Three lines in the HTTPS vhost, after the
+maintenance block (`serveur/apache/ianseo-ssl.conf` has them; with certbot, copy them into the
+`-le-ssl.conf` file):
+
+```apache
+    SetEnv IANSEO_SHORT_URLS 1
+    RewriteRule ^/competition\.php$ /Modules/Custom/AUTH/booking/public/competition.php [R=302,L]
+    RewriteRule ^/invitation\.php$  /Modules/Custom/AUTH/booking/public/mandate.php [R=302,L]
+```
+
+then `sudo apachectl configtest && sudo systemctl reload apache2`.
+
+- These are **redirections**: the short address is what gets shared (invitation, QR code, link
+  to copy, calendar file), the browser then lands on the module's page. Nothing is added to
+  `htdocs/`: an ianseo update cannot erase them.
+- `SetEnv` is what makes the module **print** the short form. Without it (XAMPP, server not set
+  up yet) the module keeps the long addresses, which always work; older invitations and QR codes
+  therefore stay valid after the change.
+- Check: `curl -sI https://YOUR-DOMAIN/competition.php?t=1` must answer `302` with
+  `Location: …/Modules/Custom/AUTH/booking/public/competition.php?t=1`.
+
 ## 6. Hardened PHP & MySQL
 
 ### 6.1 php.ini

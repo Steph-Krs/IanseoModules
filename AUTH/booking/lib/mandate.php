@@ -234,9 +234,7 @@ function bk_mandate_shop_url($tourId, $abs)
 /** Absolute address of the public invitation (to share with everyone, no sign-in needed). */
 function bk_mandate_public_url($tourId)
 {
-    // bytes: an ASCII server variable
-    $scheme = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off') ? 'https' : 'http';
-    return $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . bk_public_url('mandate.php?t=' . intval($tourId));
+    return bk_share_url('mandate.php?t=' . intval($tourId));
 }
 
 /** A link and its Copy button (organiser pages). The button's labels are read from its data. */
@@ -1193,6 +1191,10 @@ ul.mn-list li{ margin:3px 0; }
 .mn-reg{ background:var(--light); border:1px solid var(--pri); border-radius:8px;
   padding:12px 14px; margin-top:6px; }
 .mn-reg a{ color:var(--dark); font-weight:600; word-break:break-all; }
+.mn-reg-in{ display:flex; align-items:center; gap:12px; }
+.mn-reg-txt{ flex:1; min-width:0; }
+.mn-reg-qr{ flex:none; width:92px; height:92px; line-height:0; }
+.mn-reg-qr svg{ width:100%; height:100%; }
 .mn-bottom{ text-align:center; margin-top:26px; padding-top:14px; border-top:1px solid #e3e6ea; }
 .mn-bottom img{ max-height:70px; max-width:100%; object-fit:contain; }
 
@@ -1298,12 +1300,18 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
 
     if (!empty($m['show']['sessions']) && $data['sessions']) {
         $out .= '<h2>' . bk_e(bk_t('MnSessions')) . '</h2><ul class="mn-list">';
+        // Places still free on each departure (all archers, whoever entered them): only while the
+        // registration is open and when the organiser shows the gauges to the archers.
+        $showLeft = !empty($data['cfg']->BcOpen) && !empty($data['cfg']->BcShowGauges);
         foreach ($data['sessions'] as $s) {
             $ss = bk_session_start($s);
             $places = intval($s->Places);
+            $left = max(0, $places - intval($s->Pris));
             $out .= '<li><b>' . bk_e(bk_t('DepCap', intval($s->SesOrder))) . '</b>' . ($s->SesName ? ' — ' . bk_e($s->SesName) : '')
                 . ($ss !== '' ? ' — ' . bk_e(bk_date_time($ss)) : '')
-                . ' — ' . bk_e(bk_t($places > 1 ? 'PlacesMany' : 'PlacesOne', $places)) . '</li>';
+                . ' — ' . bk_e(bk_t($places > 1 ? 'PlacesMany' : 'PlacesOne', $places))
+                . ($showLeft && $places > 0 ? ' (' . bk_e($left > 0 ? bk_t($left > 1 ? 'PlacesLeftMany' : 'PlacesLeftOne', $left) : bk_t('StFull')) . ')' : '')
+                . '</li>';
         }
         $out .= '</ul>';
     }
@@ -1344,13 +1352,17 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
     }
 
     if (!empty($m['show']['register']) && $regUrl !== '') {
-        $out .= '<h2>' . bk_e(bk_t('Brand')) . '</h2><div class="mn-reg"><p style="margin:0 0 4px">' . bk_e(bk_t('MnRegOnline')) . '</p>'
+        // QR code of the same address, beside the text: the box keeps the height of the text.
+        require_once __DIR__ . '/totp.php';
+        $qr = bk_qr_svg($regUrl, 92, 'QR code — ' . bk_t('Brand'));
+        $out .= '<h2>' . bk_e(bk_t('Brand')) . '</h2><div class="mn-reg"><div class="mn-reg-in"><div class="mn-reg-txt">'
+            . '<p style="margin:0 0 4px">' . bk_e(bk_t('MnRegOnline')) . '</p>'
             . '<p style="margin:0"><a href="' . bk_e($regUrl) . '">' . bk_e($regUrl) . '</a></p>';
         if (!empty($data['deadline']) && bk_date_fr($data['deadline']) !== '') {
             $out .= '<p style="margin:6px 0 0"><b>' . bk_e(bk_t('MnDeadline')) . '</b> '
                 . bk_e(bk_t('DateOn', bk_date_fr($data['deadline']))) . '</p>';
         }
-        $out .= '</div>';
+        $out .= '</div>' . ($qr !== '' ? '<div class="mn-reg-qr">' . $qr . '</div>' : '') . '</div></div>';
     }
 
     if (!empty($m['show']['shop']) && !empty($data['shop']) && $shopUrl !== '') {

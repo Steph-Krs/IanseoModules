@@ -93,7 +93,7 @@ function bk_totp_uri($label, $secret)
  * QR code (inline SVG) through the TCPDF QR encoder shipped with ianseo — no external
  * dependency, the secret does not leave. Returns '' when unavailable.
  */
-function bk_qr_svg($text, $sizePx = 210)
+function bk_qr_svg($text, $sizePx = 210, $label = 'QR code 2FA')
 {
     global $CFG;
     $file = $CFG->DOCUMENT_PATH . 'Common/tcpdf/include/barcodes/qrcode.php';
@@ -119,7 +119,7 @@ function bk_qr_svg($text, $sizePx = 210)
         }
     }
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' . $sizePx . '" height="' . $sizePx . '"'
-        . ' viewBox="0 0 ' . $dim . ' ' . $dim . '" shape-rendering="crispEdges" role="img" aria-label="QR code 2FA">'
+        . ' viewBox="0 0 ' . $dim . ' ' . $dim . '" shape-rendering="crispEdges" role="img" aria-label="' . htmlspecialchars((string) $label, ENT_QUOTES) . '">'
         . '<rect width="' . $dim . '" height="' . $dim . '" fill="#fff"/>'
         . '<path fill="#000" d="' . $path . '"/></svg>';
 }

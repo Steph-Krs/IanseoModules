@@ -29,7 +29,7 @@ $m = bk_mandate_get($cfg);
 // bytes: an ASCII server variable
 $scheme = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off') ? 'https' : 'http';
 $abs    = ($_SERVER['HTTP_HOST'] ?? '') ? $scheme . '://' . $_SERVER['HTTP_HOST'] : '';
-$regUrl  = $abs . bk_public_url('competition.php?t=' . $tourId);
+$regUrl  = bk_share_url('competition.php?t=' . $tourId);
 $shopUrl = bk_mandate_shop_url($tourId, $abs);
 
 if (!empty($_GET['pdf'])) {

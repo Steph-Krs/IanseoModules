@@ -60,7 +60,7 @@ foreach ($byComp as $tid => $g) {
 
     $dd   = bk_comp_discipline($r->ToType, $r->ToTypeSubRule ?? '', $r->ToTypeName ?? '');
     $disc = $labels[$dd['key']] ?? '';
-    $url  = $base . bk_public_url('competition.php?t=' . $tid);
+    $url  = bk_share_url('competition.php?t=' . $tid);
 
     // Place = precise place (ToWhere: gym/stadium) + town (ToVenue).
     $loc   = trim((string) $r->ToWhere);

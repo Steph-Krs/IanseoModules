@@ -387,14 +387,25 @@ function bk_mandate_pdf_draw($pdf, $data, $m, $ctx)
         if (!empty($data['deadline']) && bk_date_fr($data['deadline']) !== '') {
             $box .= '<br><b>' . $esc(bk_t('MnDeadline')) . '</b> ' . $esc(bk_t('DateOn', bk_date_fr($data['deadline'])));
         }
+        // QR code of the same address in the right of the box: the text keeps the rest of the width
+        // and the box is just tall enough for the code (taller only if the text needs it).
+        $qr = 20;
         $pdf->SetFillColorArray($light);
         $pdf->SetDrawColorArray($pri);
         $pdf->SetLineWidth(0.3);
         $pad = $pdf->getCellPaddings();
-        $pdf->setCellPaddings(4, 3, 4, 3);
+        $pdf->setCellPaddings(4, 3, 4 + $qr + 3, 3);
         $pdf->SetFont($pdf->FontStd, '', $fs);
-        $pdf->writeHTMLCell($W, 0, $left, $pdf->GetY(), '<span style="color:#20263d">' . $box . '</span>', 1, 1, true, true, 'L', true);
+        $y0 = $pdf->GetY();
+        $page0 = $pdf->getPage();
+        $pdf->writeHTMLCell($W, $qr + 2, $left, $y0, '<span style="color:#20263d">' . $box . '</span>', 1, 1, true, true, 'L', true);
         $pdf->setCellPaddings($pad['L'], $pad['T'], $pad['R'], $pad['B']);
+        $after = $pdf->GetY();
+        if ($pdf->getPage() === $page0) {
+            $pdf->write2DBarcode($regUrl, 'QRCODE,M', $left + $W - 2 - $qr, $y0 + ($after - $y0 - $qr) / 2, $qr, $qr,
+                array('border' => false, 'padding' => 'auto', 'fgcolor' => array(0, 0, 0), 'bgcolor' => array(255, 255, 255)));
+            $pdf->SetY($after);
+        }
         $pdf->SetLineWidth(0.1);
         $pdf->SetDefaultColor();
     }

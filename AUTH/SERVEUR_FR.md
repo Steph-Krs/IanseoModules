@@ -273,6 +273,31 @@ Si PHP-FPM : remplacer `php_admin_flag engine off` par un
 retirer (confort clubs) — les couches module+WAF prennent le relais — ou le
 conserver sur `/Update` en ceinture supplémentaire.
 
+### 5.1 Adresses publiques courtes (facultatif)
+
+`https://YOUR-DOMAIN/competition.php?t=138` au lieu de
+`https://YOUR-DOMAIN/Modules/Custom/AUTH/booking/public/competition.php?t=138` (de même
+`/invitation.php?t=138` pour l'invitation). Trois lignes dans le vhost HTTPS, après le bloc de
+maintenance (`serveur/apache/ianseo-ssl.conf` les contient ; avec certbot, les recopier dans le
+fichier `-le-ssl.conf`) :
+
+```apache
+    SetEnv IANSEO_SHORT_URLS 1
+    RewriteRule ^/competition\.php$ /Modules/Custom/AUTH/booking/public/competition.php [R=302,L]
+    RewriteRule ^/invitation\.php$  /Modules/Custom/AUTH/booking/public/mandate.php [R=302,L]
+```
+
+puis `sudo apachectl configtest && sudo systemctl reload apache2`.
+
+- Ce sont des **redirections** : l'adresse courte se partage (invitation, QR code, lien à copier,
+  fichier d'agenda), le navigateur arrive ensuite sur la page du module. Rien n'est ajouté dans
+  `htdocs/` : une mise à jour d'ianseo ne peut pas les effacer.
+- `SetEnv` est ce qui fait **imprimer** la forme courte par le module. Sans lui (XAMPP, serveur
+  pas encore réglé), le module garde les adresses longues, qui marchent toujours ; les anciennes
+  invitations et QR codes restent donc valables après le réglage.
+- Vérifier : `curl -sI https://YOUR-DOMAIN/competition.php?t=1` doit répondre `302` avec
+  `Location: …/Modules/Custom/AUTH/booking/public/competition.php?t=1`.
+
 ## 6. PHP & MySQL durcis
 
 ### 6.1 php.ini

@@ -312,8 +312,7 @@ if (is_array($aside)) {
 $cfg3->BcPublishLevel = 3;   // bk_mandate_visible: the rule of level 3
 // Address given to the archers: the page of this competition in their space. Not signed in,
 // they sign in first and come back to it (bk_require_archer / bk_next_after_login).
-$publicUrl = (empty($_SERVER['HTTPS']) ? 'http' : 'https') . '://'
-    . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $CFG->ROOT_DIR . 'Modules/Custom/AUTH/booking/public/competition.php?t=' . $TOUR;
+$publicUrl = bk_share_url('competition.php?t=' . $TOUR);
 
 // Tariff: the settings of levels 1 and 3 (one block for both) + lists of categories for the editor.
 $pricing = bk_pricing_get($cfg3);
