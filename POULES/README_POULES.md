@@ -1,39 +1,35 @@
-# Poules — vue commentateur
+# Pools — commentator view
 
-Module pour [I@nseo](https://www.ianseo.net/), le logiciel de gestion de compétitions de tir à
-l'arc.
+Module for [I@nseo](https://www.ianseo.net/), the archery competition management software.
 
-Affichage **live** des enjeux d'une phase de poules Round Robin par équipes. Pensé pour le
-commentateur qui anime la compétition en direct.
+**Live** view of what is at stake in a team round-robin pool phase. Designed for the commentator
+who runs the competition live. Version française : [README_POULES_FR.md](README_POULES_FR.md).
 
-## Fonctionnalités
+## Features
 
-- 🏅 Classement en temps réel des poules
-- 🔭 Fourchette de classement final **mathématiquement atteignable** par équipe (meilleur / pire
-  cas), en tenant compte du calendrier réel des matchs restants, des départages et des matchs en
-  cours
-- 🎯 Statuts par équipe : qualifiée, en course, hors course, menacée / reléguée, 1re de poule
-- ⚔️ Mise en avant des matchs décisifs du round en cours, triés par importance
-- 🗂️ **Fiche équipe** : un clic sur une équipe ouvre tout ce que l'on peut en dire
-  - *dans cette poule* : ce qui se joue (qualifiée avec combien de victoires, 1re place,
-    maintien), forme, tir (moyenne par flèche, 10 et X, volées gagnées, meilleure volée), matchs
-    serrés, remontées, barrages, matchs joués et calendrier restant ;
-  - *potentiel* : scores des archers, classements nationaux s'ils sont disponibles, potentiel de
-    l'équipe et son rang dans la poule, parcours du club, rencontres précédentes
-- 📋 **Feuille de marque** de chaque match (round en cours ou derniers résultats), flèche par
-  flèche, mise à jour en direct
-- 📚 **Compétitions de référence** : l'historique ne vient que des compétitions choisies pour la
-  compétition (par exemple la même compétition la saison passée), plus la compétition en cours
-  si on le souhaite ; avec un module de comptes, seules les compétitions accessibles au compte
-  sont proposées et lues
-- ⚙️ Réglages côté client (places qualificatives, relégation, rafraîchissement, alternance des
-  épreuves)
+- 🏅 Real-time pool standings
+- 🔭 Range of final ranks each team can still **mathematically reach** (best / worst case), taking
+  into account the actual schedule of the remaining matches, the tie-breaks and the matches in
+  progress
+- 🎯 Team statuses: qualified, in the race, out of the race, at risk / relegated, pool winner
+- ⚔️ The deciding matches of the current round put forward, sorted by importance
+- 🗂️ **Team sheet**: clicking a team opens everything there is to say about it
+  - *in this pool*: what is at stake (wins needed to qualify, top the pool or stay up), form,
+    shooting (points per arrow, 10s and Xs, ends won, best end), close matches, comebacks,
+    shoot-offs, matches played and remaining schedule;
+  - *potential*: the archers' scores, national rankings when available, the team's potential and
+    its rank in the pool, the club's past results, earlier meetings
+- 📋 **Scorecard** of every match (current round or last results), arrow by arrow, refreshed live
+- 📚 **Reference competitions**: past data comes only from the competitions chosen for the
+  competition (for instance the same competition last season), plus the open competition if
+  wanted; with an account module, only the competitions the account may open are offered and read
+- ⚙️ Client-side settings (qualifying places, relegation, refresh rate, alternating events)
+- 🌍 English, French, German, Spanish and Italian
 
-## Base de données
+## Database
 
-**Aucune table créée.** Le module lit les tables natives de ianseo et n'écrit qu'une ligne : le
-choix des compétitions de référence, dans la table de réglages des modules du cœur
-(`ModulesParameters`).
+**No table created.** The module reads ianseo's own tables and writes a single row: the choice of
+reference competitions, in the core's module settings table (`ModulesParameters`).
 
 <!-- BEGIN DATABASE WRITES (generated — do not edit by hand) -->
 ## Database writes
@@ -48,15 +44,15 @@ None. This module creates no table of its own.
 
 <!-- END DATABASE WRITES -->
 
-## Accès
+## Access
 
-Réservé aux organisateurs (`AclRobin` / `ReadOnly`, comme une vue commentateur). Changer les
-compétitions de référence demande le droit d'écriture sur les poules (`AclRobin` /
-`ReadWrite`). La page de mise à jour est réservée à l'administrateur. L'entrée n'apparaît que si
-la compétition ouverte contient des poules Round Robin par équipes.
+For organisers (`AclRobin` / `ReadOnly`, like a commentator view). Changing the reference
+competitions needs the write right on the round robin (`AclRobin` / `ReadWrite`). The update page
+is for the administrator. The entry only shows when the open competition has team round-robin
+pools.
 
-## Installation, mise à jour, désinstallation
+## Installation, update, uninstallation
 
-Voir le [README général](../README.md). En résumé : copier le dossier `POULES/` et `_shared/` dans
-`Modules/Custom/` (ou `install.sh` / `install.ps1`). Mises à jour et désinstallation depuis
-ianseo : menu du module → **Mise à jour**.
+See the [general README](../README.md). In short: copy the `POULES/` and `_shared/` folders into
+`Modules/Custom/` (or use `install.sh` / `install.ps1`). Updates and uninstallation from ianseo:
+module menu → **Module update**.

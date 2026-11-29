@@ -1,7 +1,7 @@
 * { box-sizing: border-box; }
 body { font-family: 'Segoe UI', Verdana, sans-serif; background: #eef1f6; margin: 0; color: #20263d; }
 
-/* cache l'habillage ianseo si la page est servie dans son contexte */
+/* hide the ianseo frame when the page is served inside it */
 #TourInfo, #navigation, #tnm-nav { display: none; }
 #Content { padding: 0; height: auto; }
 
@@ -18,7 +18,7 @@ body { font-family: 'Segoe UI', Verdana, sans-serif; background: #eef1f6; margin
 .pl-gear { cursor: pointer; font-size: 1.5em; background: none; border: none; color: #fff; padding: 2px 6px; }
 .pl-home { color: #fff; text-decoration: none; font-size: 1.3em; }
 
-/* ── Panneau réglages ── */
+/* ── Settings panel ── */
 #pl-prefs { display: none; background: #fff; border-bottom: 2px solid #d2d4d6; padding: 10px 16px;
             font-size: .85em; }
 #pl-prefs.open { display: flex; gap: 24px; flex-wrap: wrap; align-items: center; }
@@ -26,13 +26,13 @@ body { font-family: 'Segoe UI', Verdana, sans-serif; background: #eef1f6; margin
 #pl-prefs input[type=number] { width: 60px; padding: 4px; border: 1px solid #d2d4d6; border-radius: 5px; }
 #pl-prefs input[type=text]   { width: 140px; padding: 4px; border: 1px solid #d2d4d6; border-radius: 5px; }
 
-/* ── Bandeau round ── */
+/* ── Round banner ── */
 .pl-round { background: #0254a8; color: #fff; padding: 8px 16px; font-size: 1em; display: flex;
             gap: 18px; align-items: baseline; flex-wrap: wrap; }
 .pl-round b { font-size: 1.15em; }
 .pl-round .fin { color: #a7d6ff; }
 
-/* ── Corps deux colonnes ── */
+/* ── Two-column body ── */
 .pl-body { display: grid; grid-template-columns: minmax(430px, 5fr) minmax(360px, 4fr); gap: 14px;
            padding: 14px 16px; align-items: start; }
 @media (max-width: 950px) { .pl-body { grid-template-columns: 1fr; } }
@@ -46,7 +46,7 @@ body { font-family: 'Segoe UI', Verdana, sans-serif; background: #eef1f6; margin
            text-transform: none; letter-spacing: normal; white-space: nowrap; }
 .pl-sort:hover { background: #e2ecfb; }
 
-/* ── Classement ── */
+/* ── Standings ── */
 table.pl-std { width: 100%; border-collapse: collapse; font-size: .92em; }
 table.pl-std th { background: #fff; color: #7d8183; font-size: .72em; text-transform: uppercase;
                   padding: 5px 6px; border-bottom: 2px solid #d2d4d6; text-align: center; }
@@ -68,7 +68,7 @@ tr.sep-r td { border-top: 3px solid #ff5043; }
 .b-thr { background: #ffe9d4; color: #b34700; border: 1px solid #e59b67; }
 .b-first { background: #d4e8ff; color: #01367c; border: 1px solid #7fa8d9; }
 
-/* ── Matchs ── */
+/* ── Matches ── */
 .pl-match { display: grid; grid-template-columns: 52px 1fr auto 1fr; gap: 8px; align-items: center;
             padding: 8px 12px; border-bottom: 1px solid #eef0f4; }
 .pl-match .tgt { font-size: .75em; color: #7d8183; text-align: center; line-height: 1.3; }

@@ -4,6 +4,84 @@
  * English file, which holds the reference list.
  */
 
+// Menu and update page
+$lang['MenuTitle'] = 'Poules — Enjeux & classement live';
+$lang['MenuView'] = 'Vue commentateur';
+$lang['MenuUpdate'] = 'Mise à jour module';
+$lang['UpdateTitle'] = 'Poules — Mise à jour du module';
+$lang['BackToView'] = 'Retour à la vue commentateur';
+
+// Page frame and settings
+$lang['PageTitle'] = 'Poules — vue commentateur';
+$lang['Settings'] = 'Réglages';
+$lang['HomeTitle'] = 'Menu ianseo';
+$lang['PrefQ'] = 'Places qualificatives';
+$lang['PrefQLabel'] = 'Nom de la phase suivante';
+$lang['PrefR'] = 'Places de relégation';
+$lang['PrefRefresh'] = 'Rafraîchir toutes les';
+$lang['SecondsUnit'] = 's';
+$lang['PrefAlt'] = 'Alterner les épreuves (20 s)';
+$lang['DefaultQLabel'] = 'demi-finales';
+$lang['Standings'] = 'Classement';
+$lang['LastResults'] = 'Derniers résultats';
+$lang['SortTitle'] = 'Changer l\'ordre d\'affichage des matchs';
+
+// Standings
+$lang['ColTeam'] = 'Équipe';
+$lang['ColPlayed'] = 'J';
+$lang['ColWon'] = 'V';
+$lang['ColLost'] = 'D';
+$lang['ColPts'] = 'Pts';
+$lang['ColMax'] = 'Max';
+$lang['ColCanFinish'] = 'Peut finir';
+$lang['Tb1Title'] = '1er critère de départage';
+$lang['Tb2Title'] = '2e critère de départage';
+$lang['TbSetsWon'] = 'Sets G';
+$lang['TbEndsWon'] = 'Volées G';
+$lang['TbSetsPlus'] = 'Sets +';
+$lang['TbEndsPlus'] = 'Volées +';
+$lang['TbScore'] = 'Score';
+$lang['TbDiff'] = 'Diff';
+$lang['TbOther'] = 'TB';
+$lang['BadgeFirst'] = '1RE DE POULE';
+$lang['BadgeQualified'] = 'QUALIFIÉE';
+$lang['BadgeRace'] = 'EN COURSE';
+$lang['BadgeRelegated'] = 'RELÉGUÉE';
+$lang['BadgeThreat'] = 'MENACÉE';
+$lang['BadgeOut'] = 'HORS COURSE';
+
+// Round banner, matches and stakes
+$lang['NoPools'] = 'Aucune poule Round Robin par équipes dans cette compétition.';
+$lang['PoolDone'] = 'Poule terminée';
+$lang['FinalOnly'] = '— classement final';
+$lang['FinalTopN'] = '— classement final · les {$a[n]} premières en {$a[label]}';
+$lang['RoundOf'] = 'Round {$a[r]} / {$a[n]}';
+$lang['LiveCount1'] = '1 match en cours';
+$lang['LiveCountN'] = '{$a} matchs en cours';
+$lang['StartAt'] = 'départ prévu à {$a}';
+$lang['TopNGo'] = 'Les {$a[n]} premières iront en {$a[label]}';
+$lang['BottomNOut'] = 'Les {$a} dernières sont reléguées';
+$lang['RoundNext'] = 'Prochain round';
+$lang['RoundLive'] = 'Round en cours';
+$lang['SortedByTarget'] = '— par ordre de cibles';
+$lang['SortedByStake'] = '— matchs classés par enjeu';
+$lang['SortByStake'] = 'Trier par enjeu';
+$lang['SortByTarget'] = 'Trier par cible';
+$lang['NoMatch'] = 'Aucun match.';
+$lang['AllDone'] = 'Tous les matchs de poule sont terminés.';
+$lang['NoRoundDone'] = 'Aucun round terminé.';
+$lang['TargetLbl'] = 'Cible';
+$lang['VsShort'] = 'vs';
+$lang['StakeDuelQ'] = 'Duel direct pour les {$a}';
+$lang['StakePlaysQ'] = '{$a[team]} joue sa place en {$a[label]}';
+$lang['StakeQIfWin'] = '{$a} qualifiée en cas de victoire';
+$lang['StakeDuelR'] = 'Duel direct pour le maintien';
+$lang['StakePlaysR'] = '{$a} joue son maintien';
+$lang['StakeRIfWin'] = '{$a} sauvée en cas de victoire';
+$lang['StakeFirst'] = 'La 1re place de poule peut se jouer ici';
+$lang['StakeNone'] = 'Sans enjeu direct au classement';
+$lang['Foot'] = 'Mise à jour {$a[time]} · rafraîchissement automatique toutes les {$a[s]} s · « Max » = points encore atteignables · « Peut finir » = fourchette de classement final mathématiquement possible';
+
 // Team sheet: panel and tabs
 $lang['Close'] = 'Fermer';
 $lang['TabPool'] = 'Dans cette poule';

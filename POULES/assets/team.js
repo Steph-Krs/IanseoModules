@@ -21,14 +21,7 @@ var tab = 'pool';
 var panel = null;
 
 /* ── Text ─────────────────────────────────────────────────────────────────── */
-function t(key, a) {
-    var s = CFG.L[key];
-    if (s == null) return '[[' + key + ']]';
-    if (a == null) return s;
-    if (typeof a !== 'object') return s.split('{$a}').join(String(a));
-    Object.keys(a).forEach(function (k) { s = s.split('{$a[' + k + ']}').join(String(a[k])); });
-    return s;
-}
+var t = PL.t;
 function esc(s) { return PL.esc(s); }
 function num(v, d) {
     if (v == null || isNaN(v)) return '–';

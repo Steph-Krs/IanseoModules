@@ -4,6 +4,84 @@
  * missing from another language falls back to this file.
  */
 
+// Menu and update page
+$lang['MenuTitle'] = 'Pools — stakes & live standings';
+$lang['MenuView'] = 'Commentator view';
+$lang['MenuUpdate'] = 'Module update';
+$lang['UpdateTitle'] = 'Pools — module update';
+$lang['BackToView'] = 'Back to the commentator view';
+
+// Page frame and settings
+$lang['PageTitle'] = 'Pools — commentator view';
+$lang['Settings'] = 'Settings';
+$lang['HomeTitle'] = 'ianseo menu';
+$lang['PrefQ'] = 'Qualifying places';
+$lang['PrefQLabel'] = 'Name of the next phase';
+$lang['PrefR'] = 'Relegation places';
+$lang['PrefRefresh'] = 'Refresh every';
+$lang['SecondsUnit'] = 's';
+$lang['PrefAlt'] = 'Alternate the events (20 s)';
+$lang['DefaultQLabel'] = 'semi-finals';
+$lang['Standings'] = 'Standings';
+$lang['LastResults'] = 'Last results';
+$lang['SortTitle'] = 'Change the order of the matches';
+
+// Standings
+$lang['ColTeam'] = 'Team';
+$lang['ColPlayed'] = 'P';
+$lang['ColWon'] = 'W';
+$lang['ColLost'] = 'L';
+$lang['ColPts'] = 'Pts';
+$lang['ColMax'] = 'Max';
+$lang['ColCanFinish'] = 'Can finish';
+$lang['Tb1Title'] = 'First tie-break';
+$lang['Tb2Title'] = 'Second tie-break';
+$lang['TbSetsWon'] = 'Sets W';
+$lang['TbEndsWon'] = 'Ends W';
+$lang['TbSetsPlus'] = 'Sets +';
+$lang['TbEndsPlus'] = 'Ends +';
+$lang['TbScore'] = 'Score';
+$lang['TbDiff'] = 'Diff';
+$lang['TbOther'] = 'TB';
+$lang['BadgeFirst'] = 'POOL WINNER';
+$lang['BadgeQualified'] = 'QUALIFIED';
+$lang['BadgeRace'] = 'IN THE RACE';
+$lang['BadgeRelegated'] = 'RELEGATED';
+$lang['BadgeThreat'] = 'AT RISK';
+$lang['BadgeOut'] = 'OUT OF THE RACE';
+
+// Round banner, matches and stakes
+$lang['NoPools'] = 'No team round-robin pool in this competition.';
+$lang['PoolDone'] = 'Pool finished';
+$lang['FinalOnly'] = '— final standings';
+$lang['FinalTopN'] = '— final standings · the top {$a[n]} go to the {$a[label]}';
+$lang['RoundOf'] = 'Round {$a[r]} / {$a[n]}';
+$lang['LiveCount1'] = '1 match in progress';
+$lang['LiveCountN'] = '{$a} matches in progress';
+$lang['StartAt'] = 'scheduled start {$a}';
+$lang['TopNGo'] = 'The top {$a[n]} go to the {$a[label]}';
+$lang['BottomNOut'] = 'The bottom {$a} are relegated';
+$lang['RoundNext'] = 'Next round';
+$lang['RoundLive'] = 'Current round';
+$lang['SortedByTarget'] = '— by target';
+$lang['SortedByStake'] = '— matches sorted by stake';
+$lang['SortByStake'] = 'Sort by stake';
+$lang['SortByTarget'] = 'Sort by target';
+$lang['NoMatch'] = 'No match.';
+$lang['AllDone'] = 'All pool matches are over.';
+$lang['NoRoundDone'] = 'No round finished yet.';
+$lang['TargetLbl'] = 'Target';
+$lang['VsShort'] = 'vs';
+$lang['StakeDuelQ'] = 'Head-to-head for the {$a}';
+$lang['StakePlaysQ'] = '{$a[team]} plays for its place in the {$a[label]}';
+$lang['StakeQIfWin'] = '{$a} through with a win';
+$lang['StakeDuelR'] = 'Head-to-head to stay up';
+$lang['StakePlaysR'] = '{$a} fights to stay up';
+$lang['StakeRIfWin'] = '{$a} safe with a win';
+$lang['StakeFirst'] = 'First place in the pool may be decided here';
+$lang['StakeNone'] = 'No direct stake in the standings';
+$lang['Foot'] = 'Updated {$a[time]} · automatic refresh every {$a[s]} s · "Max" = points still reachable · "Can finish" = mathematically possible range of final ranks';
+
 // Team sheet: panel and tabs
 $lang['Close'] = 'Close';
 $lang['TabPool'] = 'In this pool';

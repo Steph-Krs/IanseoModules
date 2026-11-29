@@ -26,6 +26,10 @@ flèches, totaux de volée, points de sets ou cumul, barrage — mise à jour en
 Le module n'est plus entièrement en lecture seule : il écrit une ligne de réglage dans la table
 du cœur `ModulesParameters`. Aucune table créée.
 
+Interface entièrement traduite en anglais, français, allemand, espagnol et italien (menu, page
+de mise à jour, vue commentateur, fiche, feuille de marque), ordinaux écrits selon la langue.
+Code et commentaires en anglais, README anglais avec sa version française.
+
 ## 1.0.9 — 2026-11-16
 
 Page des crédits ajoutée (auteurs et contact du module).

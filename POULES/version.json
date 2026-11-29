@@ -1,7 +1,7 @@
 {
     "version": "1.1.0",
     "date": "2026-11-29",
-    "notes": "1.1.0 : fiche équipe pour le commentateur. Un clic sur une équipe ouvre tout ce que l'on peut en dire : ce qui se joue (qualifiée avec combien de victoires, 1re place, maintien), forme, tir dans la poule (moyenne par flèche, 10 et X, volées gagnées, meilleure volée), matchs serrés, remontées, barrages, calendrier restant ; et son potentiel : scores de ses archers, classements nationaux s'ils sont disponibles, parcours du club et rencontres précédentes. Ces données historiques ne viennent que des compétitions de référence choisies pour la compétition (réglage partagé, limité aux compétitions accessibles au compte). Un clic sur un match (round en cours ou derniers résultats) ouvre sa feuille de marque, mise à jour en direct.",
+    "notes": "1.1.0 : fiche équipe pour le commentateur. Un clic sur une équipe ouvre tout ce que l'on peut en dire : ce qui se joue (qualifiée avec combien de victoires, 1re place, maintien), forme, tir dans la poule (moyenne par flèche, 10 et X, volées gagnées, meilleure volée), matchs serrés, remontées, barrages, calendrier restant ; et son potentiel : scores de ses archers, classements nationaux s'ils sont disponibles, parcours du club et rencontres précédentes. Ces données historiques ne viennent que des compétitions de référence choisies pour la compétition (réglage partagé, limité aux compétitions accessibles au compte). Un clic sur un match (round en cours ou derniers résultats) ouvre sa feuille de marque, mise à jour en direct. Interface entièrement traduite : anglais, français, allemand, espagnol et italien (menu, page de mise à jour, vue commentateur, fiche, feuille de marque).",
     "files": [
         "credits.php",
         "menu.php",
@@ -17,8 +17,12 @@
         "assets/team.js",
         "languages/en.php",
         "languages/fr.php",
+        "languages/de.php",
+        "languages/es.php",
+        "languages/it.php",
         "admin/update.php",
         "README_POULES.md",
+        "README_POULES_FR.md",
         "version.json"
     ]
 }

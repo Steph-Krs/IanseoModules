@@ -1,9 +1,9 @@
 <?php
-// =============================================================================
-// action.php — API AJAX du module POULES (lecture seule)
-// Retourne classements + matchs des poules Round Robin équipes du tournoi courant.
-// Les projections (rangs atteignables, enjeux) sont calculées côté client.
-// =============================================================================
+/**
+ * JSON: standings and matches of every team round-robin pool of the open
+ * competition, arrows included. Read only. The projections (reachable ranks,
+ * stakes) are computed by the page.
+ */
 define('HTDOCS', dirname(__DIR__, 3));
 require_once(HTDOCS . '/config.php');
 require_once(HTDOCS . '/Common/Lib/ArrTargets.inc.php');
@@ -106,7 +106,7 @@ foreach ($levels as $lev) {
                 'id' => $id, 'name' => $t->CoName ?: ('#' . $id), 'code' => $t->CoCode ?: '',
                 'played' => 0, 'wins' => 0, 'losses' => 0, 'ties' => 0, 'pts' => 0,
                 'sf' => 0, 'sa' => 0, 'scf' => 0, 'sca' => 0, 'remaining' => 0,
-                'tb' => 0, 'tb2' => 0, // Σ des tie-breaks natifs par match (suivent le système configuré)
+                'tb' => 0, 'tb2' => 0, // sum of ianseo's own per-match tie-breaks (they follow the configured system)
             ];
         }
         if (!$teams) continue;
@@ -168,8 +168,8 @@ foreach ($levels as $lev) {
                     if (!$currentRound) $currentRound = $round;
                 }
 
-                // volées déjà tirées (SetPointsByEnd = points de set par volée, séparés
-                // par |) : sert au client à borner l'issue d'un match en cours
+                // ends already shot (SetPointsByEnd = set points of each end, separated
+                // by |): lets the page bound the outcome of a match in progress
                 $epA = trim($a->spe) !== '' ? count(array_filter(explode('|', $a->spe), 'strlen')) : 0;
                 $epB = trim($b->spe) !== '' ? count(array_filter(explode('|', $b->spe), 'strlen')) : 0;
 
@@ -194,7 +194,7 @@ foreach ($levels as $lev) {
             'name'         => $name,
             'winPts'       => intval($lev->RrLevWinPoints) ?: 2,
             'tiePts'       => intval($lev->RrLevTiePoints),
-            'matchMode'    => intval($lev->RrLevMatchMode), // 1 = sets, 0 = cumul de points
+            'matchMode'    => intval($lev->RrLevMatchMode), // 1 = sets, 0 = cumulative points
             'tieSys'       => intval($lev->RrLevTieBreakSystem),
             'tieSys2'      => intval($lev->RrLevTieBreakSystem2),
             'tieAllowed'   => intval($lev->RrLevTieAllowed),
