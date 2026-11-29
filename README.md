@@ -18,7 +18,8 @@ Modules for the I@nseo project:
   Designed for clubs starting out with ianseo.
 - [Pools — commentator view](POULES/README_POULES.md) — Live view of what is at stake in a team
   Round Robin pool phase: real-time ranking, range of final ranks each team can still reach,
-  detection of the deciding matches. Read only.
+  detection of the deciding matches, team sheets (stakes, form, shooting, potential, past
+  results) and live match scorecards.
 - [FFTA extranet gateway](SYNCHRO_FFTA/README_SYNCHRO_FFTA.md) — Upload of the results (TXT file)
   and creation of an ianseo competition from an event of the FFTA extranet.
 - [Live predictions](PRONO/README_PRONO.md) — Points-based prediction game (no stake, no money) on

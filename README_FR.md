@@ -16,9 +16,10 @@ Modules pour le projet I@nseo :
 - [Guide interactif](GUIDE/README_GUIDE_FR.md) — Panneau d'aide pas à pas affiché sur toutes les
   pages de ianseo : formations multi-étapes, QCM et défis, surbrillance des éléments et suivi de
   progression. Pensé pour les clubs qui débutent sur ianseo.
-- [Poules — vue commentateur](POULES/README_POULES.md) — Affichage live des enjeux d'une phase
+- [Poules — vue commentateur](POULES/README_POULES_FR.md) — Affichage live des enjeux d'une phase
   de poules Round Robin par équipes : classement en temps réel, fourchette de classement final
-  atteignable par équipe, détection des matchs décisifs. Lecture seule.
+  atteignable par équipe, détection des matchs décisifs, fiches équipe (enjeux, forme, tir,
+  potentiel, parcours) et feuilles de marque des matchs en direct.
 - [Passerelle extranet FFTA](SYNCHRO_FFTA/README_SYNCHRO_FFTA.md) — Dépôt des résultats (fichier
   TXT) et création d'une compétition ianseo depuis une épreuve de l'extranet FFTA.
 - [Pronostics en direct](PRONO/README_PRONO.md) — Jeu de pronostics à points (aucune mise, aucun
