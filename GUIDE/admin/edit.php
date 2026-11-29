@@ -187,6 +187,10 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 }
 .ge-meta-field label { display: block; font-size: 11px; font-weight: 700; color: #0254a8; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 3px; }
 .ge-meta-field input { width: 100%; padding: 6px 9px; border: 1px solid #c8d4ec; border-radius: 5px; font-size: 13px; box-sizing: border-box; }
+.ge-req { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; padding: 4px 0; }
+.ge-req label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 400; color: #333; text-transform: none; letter-spacing: 0; margin: 0; cursor: pointer; }
+.ge-req input { width: auto; }
+.ge-req .ge-req-absent { color: #c0392b; }
 
 /* ===== Editor: two columns ===== */
 .ge-editor  { display: flex; gap: 20px; align-items: flex-start; }
@@ -343,6 +347,8 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 .tr-page { padding: 4px 6px; border: 1px solid #c8d4ec; border-radius: 4px; font-size: 11px; flex: 0 0 130px; box-sizing: border-box; }
 .tr-type { padding: 4px 5px; border: 1px solid #c8d4ec; border-radius: 4px; font-size: 12px; flex-shrink: 0; }
 .tr-sel  { padding: 4px 7px; border: 1px solid #c8d4ec; border-radius: 4px; font-size: 12px; flex: 1 1 0; min-width: 0; box-sizing: border-box; }
+.tr-target { padding: 4px 5px; border: 1px solid #c8d4ec; border-radius: 4px; font-size: 12px; flex-shrink: 0; }
+.tr-menu { padding: 4px 7px; border: 1px solid #c8d4ec; border-radius: 4px; font-size: 12px; flex: 1 1 0; min-width: 0; box-sizing: border-box; background: #f2f8ee; }
 .tr-cond { padding: 4px 7px; border: 1px solid #c8d4ec; border-radius: 4px; font-size: 12px; flex: 1; min-width: 0; background: #d8d4ff; color: #3a2660; }
 .tr-cond-page { padding: 4px 7px; border: 1px solid #c8d4ec; border-radius: 4px; font-size: 12px; flex: 1; min-width: 0; box-sizing: border-box; background: #f8f4ff; color: #3a2660; }
 .tr-cond-css { padding: 4px 7px; border: 1px solid #c8d4ec; border-radius: 4px; font-size: 12px; flex: 1; min-width: 0; box-sizing: border-box; background: #f8f4ff; color: #3a2660; }
@@ -454,6 +460,10 @@ details.ge-extra .ge-hint { font-weight: 400; }
   <div class="ge-meta-field">
     <label><?= htmlspecialchars(guide_text('EdFieldOrder')) ?></label>
     <input type="number" id="f-order" placeholder="10" oninput="captureAndSync()">
+  </div>
+  <div class="ge-meta-field" style="grid-column:1/-1">
+    <label><?= htmlspecialchars(guide_text('EdFieldRequires')) ?> <span style="text-transform:none;font-weight:400;color:#999"><?= htmlspecialchars(guide_text('EdRequiresHint')) ?></span></label>
+    <div id="f-requires" class="ge-req"></div>
   </div>
   <!-- Editing language. A course carries every language it has been written in,
        inside its own file; this selector says which one the fields below show
@@ -695,6 +705,9 @@ details.ge-extra .ge-hint { font-weight: 400; }
 /* ===== State conditions, published from PHP ===== */
 var GUIDE_CONDITIONS = <?= json_encode(array_values($conditions), JSON_UNESCAPED_UNICODE) ?>;
 
+/* ===== Sibling modules installed here, offered as course requirements ===== */
+var GUIDE_MODULES = <?= json_encode(guide_installed_modules()) ?>;
+
 /* ===== Translations =====
    The editor builds most of its widgets in JavaScript, so its wording travels
    here rather than going through guide_text() at render time. */
@@ -711,6 +724,12 @@ var GE_T = <?= json_encode([
        code through its parent (fr-ca gives fr), so the value always selects. */
     'uiLang'        => $editorBaseLang,
     'toTranslate'   => guide_text('EdToTranslate'),
+    'reqAbsent'     => guide_text('EdRequiresAbsent'),
+    'targetHint'    => guide_text('EdTargetHint'),
+    'targetCss'     => guide_text('EdTargetCss'),
+    'targetMenu'    => guide_text('EdTargetMenu'),
+    'menuPh'        => guide_text('EdMenuPlaceholder'),
+    'menuHint'      => guide_text('EdMenuHint'),
     'step'          => guide_text('JsStep'),
     'newStep'       => guide_text('EdNewStep'),
     'newStepBody'   => guide_text('EdNewStepBody'),
@@ -917,6 +936,7 @@ document.addEventListener('DOMContentLoaded', function () {
   clampStep();
   syncToDOM();
   checkRecResult();
+  buildMenuDatalist();
 });
 
 /* Enter inside a tip box leaves it and starts an ordinary paragraph.
@@ -1113,6 +1133,51 @@ function captureFormation() {
   if (grp) _fd.group = grp; else delete _fd.group;
   if (sgr) _fd.subgroup = sgr; else delete _fd.subgroup;
   if (!isNaN(ord)) _fd.order = ord; else delete _fd.order;
+
+  captureRequires();
+}
+
+/* "requires" entries are "MODULE" or "MODULE>=1.2.0". The boxes only say which
+   modules; a minimum version typed in the JSON source is kept as it was. */
+function reqModule(entry) { return String(entry).split('>=')[0].trim(); }
+
+function captureRequires() {
+  var box = document.getElementById('f-requires');
+  if (!box) return;
+  var before = {};
+  (_fd.requires || []).forEach(function (e) { before[reqModule(e)] = e; });
+  var out = [];
+  box.querySelectorAll('input[type=checkbox]').forEach(function (cb) {
+    if (cb.checked) out.push(before[cb.value] || cb.value);
+  });
+  if (out.length) _fd.requires = out; else delete _fd.requires;
+}
+
+function renderRequires() {
+  var box = document.getElementById('f-requires');
+  if (!box) return;
+  var wanted = {};
+  (_fd.requires || []).forEach(function (e) { wanted[reqModule(e)] = e; });
+  // A module required by the file but absent here is still listed, so opening
+  // the course on another installation does not silently drop the requirement.
+  var names = GUIDE_MODULES.slice();
+  Object.keys(wanted).forEach(function (m) { if (names.indexOf(m) === -1) names.push(m); });
+  box.innerHTML = '';
+  names.forEach(function (m) {
+    var lab = document.createElement('label');
+    var cb  = document.createElement('input');
+    cb.type = 'checkbox'; cb.value = m; cb.checked = !!wanted[m];
+    cb.addEventListener('change', captureAndSync);
+    lab.appendChild(cb);
+    var txt = document.createElement('span');
+    txt.textContent = wanted[m] && wanted[m] !== m ? wanted[m] : m;
+    if (GUIDE_MODULES.indexOf(m) === -1) {
+      txt.className = 'ge-req-absent';
+      txt.textContent += ' (' + GE_T.reqAbsent + ')';
+    }
+    lab.appendChild(txt);
+    box.appendChild(lab);
+  });
 }
 
 function captureStep() {
@@ -1147,6 +1212,12 @@ function captureStep() {
       var sel  = row.querySelector('.tr-sel').value.trim();
       var hint = i18nSet(row._hintI18n, row.querySelector('.tr-hint').value.trim());
       tr = { kind: 'action', trigger: type === 'null' ? null : type, selector: sel || null, required: req };
+      // A menu entry is named by the page it opens; it has no selector, and
+      // no page of its own unless the author typed one (the menu is everywhere).
+      if (row.querySelector('.tr-target').value === 'menu') {
+        delete tr.selector;
+        tr.menu = row.querySelector('.tr-menu').value.trim().replace(/^\/+/, '') || null;
+      }
       if (page) tr.page = page;
       if (hint) tr.hint = hint;
       row._hintI18n = hint;
@@ -1200,6 +1271,7 @@ function syncToDOM() {
     setVal('f-group',       i18nGet(_fd.group));
     setVal('f-subgroup',    i18nGet(_fd.subgroup));
     setVal('f-order',       (_fd.order !== undefined && _fd.order !== null) ? String(_fd.order) : '');
+    renderRequires();
     renderFormationImagePreview();
     syncExtras();
     clampStep();
@@ -1324,6 +1396,48 @@ function setEtatCondUI(row) {
   row.querySelector('.tr-cond-css-mode').style.display = (cond === '__css')  ? '' : 'none';
 }
 
+function setTargetUI(row) {
+  var menu = row.querySelector('.tr-target').value === 'menu';
+  row.querySelector('.tr-sel').style.display  = menu ? 'none' : '';
+  row.querySelector('.tr-menu').style.display = menu ? '' : 'none';
+}
+
+/* Suggestions for a menu trigger: every entry of the menu on THIS page, shown
+   with its full path. The menu follows the open competition and the author's
+   rights, so an entry missing here can still be typed by hand. */
+function buildMenuDatalist() {
+  var list = document.createElement('datalist');
+  list.id = 'ge-menu-list';
+  var nav  = document.getElementById('navigation');
+  var base = (typeof WebDir !== 'undefined') ? WebDir : '/';
+  var seen = {};
+  if (nav) {
+    // Final entries first (two passes: a selector list would come back in
+    // document order): a folder may open the same page as one of its entries.
+    var links = Array.prototype.slice.call(nav.querySelectorAll('a[href]:not(.submenu)'))
+      .concat(Array.prototype.slice.call(nav.querySelectorAll('a.submenu[href]')));
+    links.forEach(function (a) {
+      var h = a.getAttribute('href') || '';
+      if (h.indexOf(base) === 0) h = h.slice(base.length);
+      h = h.replace(/^\/+/, '');
+      if (!h || h.charAt(0) === '#' || seen[h]) return;
+      seen[h] = true;
+      var parts = [];
+      var li = a.closest('li');
+      while (li && nav.contains(li)) {
+        var link = li.querySelector(':scope > a');
+        if (link) parts.unshift(link.textContent.trim());
+        li = li.parentElement ? li.parentElement.closest('li') : null;
+      }
+      var opt = document.createElement('option');
+      opt.value = h;
+      opt.label = parts.join(' › ');
+      list.appendChild(opt);
+    });
+  }
+  document.body.appendChild(list);
+}
+
 function addTrigger(t) {
   t = t || { kind: 'action', trigger: null, selector: '', required: false };
   var kind = t.kind || 'action';
@@ -1357,8 +1471,14 @@ function addTrigger(t) {
         '<option value="submit">' + esc(GE_T.triggerSubmit) + '</option>' +
         '<option value="mouseover">' + esc(GE_T.triggerHover) + '</option>' +
       '</select>' +
+      '<select class="tr-target" title="' + esc(GE_T.targetHint) + '">' +
+        '<option value="css">' + esc(GE_T.targetCss) + '</option>' +
+        '<option value="menu">☰ ' + esc(GE_T.targetMenu) + '</option>' +
+      '</select>' +
       '<input type="text" class="tr-sel" placeholder="' + esc(GE_T.selectorPh) + '" ' +
         'title="' + esc(GE_T.selectorHint) + '">' +
+      '<input type="text" class="tr-menu" list="ge-menu-list" placeholder="' + esc(GE_T.menuPh) + '" ' +
+        'title="' + esc(GE_T.menuHint) + '">' +
     '</div>' +
     '<div class="tr-body tr-body-etat" style="display:none">' +
       '<select class="tr-cond">' + buildConditionOptions() + '</select>' +
@@ -1381,6 +1501,9 @@ function addTrigger(t) {
   row.querySelector('.tr-page').value        = t.page      || '';
   row.querySelector('.tr-type').value        = t.trigger   || 'null';
   row.querySelector('.tr-sel').value         = t.selector  || '';
+  row.querySelector('.tr-target').value      = t.menu ? 'menu' : 'css';
+  row.querySelector('.tr-menu').value        = t.menu      || '';
+  setTargetUI(row);
   row.querySelector('.tr-cond').value        = t.condition || '';
   row.querySelector('.tr-cond-page').value     = (t.condition === '__page') ? (t.page || '') : '';
   row.querySelector('.tr-cond-css').value      = (t.condition === '__css') ? (t.selector || '') : '';
@@ -1404,6 +1527,10 @@ function addTrigger(t) {
   row.querySelector('.tr-page').addEventListener('input',  captureAndSync);
   row.querySelector('.tr-type').addEventListener('change', captureAndSync);
   row.querySelector('.tr-sel').addEventListener('input',   captureAndSync);
+  row.querySelector('.tr-menu').addEventListener('input',  captureAndSync);
+  row.querySelector('.tr-target').addEventListener('change', function () {
+    setTargetUI(row); captureAndSync();
+  });
   row.querySelector('.tr-cond').addEventListener('change', function () {
     setEtatCondUI(row); captureAndSync();
   });

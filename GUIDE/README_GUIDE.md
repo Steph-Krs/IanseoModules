@@ -135,11 +135,11 @@ None. This module never writes to a core ianseo table.
 | Statement | Table | Location | Notes |
 |---|---|---|---|
 | `UPDATE` | `GuideProgress` | `admin/update.php:226` | — |
-| `UPDATE` | `GuideProgress` | `guide-api.php:135` | — |
-| `INSERT INTO` | `GuideProgress` | `guide-api.php:144` | — |
-| `UPDATE` | `GuideProgress` | `guide-api.php:181` | — |
-| `INSERT IGNORE INTO` | `GuideProgress` | `guide-api.php:351` | — |
-| `UPDATE` | `GuideProgress` | `guide-api.php:356` | — |
+| `UPDATE` | `GuideProgress` | `guide-api.php:145` | — |
+| `INSERT INTO` | `GuideProgress` | `guide-api.php:154` | — |
+| `UPDATE` | `GuideProgress` | `guide-api.php:191` | — |
+| `INSERT IGNORE INTO` | `GuideProgress` | `guide-api.php:364` | — |
+| `UPDATE` | `GuideProgress` | `guide-api.php:369` | — |
 | `INSERT INTO` | `GuidePrefs` | `lib/guide-lib.inc.php:413` | — |
 | `DROP TABLE` | `GuideProgress` | `lib/guide-lib.inc.php:503` | — |
 | `ALTER TABLE` | `GuideProgress` | `lib/guide-lib.inc.php:531` | — |

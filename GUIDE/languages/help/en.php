@@ -39,6 +39,8 @@ $lang['HlpCourseVVersion']  = 'A free-form number such as <code>1.0</code>. Rais
 $lang['HlpCourseFThumb']    = 'Thumbnail';
 $lang['HlpCourseVThumb']    = 'An optional 16:9 image, shown in the catalogue so a course is recognisable at a glance.';
 $lang['HlpCourseFId']       = 'ID';
+$lang['HlpCourseFRequires'] = 'Required module';
+$lang['HlpCourseVRequires'] = 'The modules without which the course cannot start. On an installation where one of them is missing, the course stays visible in the catalogue but greyed out, with the module\'s name; the administrator gets a link to install it. A minimum version is written in the JSON: <code>"requires": ["TNM&gt;=1.2.0"]</code>.';
 $lang['HlpCourseVId']       = 'A unique identifier, generated for you. Do not change it once the course has been published: it is the key progress is recorded against.';
 
 /* 3. The step */
@@ -79,6 +81,8 @@ $lang['HlpTrigFType']       = 'Type';
 $lang['HlpTrigVType']       = 'The event to wait for: click, double click, change, entry, focus, hover, submit… <code>— none</code> highlights the element and lets the user confirm by hand.';
 $lang['HlpTrigFSelector']   = 'Selector';
 $lang['HlpTrigVSelector']   = 'The element, as a CSS selector — <code>#btnSave</code>, <code>.menu-item</code>. It is highlighted, with an arrow.';
+$lang['HlpTrigFMenu']       = 'Menu';
+$lang['HlpTrigVMenu']       = 'For an entry of the ianseo menu, choose <b>☰ Menu</b> instead of <b>Element</b> and give the <b>page it opens</b>, for instance <code>Tournament/ManSessions_kiss.php</code>. Give only the <b>last entry</b>: the guide first points at the menu to open, then the submenu, and shows the full path in the user\'s language. Unlike a CSS selector, this depends neither on the entry\'s position, which changes with rights and installed modules, nor on the language.';
 $lang['HlpTrigFTooltip']    = 'Tooltip';
 $lang['HlpTrigVTooltip']    = 'Optional short text shown beside the highlighted element.';
 $lang['HlpTrigFRequired']   = 'Required';
@@ -114,6 +118,7 @@ $lang['HlpRecordTitle']     = 'Recording triggers automatically';
 $lang['HlpRecIntro']        = 'Rather than typing selectors by hand, <b>🔴 Record triggers</b>, in the step options, captures them by clicking directly in ianseo:';
 $lang['HlpRecLiSaved']      = 'The course is <b>saved first</b>, then you are sent to the step\'s page (or to the home page).';
 $lang['HlpRecLiPanel']      = 'A <b>red panel</b> appears. <b>Every click</b> you make in ianseo is recorded as a trigger, and the click still works normally — you can move between pages and the recording continues.';
+$lang['HlpRecLiMenu']       = 'A click in the <b>menu</b> is recorded by the page of the entry, not by its position; hovering the parent menus is not recorded, it is found again automatically.';
 $lang['HlpRecLiPage']       = '<b>📍 Current page</b> adds a state trigger checking that the user is on the page you are on.';
 $lang['HlpRecLiPause']      = '<b>⏸ Pause</b> suspends the capture, so you can click without recording. <b>↶ Undo</b> removes the last trigger.';
 $lang['HlpRecLiFinish']     = '<b>✓ Finish</b> returns to the editor and adds what was captured. <b>✕</b> abandons it.';

@@ -144,8 +144,19 @@ foreach ($formations as $f) {
   font-size: 14px;
   max-width: 700px;
 }
-.gd-settings { margin: 26px 0 8px; font-size: 12px; color: #666; }
+.gd-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.gd-settings { font-size: 12px; color: #666; }
 .gd-settings label { cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
+
+/* A course whose module is not installed here: listed, so users know it exists,
+   but nothing on it can be started. */
+.guide-card-locked { background: #f5f6f8; }
+.guide-card-locked .guide-card-img, .guide-card-locked h2,
+.guide-card-locked p, .guide-card-locked .gd-acts { opacity: .55; }
+.guide-card-locked .gd-act { cursor: not-allowed; }
+.gd-locked-msg { font-size: 12px; font-weight: 600; color: #7a5a00; background: #f0e6c8;
+  border-radius: 6px; padding: 6px 10px; margin: 0 0 8px; }
+.gd-locked-msg a { color: #0254a8; font-weight: 600; margin-left: 4px; }
 </style>
 
 <?php
@@ -169,9 +180,14 @@ $esc = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
  * browser fills with a progress badge, and one button per activity the course
  * actually carries.
  */
-$courseCard = function (array $f) use ($esc) {
-    $id   = $esc($f['id']);
-    $html = '<div class="guide-card" id="card-' . $id . '"'
+$isAdmin   = guide_is_admin();
+$updateUrl = $moduleUrl . 'admin/update.php';
+
+$courseCard = function (array $f) use ($esc, $isAdmin, $updateUrl) {
+    $id     = $esc($f['id']);
+    $locked = !empty($f['missing']);
+    $off    = $locked ? ' disabled' : '';
+    $html = '<div class="guide-card' . ($locked ? ' guide-card-locked' : '') . '" id="card-' . $id . '"'
           . ' data-quiz="'  . ($f['has_quiz']      ? '1' : '0') . '"'
           . ' data-chall="' . ($f['has_challenge'] ? '1' : '0') . '">';
 
@@ -186,19 +202,31 @@ $courseCard = function (array $f) use ($esc) {
     $html .= '<h2>' . $esc($f['title']) . '</h2>'
            . '<p>' . $esc($f['description']) . '</p>'
            . '<p class="guide-card-meta">' . $meta . '</p>'
-           . '<div id="badge-' . $id . '"></div>'
-           . '<div class="gd-acts">'
-           . '<button class="gd-act gd-act-main" data-fid="' . $id . '"'
+           . '<div id="badge-' . $id . '"></div>';
+
+    if ($locked) {
+        $html .= '<div class="gd-locked-msg">'
+               . $esc(guide_text('RequiresModule', implode(', ', $f['missing'])));
+        // The update page of any managed module lists the other modules of the
+        // repository and installs them, so the administrator is one click away.
+        if ($isAdmin) {
+            $html .= '<a href="' . $esc($updateUrl) . '">' . $esc(guide_text('InstallModuleLink')) . '</a>';
+        }
+        $html .= '</div>';
+    }
+
+    $html .= '<div class="gd-acts">'
+           . '<button class="gd-act gd-act-main" data-fid="' . $id . '"' . $off
            . ' onclick="GuideStart(this.dataset.fid)">▶ ' . $esc(guide_text('CmdGuide')) . '</button>'
-           . '<button class="gd-act" id="resume-' . $id . '" data-fid="' . $id . '" style="display:none"'
+           . '<button class="gd-act" id="resume-' . $id . '" data-fid="' . $id . '" style="display:none"' . $off
            . ' onclick="GuideResume(this.dataset.fid)">↺ ' . $esc(guide_text('CmdResume')) . '</button>';
 
     if ($f['has_quiz']) {
-        $html .= '<button class="gd-act" id="quiz-' . $id . '" data-fid="' . $id . '"'
+        $html .= '<button class="gd-act" id="quiz-' . $id . '" data-fid="' . $id . '"' . $off
                . ' onclick="GuideStartQuiz(this.dataset.fid)">📝 ' . $esc(guide_text('Quiz')) . '</button>';
     }
     if ($f['has_challenge']) {
-        $html .= '<button class="gd-act" id="chall-' . $id . '" data-fid="' . $id . '"'
+        $html .= '<button class="gd-act" id="chall-' . $id . '" data-fid="' . $id . '"' . $off
                . ' onclick="GuideStartChallenge(this.dataset.fid)">🎯 ' . $esc(guide_text('Challenge')) . '</button>';
     }
 
@@ -228,13 +256,19 @@ $toolSection = function (array $items, $sectionIcon, $sectionLabel, $icon, $labe
     return $html . '</div>';
 };
 
-$page = '<h1>' . $esc(guide_text('CatalogueTitle')) . '</h1>'
+/* The contextual-help switch shares the title's line rather than taking one of its own. */
+$page = '<div class="gd-head"><h1>' . $esc(guide_text('CatalogueTitle')) . '</h1>'
+      . '<div class="gd-settings"><label>'
+      . '<input type="checkbox" id="gd-ctx-toggle"> 💡 '
+      . $esc(guide_text('ContextHelpToggle'))
+      . '</label></div></div>'
       /* The intro carries deliberate <b> markup from the language file, so it is
          the one string on this page that is not escaped. */
       . '<div class="guide-intro">' . guide_text('CatalogueIntro') . '</div>'
       . '<div class="gd-progress" id="gd-progress" style="display:none">'
       . '<span>📚 ' . $esc(guide_text('StatCompleted')) . ' : '
-      . '<b id="gd-p-done">0</b> / <b id="gd-p-total">' . count($formations) . '</b></span>'
+      . '<b id="gd-p-done">0</b> / <b id="gd-p-total">'
+      . count(array_filter($formations, function ($f) { return !$f['missing']; })) . '</b></span>'
       . '<span>🎯 ' . $esc(guide_text('StatGold')) . ' : <b id="gd-p-gold">0</b></span>'
       . '</div>';
 
@@ -256,11 +290,6 @@ $page .= $toolSection($checklists, '🧰', guide_text('Checklists'),
                       '☑', guide_text('OpenChecklist'));
 $page .= $toolSection($faqs, '🛟', guide_text('Troubleshooting'),
                       '🛟', guide_text('OpenTroubleshooting'));
-
-$page .= '<div class="gd-settings"><label>'
-       . '<input type="checkbox" id="gd-ctx-toggle"> 💡 '
-       . $esc(guide_text('ContextHelpToggle'))
-       . '</label></div>';
 
 echo $page;
 ?>
@@ -366,7 +395,8 @@ document.addEventListener('DOMContentLoaded', function () {
       }
 
       if (guideDone) {
-        doneCount++;
+        // A course that cannot be taken here is left out of the totals, as it is of the count above.
+        if (!card.classList.contains('guide-card-locked')) doneCount++;
         card.classList.add(oldVersion ? 'guide-card-old' : 'guide-card-done');
 
         /* Guide alone earns bronze, one extra activity silver, everything the
@@ -376,7 +406,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (done > avail) done = avail;
 
         var level = (done >= avail) ? 'gold' : (done >= 2 ? 'silver' : 'bronze');
-        if (level === 'gold') goldCount++;
+        if (level === 'gold' && !card.classList.contains('guide-card-locked')) goldCount++;
         if (badge) {
           badge.innerHTML = targetBadge(level)
             + (oldVersion ? '<span class="guide-badge guide-badge-old">' + t('PreviousVersion') + '</span>' : '');

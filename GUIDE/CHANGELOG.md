@@ -1,5 +1,15 @@
 # Changelog — GUIDE
 
+## 0.9.0 — 2026-11-29
+
+A menu entry is named by the page it opens instead of its position in the menu. Positions moved with each user's rights, the modules installed and the ianseo version, so a course could point at the wrong entry; the page an entry opens does not move and does not depend on the language. Only the last entry is given: the guide points at the menu to open, then the submenu, and shows the full path in the user's language. The editor offers the entries of the menu, the recorder captures menu clicks this way, and the course "My first competition" has been converted. When the same page is in two menus (the result printouts are under both Qualification and Printout), a click in either counts, and the guide points at the one the user has opened.
+
+A course can require another module ("requires" in its file, chosen in the editor). Where that module is missing, the course stays in the catalogue, greyed out with the module's name, and cannot be started; the administrator gets a link to install it.
+
+The contextual-help switch of the catalogue moves to the line of the title.
+
+Fixes: starting a course already under way, from the catalogue, the contextual help or a "next course" button, started it over and wiped the saved position; the contextual help and the "next course" buttons now carry on where the user left off, and the catalogue asks before starting over. After a step that downloads a file (the competition export), the guide stopped following the menus for the rest of the page: the arrow stayed on the menu title. Reloading the page after answering a quiz question counted the answer a second time (and let it be changed): the answer is now kept with its question. The course "Ma première compétition" (1.8): quiz completed and translated, spelling corrected, two broken lists repaired in every language. The course "Configurer les duels" (1.2) is no longer tied to 18 m: a new step for the warm-up targets, the matches wait until at least one event has its ties confirmed (new condition "has_shootoff_solved"), menu entries named by their page, updated texts in every language. A page written without its leading slash in a course is now recognised.
+
 ## 0.8.6 — 2026-11-16
 
 Contact address of the module updated (credits page).

@@ -33,6 +33,8 @@ $lang['HlpCourseVVersion']  = 'Un número libre, por ejemplo <code>1.0</code>. S
 $lang['HlpCourseFThumb']    = 'Miniatura';
 $lang['HlpCourseVThumb']    = 'Una imagen 16:9 opcional, mostrada en el catálogo para reconocer el curso de un vistazo.';
 $lang['HlpCourseFId']       = 'ID';
+$lang['HlpCourseFRequires'] = 'Módulo requerido';
+$lang['HlpCourseVRequires'] = 'Los módulos sin los cuales el curso no puede empezar. En una instalación donde falta uno, el curso sigue visible en el catálogo pero en gris, con el nombre del módulo; el administrador encuentra un enlace para instalarlo. Una versión mínima se escribe en el JSON: <code>"requires": ["TNM&gt;=1.2.0"]</code>.';
 $lang['HlpCourseVId']       = 'Un identificador único, generado automáticamente. No lo cambie una vez publicado el curso: es la clave con la que se guarda el progreso.';
 
 /* 3. The step */
@@ -73,6 +75,8 @@ $lang['HlpTrigFType']       = 'Tipo';
 $lang['HlpTrigVType']       = 'El evento esperado: clic, doble clic, cambio, escritura, foco, paso del ratón, envío… <code>— ninguno</code> resalta el elemento y deja que el usuario confirme a mano.';
 $lang['HlpTrigFSelector']   = 'Selector';
 $lang['HlpTrigVSelector']   = 'El elemento, como selector CSS — <code>#btnSave</code>, <code>.menu-item</code>. Se resalta, con una flecha.';
+$lang['HlpTrigFMenu']       = 'Menú';
+$lang['HlpTrigVMenu']       = 'Para una entrada del menú de ianseo, elija <b>☰ Menú</b> en lugar de <b>Elemento</b> e indique la <b>página que abre</b>, por ejemplo <code>Tournament/ManSessions_kiss.php</code>. Indique solo la <b>última entrada</b>: la guía señala primero el menú que hay que abrir, luego el submenú, y muestra la ruta completa en el idioma del usuario. A diferencia de un selector CSS, esto no depende ni de la posición de la entrada, que cambia según los permisos y los módulos instalados, ni del idioma.';
 $lang['HlpTrigFTooltip']    = 'Indicación';
 $lang['HlpTrigVTooltip']    = 'Texto breve opcional mostrado junto al elemento resaltado.';
 $lang['HlpTrigFRequired']   = 'Oblig.';
@@ -108,6 +112,7 @@ $lang['HlpRecordTitle']     = 'Grabar los disparadores automáticamente';
 $lang['HlpRecIntro']        = 'En vez de escribir los selectores a mano, <b>🔴 Grabar disparadores</b>, en las opciones del paso, los captura haciendo clic directamente en ianseo:';
 $lang['HlpRecLiSaved']      = 'El curso se <b>guarda primero</b> y luego se le lleva a la página del paso (o a la página de inicio).';
 $lang['HlpRecLiPanel']      = 'Aparece un <b>panel rojo</b>. <b>Cada clic</b> que haga en ianseo se graba como disparador, y el clic sigue funcionando con normalidad — puede moverse entre páginas y la grabación continúa.';
+$lang['HlpRecLiMenu']       = 'Un clic en el <b>menú</b> se registra por la página de la entrada, no por su posición; el paso sobre los menús superiores no se registra, se encuentra automáticamente.';
 $lang['HlpRecLiPage']       = '<b>📍 Página actual</b> añade un disparador de estado que comprueba la presencia en la página en la que está.';
 $lang['HlpRecLiPause']      = '<b>⏸ Pausa</b> suspende la captura, para poder hacer clic sin grabar. <b>↶ Deshacer</b> quita el último disparador.';
 $lang['HlpRecLiFinish']     = '<b>✓ Terminar</b> vuelve al editor y añade lo capturado. <b>✕</b> lo descarta.';

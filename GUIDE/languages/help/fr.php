@@ -31,6 +31,8 @@ $lang['HlpCourseVVersion']  = 'Un numéro libre, par exemple <code>1.0</code>. S
 $lang['HlpCourseFThumb']    = 'Vignette';
 $lang['HlpCourseVThumb']    = 'Une image 16:9 optionnelle, affichée dans le catalogue pour reconnaître la formation d\'un coup d\'œil.';
 $lang['HlpCourseFId']       = 'ID';
+$lang['HlpCourseFRequires'] = 'Module requis';
+$lang['HlpCourseVRequires'] = 'Les modules sans lesquels la formation ne peut pas commencer. Sur une installation où l\'un d\'eux manque, la formation reste visible dans le catalogue mais grisée, avec le nom du module ; l\'administrateur y trouve un lien pour l\'installer. Une version minimale s\'écrit dans le JSON : <code>"requires": ["TNM&gt;=1.2.0"]</code>.';
 $lang['HlpCourseVId']       = 'Un identifiant unique, généré pour vous. À ne pas changer une fois la formation diffusée : c\'est la clé sur laquelle la progression est enregistrée.';
 
 /* 3. The step */
@@ -71,6 +73,8 @@ $lang['HlpTrigFType']       = 'Type';
 $lang['HlpTrigVType']       = 'L\'événement attendu : clic, double-clic, changement, saisie, focus, survol, soumission… <code>— aucun</code> surligne l\'élément et laisse l\'utilisateur valider à la main.';
 $lang['HlpTrigFSelector']   = 'Sélecteur';
 $lang['HlpTrigVSelector']   = 'L\'élément, au format CSS — <code>#btnSave</code>, <code>.menu-item</code>. Il est mis en surbrillance, avec une flèche.';
+$lang['HlpTrigFMenu']       = 'Menu';
+$lang['HlpTrigVMenu']       = 'Pour une entrée du menu ianseo, choisissez <b>☰ Menu</b> au lieu de <b>Élément</b> et indiquez la <b>page qu\'elle ouvre</b>, par exemple <code>Tournament/ManSessions_kiss.php</code>. N\'indiquez que la <b>dernière entrée</b> : le guide pointe d\'abord le menu à ouvrir, puis le sous-menu, et affiche le chemin complet dans la langue de l\'utilisateur. Contrairement à un sélecteur CSS, cela ne dépend ni de la position de l\'entrée, qui change selon les droits et les modules installés, ni de la langue.';
 $lang['HlpTrigFTooltip']    = 'Info-bulle';
 $lang['HlpTrigVTooltip']    = 'Texte court optionnel affiché à côté de l\'élément surligné.';
 $lang['HlpTrigFRequired']   = 'Oblig.';
@@ -106,6 +110,7 @@ $lang['HlpRecordTitle']     = 'Enregistrer les triggers automatiquement';
 $lang['HlpRecIntro']        = 'Plutôt que de saisir les sélecteurs à la main, <b>🔴 Enregistrer les triggers</b>, dans les options de l\'étape, les capture en cliquant directement dans ianseo :';
 $lang['HlpRecLiSaved']      = 'La formation est <b>d\'abord enregistrée</b>, puis vous êtes redirigé vers la page de l\'étape (ou l\'accueil).';
 $lang['HlpRecLiPanel']      = 'Un <b>panneau rouge</b> apparaît. <b>Chaque clic</b> que vous faites dans ianseo est enregistré comme trigger, et le clic fonctionne normalement — vous pouvez naviguer entre les pages, l\'enregistrement continue.';
+$lang['HlpRecLiMenu']       = 'Un clic dans le <b>menu</b> est enregistré par la page de l\'entrée, pas par sa position ; le survol des menus parents n\'est pas enregistré, il est retrouvé tout seul.';
 $lang['HlpRecLiPage']       = '<b>📍 Page active</b> ajoute un trigger d\'état qui vérifie la présence sur la page où vous êtes.';
 $lang['HlpRecLiPause']      = '<b>⏸ Pause</b> suspend la capture, pour cliquer sans enregistrer. <b>↶ Annuler</b> retire le dernier trigger.';
 $lang['HlpRecLiFinish']     = '<b>✓ Terminer</b> revient à l\'éditeur et ajoute ce qui a été capturé. <b>✕</b> abandonne.';

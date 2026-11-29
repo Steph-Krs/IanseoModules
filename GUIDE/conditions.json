@@ -478,6 +478,52 @@
         ]
     },
     {
+        "id": "has_shootoff_solved",
+        "label": {
+            "fr": "Au moins une épreuve individuelle a ses ex-aequo validés",
+            "en": "At least one individual event has its ties confirmed",
+            "it": "Almeno un evento individuale ha gli spareggi convalidati",
+            "de": "Mindestens eine Einzelbegegnung hat ihre Gleichstände bestätigt",
+            "es": "Al menos una prueba individual tiene sus empates validados"
+        },
+        "checks": [
+            {
+                "source": "session",
+                "key": "TourId",
+                "op": "gt",
+                "value": 0
+            },
+            {
+                "table": "Events",
+                "aggregate": "count",
+                "where": [
+                    {
+                        "column": "EvTournament",
+                        "source": "session",
+                        "key": "TourId"
+                    },
+                    {
+                        "column": "EvTeamEvent",
+                        "op": "eq",
+                        "value": "0"
+                    },
+                    {
+                        "column": "EvFinalFirstPhase",
+                        "op": "gt",
+                        "value": "0"
+                    },
+                    {
+                        "column": "EvShootOff",
+                        "op": "eq",
+                        "value": "1"
+                    }
+                ],
+                "op": "gte",
+                "value": 1
+            }
+        ]
+    },
+    {
         "id": "has_team_event_configured",
         "label": {
             "fr": "Une épreuve par équipe a un premier tour de duels",

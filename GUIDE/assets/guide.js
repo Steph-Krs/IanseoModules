@@ -101,8 +101,16 @@
     // Once the page is unloading, stop moving backwards: an ianseo form submit
     // tears elements out of the DOM, and treating that as "the target vanished"
     // would save a position earlier than the one the user actually reached.
-    window.addEventListener('beforeunload', function () { _navigating = true; });
-    window.addEventListener('pagehide',     function () { _navigating = true; });
+    // A link that DOWNLOADS a file (the competition export) fires beforeunload
+    // too, yet the page stays. Left set, the flag froze the highlight for every
+    // later step on that page: it stayed on the menu title and never followed
+    // into the submenu. If the page really goes, the timer goes with it.
+    window.addEventListener('beforeunload', function () {
+      _navigating = true;
+      setTimeout(function () { _navigating = false; }, 1500);
+    });
+    window.addEventListener('pagehide', function () { _navigating = true; });
+    window.addEventListener('pageshow', function () { _navigating = false; });
 
     // Trigger recording takes priority over playing a course.
     if (recActive()) { recInit(); return; }
@@ -163,11 +171,43 @@
 
   /* ===== Public API (window.Guide*) ===== */
 
+  // Where a course was left: the step index, or null when there is nothing to
+  // lose. The server is asked as well, since closing the panel clears the local
+  // state and keeps the position only there.
+  function courseProgress(formationId, cb) {
+    var has = function (v) { return !!(v && typeof v === 'object' && Object.keys(v).length); };
+    var local = loadState();
+    if (local && local.active && local.formation_id === formationId && !local.mode
+        && (local.step_index > 0 || has(local.validated))) { cb(local.step_index || 0); return; }
+    fetchServerProgress(formationId, function (srv) {
+      cb(srv && srv.status === 'en_cours' && (srv.step > 0 || has(srv.validated)) ? (srv.step || 0) : null);
+    });
+  }
+
+  // "▶ Guide" on a course already under way used to start it over without a
+  // word, the position on the server included — a user who had only closed the
+  // panel for a moment lost everything. Starting over is now a choice.
   window.GuideStart = function (formationId) {
+    courseProgress(formationId, function (step) {
+      if (step === null) { startCourse(formationId); return; }
+      if (confirm(T('JsRestartConfirm').replace(/\{\$a\}/g, step + 1))) startCourse(formationId);
+      else window.GuideResume(formationId);
+    });
+  };
+
+  // From the contextual help or a "next course" button: carry on where the user
+  // left off, or start when there is nothing to carry on.
+  function openCourse(formationId) {
+    courseProgress(formationId, function (step) {
+      if (step === null) startCourse(formationId); else window.GuideResume(formationId);
+    });
+  }
+
+  function startCourse(formationId) {
     clearHighlight(); clearTrigger(); clearTourWarning();
     fetchFormation(formationId, function (f) {
       formation = f;
-      if (!formation) { alert(T('JsCourseNotFound')); return; }
+      if (!formation) { alert(loadError('JsCourseNotFound')); return; }
       state = { active: true, formation_id: formationId, step_index: 0, validated: {}, gp_id: null };
       saveState();
       serverPost('start', {
@@ -188,9 +228,10 @@
       renderStep();
       showPanel();
     });
-  };
+  }
 
   window.GuideResume = function (formationId) {
+    clearHighlight(); clearTrigger(); clearTourWarning();
     var saved = loadState();
     state = (saved && saved.active && saved.formation_id === formationId)
       ? saved
@@ -199,7 +240,7 @@
 
     fetchFormation(formationId, function (f) {
       formation = f;
-      if (!formation) { alert(T('JsCourseNotFound')); return; }
+      if (!formation) { alert(loadError('JsCourseNotFound')); return; }
       if (state.step_index >= formation.steps.length) state.step_index = 0;
 
       // Always ask the server as well: gp_id is missing whenever localStorage
@@ -477,7 +518,7 @@
     }
 
     var t = triggers[_triggerIdx];
-    _dbg('attach idx=' + _triggerIdx + ' ' + (t.kind || 'action') + ' sel=' + (t.selector || t.condition || '-') +
+    _dbg('attach idx=' + _triggerIdx + ' ' + (t.kind || 'action') + ' sel=' + (t.menu ? 'menu:' + t.menu : (t.selector || t.condition || '-')) +
          ' req=' + !!t.required + (t.when ? ' when=' + t.when : '') + (t.when_not ? ' whenNot=' + t.when_not : ''));
 
     // A sub-step with neither an event to wait for nor a requirement is purely
@@ -559,34 +600,112 @@
 
     if (!isOnRightPage(tPage)) return;   // wrong page: updatePageInfo shows the link
 
-    if (t.selector) {
+    var sel = triggerSelector(t);
+    if (t.menu) {
+      if (findMenuLink(t.menu)) clearConditionWait();
+      else if (document.getElementById('navigation')) showMenuMissing();
+    }
+
+    if (sel) {
       // Never step backwards automatically. The highlight settles on the target
       // if it is there (or on its nearest visible ancestor when it is inside a
       // closed submenu), and otherwise simply waits for it to appear — the
       // visibility watch calls applyHighlight again. The event listener is
       // delegated on document, so it works even before the target exists.
-      _curSelector = t.selector;
-      _hint = t.hint || '';
+      _curSelector = sel;
+      _curMenu     = !!t.menu;
+      _hintFixed   = !!t.hint;
+      _hint = t.hint || (t.menu ? menuBreadcrumb(findMenuLink(t.menu)) : '');
       applyHighlight();         // the element itself, or its nearest visible ancestor
       startHighlightTracking(); // scroll/resize listeners plus the re-query watch
-      if (step.strict_click) enableStrictClick(t.selector);
+      if (step.strict_click) enableStrictClick(sel);
     }
 
     // A manual trigger (trigger: null) or one with no target has no event to
     // wait for: the user confirms it with "mark as done".
-    if (!t.trigger || !t.selector) return;
+    if (!t.trigger || !sel) return;
 
-    bindTriggerEvent(step, t);
+    bindTriggerEvent(step, t, sel);
+  }
+
+  /* ===== Menu entries named by the page they open =====
+     A trigger may say "menu": "Tournament/ManSessions_kiss.php" instead of
+     giving a CSS path. A path such as li:nth-of-type(13) > ul > li:nth-of-type(5)
+     is a POSITION, and positions move: ianseo builds the menu from each user's
+     rights, modules add entries, versions reorder them. The page an entry opens
+     does not move, does not depend on the language, and is unique — two entries
+     opening the same page with different parameters are told apart by them.
+     Only the last entry is named; its parents are found by walking up the menu,
+     which is what the highlight does while the entry is still folded away. */
+
+  function menuPathNorm(p) { return String(p || '').replace(/^\/+/, ''); }
+
+  // The href exactly as the core wrote it is ROOT_DIR + path.
+  function menuLinkPath(a) {
+    var h = a.getAttribute('href') || '';
+    var base = apiRoot();
+    if (base && h.indexOf(base) === 0) h = h.slice(base.length);
+    return menuPathNorm(h);
+  }
+
+  function findMenuLink(path) {
+    var want = menuPathNorm(path);
+    if (!want) return null;
+    // A folder entry can carry a page too ("Exports" opens the same page as
+    // "Export Tournament with pictures"): the final entry wins over the folder.
+    var links = document.querySelectorAll('#navigation a[href]');
+    var folder = null;
+    for (var i = 0; i < links.length; i++) {
+      if (menuLinkPath(links[i]) !== want) continue;
+      if (!links[i].classList.contains('submenu')) return links[i];
+      if (!folder) folder = links[i];
+    }
+    return folder;
+  }
+
+  function attrEsc(v) { return String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"'); }
+
+  // A plain CSS selector on the exact href of the entry, so every part of the
+  // engine that re-queries, delegates or blocks clicks keeps working unchanged.
+  function triggerSelector(t) {
+    if (!t.menu) return t.selector || null;
+    var a = findMenuLink(t.menu);
+    var href = a ? a.getAttribute('href') : apiRoot() + menuPathNorm(t.menu);
+    var leaf = !a || !a.classList.contains('submenu');
+    return '#navigation a[href="' + attrEsc(href) + '"]' + (leaf ? ':not(.submenu)' : '');
+  }
+
+  // "Competition › Edit Competition Info › Sessions", read from the menu on
+  // screen — so it is in the user's own language without translating anything.
+  function menuBreadcrumb(a) {
+    if (!a) return '';
+    var parts = [];
+    var nav = document.getElementById('navigation');
+    var li = a.closest('li');
+    while (li && nav && nav.contains(li)) {
+      var link = li.querySelector(':scope > a');
+      if (link) parts.unshift(link.textContent.trim());
+      li = li.parentElement ? li.parentElement.closest('li') : null;
+    }
+    return parts.join(' › ');
+  }
+
+  function showMenuMissing() {
+    var el = document.getElementById('guide-panel-condition-wait');
+    if (!el) return;
+    el.innerHTML = '<p class="guide-condition-wait">🔍 ' + esc(T('JsMenuMissing')) + '</p>';
+    el.style.display = '';
   }
 
   // Delegated on document rather than bound to the node, so it survives ianseo
   // re-rendering the part of the page the target lives in. No direct reference
   // to the element is kept anywhere.
-  function bindTriggerEvent(step, t) {
+  function bindTriggerEvent(step, t, sel) {
+    sel = sel || t.selector;
     // A 'change' trigger on a field that is ALREADY filled in would never fire,
     // leaving the user stuck on a step they have effectively done: check first.
     if (t.trigger === 'change') {
-      var pre = document.querySelector(t.selector);
+      var pre = document.querySelector(sel);
       if (pre) {
         var done = false;
         if (pre.type === 'checkbox') done = pre.checked;
@@ -595,7 +714,7 @@
       }
     }
     var handler = function (e) {
-      var hit = (e.target && e.target.closest) ? e.target.closest(t.selector) : null;
+      var hit = (e.target && e.target.closest) ? e.target.closest(sel) : null;
       if (!hit) return;
       if (t.trigger === 'change' && hit.type === 'checkbox' && !hit.checked) return;
       document.removeEventListener(t.trigger, handler, true);
@@ -821,11 +940,21 @@
   var _strictClickOff  = null;
   var _visWatch        = null;
   var _curSelector     = null;  // selector of the current trigger, re-queried, never a stale node
+  var _curMenu         = false; // the current trigger names a menu entry
+  var _hintFixed       = false; // the author wrote the hint: never replace it with the menu path
 
   function nearestVisibleAncestor(el) {
     var node = el;
     while (node && node.nodeType === 1 && node !== document.body) {
-      if (isElementVisible(node)) return node;
+      if (isElementVisible(node)) {
+        // A menu entry: point at the parent's own link (the entry to hover
+        // next), not at the whole <li> around it.
+        if (node.tagName === 'LI') {
+          var own = node.querySelector(':scope > a');
+          if (own && isElementVisible(own)) return own;
+        }
+        return node;
+      }
       node = node.parentElement;
     }
     return null;
@@ -846,6 +975,16 @@
   function applyHighlight() {
     if (!_curSelector) return;
     var target = document.querySelector(_curSelector);
+    // The same page can sit in two menus (Qualification and Printout both list
+    // the result printouts). A click on either counts; point at the one the user
+    // has opened, and name ITS path, rather than always the first in the menu.
+    if (_curMenu && target && !isElementVisible(target)) {
+      var all = document.querySelectorAll(_curSelector);
+      for (var i = 1; i < all.length; i++) {
+        if (isElementVisible(all[i])) { target = all[i]; break; }
+      }
+    }
+    if (_curMenu && target && !_hintFixed) _hint = menuBreadcrumb(target);
     var anchor = target ? (isElementVisible(target) ? target : nearestVisibleAncestor(target)) : null;
     if (anchor === _highlighted) return;   // already on the right element
     if (_highlighted) { _highlighted.classList.remove('guide-highlight'); _highlighted = null; }
@@ -882,7 +1021,7 @@
     if (_visWatch) { clearInterval(_visWatch); _visWatch = null; }
   }
   function visualWatchTick() {
-    if (_navigating) { stopVisibilityWatch(); return; }
+    if (_navigating) return;   // paused, not stopped: see the beforeunload handler
     if (!_curSelector) { stopVisibilityWatch(); return; }
     applyHighlight();
   }
@@ -1006,6 +1145,8 @@
   function clearHighlight() {
     stopVisibilityWatch();
     _curSelector = null;
+    _curMenu = false;
+    _hintFixed = false;
     if (_panelShrunk) { _panelShrunk = false; if (panel) panel.classList.remove('guide-panel-half'); }
     if (_panelDodged) { _panelDodged = false; applyPanelSide(loadSide()); }
     if (_highlighted) { _highlighted.classList.remove('guide-highlight'); _highlighted = null; }
@@ -1136,12 +1277,28 @@
     xhr.send(JSON.stringify(body));
   }
 
+  // Modules the last refused load said were missing (HTTP 409), so the caller's
+  // message can name them instead of claiming the course does not exist.
+  var _missingModules = null;
+
+  function loadError(fallbackKey) {
+    return (_missingModules && _missingModules.length)
+      ? T('JsModuleMissing').replace('{$a}', _missingModules.join(', '))
+      : T(fallbackKey);
+  }
+
   function fetchFormation(id, cb) {
     var url = apiRoot() + 'Modules/Custom/GUIDE/guide-api.php?f=' + encodeURIComponent(id);
     var xhr = new XMLHttpRequest();
     xhr.open('GET', url, true);
     xhr.onreadystatechange = function () {
       if (xhr.readyState !== 4) return;
+      _missingModules = null;
+      if (xhr.status === 409) {
+        try { _missingModules = (JSON.parse(xhr.responseText) || {}).missing || null; } catch (e) {}
+        cb(null);
+        return;
+      }
       try { cb(xhr.status === 200 ? JSON.parse(xhr.responseText) : null); }
       catch (e) { cb(null); }
     };
@@ -1151,7 +1308,9 @@
   /* ===== Utilitaires ===== */
 
   function apiRoot()        { return (typeof WebDir !== 'undefined') ? WebDir : '/'; }
-  function buildUrl(path)   { return apiRoot().replace(/\/$/, '') + path; }
+  // A page typed without its leading slash ("Final/ManTraining.php") is still
+  // a page of the site: never let it match nothing.
+  function buildUrl(path)   { return apiRoot().replace(/\/$/, '') + (path && path.charAt(0) !== '/' ? '/' : '') + path; }
 
   function sanitizeContent(html) {
     var tmp = document.createElement('div');
@@ -1170,12 +1329,11 @@
 
   function isOnRightPage(page) {
     if (!page || page === '*') return true;
-    var base  = apiRoot().replace(/\/$/, '');
     var qIdx  = page.indexOf('?');
     var pagePath   = qIdx === -1 ? page : page.slice(0, qIdx);
     var pageSearch = qIdx === -1 ? ''   : page.slice(qIdx);
 
-    var normPage    = normPath(base + pagePath);
+    var normPage    = normPath(buildUrl(pagePath));
     var normCurrent = normPath(window.location.pathname);
 
     if (pageSearch) {
@@ -1232,6 +1390,7 @@
   }
 
   function triggerPage(step, t) {
+    if (t && t.menu && !t.page) return '*';   // the menu is on every page
     return (t && t.page) || step.page || null;
   }
 
@@ -1370,7 +1529,7 @@
     document.getElementById('guide-panel-progress-fill').style.width = '100%';
     updateDoneBadge(f.id);
     fetchNextFormation(f.id, function (n) {
-      if (n) nextHolder.appendChild(ctaBtn('▶ ' + T('JsNextCourse') + ' : ' + esc(n.title), (hasQuiz(f) || hasChallenge(f)) ? '' : 'guide-cta-main', function () { GuideStart(n.id); }));
+      if (n) nextHolder.appendChild(ctaBtn('▶ ' + T('JsNextCourse') + ' : ' + esc(n.title), (hasQuiz(f) || hasChallenge(f)) ? '' : 'guide-cta-main', function () { openCourse(n.id); }));
     });
   }
 
@@ -1379,7 +1538,7 @@
   window.GuideStartQuiz = function (fid) {
     clearHighlight(); clearTrigger();
     fetchFormation(fid, function (f) {
-      if (!f || !hasQuiz(f)) { alert(T('JsNoQuiz')); return; }
+      if (!f || !hasQuiz(f)) { alert(loadError('JsNoQuiz')); return; }
       formation = f;
       state = { active: true, formation_id: fid, mode: 'quiz', qi: 0, qok: 0 };
       saveState();
@@ -1443,18 +1602,27 @@
       }));
     }
 
+    // Reloaded after answering: show the answer again, without counting it twice.
+    if (state.qa && state.qa.i === i) answerQuiz(state.qa.sel, wrap, q, correct, true);
+
     setPanelView(q.q || '', wrap,
       T('Quiz') + ' — ' + T('JsQuestion') + ' ' + (i + 1) + ' / ' + qs.length);
     document.getElementById('guide-panel-progress-fill').style.width = Math.round(i / qs.length * 100) + '%';
   }
 
-  function answerQuiz(selected, wrap, q, correct) {
+  // The answer is stored with its question (state.qa) at the same time as the
+  // score: a reload before "Next question" must neither count it again nor let
+  // the user answer the same question a second time.
+  function answerQuiz(selected, wrap, q, correct, replay) {
     if (wrap._answered) return;
     wrap._answered = true;
     // Right answer means EXACTLY the set of correct choices: on a
     // multiple-answer question, picking one of two correct choices is wrong.
     var ok = selected.length === correct.length && selected.every(function (s) { return correct.indexOf(s) !== -1; });
-    if (ok) state.qok = (state.qok || 0) + 1;
+    if (!replay) {
+      if (ok) state.qok = (state.qok || 0) + 1;
+      state.qa = { i: state.qi || 0, sel: selected.slice() };
+    }
     var btns = wrap.querySelectorAll('.guide-quiz-choice');
     for (var k = 0; k < btns.length; k++) {
       var b = btns[k];
@@ -1471,10 +1639,11 @@
     var isLast = (state.qi || 0) >= formation.quiz.questions.length - 1;
     wrap.appendChild(ctaBtn((isLast ? T('JsSeeResult') : T('JsNextQuestion')) + ' ▶', 'guide-cta-main', function () {
       state.qi = (state.qi || 0) + 1;
+      state.qa = null;
       saveState();
       renderQuiz();
     }));
-    saveState();
+    if (!replay) saveState();
   }
 
   function renderQuizResult() {
@@ -1497,7 +1666,7 @@
       var nh = document.createElement('div');
       wrap.appendChild(nh);
       fetchNextFormation(f.id, function (n) {
-        if (n) nh.appendChild(ctaBtn('▶ ' + T('JsNextCourse') + ' : ' + esc(n.title), hasChallenge(f) ? '' : 'guide-cta-main', function () { GuideStart(n.id); }));
+        if (n) nh.appendChild(ctaBtn('▶ ' + T('JsNextCourse') + ' : ' + esc(n.title), hasChallenge(f) ? '' : 'guide-cta-main', function () { openCourse(n.id); }));
       });
       state.active = false; state.mode = null; saveState();
     } else {
@@ -1505,7 +1674,7 @@
         .replace('{score}', score).replace('{ok}', ok).replace('{total}', total).replace('{pass}', pass));
       wrap.appendChild(p);
       wrap.appendChild(ctaBtn('↺ ' + T('JsRetry'), 'guide-cta-main', function () {
-        state.qi = 0; state.qok = 0; saveState();
+        state.qi = 0; state.qok = 0; state.qa = null; saveState();
         renderQuiz();
       }));
     }
@@ -1521,7 +1690,7 @@
   window.GuideStartChallenge = function (fid) {
     clearHighlight(); clearTrigger();
     fetchFormation(fid, function (f) {
-      if (!f || !hasChallenge(f)) { alert(T('JsNoChallenge')); return; }
+      if (!f || !hasChallenge(f)) { alert(loadError('JsNoChallenge')); return; }
       formation = f;
       state = { active: true, formation_id: fid, mode: 'defi' };
       saveState();
@@ -1602,7 +1771,7 @@
     setPanelView('🏆 ' + T('JsChallengePassed'), wrap, f.title + T('JsChallengeSuffix'));
     document.getElementById('guide-panel-progress-fill').style.width = '100%';
     fetchNextFormation(f.id, function (n) {
-      if (n) nh.appendChild(ctaBtn('▶ ' + T('JsNextCourse') + ' : ' + esc(n.title), 'guide-cta-main', function () { GuideStart(n.id); }));
+      if (n) nh.appendChild(ctaBtn('▶ ' + T('JsNextCourse') + ' : ' + esc(n.title), 'guide-cta-main', function () { openCourse(n.id); }));
     });
   }
 
@@ -1626,7 +1795,7 @@
         saveState();
         renderFaq();
       } else {
-        window.GuideStart(id);
+        openCourse(id);
         return;
       }
       showPanel();
@@ -1754,7 +1923,7 @@
       d.innerHTML = sanitizeContent(n.solution);
       wrap.appendChild(d);
       if (n.page)      wrap.appendChild(ctaBtn('📍 ' + T('JsGoToPage'), 'guide-cta-main', function () { window.location.href = buildUrl(n.page); }));
-      if (n.formation) wrap.appendChild(ctaBtn('🎓 ' + T('JsStartLinkedCourse'), '', function () { GuideStart(n.formation); }));
+      if (n.formation) wrap.appendChild(ctaBtn('🎓 ' + T('JsStartLinkedCourse'), '', function () { openCourse(n.formation); }));
     } else {
       var p = document.createElement('p');
       p.textContent = n.q || '';
@@ -1832,7 +2001,7 @@
     var icons = { formation: '🎓', checklist: '🧰', faq: '🛟' };
     _ctxItems.forEach(function (it) {
       wrap.appendChild(ctaBtn((icons[it.type] || '📄') + ' ' + esc(it.title), 'guide-cta-main', function () {
-        if (it.type === 'formation') GuideStart(it.id);
+        if (it.type === 'formation') openCourse(it.id);
         else GuideStartTool(it.id);
       }));
     });
@@ -1984,6 +2153,23 @@
 
       var target = e.target.closest('a,button,input,select,textarea,label,[onclick],[role="button"],[role="menuitem"]') || e.target;
       if (!target || target === document.body || target === document.documentElement) return;
+
+      // The menu is recorded by the page an entry opens, never by its position.
+      // A folder entry (href "#url") only opens a submenu: its parents are found
+      // again at play time, so it is not recorded at all.
+      var nav = document.getElementById('navigation');
+      if (nav && nav.contains(target)) {
+        var link = target.closest('a[href]');
+        if (!link) return;
+        var mpath = menuLinkPath(link);
+        if (!mpath || mpath.charAt(0) === '#') return;
+        recResync();
+        _rec.triggers.push({ kind: 'action', trigger: 'click', menu: mpath, required: true });
+        recSave();
+        recRenderList();
+        return;
+      }
+
       var sel = buildSelector(target);
       if (!sel) return;
 
@@ -2050,7 +2236,7 @@
       row.className = 'guide-rec-item';
       row.textContent = (i + 1) + '. ' + ((t.kind === 'etat')
         ? '📍 page : ' + (t.page || '')
-        : '🖱 ' + (t.selector || ''));
+        : (t.menu ? '☰ ' + t.menu : '🖱 ' + (t.selector || '')));
       list.appendChild(row);
     });
     list.scrollTop = list.scrollHeight;

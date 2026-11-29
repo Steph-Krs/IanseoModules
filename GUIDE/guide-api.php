@@ -85,6 +85,16 @@ function guide_get_formation() {
         $data = json_decode($raw, true);
         if (!$data || !isset($data['id']) || $data['id'] !== $f) continue;
 
+        // A course written for another module walks through that module's
+        // screens: without it the player would point at menus that do not exist.
+        // The catalogue already greys the card; this is the same rule enforced
+        // where it cannot be bypassed.
+        $missing = guide_missing_modules($data['requires'] ?? []);
+        if ($missing) {
+            http_response_code(409);
+            JsonOut(['error' => 1, 'msg' => 'missing module', 'missing' => $missing]);
+        }
+
         // The one endpoint that returns a document rather than a status, and
         // the only one not wrapped in the error/msg envelope: a course is well
         // over a megabyte once its screenshots are counted, and single-language
@@ -314,11 +324,14 @@ function guide_next_formation() {
     $list = guide_formations_ordered();
     $next = null;
 
-    foreach ($list as $i => $c) {
-        if ($c['id'] === $f && isset($list[$i + 1])) {
-            $next = ['id' => $list[$i + 1]['id'], 'title' => $list[$i + 1]['title']];
+    // Courses whose module is missing here cannot be started, so the path skips them.
+    $found = false;
+    foreach ($list as $c) {
+        if ($found && !$c['missing']) {
+            $next = ['id' => $c['id'], 'title' => $c['title']];
             break;
         }
+        if ($c['id'] === $f) $found = true;
     }
     JsonOut(['error' => 0, 'msg' => '', 'next' => $next]);
 }
@@ -374,6 +387,7 @@ function guide_context() {
 
     $items = [];
     foreach (guide_content_list() as $c) {
+        if ($c['missing']) continue;
         foreach ($c['pages'] as $p) {
             if (guide_norm_path($p) === $path) {
                 $items[] = ['id' => $c['id'], 'title' => $c['title'], 'type' => $c['type']];

@@ -914,6 +914,7 @@ function guide_content_list($with_image = false) {
             'has_quiz'      => !empty($d['quiz']['questions']),
             'has_challenge' => !empty($d['challenge']['conditions']),
             'pages'         => array_values(array_unique($pages)),
+            'missing'       => guide_missing_modules($d['requires'] ?? []),
             'file'          => basename($file),
         ];
         if ($with_image) $entry['image'] = $d['image'] ?? '';
@@ -953,4 +954,96 @@ function guide_norm_path($p) {
     $q = strpos($p, '?');
     if ($q !== false) $p = substr($p, 0, $q);
     return preg_replace('#/index\.php$#', '/', $p);
+}
+
+/* =======================================================================
+ * Courses tied to another module
+ * =====================================================================*/
+
+/**
+ * Parse the "requires" field of a content file.
+ *
+ * Each entry names a sibling module folder, optionally with a minimum version:
+ * "TNM" or "TNM>=1.2.0". Anything that is not a plain folder name is dropped,
+ * so the field can never reach outside the folder that holds the modules.
+ *
+ * @param mixed $raw The field as decoded from the file.
+ * @return array List of ['module' => string, 'min' => string].
+ */
+function guide_parse_requires($raw) {
+    $out = [];
+    foreach ((array)$raw as $entry) {
+        if (!is_string($entry)) continue;
+        if (!preg_match('/^\s*([A-Za-z0-9_\-]+)\s*(?:>=\s*([0-9][0-9A-Za-z\.\-]*))?\s*$/', $entry, $m)) continue;
+        $out[] = ['module' => $m[1], 'min' => $m[2] ?? ''];
+    }
+    return $out;
+}
+
+/**
+ * Folder that holds this module and its siblings.
+ *
+ * @return string Absolute path with a trailing slash.
+ */
+function guide_modules_dir() {
+    return dirname(__DIR__, 2) . '/';
+}
+
+/**
+ * Installed version of a sibling module, '' when it has no version.json, or
+ * null when the module is not installed at all.
+ *
+ * A module counts as installed when its menu.php is there: that is the file
+ * ianseo itself loads, so a module without one does nothing anyway — and it
+ * covers modules that are not managed by the update standard (no module.json).
+ *
+ * @param string $module Folder name, already validated by guide_parse_requires().
+ * @return string|null
+ */
+function guide_module_version($module) {
+    static $cache = [];
+    if (array_key_exists($module, $cache)) return $cache[$module];
+
+    $dir = guide_modules_dir() . $module;
+    if (!is_file($dir . '/menu.php')) return $cache[$module] = null;
+
+    $ver = '';
+    if (is_file($dir . '/version.json')) {
+        $v = json_decode((string)file_get_contents($dir . '/version.json'), true);
+        if (is_array($v) && isset($v['version'])) $ver = (string)$v['version'];
+    }
+    return $cache[$module] = $ver;
+}
+
+/**
+ * Requirements of a content file that this installation does not meet.
+ *
+ * @param mixed $raw The "requires" field.
+ * @return array Human-readable entries, e.g. ['TNM', 'SELEC ≥ 1.2.0'].
+ */
+function guide_missing_modules($raw) {
+    $missing = [];
+    foreach (guide_parse_requires($raw) as $r) {
+        $ver = guide_module_version($r['module']);
+        $ok  = $ver !== null
+            && ($r['min'] === '' || ($ver !== '' && version_compare($ver, $r['min'], '>=')));
+        if (!$ok) $missing[] = $r['module'] . ($r['min'] !== '' ? ' ≥ ' . $r['min'] : '');
+    }
+    return $missing;
+}
+
+/**
+ * Sibling modules installed here, for the editor's picker.
+ *
+ * @return array Folder names, sorted.
+ */
+function guide_installed_modules() {
+    $out = [];
+    foreach (glob(guide_modules_dir() . '*/menu.php') as $menu) {
+        $name = basename(dirname($menu));
+        if ($name === basename(dirname(__DIR__)) || $name[0] === '_') continue;
+        $out[] = $name;
+    }
+    sort($out);
+    return $out;
 }

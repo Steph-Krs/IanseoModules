@@ -33,6 +33,8 @@ $lang['HlpCourseVVersion']  = 'Eine frei wählbare Nummer, etwa <code>1.0</code>
 $lang['HlpCourseFThumb']    = 'Vorschaubild';
 $lang['HlpCourseVThumb']    = 'Ein optionales Bild im Format 16:9, im Katalog gezeigt, damit ein Kurs auf einen Blick erkennbar ist.';
 $lang['HlpCourseFId']       = 'ID';
+$lang['HlpCourseFRequires'] = 'Benötigtes Modul';
+$lang['HlpCourseVRequires'] = 'Die Module, ohne die der Kurs nicht beginnen kann. Auf einer Installation, auf der eines fehlt, bleibt der Kurs im Katalog sichtbar, aber ausgegraut, mit dem Namen des Moduls; der Administrator erhält einen Link zur Installation. Eine Mindestversion wird im JSON angegeben: <code>"requires": ["TNM&gt;=1.2.0"]</code>.';
 $lang['HlpCourseVId']       = 'Eine eindeutige Kennung, automatisch erzeugt. Nach der Veröffentlichung nicht mehr ändern: Der Fortschritt wird darunter gespeichert.';
 
 /* 3. The step */
@@ -73,6 +75,8 @@ $lang['HlpTrigFType']       = 'Typ';
 $lang['HlpTrigVType']       = 'Das erwartete Ereignis: Klick, Doppelklick, Änderung, Eingabe, Fokus, Überfahren, Absenden… <code>— keines</code> hebt das Element nur hervor und lässt den Benutzer von Hand bestätigen.';
 $lang['HlpTrigFSelector']   = 'Selektor';
 $lang['HlpTrigVSelector']   = 'Das Element als CSS-Selektor — <code>#btnSave</code>, <code>.menu-item</code>. Es wird hervorgehoben, mit einem Pfeil.';
+$lang['HlpTrigFMenu']       = 'Menü';
+$lang['HlpTrigVMenu']       = 'Für einen Eintrag des ianseo-Menüs <b>☰ Menü</b> statt <b>Element</b> wählen und die <b>Seite angeben, die er öffnet</b>, zum Beispiel <code>Tournament/ManSessions_kiss.php</code>. Nur den <b>letzten Eintrag</b> angeben: der Guide zeigt zuerst auf das zu öffnende Menü, dann auf das Untermenü, und zeigt den vollständigen Pfad in der Sprache des Benutzers. Anders als ein CSS-Selektor hängt das weder von der Position des Eintrags ab, die sich mit den Rechten und den installierten Modulen ändert, noch von der Sprache.';
 $lang['HlpTrigFTooltip']    = 'Kurzhinweis';
 $lang['HlpTrigVTooltip']    = 'Optionaler kurzer Text neben dem hervorgehobenen Element.';
 $lang['HlpTrigFRequired']   = 'Pflicht';
@@ -108,6 +112,7 @@ $lang['HlpRecordTitle']     = 'Auslöser selbsttätig aufzeichnen';
 $lang['HlpRecIntro']        = 'Statt Selektoren von Hand einzutippen, nimmt <b>🔴 Auslöser aufzeichnen</b> in den Schritt-Optionen sie durch Klicken unmittelbar in ianseo auf:';
 $lang['HlpRecLiSaved']      = 'Der Kurs wird <b>zuerst gespeichert</b>, dann gelangen Sie auf die Seite des Schrittes (oder auf die Startseite).';
 $lang['HlpRecLiPanel']      = 'Ein <b>roter Bereich</b> erscheint. <b>Jeder Klick</b> in ianseo wird als Auslöser aufgezeichnet, und der Klick wirkt weiterhin normal — Sie können zwischen Seiten wechseln, die Aufzeichnung läuft weiter.';
+$lang['HlpRecLiMenu']       = 'Ein Klick im <b>Menü</b> wird über die Seite des Eintrags aufgezeichnet, nicht über seine Position; das Überfahren der übergeordneten Menüs wird nicht aufgezeichnet, es wird automatisch wiedergefunden.';
 $lang['HlpRecLiPage']       = '<b>📍 Aktuelle Seite</b> fügt einen Zustandsauslöser hinzu, der das Vorhandensein auf der gerade gezeigten Seite prüft.';
 $lang['HlpRecLiPause']      = '<b>⏸ Pause</b> unterbricht die Aufnahme, sodass Sie klicken können, ohne aufzuzeichnen. <b>↶ Rückgängig</b> entfernt den letzten Auslöser.';
 $lang['HlpRecLiFinish']     = '<b>✓ Beenden</b> kehrt zum Editor zurück und übernimmt das Aufgezeichnete. <b>✕</b> verwirft es.';

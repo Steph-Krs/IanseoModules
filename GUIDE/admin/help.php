@@ -138,6 +138,7 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
   <tr><td><b><?= htmlspecialchars(hlp('HlpCourseFVersion')) ?></b></td><td><?= hlp('HlpCourseVVersion') ?></td></tr>
   <tr><td><b><?= htmlspecialchars(hlp('HlpCourseFThumb')) ?></b></td><td><?= hlp('HlpCourseVThumb') ?></td></tr>
   <tr><td><b><?= htmlspecialchars(hlp('HlpCourseFId')) ?></b></td><td><?= hlp('HlpCourseVId') ?></td></tr>
+  <tr><td><b><?= htmlspecialchars(hlp('HlpCourseFRequires')) ?></b></td><td><?= hlp('HlpCourseVRequires') ?></td></tr>
 </table>
 
 <?= hlpHeading('step') ?>
@@ -180,6 +181,7 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
   <tr><td><b><?= htmlspecialchars(hlp('HlpTrigFPage')) ?></b></td><td><?= hlp('HlpTrigVPage') ?></td></tr>
   <tr><td><b><?= htmlspecialchars(hlp('HlpTrigFType')) ?></b></td><td><?= hlp('HlpTrigVType') ?></td></tr>
   <tr><td><b><?= htmlspecialchars(hlp('HlpTrigFSelector')) ?></b></td><td><?= hlp('HlpTrigVSelector') ?></td></tr>
+  <tr><td><b><?= htmlspecialchars(hlp('HlpTrigFMenu')) ?></b></td><td><?= hlp('HlpTrigVMenu') ?></td></tr>
   <tr><td><b><?= htmlspecialchars(hlp('HlpTrigFTooltip')) ?></b></td><td><?= hlp('HlpTrigVTooltip') ?></td></tr>
   <tr><td><b><?= htmlspecialchars(hlp('HlpTrigFRequired')) ?></b></td><td><?= hlp('HlpTrigVRequired') ?></td></tr>
 </table>
@@ -222,6 +224,7 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 <ul>
   <li><?= hlp('HlpRecLiSaved') ?></li>
   <li><?= hlp('HlpRecLiPanel') ?></li>
+  <li><?= hlp('HlpRecLiMenu') ?></li>
   <li><?= hlp('HlpRecLiPage') ?></li>
   <li><?= hlp('HlpRecLiPause') ?></li>
   <li><?= hlp('HlpRecLiFinish') ?></li>
