@@ -14,19 +14,46 @@ commentateur qui anime la compétition en direct.
   cours
 - 🎯 Statuts par équipe : qualifiée, en course, hors course, menacée / reléguée, 1re de poule
 - ⚔️ Mise en avant des matchs décisifs du round en cours, triés par importance
+- 🗂️ **Fiche équipe** : un clic sur une équipe ouvre tout ce que l'on peut en dire
+  - *dans cette poule* : ce qui se joue (qualifiée avec combien de victoires, 1re place,
+    maintien), forme, tir (moyenne par flèche, 10 et X, volées gagnées, meilleure volée), matchs
+    serrés, remontées, barrages, matchs joués et calendrier restant ;
+  - *potentiel* : scores des archers, classements nationaux s'ils sont disponibles, potentiel de
+    l'équipe et son rang dans la poule, parcours du club, rencontres précédentes
+- 📋 **Feuille de marque** de chaque match (round en cours ou derniers résultats), flèche par
+  flèche, mise à jour en direct
+- 📚 **Compétitions de référence** : l'historique ne vient que des compétitions choisies pour la
+  compétition (par exemple la même compétition la saison passée), plus la compétition en cours
+  si on le souhaite ; avec un module de comptes, seules les compétitions accessibles au compte
+  sont proposées et lues
 - ⚙️ Réglages côté client (places qualificatives, relégation, rafraîchissement, alternance des
-  épreuves) — aucune reconfiguration serveur
+  épreuves)
 
 ## Base de données
 
-**Aucune table créée.** Module 100 % lecture seule : il lit uniquement les tables Round Robin
-natives de ianseo.
+**Aucune table créée.** Le module lit les tables natives de ianseo et n'écrit qu'une ligne : le
+choix des compétitions de référence, dans la table de réglages des modules du cœur
+(`ModulesParameters`).
+
+<!-- BEGIN DATABASE WRITES (generated — do not edit by hand) -->
+## Database writes
+
+### ianseo core tables
+
+None. This module never writes to a core ianseo table.
+
+### Tables owned by this module
+
+None. This module creates no table of its own.
+
+<!-- END DATABASE WRITES -->
 
 ## Accès
 
-Réservé aux organisateurs (`AclRobin` / `ReadOnly`, comme une vue commentateur). La page de mise
-à jour est réservée à l'administrateur. L'entrée n'apparaît que si la compétition ouverte contient
-des poules Round Robin par équipes.
+Réservé aux organisateurs (`AclRobin` / `ReadOnly`, comme une vue commentateur). Changer les
+compétitions de référence demande le droit d'écriture sur les poules (`AclRobin` /
+`ReadWrite`). La page de mise à jour est réservée à l'administrateur. L'entrée n'apparaît que si
+la compétition ouverte contient des poules Round Robin par équipes.
 
 ## Installation, mise à jour, désinstallation
 

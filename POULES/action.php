@@ -6,8 +6,62 @@
 // =============================================================================
 define('HTDOCS', dirname(__DIR__, 3));
 require_once(HTDOCS . '/config.php');
+require_once(HTDOCS . '/Common/Lib/ArrTargets.inc.php');
 CheckTourSession(true);
 checkFullACL(AclRobin, '', AclReadOnly);
+
+/**
+ * One side of a match as the page reads it.
+ *
+ * ar: value of each arrow, null where the arrow is not shot yet, so that ends
+ * stay aligned (arrows per end come with the level); ap: the same arrows as the
+ * scorecard prints them (X, 10, M…); x: how many of them are X; ends: score of
+ * each end; ep: set points of each end; so: won in a shoot-off; sor: shoot-off
+ * arrows; tbp: those arrows as printed.
+ *
+ * @param object $row Row of RoundRobinMatches.
+ * @param int $id
+ * @return array
+ */
+function pl_match_side($row, $id) {
+    global $LetterPoint;
+    $decode = function ($s) use ($LetterPoint) {
+        $values = [];
+        $printed = [];
+        // bytes: an arrow string holds one ASCII letter per arrow.
+        $len = strlen((string)$s);
+        for ($i = 0; $i < $len; $i++) {
+            $l = strtoupper($s[$i]);
+            if (!isset($LetterPoint[$l])) { $values[] = null; $printed[] = null; continue; }
+            $values[] = (int)$LetterPoint[$l]['N'];
+            $printed[] = (string)$LetterPoint[$l]['P'];
+        }
+        while ($values && end($values) === null) { array_pop($values); array_pop($printed); }
+        return [$values, $printed];
+    };
+    [$ar, $ap] = $decode($row->ars);
+    [, $tbp] = $decode($row->tbs);
+    $x = count(array_keys($ap, 'X', true));
+    $split = function ($s) {
+        $s = trim((string)$s);
+        return $s === '' ? [] : array_map('intval', explode('|', $s));
+    };
+    return [
+        'id'   => $id,
+        'sc'   => intval($row->sc),
+        'st'   => intval($row->st),
+        'wl'   => intval($row->wl),
+        'irm'  => intval($row->irm),
+        'ar'   => $ar,
+        'ap'   => $ap,
+        'x'    => $x,
+        'tbp'  => $tbp,
+        'ends' => $split($row->sp),
+        'ep'   => $split($row->spe),
+        'so'   => intval($row->tie),
+        'sor'  => (int)preg_match_all('/\S/', (string)$row->tbs),
+    ];
+}
 
 $tourId = intval($_SESSION['TourId']);
 
@@ -19,7 +73,7 @@ $out = [
 
 $levels = [];
 $rs = safe_r_sql("SELECT L.RrLevEvent, L.RrLevLevel, L.RrLevName, L.RrLevWinPoints, L.RrLevTiePoints, L.RrLevMatchMode,
-        L.RrLevTieBreakSystem, L.RrLevTieBreakSystem2, L.RrLevTieAllowed, L.RrLevEnds, E.EvEventName
+        L.RrLevTieBreakSystem, L.RrLevTieBreakSystem2, L.RrLevTieAllowed, L.RrLevEnds, L.RrLevArrows, E.EvEventName
     FROM RoundRobinLevel L
     INNER JOIN Events E ON E.EvTournament=L.RrLevTournament AND E.EvCode=L.RrLevEvent AND E.EvTeamEvent=L.RrLevTeam
     WHERE L.RrLevTournament=$tourId AND L.RrLevTeam=1
@@ -63,7 +117,8 @@ foreach ($levels as $lev) {
                 RrMatchAthlete id, RrMatchScore sc, RrMatchSetScore st,
                 RrMatchWinLose wl, RrMatchRoundPoints rp, RrMatchIrmType irm,
                 RrMatchTieBreaker mtb, RrMatchTieBreaker2 mtb2,
-                RrMatchSetPointsByEnd spe
+                RrMatchSetPointsByEnd spe, RrMatchSetPoints sp, RrMatchArrowstring ars,
+                RrMatchTiebreak tbs, RrMatchTie tie
             FROM RoundRobinMatches
             WHERE RrMatchTournament=$tourId AND RrMatchTeam=1
               AND RrMatchEvent=$evQ AND RrMatchLevel=$lv AND RrMatchGroup=$grpNo
@@ -119,12 +174,11 @@ foreach ($levels as $lev) {
                 $epB = trim($b->spe) !== '' ? count(array_filter(explode('|', $b->spe), 'strlen')) : 0;
 
                 $matches[] = [
+                    // bytes: a TIME column, HH:MM:SS, ASCII digits only
                     'r' => $round, 'tg' => $a->tg, 'time' => substr($a->t, 0, 5), 'date' => $a->d,
                     'state' => $state, 'ep' => max($epA, $epB),
-                    'a' => ['id' => $idA, 'sc' => intval($a->sc), 'st' => intval($a->st),
-                            'wl' => intval($a->wl), 'irm' => intval($a->irm)],
-                    'b' => ['id' => $idB, 'sc' => intval($b->sc), 'st' => intval($b->st),
-                            'wl' => intval($b->wl), 'irm' => intval($b->irm)],
+                    'a' => pl_match_side($a, $idA),
+                    'b' => pl_match_side($b, $idB),
                 ];
             }
         }
@@ -145,6 +199,7 @@ foreach ($levels as $lev) {
             'tieSys2'      => intval($lev->RrLevTieBreakSystem2),
             'tieAllowed'   => intval($lev->RrLevTieAllowed),
             'ends'         => intval($lev->RrLevEnds) ?: 4,
+            'arrows'       => intval($lev->RrLevArrows) ?: 6, // arrows per end, whole team
 
             'teams'        => array_values($teams),
             'matches'      => $matches,
