@@ -38,6 +38,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // The simulated competitors catch up with the archers at each opening (lib/live.php).
+// Matches of a launched bracket get a target each (ISK finds a match by its target).
+trn_duel_targets_all($tourId);
 trn_live_tick($tourId);
 $tour = safe_fetch(safe_r_sql("SELECT ToCode, ToName, ToWhenFrom, ToWhenTo FROM Tournament WHERE ToId = $tourId"));
 $run = trn_run($tourId);
@@ -79,7 +81,7 @@ if ($run && intval($run->RnWaComp)) {
 // The live page moves the simulated competitors and the winners of the duels: wanted as soon
 // as there are simulated competitors or a launched bracket.
 $launched = false;
-foreach ($duelEvents as $e) if (intval($e->EvShootOff)) $launched = true;
+foreach ($duelEvents as $e) if (intval($e->Launched)) $launched = true;
 if ($simCount || $launched) {
     echo '<div class="trn-live-alert"><b>' . trn_t('LiveKeepOpen') . '</b><br>' . trn_t('LiveKeepOpenWhy')
         . '<br><a class="trn-btn trn-primary" href="live.php" target="TrainingLive">' . trn_t('LiveOpen') . '</a></div>';
@@ -148,6 +150,36 @@ if (!$sim) {
         $body .= $link($root . 'Qualification/PDFScore.php?' . $q, trn_text('ScorecardsOf', $ses->SesName !== '' ? $ses->SesName : trn_text('SessionN', $o)), true, true);
     }
     $body .= $link($root . 'Qualification/PrintScore.php', trn_text('MoreOptions')) . '</p>';
+    // Without paper: the core's ISK-Lite sheet of target/distance QR codes (Api/ISK-NG/TargetDistanceRequests.php),
+    // for the targets the archers stand on, sized so that every code fits on one page.
+    if (intval($_SESSION['UseApi'] ?? 0) === 11) {
+        $qr = '';
+        foreach ($sessions as $o => $ses) {
+            $tgts = [];
+            foreach ($entries as $e) {
+                if ($e->GhostKind === null && intval($e->QuSession) === intval($o) && intval($e->QuTarget) > 0) $tgts[intval($e->QuTarget)] = true;
+            }
+            if (!$tgts) continue;
+            ksort($tgts);
+            $dists = [];
+            $rs = safe_r_sql("SELECT DiDistance FROM DistanceInformation WHERE DiTournament = $tourId AND DiSession = $o AND DiType = 'Q' AND DiEnds > 0 ORDER BY DiDistance");
+            while ($r = safe_fetch($rs)) $dists[intval($r->DiDistance)] = 1;
+            if (!$dists) continue;
+            // One sheet per distance: with only the codes of the distance under way, nobody scans the next one
+            // by mistake. The core's grid (TargetDistanceRequests.php): "NumDistances" only sizes the codes,
+            // four to a row of max(25, width / 4) mm; rows of about 41 mm.
+            $w = !empty($_SESSION['ToPaper']) ? 216 : 210;
+            $perRow = max(1, intval(floor($w / max(25, $w / 4))));
+            $h = max(!empty($_SESSION['ToPaper']) ? 279 : 297, intval(ceil(count($tgts) / $perRow)) * 41 + 1);
+            $label = $ses->SesName !== '' ? $ses->SesName : trn_text('SessionN', $o);
+            foreach (array_keys($dists) as $d) {
+                $q = http_build_query(['PageWidth' => $w, 'PageHeight' => $h, 'NumDistances' => 4, 'Sessions' => [$o => 1],
+                    'Targets' => [$o => implode(',', array_keys($tgts))], 'MaxTarget' => [$o => max(array_keys($tgts))], 'Distances' => [$o => [$d => 1]]]);
+                $qr .= $link($root . 'Api/ISK-NG/TargetDistanceRequests.php?' . $q, trn_text('QrSheetDist', ['ses' => $label, 'd' => $d]), true);
+            }
+        }
+        $body .= '<p class="trn-note">' . trn_t('QrSheetHelp') . '</p><p>' . ($qr !== '' ? $qr : '<span class="trn-note">' . trn_t('QrSheetNone') . '</span>') . '</p>';
+    }
     echo $card(trn_text('StepScorecards'), $body);
 
     // 4. Scores.
@@ -164,6 +196,11 @@ if (!$sim) {
         . $link($root . 'Qualification/index.php', trn_text('ManualQualEntry'), false, true)
         . $link($root . 'Api/ISK-NG/Sessions.php', get_text('ManageLockedSessions', 'Api'))
         . $link($root . 'Qualification/PrnIndividualAbs.php', trn_text('QualRanking'), true) . '</p>';
+    $skips = trn_qual_skips($tourId);
+    if ($skips) {
+        $body .= '<p class="trn-msg trn-err">' . trn_t('SkipsDash', count($skips))
+            . ' <a class="trn-btn" href="live.php" target="TrainingLive">' . trn_t('LiveTitle') . '</a></p>';
+    }
     echo $card(trn_text('StepScores'), $body);
 } else {
     echo $card(trn_text('StepQualSim'), '<p>' . trn_t('QualSimDone') . '</p>');
@@ -173,20 +210,34 @@ if (!$sim) {
 if ($duelEvents) {
     $body = '<ul class="trn-events">';
     foreach ($duelEvents as $e) {
-        $state = intval($e->EvElimType) !== 0 ? trn_text('EventCore') : (intval($e->EvShootOff) ? trn_text('EventLaunched') : trn_text('EventWaiting'));
-        $body .= '<li>' . trn_esc($e->EvCode . ' - ' . $e->EvEventName) . ' : <span class="trn-note">' . trn_esc($state) . '</span></li>';
+        $state = intval($e->EvElimType) !== 0 ? trn_text('EventCore') : (intval($e->Launched) ? trn_text('EventLaunched') : trn_text('EventWaiting'));
+        // A green tick on a filled bracket: what is left to launch shows at a glance.
+        $filled = intval($e->EvElimType) === 0 && intval($e->Launched);
+        $body .= '<li' . ($filled ? ' class="trn-done"' : '') . '>' . ($filled ? '<span class="trn-tick" title="' . trn_t('EventLaunched') . '">&#10004;</span> ' : '')
+            . trn_esc($e->EvCode . ' - ' . $e->EvEventName) . ' : <span class="trn-note">' . trn_esc($state) . '</span></li>';
     }
     $pending = count(trn_shootoffs($tourId));
     $body .= '</ul><p>' . $link('ranking.php', trn_text('MenuRanking'), false, true)
         . $link('shootoffs.php', trn_text('MenuShootoffs')) . '</p>';
     if ($pending) $body .= '<p class="trn-msg trn-err">' . trn_t('SoPending', $pending) . ' ' . $link('shootoffs.php', trn_text('SoGo'), false, true) . '</p>';
+    // Printouts of the duels under way of the training's archers first: their scorecards (QR code, flags,
+    // arrows shot) and the QR codes alone; the core's scorecard page stays, second.
+    $realInd = $hasInd ? count(trn_real_duels($tourId, 0)) : 0;
+    $realTeam = $hasTeam ? count(trn_real_duels($tourId, 1)) : 0;
+    // QR codes printed once, a sheet per real archer or team for every round they can reach.
+    $sheets = count(trn_duel_qr_sheets($tourId));
+    if ($realInd || $realTeam || $sheets) {
+        $body .= '<p>' . ($realInd ? $link('duelcard.php?mode=real&team=0', trn_text('DuelCardsReal', $realInd), true, true) : '')
+            . ($realTeam ? $link('duelcard.php?mode=real&team=1', trn_text('DuelCardsRealTeam', $realTeam), true, true) : '')
+            . ($sheets ? $link('qrduels.php', trn_text('QrDuelsLink', $sheets), true, true) : '') . '</p>';
+    }
     if ($hasInd) {
-        $body .= '<p><b>' . trn_esc(get_text('MenuLM_Individual Finals')) . '</b> : '
+        $body .= '<p class="trn-note"><b>' . trn_esc(get_text('MenuLM_Individual Finals')) . '</b> : '
             . $link($root . 'Final/Individual/PrintScore.php', get_text('MenuLM_Scorecard Printout'))
             . $link($root . 'Final/Individual/InsertPoint_Bra.php', get_text('MenuLM_Data insert (Bracket view)')) . '</p>';
     }
     if ($hasTeam) {
-        $body .= '<p><b>' . trn_esc(get_text('MenuLM_Team Finals')) . '</b> : '
+        $body .= '<p class="trn-note"><b>' . trn_esc(get_text('MenuLM_Team Finals')) . '</b> : '
             . $link($root . 'Final/Team/PrintScore.php', get_text('MenuLM_Scorecard Printout'))
             . $link($root . 'Final/Team/InsertPoint_Bra.php', get_text('MenuLM_Data insert (Bracket view)')) . '</p>';
     }

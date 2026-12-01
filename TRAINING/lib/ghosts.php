@@ -264,11 +264,7 @@ function trn_ghost_draw_qual($tourId, $g, $plan) {
     $dist = array_filter($plan['dist'], function ($d) { return $d['n'] > 0; });
     if (!$dist) return [];
     $maxTotal = 0;
-    $weights = [];
-    foreach ($dist as $k => $d) {
-        $weights[$k] = $d['n'] * $d['max'];
-        $maxTotal += $weights[$k];
-    }
+    foreach ($dist as $d) $maxTotal += $d['n'] * $d['max'];
 
     $real = intval($g->GhKind) === 1 && function_exists('trn_wa_qual') ? trn_wa_qual($tourId, (string)$g->GhWaId) : null;
     if ($real) {
@@ -293,6 +289,40 @@ function trn_ghost_draw_qual($tourId, $g, $plan) {
         }
     }
 
+    // The real arrows when World Archery publishes them; only what they leave is drawn.
+    $prefix = $real ? trn_wa_qual_prefix($real['arrows'] ?? [], $dist, $total, $golds, $xnines) : null;
+    if ($prefix) {
+        $total = $prefix['total'];
+        $golds = $prefix['golds'];
+        $xnines = $prefix['xnines'];
+        $rest = [];
+        foreach ($dist as $k => $d) {
+            // bytes: arrow letters are ASCII.
+            $d['n'] -= strlen($prefix['prefix'][$k]);
+            if ($d['n'] > 0) $rest[$k] = $d;
+        }
+        $drawn = $rest ? trn_ghost_draw_split($rest, $total, $golds, $xnines, $rnd) : [];
+        $out = [];
+        foreach ($prefix['prefix'] as $k => $s) $out[$k] = $s . ($drawn[$k] ?? '');
+        return $out;
+    }
+    return trn_ghost_draw_split($dist, $total, $golds, $xnines, $rnd);
+}
+
+/**
+ * Draw arrows reaching a total over distances: one draw cut in pieces when every
+ * distance has the same face and way of counting, else the total shared out.
+ *
+ * @param array $dist Distances with arrows to draw (trn_ghost_qual_plan()).
+ * @param int $total
+ * @param int|null $golds Null when only the total matters.
+ * @param int|null $xnines
+ * @param callable $rnd
+ * @return array distance => letters.
+ */
+function trn_ghost_draw_split($dist, $total, $golds, $xnines, $rnd) {
+    $weights = [];
+    foreach ($dist as $k => $d) $weights[$k] = $d['n'] * $d['max'];
     // One face and one way of counting for every distance: one draw, cut in pieces.
     $same = count(array_unique(array_map(function ($d) { return $d['tar'] . '|' . $d['g'] . '|' . $d['x']; }, $dist))) === 1;
     $out = [];
@@ -323,22 +353,24 @@ function trn_ghost_draw_qual($tourId, $g, $plan) {
 }
 
 /**
- * How far the real archers of each session have got: per distance, the arrows of
- * the real archer of the session who has shot the most. A distance entered by
- * totals, without arrows, counts as shot in full.
+ * How far the real archers have got, by individual event and by category: per
+ * distance, the arrows of the real archer who has shot the most. A distance
+ * entered by totals, without arrows, counts as shot in full. A simulated
+ * competitor follows only the archers of its own event: no RM archer of the
+ * training, no RM score shown.
  *
  * @param int $tourId
  * @param int $nDist
- * @return array session => [d => arrows], plus key 0 for the whole competition.
+ * @return array ['ev' => [event => [d => arrows, 'sum']], 'cat' => ["DIV|CLS" => [d => arrows, 'sum']]]
  */
 function trn_qual_pace($tourId, $nDist) {
     $tourId = intval($tourId);
     $cols = [];
     for ($d = 1; $d <= $nDist; $d++) $cols[] = "QuD{$d}Hits AS H$d, QuD{$d}Score AS S$d";
-    $out = [];
-    $best = [];
-    $rs = safe_r_sql("SELECT QuSession, QuHits, " . implode(', ', $cols) . "
+    $out = ['ev' => [], 'cat' => []];
+    $rs = safe_r_sql("SELECT EnDivision, EnClass, IFNULL(IndEvent, '') AS Ev, " . implode(', ', $cols) . "
         FROM Entries INNER JOIN Qualifications ON QuId = EnId
+        LEFT JOIN Individuals ON IndId = EnId AND IndTournament = EnTournament
         WHERE EnTournament = $tourId AND " . trn_not_ghost_sql($tourId));
     while ($r = safe_fetch($rs)) {
         $hits = [];
@@ -348,14 +380,32 @@ function trn_qual_pace($tourId, $nDist) {
             $hits[$d] = ($h === 0 && intval($r->{'S' . $d}) > 0) ? PHP_INT_MAX : $h;
             $sum += min($hits[$d], 10000);
         }
-        foreach ([intval($r->QuSession), 0] as $s) {
-            if (!isset($best[$s]) || $sum > $best[$s]) {
-                $best[$s] = $sum;
-                $out[$s] = $hits;
-            }
+        $hits['sum'] = $sum;
+        $keys = ['cat' => $r->EnDivision . '|' . $r->EnClass];
+        if ((string)$r->Ev !== '') $keys['ev'] = (string)$r->Ev;
+        foreach ($keys as $kind => $k) {
+            if (!isset($out[$kind][$k]) || $sum > $out[$kind][$k]['sum']) $out[$kind][$k] = $hits;
         }
     }
     return $out;
+}
+
+/**
+ * The real archer a simulated competitor follows: the one of its individual
+ * events who has shot the most, else of its category when it has no event.
+ *
+ * @param array $pace From trn_qual_pace().
+ * @param array $events Individual events of the competitor.
+ * @param string $cat "DIV|CLS".
+ * @return array d => arrows, empty when no archer of the training shoots there.
+ */
+function trn_qual_lead($pace, $events, $cat) {
+    $lead = [];
+    foreach ($events as $ev) {
+        if (isset($pace['ev'][$ev]) && (!$lead || $pace['ev'][$ev]['sum'] > $lead['sum'])) $lead = $pace['ev'][$ev];
+    }
+    if (!$events) $lead = $pace['cat'][$cat] ?? [];
+    return $lead;
 }
 
 /**
@@ -378,9 +428,12 @@ function trn_ghost_qual_tick($tourId, $all = false) {
     $cols = [];
     for ($d = 1; $d <= $nDist; $d++) $cols[] = "QuD{$d}Arrowstring AS A$d";
     $current = [];
-    $rs = safe_r_sql("SELECT EnId, QuSession, " . implode(', ', $cols) . " FROM Entries INNER JOIN Qualifications ON QuId = EnId
+    $rs = safe_r_sql("SELECT EnId, EnDivision, EnClass, " . implode(', ', $cols) . " FROM Entries INNER JOIN Qualifications ON QuId = EnId
         WHERE EnTournament = $tourId AND EnId IN (" . implode(',', array_keys($ghosts)) . ")");
     while ($r = safe_fetch($rs)) $current[intval($r->EnId)] = $r;
+    $events = [];
+    $rs = safe_r_sql("SELECT IndId, IndEvent FROM Individuals WHERE IndTournament = $tourId AND IndId IN (" . implode(',', array_keys($ghosts)) . ")");
+    while ($r = safe_fetch($rs)) $events[intval($r->IndId)][] = (string)$r->IndEvent;
 
     $changed = 0;
     foreach ($ghosts as $enId => $g) {
@@ -393,8 +446,7 @@ function trn_ghost_qual_tick($tourId, $all = false) {
             safe_w_sql("UPDATE TrainingGhosts SET GhQualKey = " . StrSafe_DB($plan['key']) . ", GhQualArrows = " . StrSafe_DB(json_encode($drawn))
                 . " WHERE GhEntry = $enId AND GhTournament = $tourId");
         }
-        $ses = intval($current[$enId]->QuSession);
-        $lead = $pace[$ses] ?? ($pace[0] ?? []);
+        $lead = $all ? [] : trn_qual_lead($pace, $events[$enId] ?? [], $current[$enId]->EnDivision . '|' . $current[$enId]->EnClass);
         $set = [];
         foreach ($plan['dist'] as $d => $p) {
             $full = (string)($drawn[$d] ?? '');

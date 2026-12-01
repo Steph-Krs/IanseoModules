@@ -30,7 +30,24 @@ so the archers get the feeling of a real competition.
 - 👥 **Teams and mixed teams composed by the coach**: "Team 1, Team 2…" with the archers chosen
   and a name of their own, as many as needed; the mixed teams are composed separately, so an
   archer can be in one team and in a different mixed team. They can be changed at any time —
-  before, during or after the qualification round.
+  before, during or after the qualification round. Once the team events exist, the teams are grouped
+  by the event their archers can make up, and a team added to an event offers only the archers its
+  categories admit, the training's own archers first and highlighted (simulated competitors can
+  still make up a team). Each team has its own "Save the team" button, shown while it differs from
+  what is saved, next to the button that saves them all; "Remove the team" removes it at once, after
+  confirmation. The events fold, all folded at first.
+- **Statistics of an archer on a competition**: points end by end (target by target on a course)
+  against the competition, the category or an archer picked, average per arrow, success zone on the
+  face, spread of the arrows. Opened from the live page (icon next to each archer) and from the
+  follow-up of an archer (name of the competition). The follow-up of an archer also draws every shoot
+  end by end, filterable (kind, situation, dates), with the average and the success zones of the
+  qualification and of the duels; an archer linked to their World Archery athlete gets their
+  international results too.
+- **Duels**: a target for every match (ISK-Lite scores the duels by the QR code of the scorecard), a
+  sheet of QR codes per archer for every round, rounds of the simulated competitors played or
+  cancelled from the live page.
+- **Live page on a phone**: a QR code in the reminder of the live page; the phone shows the results
+  without an ianseo login and keeps the simulated competitors moving while it is open.
 - 🎯 **Targets**: automatic placement in the order of the AUTH module — distance, face (largest
   first), bow (barebow, recurve, compound), age, sex — with the physical rules only: one distance per
   target, indoors one family of faces per half of the buttress (A C / B D) and an 80 cm face alone,
@@ -53,11 +70,21 @@ so the archers get the feeling of a real competition.
   the face and the arrows allow is refused. They take part in the rankings, the teams and the
   brackets, without a target nor a scorecard.
 - ⏱️ **Live page**: while it is open, the simulated competitors shoot. Their qualification arrows
-  appear at the pace of the archer of the training who has shot the most, so that the ranking moves
-  during the training; in the duels they show as many arrows as their real opponent has entered,
+  appear at the pace of the archer of the training in the same event who has shot the most, so that
+  the ranking moves during the training (an event without any archer of the training stays at zero); in the duels they show as many arrows as their real opponent has entered,
   and play out their own matches at the pace of the real matches of the same phase. Arrows are
   written through the core's own functions, which total the matches and move the winners on. The
-  dashboard reminds the coach to keep the page open. Each screen chooses the events it shows.
+  dashboard reminds the coach to keep the page open. Each screen chooses the events it shows (by
+  default, those of the training's archers), in the order of the events' settings, side by side when
+  the screen is wide enough; the cut for the duels is drawn under the last qualified archer, the
+  training's own archers are lightly tinted among simulated competitors, World Archery athletes
+  show their country flag, and a click on any archer opens their scorecard, every distance on one
+  page, in a new tab.
+- 📱 **No paper**: the scorecards step offers the core's ISK-Lite sheet of target and distance QR
+  codes, one sheet per distance, for the targets in use, all on one page: each archer scans theirs
+  and scores on their phone. Arrows sent to a distance before the previous one is finished (the next
+  distance's code scanned by mistake) raise an alert on the live page, with a button that deletes
+  that distance for those archers only: simulated competitors keep their arrows and follow again.
 - ⏭️ **Next round without a click**: in every training, the winner of each decided match goes on
   to the next round (ianseo leaves it to its entry screens, ISK-Lite never does it), and the byes of
   later rounds are given. A **shoot-offs page** in the coach's menu lists the matches waiting for a
@@ -66,16 +93,18 @@ so the archers get the feeling of a real competition.
   competition whose results World Archery publishes (period, country, discipline, level, name),
   pick the day and tick the archers of the training: the training is created with
   the events and match formats of the real competition and every athlete and team with their real
-  results; the archers of the training slot into the real field. Qualification: the real score,
-  golds and X of each athlete, shown at the pace of the training. Duels, reality first: two
+  results; the archers of the training slot into the real field. Qualification: each athlete's real
+  ends, arrow by arrow, when World Archery publishes them (the evolution of the real ranking end
+  after end); otherwise, or for a distance it does not publish, arrows giving the real score,
+  golds and X; shown at the pace of the training. Duels, reality first: two
   athletes who really met shoot that match; otherwise an athlete shoots their own arrows of that
   phase, or, beyond the round they reached, those of the one who eliminated them (and so on up the
   bracket). Target outdoor, indoor, field and 3D, individual and team events.
 - 📈 **Follow-up of the archers**: every shoot of an archer on the server, trainings and real
   competitions, grouped by situation (kind, format, distances, face) with the average, the average
   per arrow, the best and the last score and the duels won and lost; a chart of the average per arrow
-  over time; CSV exports (one archer, one training, every training). The results of the trainings
-  are kept by the module, so they stay once the competition is deleted from ianseo.
+  over time; CSV exports (one archer, one training, every training). A competition or training
+  deleted from ianseo leaves the follow-up, with everything the module kept about it.
 - ⚔️ **Duels only**: a training can simulate its qualification round — every archer gets one point,
   and the order of the brackets is entirely the coach's choice.
 - 🧭 **Coach's dashboard**: archers, targets, scorecards, scores, duels, results, in the order they
@@ -125,14 +154,14 @@ ianseo, as ordinary competitions.
 
 | Statement | Table | Location | Notes |
 |---|---|---|---|
-| `DELETE FROM` | `Finals` | `lib/duels.php:147` | review scope by hand |
-| `UPDATE` | `Finals` | `lib/duels.php:162` | review scope by hand |
-| `UPDATE` | `Events` | `lib/duels.php:169` | — |
-| `DELETE FROM` | `TeamFinals` | `lib/duels.php:203` | review scope by hand |
-| `DELETE FROM` | `TeamFinComponent` | `lib/duels.php:204` | review scope by hand |
-| `UPDATE` | `TeamFinals` | `lib/duels.php:219` | review scope by hand |
-| `INSERT INTO` | `TeamFinComponent` | `lib/duels.php:226` | — |
-| `UPDATE` | `Events` | `lib/duels.php:234` | — |
+| `DELETE FROM` | `Finals` | `lib/duels.php:160` | review scope by hand |
+| `UPDATE` | `Finals` | `lib/duels.php:175` | review scope by hand |
+| `UPDATE` | `Events` | `lib/duels.php:182` | — |
+| `DELETE FROM` | `TeamFinals` | `lib/duels.php:217` | review scope by hand |
+| `DELETE FROM` | `TeamFinComponent` | `lib/duels.php:218` | review scope by hand |
+| `UPDATE` | `TeamFinals` | `lib/duels.php:233` | review scope by hand |
+| `INSERT INTO` | `TeamFinComponent` | `lib/duels.php:240` | — |
+| `UPDATE` | `Events` | `lib/duels.php:248` | — |
 | `INSERT INTO` | `Countries` | `lib/entries.php:98` | — |
 | `INSERT INTO` | `Entries` | `lib/entries.php:138` | — |
 | `INSERT INTO` | `Qualifications` | `lib/entries.php:157` | — |
@@ -144,18 +173,21 @@ ianseo, as ordinary competitions.
 | `UPDATE` | `Entries` | `lib/entries.php:406` | review scope by hand |
 | `UPDATE` | `Qualifications` | `lib/entries.php:442` | — |
 | `UPDATE` | `Qualifications` | `lib/entries.php:456` | — |
-| `UPDATE` | `Qualifications` | `lib/ghosts.php:411` | — |
+| `UPDATE` | `Qualifications` | `lib/ghosts.php:463` | — |
+| `UPDATE` | `Qualifications` | `lib/live.php:655` | — |
+| `UPDATE` | `Qualifications` | `lib/live.php:658` | — |
 | `UPDATE` | `Entries` | `lib/teams.php:73` | — |
 | `UPDATE` | `Countries` | `lib/teams.php:92` | review scope by hand |
 | `INSERT INTO` | `Countries` | `lib/teams.php:98` | — |
 | `UPDATE` | `Entries` | `lib/teams.php:104` | review scope by hand |
 | `DELETE FROM` | `Countries` | `lib/teams.php:109` | review scope by hand |
 | `UPDATE` | `Events` | `lib/teams.php:113` | — |
-| `INSERT INTO` | `Tournament` | `lib/wa.php:398` | — |
-| `UPDATE` | `Events` | `lib/wa.php:441` | review scope by hand |
-| `UPDATE` | `Events` | `lib/wa.php:446` | — |
-| `DELETE FROM` | `EventClass` | `lib/wa.php:454` | — |
-| `DELETE FROM` | `Events` | `lib/wa.php:455` | — |
+| `INSERT INTO` | `Flags` | `lib/wa.php:267` | — |
+| `INSERT INTO` | `Tournament` | `lib/wa.php:562` | — |
+| `UPDATE` | `Events` | `lib/wa.php:605` | review scope by hand |
+| `UPDATE` | `Events` | `lib/wa.php:610` | — |
+| `DELETE FROM` | `EventClass` | `lib/wa.php:618` | — |
+| `DELETE FROM` | `Events` | `lib/wa.php:619` | — |
 
 ### Tables owned by this module
 
@@ -176,10 +208,15 @@ ianseo, as ordinary competitions.
 | `INSERT INTO` | `TrainingGhosts` | `lib/ghosts.php:163` | — |
 | `UPDATE` | `TrainingGhosts` | `lib/ghosts.php:179` | — |
 | `DELETE FROM` | `TrainingSimDuels` | `lib/ghosts.php:181` | — |
-| `UPDATE` | `TrainingGhosts` | `lib/ghosts.php:393` | — |
-| `REPLACE INTO` | `TrainingSimDuels` | `lib/live.php:429` | — |
+| `UPDATE` | `TrainingGhosts` | `lib/ghosts.php:446` | — |
+| `REPLACE INTO` | `TrainingSimDuels` | `lib/live.php:450` | — |
 | `DELETE FROM` | `TrainingResults` | `lib/results.php:124` | — |
 | `INSERT INTO` | `TrainingResults` | `lib/results.php:131` | — |
+| `DELETE FROM` | `TrainingRuns` | `lib/results.php:272` | — |
+| `DELETE FROM` | `TrainingGhosts` | `lib/results.php:273` | — |
+| `DELETE FROM` | `TrainingSimDuels` | `lib/results.php:274` | — |
+| `DELETE FROM` | `TrainingWaData` | `lib/results.php:275` | — |
+| `DELETE FROM` | `TrainingResults` | `lib/results.php:276` | — |
 | `UPDATE` | `TrainingTemplates` | `lib/template.php:394` | — |
 | `INSERT INTO` | `TrainingTemplates` | `lib/template.php:397` | — |
 | `UPDATE` | `TrainingTemplates` | `lib/template.php:417` | — |
@@ -187,11 +224,13 @@ ianseo, as ordinary competitions.
 | `UPDATE` | `TrainingTemplates` | `lib/transfer.php:87` | — |
 | `INSERT INTO` | `TrainingTemplates` | `lib/transfer.php:90` | — |
 | `INSERT INTO` | `TrainingGroups` | `lib/transfer.php:102` | — |
-| `INSERT INTO` | `TrainingGhosts` | `lib/wa.php:480` | — |
-| `INSERT INTO` | `TrainingRuns` | `lib/wa.php:503` | — |
-| `REPLACE INTO` | `TrainingWaData` | `lib/wa.php:505` | — |
-| `REPLACE INTO` | `TrainingWaData` | `lib/wa.php:508` | — |
-| `UPDATE` | `TrainingRuns` | `live.php:33` | — |
+| `INSERT INTO` | `TrainingGhosts` | `lib/wa.php:644` | — |
+| `INSERT INTO` | `TrainingRuns` | `lib/wa.php:668` | — |
+| `REPLACE INTO` | `TrainingWaData` | `lib/wa.php:670` | — |
+| `REPLACE INTO` | `TrainingWaData` | `lib/wa.php:673` | — |
+| `REPLACE INTO` | `TrainingWaAthletes` | `lib/waathletes.php:165` | — |
+| `DELETE FROM` | `TrainingWaAthletes` | `lib/waathletes.php:177` | — |
+| `UPDATE` | `TrainingRuns` | `live.php:52` | — |
 | `UPDATE` | `TrainingTemplates` | `templates.php:41` | — |
 | `DELETE FROM` | `TrainingTemplates` | `templates.php:49` | — |
 

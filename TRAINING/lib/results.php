@@ -179,8 +179,20 @@ function trn_archer_history($key) {
         $r['Sim'] = 0;
         $out[] = $r;
     }
+    // The athlete's World Archery results, when the archer is linked to one (lib/waathletes.php).
+    foreach (trn_wa_history($key)['lines'] as $l) $out[] = $l;
     usort($out, function ($a, $b) { return [$b['Date'], $b['Tournament']] <=> [$a['Date'], $a['Tournament']]; });
     return $out;
+}
+
+/**
+ * Translated name of a kind of shoot: training, competition of this server, World Archery.
+ *
+ * @param string $kind
+ * @return string
+ */
+function trn_kind_label($kind) {
+    return trn_text($kind === 'competition' ? 'KindCompetition' : ($kind === 'wa' ? 'KindWa' : 'KindTraining'));
 }
 
 /**
@@ -240,11 +252,26 @@ function trn_csv_out($lines, $name) {
         $row = [];
         foreach ($cols as $c) {
             $v = $l[$c] ?? '';
-            if ($c === 'Kind') $v = trn_text($v === 'competition' ? 'KindCompetition' : 'KindTraining');
+            if ($c === 'Kind') $v = trn_kind_label($v);
             $row[] = $v;
         }
         fputcsv($out, $row, ';');
     }
     fclose($out);
     exit;
+}
+
+/**
+ * What this module keeps about a competition or a training deleted from ianseo goes with it (user's rule,
+ * 2026-12-02): run, simulated competitors and their duels, World Archery data, archived results — none of
+ * it is shown, and the statistics no longer count it. ianseo tells no module of a deletion: every page
+ * of the module checks (a few indexed deletes, nothing found most of the time).
+ */
+function trn_purge_deleted() {
+    $gone = function ($col) { return "NOT EXISTS (SELECT 1 FROM Tournament WHERE ToId = $col)"; };
+    safe_w_sql("DELETE FROM TrainingRuns WHERE " . $gone('RnTournament'));
+    safe_w_sql("DELETE FROM TrainingGhosts WHERE " . $gone('GhTournament'));
+    safe_w_sql("DELETE FROM TrainingSimDuels WHERE " . $gone('SdTournament'));
+    safe_w_sql("DELETE FROM TrainingWaData WHERE " . $gone('WdTournament'));
+    safe_w_sql("DELETE FROM TrainingResults WHERE " . $gone('RsTournament'));
 }

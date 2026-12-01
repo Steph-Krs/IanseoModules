@@ -137,8 +137,11 @@ function trn_teams_from_post($post, $map = null) {
                     $members[] = intval($m);
                 }
             }
-            $out[$kind][] = ['id' => intval($post['team_id'][$kind][$i] ?? 0), 'name' => (string)$name, 'members' => $members];
+            // Keyed by the form index: the page shows the teams grouped by event, not in that order, and
+            // "Save the team" names its team by this index.
+            $out[$kind][intval($i)] = ['id' => intval($post['team_id'][$kind][$i] ?? 0), 'name' => (string)$name, 'members' => $members];
         }
+        ksort($out[$kind]);
     }
     return $out;
 }
@@ -149,9 +152,11 @@ function trn_teams_from_post($post, $map = null) {
  * @param array $kinds From trn_team_kinds() or a format summary.
  * @param array $teams From trn_teams(), or empty lists.
  * @param array $people Key => label of the archers who can be chosen.
+ * @param array $events From trn_team_events(): teams grouped by event, archers offered by category.
+ * @param array $meta Key => ['c' => "DIVCLS", 'r' => 1 for an archer of the training].
  * @return string
  */
-function trn_teams_editor($kinds, $teams, $people) {
+function trn_teams_editor($kinds, $teams, $people, $events = [], $meta = []) {
     $out = '';
     foreach (['team', 'mixed'] as $kind) {
         if (empty($kinds[$kind])) continue;
@@ -159,14 +164,78 @@ function trn_teams_editor($kinds, $teams, $people) {
         foreach ($teams[$kind] ?? [] as $id => $t) {
             $data[] = ['id' => $id, 'name' => $t['name'], 'members' => array_map('strval', $t['members'])];
         }
-        $out .= '<div class="trn-teams" data-kind="' . $kind . '" data-teams="' . trn_esc(json_encode($data)) . '">'
+        $out .= '<div class="trn-teams" data-kind="' . $kind . '" data-teams="' . trn_esc(json_encode($data)) . '" data-events="'
+            . trn_esc(json_encode($events[$kind] ?? [])) . '">'
             . '<h3>' . trn_t($kind === 'team' ? 'TeamsTitle' : 'MixedTitle') . '</h3>'
             . '<div class="trn-team-list"></div>'
             . '<button type="button" class="trn-btn trn-team-add">' . trn_t($kind === 'team' ? 'TeamAdd' : 'MixedAdd') . '</button>'
             . '</div>';
     }
     if ($out !== '') {
-        $out = '<script type="application/json" id="trn-people">' . json_encode($people, JSON_HEX_TAG | JSON_HEX_AMP) . '</script>' . $out;
+        $out = '<script type="application/json" id="trn-people">' . json_encode($people, JSON_HEX_TAG | JSON_HEX_AMP) . '</script>'
+            . '<script type="application/json" id="trn-people-meta">' . json_encode((object)$meta, JSON_HEX_TAG | JSON_HEX_AMP) . '</script>' . $out;
     }
+    return $out;
+}
+
+/**
+ * Team events of a competition with the categories they admit (EventClass), in the
+ * order of their settings: the team editor groups the teams by event and offers,
+ * for a team of an event, only the archers who can make it up.
+ *
+ * @param int $tourId
+ * @return array ['team' => [['code', 'label', 'cats' => ["DIVCLS"…]]…], 'mixed' => …]
+ */
+function trn_team_events($tourId) {
+    $tourId = intval($tourId);
+    $out = ['team' => [], 'mixed' => []];
+    $rs = safe_r_sql("SELECT EvCode, EvEventName, EvMixedTeam, EcDivision, EcClass FROM Events
+        INNER JOIN EventClass ON EcTournament = EvTournament AND EcCode = EvCode AND EcTeamEvent > 0
+        WHERE EvTournament = $tourId AND EvTeamEvent = 1 AND EvCodeParent = ''
+        ORDER BY EvProgr, EvCode");
+    $byCode = [];
+    while ($r = safe_fetch($rs)) {
+        $kind = intval($r->EvMixedTeam) ? 'mixed' : 'team';
+        if (!isset($byCode[$kind][$r->EvCode])) $byCode[$kind][$r->EvCode] = ['code' => (string)$r->EvCode, 'label' => $r->EvCode . ' - ' . $r->EvEventName, 'cats' => []];
+        $byCode[$kind][$r->EvCode]['cats'][$r->EcDivision . $r->EcClass] = true;
+    }
+    foreach ($byCode as $kind => $events) {
+        foreach ($events as $ev) {
+            $ev['cats'] = array_keys($ev['cats']);
+            $out[$kind][] = $ev;
+        }
+    }
+    return $out;
+}
+
+/**
+ * The teams to save when only one team of the form is saved: the teams as they are
+ * saved, with that one replaced (or added) as posted. Its archers leave any other
+ * team they were in, as they would on the core's screens.
+ *
+ * @param int $tourId
+ * @param array $posted From trn_teams_from_post().
+ * @param string $kind 'team' or 'mixed'.
+ * @param int $idx Index of the team in the posted list.
+ * @return array As expected by trn_teams_save().
+ */
+function trn_teams_merge_one($tourId, $posted, $kind, $idx) {
+    $out = ['team' => [], 'mixed' => []];
+    foreach (trn_teams($tourId) as $k => $teams) {
+        foreach ($teams as $id => $t) $out[$k][] = ['id' => $id, 'name' => $t['name'], 'members' => $t['members']];
+    }
+    $one = $posted[$kind][$idx] ?? null;
+    if (!$one) return $out;
+    $mine = array_flip(array_map('intval', $one['members']));
+    $done = false;
+    foreach ($out[$kind] as $i => $t) {
+        if ($one['id'] && intval($t['id']) === intval($one['id'])) {
+            $out[$kind][$i] = $one;
+            $done = true;
+        } else {
+            $out[$kind][$i]['members'] = array_values(array_filter($t['members'], function ($m) use ($mine) { return !isset($mine[intval($m)]); }));
+        }
+    }
+    if (!$done) $out[$kind][] = ['id' => 0, 'name' => $one['name'], 'members' => $one['members']];
     return $out;
 }

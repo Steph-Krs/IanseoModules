@@ -39,7 +39,7 @@
  * exist, and a narrower column truncates without a warning.
  */
 
-const TRN_SCHEMA_VERSION = 4;
+const TRN_SCHEMA_VERSION = 5;
 
 /**
  * Add a column when it is missing. Never fatal: a table that does not exist yet
@@ -194,6 +194,18 @@ function trn_schema() {
         WdData       MEDIUMTEXT   NULL,
         WdFetched    DATETIME     NULL,
         PRIMARY KEY (WdTournament, WdKind)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+    // Archers of the follow-up linked to a World Archery athlete (WkKey = trn_archer_key()), with a copy of
+    // what World Archery publishes on them (results, matches, qualification ends), refreshed on demand.
+    safe_w_sql("CREATE TABLE IF NOT EXISTS TrainingWaAthletes (
+        WkKey        VARCHAR(100) NOT NULL,
+        WkAthlete    INT UNSIGNED NOT NULL DEFAULT 0,
+        WkName       VARCHAR(100) NOT NULL DEFAULT '',
+        WkNoc        VARCHAR(5)   NOT NULL DEFAULT '',
+        WkData       MEDIUMTEXT   NULL,
+        WkUpdated    DATETIME     NULL,
+        PRIMARY KEY (WkKey)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
     trn_column('TrainingRuns', 'RnWaComp', "INT UNSIGNED NOT NULL DEFAULT 0");

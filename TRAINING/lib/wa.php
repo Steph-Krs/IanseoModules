@@ -3,7 +3,8 @@
  * Trainings created from a real World Archery competition.
  *
  * World Archery publishes, for the competitions whose results it runs, the
- * categories, the qualification of every athlete (score, golds, X/9: no arrows)
+ * categories, the qualification of every athlete (score, golds, X/9), the
+ * qualification arrows end by end (one call per athlete, not for every competition)
  * and every match of the brackets arrow by arrow, individual and team. Its
  * phases and match numbers are ianseo's own (World Archery runs ianseo).
  *
@@ -13,8 +14,10 @@
  * and team as simulated competitors (lib/ghosts.php, GhKind 1). The coach adds
  * the archers of the training: they slot into the real field.
  *
- * Qualification: each athlete's real score, golds and X/9, spread over arrows of
- * the competition's faces, shown at the pace of the training's archers.
+ * Qualification, shown at the pace of the training's archers: each athlete's real
+ * arrows, end by end, when World Archery publishes them; the arrows it does not
+ * publish (all of them, or a distance missing) are drawn to reach the real score,
+ * golds and X/9, spread over arrows of the competition's faces.
  *
  * Duels, for an athlete (or team) of the real competition — "reality first":
  *   1. the two sides really met: the arrows of that match;
@@ -152,6 +155,163 @@ function trn_wa_fetch($compId) {
 }
 
 /**
+ * Several web requests, a few at a time (curl_multi).
+ *
+ * @param array $urls key => URL.
+ * @param int $parallel
+ * @return array key => body, only for the answers with HTTP 200; empty without curl.
+ */
+function trn_http_many($urls, $parallel = 8) {
+    if (!function_exists('curl_multi_init') || !$urls) return [];
+    $queue = $urls;
+    $out = [];
+    $mh = curl_multi_init();
+    $running = [];
+    $add = function () use (&$queue, &$running, $mh) {
+        $k = array_key_first($queue);
+        $ch = curl_init($queue[$k]);
+        unset($queue[$k]);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_FOLLOWLOCATION => true, CURLOPT_USERAGENT => 'ianseo-training', CURLOPT_ENCODING => '']);
+        curl_multi_add_handle($mh, $ch);
+        $running[(int)$ch] = [$ch, $k];
+    };
+    while ($queue && count($running) < $parallel) $add();
+    do {
+        curl_multi_exec($mh, $active);
+        while ($info = curl_multi_info_read($mh)) {
+            $ch = $info['handle'];
+            $k = $running[(int)$ch][1];
+            if (curl_getinfo($ch, CURLINFO_HTTP_CODE) === 200) $out[$k] = (string)curl_multi_getcontent($ch);
+            curl_multi_remove_handle($mh, $ch);
+            unset($running[(int)$ch]);
+            if ($queue) $add();
+        }
+        if ($active) curl_multi_select($mh, 1);
+    } while ($active || $running);
+    curl_multi_close($mh);
+    return $out;
+}
+
+/**
+ * Real qualification arrows of every athlete, as World Archery publishes them: one
+ * call per athlete (the API answers nothing for a whole category), eight at a time:
+ * a championship in about twenty seconds, gentle on the API. Without curl, or for
+ * an athlete it does not answer for, nothing: their arrows are then drawn from the
+ * score, as before.
+ *
+ * @param int $compId
+ * @param array $iquals Qualification items of the API.
+ * @return array athlete id => arrows as printed ("X", "10", "M"…), distance after distance, end after end.
+ */
+function trn_wa_fetch_qarrows($compId, $iquals) {
+    $urls = [];
+    foreach ($iquals as $cat) {
+        foreach ($cat['Results'] ?? [] as $r) {
+            $id = (string)($r['Athlete']['Id'] ?? '');
+            if ($id === '' || intval($r['Score'] ?? 0) <= 0 || isset($urls['a' . $id])) continue;
+            $urls['a' . $id] = TRN_WA_API . 'INDIVIDUALQUALIFICATIONARROWS/?' . http_build_query(['CompId' => intval($compId), 'Id' => $id, 'CatCode' => (string)$cat['Code']]);
+        }
+    }
+    $out = [];
+    // Keys prefixed: numeric keys would be renumbered by PHP's array functions.
+    foreach (trn_http_many($urls) as $k => $body) {
+        $data = json_decode($body, true);
+        $items = is_array($data) && isset($data['items']) && is_array($data['items']) && !isset($data['items']['error']) ? $data['items'] : [];
+        usort($items, function ($a, $b) { return intval($a['Distance'] ?? 0) <=> intval($b['Distance'] ?? 0); });
+        $arrows = [];
+        foreach ($items as $dist) {
+            $ends = (array)($dist['Ends'] ?? []);
+            usort($ends, function ($a, $b) { return intval($a['End'] ?? 0) <=> intval($b['End'] ?? 0); });
+            foreach ($ends as $e) foreach ((array)($e['Arrows'] ?? []) as $a) $arrows[] = trim((string)$a);
+        }
+        // bytes: the prefix is the ASCII letter "a".
+        if ($arrows) $out[substr($k, 1)] = $arrows;
+    }
+    return $out;
+}
+
+/**
+ * Flags of the countries of a training made from a World Archery competition, as
+ * the core loads them ("Lookup tables", Partecipants/LookupTableLoad.php): from
+ * World Archery's address of the lookup tables (LookUpPaths, code FITA), into the
+ * core's Flags table, for this competition. A country already there is left alone.
+ *
+ * @param int $tourId
+ * @return int Flags added.
+ */
+function trn_wa_flags($tourId) {
+    $tourId = intval($tourId);
+    $u = safe_fetch(safe_r_sql("SELECT LupFlagsPath FROM LookUpPaths WHERE LupIocCode = 'FITA'"));
+    if (!$u || (string)$u->LupFlagsPath === '' || $u->LupFlagsPath[0] === '%') return 0;
+    $urls = [];
+    $rs = safe_r_sql("SELECT DISTINCT CoCode FROM Countries
+        WHERE CoTournament = $tourId AND CoId IN (SELECT EnCountry FROM Entries WHERE EnTournament = $tourId AND EnIocCode = 'FITA')
+          AND CoCode NOT IN (SELECT FlCode FROM Flags WHERE FlTournament = $tourId)");
+    while ($r = safe_fetch($rs)) {
+        if (preg_match('/^[A-Z]{3}$/', (string)$r->CoCode)) $urls['c' . $r->CoCode] = $u->LupFlagsPath . '?png=' . $r->CoCode;
+    }
+    $n = 0;
+    // World Archery serves PNG (its JPG answer is empty): turned into the JPEG the core keeps, as the core does.
+    foreach (trn_http_many($urls) as $k => $png) {
+        $im = $png !== '' ? @imagecreatefromstring($png) : false;
+        if (!$im) continue;
+        $flat = imagecreatetruecolor(imagesx($im), imagesy($im));
+        imagefill($flat, 0, 0, imagecolorallocate($flat, 255, 255, 255));
+        imagecopy($flat, $im, 0, 0, 0, 0, imagesx($im), imagesy($im));
+        ob_start();
+        imagejpeg($flat, null, 95);
+        $jpg = ob_get_clean();
+        // bytes: country codes are ASCII.
+        $code = substr($k, 1);
+        safe_w_sql("INSERT INTO Flags SET FlCode = " . StrSafe_DB($code) . ", FlIocCode = 'FITA', FlTournament = $tourId,
+            FlJPG = " . StrSafe_DB(base64_encode($jpg)) . ", FlSVG = '', FlContAssoc = '' ON DUPLICATE KEY UPDATE FlCode = FlCode");
+        $n++;
+    }
+    return $n;
+}
+/**
+ * The real arrows of an athlete placed on the distances of the training, and what
+ * is left to draw. Unusable (null) when there are more arrows than the training
+ * shoots, when one is unknown on the face (a "11" on a face without it), or when
+ * the score left cannot be reached with the arrows left: then everything is drawn.
+ *
+ * @param string[] $tokens Arrows as printed, in order.
+ * @param array $dist Distances of trn_ghost_qual_plan() (with arrows), golds and X/9 already World Archery's.
+ * @param int $total Real score.
+ * @param int $golds
+ * @param int $xnines
+ * @return array|null ['prefix' => [d => letters], 'total', 'golds', 'xnines'] left to draw.
+ */
+function trn_wa_qual_prefix($tokens, $dist, $total, $golds, $xnines) {
+    if (!$tokens || count($tokens) > array_sum(array_column($dist, 'n'))) return null;
+    $prefix = [];
+    $left = 0;
+    $leftMax = 0;
+    $pos = 0;
+    foreach ($dist as $k => $d) {
+        $mine = array_slice($tokens, $pos, $d['n']);
+        $pos += count($mine);
+        $s = '';
+        foreach ($mine as $tok) {
+            if ($tok === '') return null;
+            $l = trn_letters_from_print([$tok], $d['letters']);
+            if (!isset($d['letters'][$l])) return null;
+            $s .= $l;
+            $total -= intval($d['letters'][$l]);
+            if (strpos($d['g'], $l) !== false) $golds--;
+            if (strpos($d['x'], $l) !== false) $xnines--;
+        }
+        $prefix[$k] = $s;
+        $rest = $d['n'] - count($mine);
+        $left += $rest;
+        $leftMax += $rest * $d['max'];
+    }
+    if ($left > 0 && ($total < 0 || $total > $leftMax)) return null;
+    return ['prefix' => $prefix, 'total' => max(0, $total), 'golds' => max(0, min($left, $golds)), 'xnines' => max(0, min($left, $xnines))];
+}
+
+/**
  * Data of the World Archery competition behind a training.
  *
  * @param int $tourId
@@ -174,19 +334,22 @@ function trn_wa_data($tourId, $kind) {
  *
  * @param int $tourId
  * @param string $waId
- * @return array|null ['score', 'gold', 'xnine', 'gh' => what World Archery counts as gold ("10+X"), 'xh' => as X/9 ("X")]
+ * @return array|null ['score', 'gold', 'xnine', 'gh' => what World Archery counts as gold ("10+X"), 'xh' => as X/9 ("X"),
+ *                     'arrows' => real arrows as printed, empty when not published (or a training of an older version)]
  */
 function trn_wa_qual($tourId, $waId) {
     static $idx = [];
     $tourId = intval($tourId);
     if (!isset($idx[$tourId])) {
         $idx[$tourId] = [];
+        $arrows = trn_wa_data($tourId, 'qarrows');
         foreach (trn_wa_data($tourId, 'iquals') as $cat) {
             foreach ($cat['Results'] ?? [] as $r) {
                 $id = (string)($r['Athlete']['Id'] ?? '');
                 if ($id !== '' && !isset($idx[$tourId][$id])) {
                     $idx[$tourId][$id] = ['score' => intval($r['Score'] ?? 0), 'gold' => intval($r['Gold'] ?? 0), 'xnine' => intval($r['Xnine'] ?? 0),
-                        'gh' => (string)($cat['GoldHeader'] ?? ''), 'xh' => (string)($cat['XnineHeader'] ?? '')];
+                        'gh' => (string)($cat['GoldHeader'] ?? ''), 'xh' => (string)($cat['XnineHeader'] ?? ''),
+                        'arrows' => array_map('strval', (array)($arrows[$id] ?? []))];
                 }
             }
         }
@@ -380,6 +543,7 @@ function trn_wa_create($comp, $date, $time) {
     $data = trn_wa_fetch(intval($comp['ID']));
     if (!$data) return ['error' => 'WaErrApi'];
     if (!$data['iquals']) return ['error' => 'WaErrNoResults'];
+    $data['qarrows'] = trn_wa_fetch_qarrows(intval($comp['ID']), $data['iquals']);
     $type = trn_wa_type(intval($comp['ComDis']), $data['iquals']);
     $code = trn_new_code($date);
     if ($code === '') return ['error' => 'ErrNoCode'];
@@ -498,6 +662,7 @@ function trn_wa_create($comp, $date, $time) {
         }
     }
     trn_teams_save($tid, $posted);
+    trn_wa_flags($tid);
 
     trn_isk_setup($tid);
     safe_w_sql("INSERT INTO TrainingRuns SET RnTournament = $tid, RnTemplate = 0, RnSimple = 1, RnQualSim = 0, RnWaComp = " . intval($comp['ID']) . ", RnCreated = NOW()");

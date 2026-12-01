@@ -72,7 +72,147 @@
     border: 2px solid #e0a800; background: #fff8e1; color: #5c4400; border-radius: 4px; padding: 10px 14px; margin: 10px 0;
 }
 #trn .trn-live-alert b { font-size: 15px; }
-#trn .trn-live-status { margin: 8px 0; }
+/* Live page header kept to two short lines: the tables get the screen. */
+#trn .trn-live-why { padding: 3px 10px; margin: 4px 0; }
+#trn .trn-live-why summary { cursor: pointer; }
+#trn .trn-live-why b { font-size: 13px; }
+#trn .trn-live-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0 6px; }
+#trn .trn-live-bar .trn-btn { margin: 0; }
+#trn #trn-live-pick summary { list-style: none; }
+#trn #trn-live-pick summary::-webkit-details-marker { display: none; }
+#trn #trn-live-pick[open] { flex-basis: 100%; }
+#trn .trn-live-status { font-size: 12px; }
+#trn .trn-live-ok { color: var(--text-success, #1e7e34); }
+#trn .trn-live-err { color: var(--text-danger, #c0392b); font-weight: bold; }
+#trn #trn-live-duels h2, #trn #trn-live-qual h2 { margin: 6px 0 2px; font-size: 15px; }
+#trn .trn-live-grid > .trn-step { margin: 4px 0; padding: 4px 8px; }
+#trn .trn-live-grid h3 { margin: 2px 0 4px; }
 #trn tr.trn-sim td { color: var(--text-muted, #666); }
+/* The training's own archers on the live page, when there are simulated competitors: a light tint,
+   readable on any palette, dark mode included. */
+#trn #trn-live-qual.trn-has-sim tr.trn-real td { background: rgba(0, 123, 255, 0.09); }
+#trn a.trn-live-card { color: inherit; text-decoration: underline dotted; }
+#trn a.trn-live-card:hover { text-decoration: underline; }
 #trn .trn-num-in { width: 4.5em; }
 #trn .trn-grid label span { white-space: nowrap; }
+#trn img.trn-flag { height: 12px; margin-right: 4px; vertical-align: middle; border: 1px solid var(--border-color, #ccd); }
+/* Live page: the tables side by side while the screen is wide enough; a new row starts below the tallest table above. */
+#trn .trn-live-grid { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 12px; }
+#trn .trn-live-grid > .trn-step { flex: 0 1 auto; min-width: 280px; max-width: 100%; }
+/* The cut for the duels: a red line under the last qualified archer. */
+#trn #trn-live-qual tr.trn-cut td { border-bottom: 3px solid var(--text-danger, #c0392b); }
+/* An element hidden by the script stays hidden whatever its class displays it as. */
+#trn [hidden] { display: none !important; }
+/* Team editor: one block per team event; the training's archers stand out in the lists and the teams. */
+#trn .trn-team-event { border-left: 3px solid var(--border-color, #ccd); padding: 2px 0 6px 10px; margin: 8px 0; }
+#trn .trn-team-event > summary { cursor: pointer; font-weight: bold; margin: 2px 0 6px; }
+#trn option.trn-opt-real { background: rgba(0, 123, 255, 0.15); font-weight: bold; }
+#trn .trn-chip-real { background: rgba(0, 123, 255, 0.15); font-weight: bold; }
+/* Title and a short block on the same line (live page: the reminder to keep it open). */
+#trn .trn-h1-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+#trn .trn-h1-line h1 { margin: 6px 0; }
+#trn .trn-h1-line .trn-live-alert { margin: 4px 0; flex: 1 1 320px; }
+#trn .trn-btn-sm { padding: 0 6px; font-size: 11px; margin: 0; }
+/* Live page: format buttons next to the qualification title, pressed = shown. */
+#trn .trn-live-fmts { display: inline-flex; gap: 4px; vertical-align: middle; font-weight: normal; }
+#trn .trn-live-fmt { margin: 0; padding: 1px 8px; font-size: 12px; opacity: .55; }
+#trn .trn-live-fmt.trn-on { opacity: 1; background: var(--header-dark, #004488); border-color: var(--header-dark, #004488); color: #fff; }
+#trn .trn-live-warn { color: var(--text-danger, #c0392b); font-weight: bold; cursor: help; }
+#trn a.trn-live-stats { display: inline-block; vertical-align: middle; color: var(--header-dark, #004488); opacity: .7; }
+#trn a.trn-live-stats:hover { opacity: 1; }
+#trn a.trn-live-stats svg { display: block; fill: currentColor; }
+#trn #trn-live-skips li { margin: 2px 0; }
+/* Statistics of an archer on one competition (stats.php, assets/compstats.js). */
+#trn-cs { --cs-me: #2a78d6; --cs-comp: #eb6834; --cs-real: #8e44ad; --cs-cat: #1baf7a; --cs-pick: #eda100; }
+#trn .trn-cs-sum { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 10px; }
+#trn .trn-cs-card { flex: 1 1 130px; max-width: 220px; border: 1px solid var(--border-color, #ccd); border-radius: 4px; padding: 6px 10px; }
+#trn .trn-cs-n { font-size: 22px; font-weight: bold; color: var(--header-dark, #004488); line-height: 1.2; }
+#trn .trn-cs-l { font-size: 12px; color: var(--text-muted, #666); }
+#trn .trn-cs-cmp { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 0 0 8px; font-size: 13px; }
+#trn .trn-cs-cmp > span, #trn .trn-cs-cmp small, #trn .trn-cs-legend small { color: var(--text-muted, #666); }
+#trn .trn-cs-cmp label { display: inline-flex; gap: 5px; align-items: center; }
+#trn .trn-cs-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; margin: 0 0 6px; }
+#trn .trn-cs-legend span { display: inline-flex; align-items: center; gap: 6px; }
+#trn .trn-cs-sw { display: inline-block; width: 14px; height: 4px; border-radius: 2px; }
+#trn .trn-cs-chart { position: relative; width: 100%; }
+#trn .trn-cs-chart svg { display: block; max-width: 100%; }
+#trn .trn-cs-grid { stroke: var(--border-color, #e3e6ea); stroke-width: 1; }
+#trn .trn-cs-axis { fill: var(--text-muted, #666); font-size: 11px; }
+#trn .trn-cs-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+#trn .trn-cs-dot { stroke: #fff; stroke-width: 2; }
+#trn .trn-cs-cross { stroke: #9aa1a9; stroke-width: 1; stroke-dasharray: 3 3; }
+#trn .trn-cs-tip { position: absolute; pointer-events: none; background: #fff; color: #20263d; border: 1px solid #ccd; border-radius: 4px;
+    padding: 5px 8px; font-size: 12px; box-shadow: 0 2px 6px rgba(0, 0, 0, .15); white-space: nowrap; }
+#trn .trn-cs-tip small { color: #666; }
+#trn .trn-cs-tip div { display: flex; align-items: center; gap: 6px; }
+#trn .trn-cs-s-me { stroke: var(--cs-me); background: var(--cs-me); }
+#trn .trn-cs-dot.trn-cs-s-me { fill: var(--cs-me); }
+#trn .trn-cs-s-comp { stroke: var(--cs-comp); background: var(--cs-comp); }
+#trn .trn-cs-s-cat { stroke: var(--cs-cat); background: var(--cs-cat); }
+#trn .trn-cs-s-pick { stroke: var(--cs-pick); background: var(--cs-pick); }
+#trn .trn-cs-zone { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+#trn .trn-cs-zone input[type=range] { flex: 1 1 180px; max-width: 360px; }
+#trn .trn-cs-zone output { font-weight: bold; min-width: 48px; }
+#trn .trn-cs-zres { font-weight: bold; margin: 8px 0 10px; }
+#trn .trn-cs-zbox { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+#trn .trn-cs-target { flex: 0 0 auto; }
+#trn .trn-cs-zline { fill: none; stroke: #01367c; stroke-width: 2.5; stroke-dasharray: 5 3; }
+#trn .trn-cs-zline.trn-cs-zall { fill: rgba(1, 54, 124, .14); }
+#trn .trn-cs-spread { flex: 1 1 260px; min-width: 0; max-width: 520px; }
+#trn .trn-cs-spread h3 { margin: 0 0 6px; }
+#trn .trn-cs-brow { display: flex; gap: 8px; align-items: flex-start; padding: 3px 4px; border-radius: 4px; font-size: 12px; }
+#trn .trn-cs-brow.in { background: rgba(0, 123, 255, 0.09); }
+#trn .trn-cs-brow.in .trn-cs-bv { font-weight: bold; }
+#trn .trn-cs-bv { flex: 0 0 52px; text-align: right; }
+#trn .trn-cs-bs { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#trn .trn-cs-b { display: flex; align-items: center; gap: 6px; }
+#trn .trn-cs-b i { display: block; height: 7px; min-width: 1px; border-radius: 0 4px 4px 0; }
+#trn .trn-cs-b em { font-style: normal; font-size: 11px; color: var(--text-muted, #666); }
+#trn .trn-cs-dist th { text-align: left; }
+#trn .trn-cs-s-real { stroke: var(--cs-real); background: var(--cs-real); }
+/* Back arrow left of the title. */
+#trn a.trn-back { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 13px;
+    color: var(--header-dark, #004488); border: 1px solid var(--border-color, #ccd); text-decoration: none; }
+#trn a.trn-back:hover { background: var(--header-dark, #004488); color: #fff; }
+/* A filled bracket: a green tick. */
+#trn .trn-tick { color: #1e7e34; font-weight: bold; }
+/* Foldable blocks (ranking page): the title is the summary. */
+#trn details.trn-fold > summary { cursor: pointer; }
+#trn details.trn-fold > summary h2 { display: inline; }
+#trn details.trn-fold[open] > summary { margin-bottom: 6px; }
+/* Live page: QR code of the phone view in the unfolded reminder. */
+#trn .trn-live-why-body { margin-top: 6px; }
+#trn .trn-live-phone { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-start; }
+#trn .trn-live-qr svg { display: block; border: 1px solid var(--border-color, #ccd); }
+#trn .trn-live-phone a { word-break: break-all; }
+/* Phone view (watch.php): no ianseo frame, the tables take the screen. */
+body.trn-watch { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 14px; }
+body.trn-watch #trn { margin: 0 6px 20px; }
+body.trn-watch #trn .trn-live-grid > .trn-step { min-width: 0; flex: 1 1 100%; }
+body.trn-watch #trn .trn-table { width: 100%; }
+/* Follow-up of an archer: every shoot end by end. */
+#trn .trn-fc-pick { margin: 4px 0 8px; }
+#trn .trn-fc-pick > summary { list-style: none; }
+#trn #trn-fc-chart { color: var(--text-color, #20263d); }
+#trn .trn-cs-legend svg { vertical-align: middle; }
+/* Duels of the live page: the training's own archers tinted too, when there are simulated competitors. */
+#trn #trn-live-duels.trn-has-sim td.trn-real { background: rgba(0, 123, 255, 0.09); font-weight: bold; }
+#trn #trn-live-duels td.trn-sim { color: var(--text-muted, #666); }
+/* Live page brackets: title, the round's actions and a button per round on one line. */
+#trn .trn-duel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 2px 0 4px; }
+#trn .trn-duel-head h3 { margin: 0 6px 0 0; }
+#trn .trn-duel-tabs { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+#trn .trn-duel-tab.trn-on { background: var(--header-dark, #004488); border-color: var(--header-dark, #004488); color: #fff; }
+#trn .trn-duel-tab.trn-now { font-weight: bold; }
+#trn #trn-live-duels td.trn-win { font-weight: bold; }
+#trn #trn-live-duels tr.trn-match-over td { opacity: .8; }
+/* Old chart of the follow-up: World Archery dots. */
+#trn .trn-dot-wa { fill: #1baf7a; }
+#trn span.trn-key.trn-dot-wa { background: #1baf7a; }
+/* Success zones side by side: the qualification and the duels, each with its face and its share of arrows. */
+#trn .trn-zones { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: flex-start; }
+#trn .trn-zone-panel { flex: 1 1 420px; min-width: 0; }
+#trn .trn-zone-panel > h3 { margin: 2px 0 6px; }
+#trn .trn-cs-s-all { stroke: var(--cs-me, #2a78d6); background: #2a78d6; }
+#trn .trn-fc-date input { font-size: 12px; }
+#trn tr.trn-out-of-dates { display: none; }

@@ -256,10 +256,10 @@ function trn_recalc($tourId) {
     // bracket is never undone by a late score.
     $events = [0 => [], 1 => []];
     $launched = [];
-    $rs = safe_r_sql("SELECT EvCode, EvTeamEvent, EvShootOff FROM Events WHERE EvTournament = $tourId AND EvCodeParent = ''");
+    $rs = safe_r_sql("SELECT EvCode, EvTeamEvent, " . trn_launched_sql() . " AS Launched FROM Events WHERE EvTournament = $tourId AND EvCodeParent = ''");
     while ($r = safe_fetch($rs)) {
         $events[intval($r->EvTeamEvent)][] = (string)$r->EvCode;
-        if (intval($r->EvShootOff)) $launched[intval($r->EvTeamEvent) . '|' . $r->EvCode] = true;
+        if (intval($r->Launched)) $launched[intval($r->EvTeamEvent) . '|' . $r->EvCode] = true;
     }
     if ($events[0]) {
         for ($i = 1; $i <= $nDist; $i++) {

@@ -24,8 +24,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $list = trn_shootoffs($tourId);
 
-trn_page_open(trn_text('SoTitle'));
-echo '<p><a class="trn-btn" href="dashboard.php">' . trn_t('BackDashboard') . '</a> <a class="trn-btn" href="live.php">' . trn_t('LiveTitle') . '</a></p>';
+trn_page_open(trn_text('SoTitle'), [], '', ['dashboard.php', trn_text('BackDashboard')]);
+echo '<p><a class="trn-btn" href="live.php">' . trn_t('LiveTitle') . '</a></p>';
 echo '<p class="trn-lead">' . trn_t('SoLead') . '</p>';
 if (!$list) echo '<p class="trn-msg trn-ok">' . trn_t('SoNone') . '</p>';
 

@@ -32,7 +32,25 @@ du cœur, et les archers ont l'impression d'une vraie compétition.
 - 👥 **Équipes et équipes mixtes composées par l'entraîneur** : « Équipe 1, Équipe 2… » avec les
   archers choisis et un nom libre, autant que nécessaire ; les équipes mixtes se composent à part,
   un archer peut donc être dans une équipe et dans une équipe mixte différente. Elles se modifient à
-  tout moment — avant, pendant ou après les qualifications.
+  tout moment — avant, pendant ou après les qualifications. Une fois les épreuves par équipes créées,
+  les équipes sont regroupées par l'épreuve que leurs archers peuvent composer, et une équipe ajoutée
+  à une épreuve ne propose que les archers admis par ses catégories, ceux de l'entraînement en tête
+  et mis en évidence (les concurrents simulés peuvent toujours composer une équipe). Chaque équipe a
+  son bouton « Enregistrer l'équipe », affiché tant qu'elle diffère de ce qui est enregistré, en plus
+  du bouton qui enregistre tout ; « Retirer l'équipe » la supprime aussitôt, après confirmation. Les
+  épreuves se plient, toutes pliées au départ.
+- **Statistiques d'un archer sur une compétition** : points volée par volée (cible par cible en
+  parcours) comparés à la compétition, à la catégorie ou à un archer choisi, moyenne par flèche, zone
+  de réussite sur le blason, répartition des flèches. Depuis la page Direct (icône à côté de chaque
+  archer) et depuis le suivi d'un archer (nom de la compétition). Le suivi d'un archer trace aussi tous
+  ses tirs volée par volée, filtrables (type, situation, dates), avec la moyenne et les zones de
+  réussite de la qualification et des duels ; un archer associé à son athlète World Archery y ajoute
+  ses résultats internationaux.
+- **Duels** : une cible pour chaque match (ISK-Lite saisit les duels par le QR code de la feuille),
+  une feuille de QR codes par archer pour tous les tours, tours des concurrents simulés joués ou
+  annulés depuis la page Direct.
+- **Page Direct sur téléphone** : un QR code dans le rappel de la page Direct ; le téléphone affiche les
+  résultats sans connexion à ianseo et fait avancer les concurrents simulés tant qu'il est ouvert.
 - 🎯 **Cibles** : placement automatique dans l'ordre du module AUTH — distance, blason (le plus grand
   d'abord), arme (arc nu, classique, poulies), âge, sexe — avec les seules règles physiques : une
   distance par cible, en salle une famille de blasons par demi-butte (A C / B D) et le 80 cm seul,
@@ -57,12 +75,24 @@ du cœur, et les archers ont l'impression d'une vraie compétition.
   au-delà de ce que permettent le blason et les flèches est refusé. Ils participent aux
   classements, aux équipes et aux tableaux, sans cible ni feuille de marque.
 - ⏱️ **Page Direct** : tant qu'elle est ouverte, les concurrents simulés tirent. Leurs flèches de
-  qualification apparaissent au rythme de l'archer de l'entraînement qui en a tiré le plus, pour que
-  le classement bouge pendant l'entraînement ; en duel, ils montrent autant de flèches que leur
+  qualification apparaissent au rythme de l'archer de l'entraînement de la même épreuve qui en a
+  tiré le plus, pour que le classement bouge pendant l'entraînement (une épreuve sans archer de
+  l'entraînement reste à zéro) ; en duel, ils montrent autant de flèches que leur
   adversaire réel en a saisi, et jouent leurs propres matchs au rythme des vrais matchs de la même
   phase. Les flèches sont écrites par les fonctions du cœur, qui totalisent les matchs et font
   passer les vainqueurs. Le tableau de bord rappelle à l'entraîneur de laisser la page ouverte.
-  Chaque écran choisit les épreuves qu'il affiche.
+  Chaque écran choisit les épreuves qu'il affiche (par défaut, celles des archers de
+  l'entraînement), dans l'ordre du paramétrage des épreuves, côte à côte quand l'écran est assez
+  large ; le cut des duels est tracé sous le dernier qualifié, les archers de l'entraînement sont
+  légèrement teintés parmi les concurrents simulés, les athlètes World Archery ont le drapeau de leur
+  pays, et un clic sur n'importe quel archer ouvre sa feuille de marque, toutes les distances sur
+  une page, dans un nouvel onglet.
+- 📱 **Sans papier** : l'étape des feuilles de marque propose la feuille ISK-Lite du cœur avec les
+  QR codes des cibles occupées, une feuille par distance, tous sur une page (des flèches envoyées sur
+  une distance avant la fin de la précédente — QR code de la distance suivante scanné par erreur —
+  déclenchent une alerte sur la page Direct, avec un bouton qui efface cette distance pour ces seuls
+  archers : les concurrents simulés gardent leurs flèches et se recalent) : chaque archer scanne le sien et
+  saisit sur son téléphone.
 - ⏭️ **Tour suivant sans clic** : dans tous les entraînements, le vainqueur de chaque match décidé
   passe au tour suivant (ianseo le laisse à ses écrans de saisie, ISK-Lite ne le fait jamais), et
   les exempts des tours suivants sont donnés. Une page **Barrages à saisir** dans le menu de
@@ -73,7 +103,9 @@ du cœur, et les archers ont l'impression d'une vraie compétition.
   discipline, niveau, nom), choisir le jour et cocher les archers de l'entraînement :
   l'entraînement est créé avec les épreuves et les formats de match de la vraie compétition et tous
   ses athlètes et équipes avec leurs vrais résultats ; les archers de l'entraînement s'intercalent
-  dans le vrai plateau. Qualification : le vrai score, les 10 et les X de chaque athlète, affichés
+  dans le vrai plateau. Qualification : les vraies volées de chaque athlète, flèche par flèche,
+  quand World Archery les publie (l'évolution réelle du classement volée après volée) ; sinon, ou
+  pour une distance non publiée, des flèches qui donnent le vrai score, les 10 et les X ; affichées
   au rythme de l'entraînement. Duels, la réalité d'abord : deux athlètes qui se sont vraiment
   rencontrés tirent ce match ; sinon un athlète tire ses propres flèches de cette phase, ou, au-delà
   du tour qu'il a atteint, celles de celui qui l'a éliminé (et ainsi de suite en remontant le
@@ -82,8 +114,8 @@ du cœur, et les archers ont l'impression d'une vraie compétition.
   compétitions, regroupés par situation (type, format, distances, blason) avec la moyenne, la moyenne
   par flèche, le meilleur et le dernier score et les duels gagnés et perdus ; un graphique de la
   moyenne par flèche dans le temps ; des exports CSV (un archer, un entraînement, tous les
-  entraînements). Les résultats des entraînements sont conservés par le module, ils restent une fois
-  la compétition supprimée d'ianseo.
+  entraînements). Une compétition ou un entraînement supprimé d'ianseo sort du suivi, avec tout ce
+  que le module en gardait.
 - ⚔️ **Duels seuls** : un entraînement peut simuler ses qualifications — chaque archer reçoit un
   point, et l'ordre des tableaux est entièrement au choix de l'entraîneur.
 - 🧭 **Tableau de bord de l'entraîneur** : archers, cibles, feuilles de marque, scores, duels,
@@ -136,14 +168,14 @@ ianseo les entraînements déjà créés, comme des compétitions ordinaires.
 
 | Statement | Table | Location | Notes |
 |---|---|---|---|
-| `DELETE FROM` | `Finals` | `lib/duels.php:147` | review scope by hand |
-| `UPDATE` | `Finals` | `lib/duels.php:162` | review scope by hand |
-| `UPDATE` | `Events` | `lib/duels.php:169` | — |
-| `DELETE FROM` | `TeamFinals` | `lib/duels.php:203` | review scope by hand |
-| `DELETE FROM` | `TeamFinComponent` | `lib/duels.php:204` | review scope by hand |
-| `UPDATE` | `TeamFinals` | `lib/duels.php:219` | review scope by hand |
-| `INSERT INTO` | `TeamFinComponent` | `lib/duels.php:226` | — |
-| `UPDATE` | `Events` | `lib/duels.php:234` | — |
+| `DELETE FROM` | `Finals` | `lib/duels.php:160` | review scope by hand |
+| `UPDATE` | `Finals` | `lib/duels.php:175` | review scope by hand |
+| `UPDATE` | `Events` | `lib/duels.php:182` | — |
+| `DELETE FROM` | `TeamFinals` | `lib/duels.php:217` | review scope by hand |
+| `DELETE FROM` | `TeamFinComponent` | `lib/duels.php:218` | review scope by hand |
+| `UPDATE` | `TeamFinals` | `lib/duels.php:233` | review scope by hand |
+| `INSERT INTO` | `TeamFinComponent` | `lib/duels.php:240` | — |
+| `UPDATE` | `Events` | `lib/duels.php:248` | — |
 | `INSERT INTO` | `Countries` | `lib/entries.php:98` | — |
 | `INSERT INTO` | `Entries` | `lib/entries.php:138` | — |
 | `INSERT INTO` | `Qualifications` | `lib/entries.php:157` | — |
@@ -155,18 +187,21 @@ ianseo les entraînements déjà créés, comme des compétitions ordinaires.
 | `UPDATE` | `Entries` | `lib/entries.php:406` | review scope by hand |
 | `UPDATE` | `Qualifications` | `lib/entries.php:442` | — |
 | `UPDATE` | `Qualifications` | `lib/entries.php:456` | — |
-| `UPDATE` | `Qualifications` | `lib/ghosts.php:411` | — |
+| `UPDATE` | `Qualifications` | `lib/ghosts.php:463` | — |
+| `UPDATE` | `Qualifications` | `lib/live.php:655` | — |
+| `UPDATE` | `Qualifications` | `lib/live.php:658` | — |
 | `UPDATE` | `Entries` | `lib/teams.php:73` | — |
 | `UPDATE` | `Countries` | `lib/teams.php:92` | review scope by hand |
 | `INSERT INTO` | `Countries` | `lib/teams.php:98` | — |
 | `UPDATE` | `Entries` | `lib/teams.php:104` | review scope by hand |
 | `DELETE FROM` | `Countries` | `lib/teams.php:109` | review scope by hand |
 | `UPDATE` | `Events` | `lib/teams.php:113` | — |
-| `INSERT INTO` | `Tournament` | `lib/wa.php:398` | — |
-| `UPDATE` | `Events` | `lib/wa.php:441` | review scope by hand |
-| `UPDATE` | `Events` | `lib/wa.php:446` | — |
-| `DELETE FROM` | `EventClass` | `lib/wa.php:454` | — |
-| `DELETE FROM` | `Events` | `lib/wa.php:455` | — |
+| `INSERT INTO` | `Flags` | `lib/wa.php:267` | — |
+| `INSERT INTO` | `Tournament` | `lib/wa.php:562` | — |
+| `UPDATE` | `Events` | `lib/wa.php:605` | review scope by hand |
+| `UPDATE` | `Events` | `lib/wa.php:610` | — |
+| `DELETE FROM` | `EventClass` | `lib/wa.php:618` | — |
+| `DELETE FROM` | `Events` | `lib/wa.php:619` | — |
 
 ### Tables owned by this module
 
@@ -187,10 +222,15 @@ ianseo les entraînements déjà créés, comme des compétitions ordinaires.
 | `INSERT INTO` | `TrainingGhosts` | `lib/ghosts.php:163` | — |
 | `UPDATE` | `TrainingGhosts` | `lib/ghosts.php:179` | — |
 | `DELETE FROM` | `TrainingSimDuels` | `lib/ghosts.php:181` | — |
-| `UPDATE` | `TrainingGhosts` | `lib/ghosts.php:393` | — |
-| `REPLACE INTO` | `TrainingSimDuels` | `lib/live.php:429` | — |
+| `UPDATE` | `TrainingGhosts` | `lib/ghosts.php:446` | — |
+| `REPLACE INTO` | `TrainingSimDuels` | `lib/live.php:450` | — |
 | `DELETE FROM` | `TrainingResults` | `lib/results.php:124` | — |
 | `INSERT INTO` | `TrainingResults` | `lib/results.php:131` | — |
+| `DELETE FROM` | `TrainingRuns` | `lib/results.php:272` | — |
+| `DELETE FROM` | `TrainingGhosts` | `lib/results.php:273` | — |
+| `DELETE FROM` | `TrainingSimDuels` | `lib/results.php:274` | — |
+| `DELETE FROM` | `TrainingWaData` | `lib/results.php:275` | — |
+| `DELETE FROM` | `TrainingResults` | `lib/results.php:276` | — |
 | `UPDATE` | `TrainingTemplates` | `lib/template.php:394` | — |
 | `INSERT INTO` | `TrainingTemplates` | `lib/template.php:397` | — |
 | `UPDATE` | `TrainingTemplates` | `lib/template.php:417` | — |
@@ -198,11 +238,13 @@ ianseo les entraînements déjà créés, comme des compétitions ordinaires.
 | `UPDATE` | `TrainingTemplates` | `lib/transfer.php:87` | — |
 | `INSERT INTO` | `TrainingTemplates` | `lib/transfer.php:90` | — |
 | `INSERT INTO` | `TrainingGroups` | `lib/transfer.php:102` | — |
-| `INSERT INTO` | `TrainingGhosts` | `lib/wa.php:480` | — |
-| `INSERT INTO` | `TrainingRuns` | `lib/wa.php:503` | — |
-| `REPLACE INTO` | `TrainingWaData` | `lib/wa.php:505` | — |
-| `REPLACE INTO` | `TrainingWaData` | `lib/wa.php:508` | — |
-| `UPDATE` | `TrainingRuns` | `live.php:33` | — |
+| `INSERT INTO` | `TrainingGhosts` | `lib/wa.php:644` | — |
+| `INSERT INTO` | `TrainingRuns` | `lib/wa.php:668` | — |
+| `REPLACE INTO` | `TrainingWaData` | `lib/wa.php:670` | — |
+| `REPLACE INTO` | `TrainingWaData` | `lib/wa.php:673` | — |
+| `REPLACE INTO` | `TrainingWaAthletes` | `lib/waathletes.php:165` | — |
+| `DELETE FROM` | `TrainingWaAthletes` | `lib/waathletes.php:177` | — |
+| `UPDATE` | `TrainingRuns` | `live.php:52` | — |
 | `UPDATE` | `TrainingTemplates` | `templates.php:41` | — |
 | `DELETE FROM` | `TrainingTemplates` | `templates.php:49` | — |
 

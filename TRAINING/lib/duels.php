@@ -29,16 +29,29 @@ function trn_duels_require() {
 }
 
 /**
+ * SQL of "the bracket of this event is launched", on a row of Events: it holds competitors. The core's
+ * flag EvShootOff alone is not enough: the core sets it back to 0 when the qualification ranking moves
+ * after the launch (late scores, simulated competitors), while the bracket keeps running.
+ *
+ * @return string
+ */
+function trn_launched_sql() {
+    return "(EvShootOff > 0 OR IF(EvTeamEvent = 0,
+                EXISTS (SELECT 1 FROM Finals WHERE FinTournament = EvTournament AND FinEvent = EvCode AND FinAthlete > 0),
+                EXISTS (SELECT 1 FROM TeamFinals WHERE TfTournament = EvTournament AND TfEvent = EvCode AND TfTeam > 0)))";
+}
+
+/**
  * Events of the open competition that have duels.
  *
  * @param int $tourId
  * @return array List of rows (EvCode, EvEventName, EvTeamEvent, EvElimType, EvNumQualified,
- *               EvFirstQualified, EvShootOff, EvFinalFirstPhase).
+ *               EvFirstQualified, EvShootOff, EvFinalFirstPhase, Launched: trn_launched_sql()).
  */
 function trn_duel_events($tourId) {
     $out = [];
     $rs = safe_r_sql("SELECT EvCode, EvEventName, EvTeamEvent, EvMixedTeam, EvElimType, EvNumQualified, EvFirstQualified,
-            EvShootOff, EvFinalFirstPhase
+            EvShootOff, EvFinalFirstPhase, " . trn_launched_sql() . " AS Launched
         FROM Events
         WHERE EvTournament = " . intval($tourId) . " AND EvFinalFirstPhase > 0 AND EvCodeParent = ''
         ORDER BY EvTeamEvent, EvProgr, EvCode");
@@ -170,6 +183,7 @@ function trn_duel_launch_ind($tourId, $event, $order) {
     set_qual_session_flags();
     move2NextPhase(valueFirstPhase($ev->EvFinalFirstPhase), $event, null);
     Obj_RankFactory::create('FinalInd', ['eventsC' => [$event . '@-3']])->calculate();
+    trn_duel_targets($tourId, 0, $event);
     return true;
 }
 
@@ -235,5 +249,57 @@ function trn_duel_launch_team($tourId, $event, $order) {
     set_qual_session_flags();
     move2NextPhaseTeam(valueFirstPhase($ev->EvFinalFirstPhase), $event, null);
     Obj_RankFactory::create('FinalTeam', ['eventsC' => [$event . '@-3']])->calculate();
+    trn_duel_targets($tourId, 1, $event);
     return true;
+}
+
+/**
+ * A target for every match of an event's bracket that has none (FinSchedule), written by the core's own
+ * function (SetTargetDbAssign(), Final/LibFinals.php): one target per match, the two sides on A and B,
+ * numbered from 1 in each round. ISK finds a match only by its target: without one, a phone scanning the
+ * scorecard of a duel shows "Return to Results Crew". Targets set by hand (core screen) are kept.
+ *
+ * @param int $tourId Must be the open competition (the core function writes for it).
+ * @param int $team
+ * @param string $event
+ * @return int Sides given a target.
+ */
+function trn_duel_targets($tourId, $team, $event) {
+    require_once 'Final/LibFinals.php';
+    $tourId = intval($tourId);
+    $team = $team ? 1 : 0;
+    $p = $team ? 'Tf' : 'Fin';
+    $have = [];
+    $rs = safe_r_sql("SELECT FSMatchNo FROM FinSchedule WHERE FSTournament = $tourId AND FSTeamEvent = $team AND FSEvent = " . StrSafe_DB($event) . " AND FSTarget <> ''");
+    while ($r = safe_fetch($rs)) $have[intval($r->FSMatchNo)] = true;
+    $phases = [];
+    $rs = safe_r_sql("SELECT {$p}MatchNo AS M, GrPhase FROM " . ($team ? 'TeamFinals' : 'Finals') . " INNER JOIN Grids ON GrMatchNo = {$p}MatchNo
+        WHERE {$p}Tournament = $tourId AND {$p}Event = " . StrSafe_DB($event) . " AND {$p}MatchNo % 2 = 0 ORDER BY GrPhase DESC, {$p}MatchNo");
+    while ($r = safe_fetch($rs)) $phases[intval($r->GrPhase)][] = intval($r->M);
+    $n = 0;
+    foreach ($phases as $list) {
+        foreach ($list as $k => $m) {
+            foreach ([[$m, 'A'], [$m + 1, 'B']] as $side) {
+                if (isset($have[$side[0]])) continue;
+                SetTargetDbAssign($event, $team, $side[0], $k + 1, $side[1]);
+                $n++;
+            }
+        }
+    }
+    return $n;
+}
+
+/**
+ * trn_duel_targets() for every launched bracket of the open competition: brackets launched before the
+ * module gave targets get theirs when a page of the module opens.
+ *
+ * @param int $tourId Must be the open competition.
+ * @return int
+ */
+function trn_duel_targets_all($tourId) {
+    $n = 0;
+    foreach (trn_duel_events($tourId) as $e) {
+        if (intval($e->EvElimType) === 0 && intval($e->Launched)) $n += trn_duel_targets($tourId, intval($e->EvTeamEvent), (string)$e->EvCode);
+    }
+    return $n;
 }

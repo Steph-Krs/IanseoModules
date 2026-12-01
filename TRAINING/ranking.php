@@ -19,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!empty($_POST['all'])) {
         $n = 0;
         foreach (trn_duel_events($tourId) as $e) {
-            if (intval($e->EvElimType) !== 0 || intval($e->EvShootOff)) continue;
+            if (intval($e->EvElimType) !== 0 || intval($e->Launched)) continue;
             $team = intval($e->EvTeamEvent) === 1;
             $list = $team ? trn_duel_list_team($tourId, $e->EvCode) : trn_duel_list_ind($tourId, $e->EvCode);
             if (!$list) continue;
@@ -37,15 +37,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     trn_redirect('ranking.php#ev-' . rawurlencode(($team ? 'T' : 'I') . $event));
 }
 
+// Matches of a launched bracket get a target each (ISK finds a match by its target).
+trn_duel_targets_all($tourId);
 $events = trn_duel_events($tourId);
 
-trn_page_open(trn_text('RankingTitle'), ['assets/training.js']);
-echo '<p><a class="trn-btn" href="dashboard.php">' . trn_t('BackDashboard') . '</a></p>';
+trn_page_open(trn_text('RankingTitle'), ['assets/training.js'], '', ['dashboard.php', trn_text('BackDashboard')]);
 echo '<p class="trn-lead">' . trn_t('RankingLead') . '</p>';
 
 if (!$events) echo '<p class="trn-note">' . trn_t('RankingNone') . '</p>';
 $waiting = 0;
-foreach ($events as $e) if (intval($e->EvElimType) === 0 && !intval($e->EvShootOff)) $waiting++;
+foreach ($events as $e) if (intval($e->EvElimType) === 0 && !intval($e->Launched)) $waiting++;
 if ($waiting > 1) {
     echo '<form method="post" class="trn-card" onsubmit="return confirm(this.dataset.confirm)" data-confirm="' . trn_esc(trn_text('LaunchAllConfirm')) . '">'
         . trn_token_field() . '<input type="hidden" name="all" value="1"><p>' . trn_t('LaunchAllLead', $waiting) . '</p>'
@@ -55,22 +56,26 @@ if ($waiting > 1) {
 foreach ($events as $e) {
     $team = intval($e->EvTeamEvent) === 1;
     $id = ($team ? 'T' : 'I') . $e->EvCode;
-    echo '<section class="trn-step" id="ev-' . trn_esc($id) . '"><h2>' . trn_esc($e->EvCode . ' - ' . $e->EvEventName) . '</h2>';
+    // One foldable block per event, all folded at first; the one just launched opens (assets/training.js, #ev-…).
+    $launched = intval($e->EvElimType) === 0 && intval($e->Launched);
+    echo '<details class="trn-step trn-fold" id="ev-' . trn_esc($id) . '"><summary><h2>'
+        . ($launched ? '<span class="trn-tick" title="' . trn_t('EventLaunched') . '">&#10004;</span> ' : '')
+        . trn_esc($e->EvCode . ' - ' . $e->EvEventName) . '</h2></summary>';
     if (intval($e->EvElimType) !== 0) {
         $page = $team ? 'Final/Team/AbsTeam.php' : 'Final/Individual/AbsIndividual.php';
         echo '<p class="trn-note">' . trn_t('RankingCore') . ' <a class="trn-btn" href="' . trn_esc($CFG->ROOT_DIR . $page) . '">'
-            . trn_t('OpenCore') . '</a></p></section>';
+            . trn_t('OpenCore') . '</a></p></details>';
         continue;
     }
     $list = $team ? trn_duel_list_team($tourId, $e->EvCode) : trn_duel_list_ind($tourId, $e->EvCode);
     if (!$list) {
-        echo '<p class="trn-note">' . trn_t($team ? 'RankingNoTeam' : 'RankingNoArcher') . '</p></section>';
+        echo '<p class="trn-note">' . trn_t($team ? 'RankingNoTeam' : 'RankingNoArcher') . '</p></details>';
         continue;
     }
     $first = intval($e->EvFirstQualified);
     $last = $first + intval($e->EvNumQualified) - 1;
     echo '<p class="trn-note">' . trn_t('RankingQualified', ['n' => intval($e->EvNumQualified), 'all' => count($list)])
-        . (intval($e->EvShootOff) ? ' <span class="trn-badge">' . trn_t('EventLaunched') . '</span>' : '') . '</p>';
+        . (intval($e->Launched) ? ' <span class="trn-badge">' . trn_t('EventLaunched') . '</span>' : '') . '</p>';
     echo '<ol class="trn-sortable" data-first="' . $first . '" data-last="' . $last . '">';
     $prev = null;
     foreach ($list as $a) {
@@ -83,12 +88,12 @@ foreach ($events as $e) {
         $prev = $a['score'];
     }
     echo '</ol>';
-    echo '<form method="post" class="trn-launch"' . (intval($e->EvShootOff) ? ' onsubmit="return confirm(this.dataset.confirm)" data-confirm="'
+    echo '<form method="post" class="trn-launch"' . (intval($e->Launched) ? ' onsubmit="return confirm(this.dataset.confirm)" data-confirm="'
         . trn_esc(trn_text('RelaunchConfirm', $e->EvCode)) . '"' : '') . '>' . trn_token_field()
         . '<input type="hidden" name="event" value="' . trn_esc($e->EvCode) . '"><input type="hidden" name="team" value="' . ($team ? 1 : 0) . '">'
         . '<input type="hidden" name="order" value="">'
-        . '<button type="submit" class="trn-btn trn-primary">' . trn_t(intval($e->EvShootOff) ? 'Relaunch' : 'Launch') . '</button></form>';
-    echo '</section>';
+        . '<button type="submit" class="trn-btn trn-primary">' . trn_t(intval($e->Launched) ? 'Relaunch' : 'Launch') . '</button></form>';
+    echo '</details>';
 }
 
 trn_page_close();

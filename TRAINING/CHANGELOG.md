@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.4.0 — 2026-12-02
+
+Real qualification arrows of the World Archery athletes: in a training created from a World Archery
+competition, each athlete shoots their real qualification ends, arrow by arrow, when World Archery
+publishes them; arrows it does not publish (all of them, a missing distance, values the face does
+not know) are drawn to reach the real score, golds and X, as before. Their country flags are loaded
+with the training. Simulated competitors score only in the events where an archer of the training
+shoots, at the pace of the one of that event who has shot the most. Live page: events of the
+training's archers ticked by default, events in the order of their settings, tables side by side,
+the cut for the duels drawn, the training's archers tinted among simulated competitors, flags before
+the country codes, a click on any archer opens their scorecard with every distance on one page in a
+new tab, a more compact header (the reminder to keep it open on the line of the title), Individual / Team /
+Mixed buttons to show one format at a time, clearer buttons for the simulated arrows, a QR code opening it on a coach's phone (which keeps the
+simulated competitors moving), brackets with a button per round and the round's play / cancel buttons (a round starts once the
+previous one is over), duels with the training's archers first and tinted, the score opening that
+duel's scorecard with its QR code, and the team qualification rankings. Every match of a launched
+bracket gets a target (ISK finds a duel by it). Duel printouts on the dashboard: scorecards of the
+real archers, and a QR sheet per archer or team for every round. Statistics of an archer on a competition: points end by end against the
+competition, the category or an archer picked, success zone, spread of the arrows; opened from the
+live page and from the follow-up of an archer; the real archers alone as a series; the scorecard
+button. Success zones of the qualification and of the duels side by side, with the number of arrows in the
+zone. Follow-up of an archer: every shoot end by end, filterable by kind, situation and dates, with the
+average, the success zones and the average per arrow; World Archery results of a linked athlete. A
+competition deleted from ianseo takes the module's data with it. A bracket
+holding competitors counts as launched (ianseo resets its flag when the qualification moves); green
+ticks on the filled brackets, foldable ranking page, back arrows left of the titles. Teams page: teams grouped by
+event, only the archers an event admits offered for its teams, the training's archers first and
+highlighted, a "Save the team" button per team shown while it differs from what is saved, a team removed at once
+after confirmation, foldable events; a team just added and saved with its own button is saved (it
+was not). Dashboard: the ISK-Lite sheet of target QR codes, one per distance,
+on one page, to score on phones without printed scorecards; arrows sent to a distance before the previous
+one is finished are reported, the archer's name opening their scorecard and a red sign in the
+rankings, with a button deleting them for the training's archers only, all at once or one archer at
+a time.
+
 ## 0.3.0 — 2026-11-25
 
 Fictitious competitors at a level: a final qualification score plus or minus a delta, an average

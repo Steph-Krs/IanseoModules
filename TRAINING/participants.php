@@ -102,8 +102,7 @@ $catSelect = function ($name, $current, $form = '') use ($cats) {
     return $out . '</select>';
 };
 
-trn_page_open(trn_text('ParticipantsTitle'), ['assets/training.js']);
-echo '<p><a class="trn-btn" href="dashboard.php">' . trn_t('BackDashboard') . '</a></p>';
+trn_page_open(trn_text('ParticipantsTitle'), ['assets/training.js'], '', ['dashboard.php', trn_text('BackDashboard')]);
 
 echo '<h2>' . trn_t('ParticipantsIn', count($entries) + $waCount) . '</h2>';
 if ($waCount) echo '<p class="trn-note">' . trn_t('WaAthletesIn', $waCount) . ' <a class="trn-btn" href="live.php">' . trn_t('LiveTitle') . '</a></p>';

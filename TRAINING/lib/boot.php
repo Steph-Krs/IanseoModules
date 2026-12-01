@@ -32,8 +32,11 @@ require_once __DIR__ . '/ghosts.php';
 require_once __DIR__ . '/live.php';
 require_once __DIR__ . '/wa.php';
 require_once __DIR__ . '/results.php';
+require_once __DIR__ . '/waathletes.php';
 
 trn_schema();
+// A competition deleted from ianseo takes what the module kept about it (not on the live page's ticks).
+if (empty($_POST['ajax'])) trn_purge_deleted();
 
 /**
  * Web URL of the module folder, with a trailing slash.
@@ -147,8 +150,10 @@ function trn_flash_html() {
  *
  * @param string $title Translated title.
  * @param array $scripts Extra module scripts, relative to the module folder.
+ * @param string $beside HTML shown on the line of the title, to the right of it.
+ * @param array|null $back [url, translated label] of the page one level up: an arrow left of the title.
  */
-function trn_page_open($title, $scripts = []) {
+function trn_page_open($title, $scripts = [], $beside = '', $back = null) {
     global $CFG, $PAGE_TITLE, $JS_SCRIPT, $IncludeJquery;
     $PAGE_TITLE = $title;
     $JS_SCRIPT = ['<link rel="stylesheet" href="' . trn_esc(trn_asset('assets/training.css')) . '">'];
@@ -161,8 +166,92 @@ function trn_page_open($title, $scripts = []) {
     $IncludeJquery = true;
     include $CFG->DOCUMENT_PATH . 'Common/Templates/head.php';
     echo '<div id="trn">';
-    echo '<h1>' . trn_esc($title) . '</h1>';
+    if ($beside !== '' || $back) {
+        echo '<div class="trn-h1-line">' . ($back ? trn_back_link($back[0], $back[1]) : '') . '<h1>' . trn_esc($title) . '</h1>' . $beside . '</div>';
+    } else {
+        echo '<h1>' . trn_esc($title) . '</h1>';
+    }
     echo trn_flash_html();
+}
+
+/**
+ * Arrow back to the page one level up, its name in the tooltip (a symbol alone carries a translated title).
+ *
+ * @param string $url
+ * @param string $label Translated.
+ * @return string
+ */
+function trn_back_link($url, $label) {
+    return '<a class="trn-back" href="' . trn_esc($url) . '" title="' . trn_esc($label) . '" aria-label="' . trn_esc($label) . '">'
+        . '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M10.5 2.5 5 8l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>';
+}
+
+/**
+ * A QR code as inline SVG, drawn by the encoder ianseo already ships with TCPDF: no service, nothing leaves.
+ *
+ * @param string $text
+ * @param int $size Pixels.
+ * @param string $label Translated, read by screen readers.
+ * @return string Empty when the encoder is missing.
+ */
+function trn_qr_svg($text, $size, $label) {
+    global $CFG;
+    $file = $CFG->DOCUMENT_PATH . 'Common/tcpdf/include/barcodes/qrcode.php';
+    if (!is_file($file)) return '';
+    require_once $file;
+    try {
+        $arr = (new QRcode($text, 'M'))->getBarcodeArray();
+    } catch (\Throwable $e) {
+        return '';
+    }
+    if (empty($arr['num_rows']) || empty($arr['bcode'])) return '';
+    $margin = 4;
+    $dim = max($arr['num_rows'], $arr['num_cols']) + 2 * $margin;
+    $path = '';
+    for ($r = 0; $r < $arr['num_rows']; $r++) {
+        for ($c = 0; $c < $arr['num_cols']; $c++) {
+            if (!empty($arr['bcode'][$r][$c])) $path .= 'M' . ($c + $margin) . ' ' . ($r + $margin) . 'h1v1h-1z';
+        }
+    }
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' . intval($size) . '" height="' . intval($size) . '" viewBox="0 0 ' . $dim . ' ' . $dim
+        . '" shape-rendering="crispEdges" role="img" aria-label="' . trn_esc($label) . '"><rect width="' . $dim . '" height="' . $dim
+        . '" fill="#fff"/><path fill="#000" d="' . $path . '"/></svg>';
+}
+
+/**
+ * Key of the phone view of a training's live page (watch.php): derived from a secret of the installation,
+ * so that nothing is stored per training and a key opens that training only.
+ *
+ * @param int $tourId
+ * @return string
+ */
+function trn_watch_key($tourId) {
+    $secret = (string)GetParameter('TrnWatchSecret', false, '');
+    if ($secret === '') {
+        $secret = bin2hex(random_bytes(16));
+        SetParameter('TrnWatchSecret', $secret);
+    }
+    // bytes: a hexadecimal digest, ASCII.
+    return substr(hash_hmac('sha256', 'watch|' . intval($tourId), $secret), 0, 24);
+}
+
+/**
+ * Address of the phone view, as a phone of the training's network reaches it: the server address set for
+ * ISK-Lite when there is one, else the address this page was opened with.
+ *
+ * @param int $tourId
+ * @return array ['url', 'local' => true when the address only works on this computer]
+ */
+function trn_watch_url($tourId) {
+    global $CFG;
+    $base = trn_isk_url();
+    if ($base === '') {
+        $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+        $base = ($https ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $CFG->ROOT_DIR;
+    }
+    $host = (string)parse_url($base, PHP_URL_HOST);
+    $local = $host === 'localhost' || $host === '::1' || strncmp($host, '127.', 4) === 0;
+    return ['url' => $base . 'Modules/Custom/TRAINING/watch.php?t=' . intval($tourId) . '&k=' . trn_watch_key($tourId), 'local' => $local];
 }
 
 /**

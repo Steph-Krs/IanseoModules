@@ -46,9 +46,10 @@ function trn_live_require() {
  * Move every simulated competitor of the open competition.
  *
  * @param int $tourId Must be the open competition.
+ * @param array|null $duelsNow ['team', 'event', 'phase']: the matches between two simulated sides of that round played to the end now.
  * @return array ['qual' => competitors moved, 'duels' => arrows written, 'busy' => another tick was running]
  */
-function trn_live_tick($tourId) {
+function trn_live_tick($tourId, $duelsNow = null) {
     $tourId = intval($tourId);
     $out = ['qual' => 0, 'duels' => 0, 'busy' => false];
     $run = trn_run($tourId);
@@ -57,7 +58,8 @@ function trn_live_tick($tourId) {
 
     // Two browsers on the live page must not write the same arrows twice.
     $lock = 'trn_live_' . $tourId;
-    $got = safe_fetch(safe_r_sql("SELECT GET_LOCK(" . StrSafe_DB($lock) . ", 0) AS L"));
+    // A click of the coach waits for a tick under way elsewhere (a phone, another screen); the regular ticks do not.
+    $got = safe_fetch(safe_r_sql("SELECT GET_LOCK(" . StrSafe_DB($lock) . ", " . ($duelsNow ? 15 : 0) . ") AS L"));
     if (!$got || intval($got->L) !== 1) {
         $out['busy'] = true;
         return $out;
@@ -68,7 +70,8 @@ function trn_live_tick($tourId) {
     trn_live_require();
     foreach (trn_duel_events($tourId) as $ev) {
         if (intval($ev->EvElimType) !== 0) continue;
-        $out['duels'] += trn_live_event($tourId, intval($ev->EvTeamEvent), (string)$ev->EvCode);
+        $now = $duelsNow && intval($duelsNow['team']) === intval($ev->EvTeamEvent) && (string)$duelsNow['event'] === (string)$ev->EvCode ? intval($duelsNow['phase']) : null;
+        $out['duels'] += trn_live_event($tourId, intval($ev->EvTeamEvent), (string)$ev->EvCode, $now);
     }
     safe_r_sql("SELECT RELEASE_LOCK(" . StrSafe_DB($lock) . ")");
     return $out;
@@ -173,9 +176,13 @@ function trn_live_matches($tourId, $team, $event) {
  * @param int $tourId
  * @param int $team
  * @param string $event
+ * @param int|null $now A round (GrPhase) whose matches between two simulated sides are played to the end now, the
+ *                      others left alone; null for the regular pass (held rounds wait, see trn_live_held()).
  * @return int Arrows written.
  */
-function trn_live_event($tourId, $team, $event) {
+function trn_live_event($tourId, $team, $event, $now = null) {
+    if ($now !== null) trn_live_hold($tourId, $team, $event, $now, false);
+    $held = trn_live_held($tourId);
     // Without simulated competitors, the pass still moves the winners on and gives the byes:
     // every training is played without a click between two rounds.
     $sim = trn_live_simulated($tourId, $team);
@@ -186,9 +193,22 @@ function trn_live_event($tourId, $team, $event) {
         $moved = 0;
         $all = trn_live_matches($tourId, $team, $event);
         foreach ($all as $phase => $rows) {
+            if ($now !== null && $phase !== $now) continue;
+            // A round held by the coach (its simulated matches cancelled): its simulated matches wait.
+            $hold = $now === null && isset($held[$team . '|' . $event . '|' . $phase]);
+            // A round starts once the previous one is over, as on a field (user's rule, 2026-12-02): a real
+            // archer's duel still to shoot holds the next round, unless the coach plays it from its button.
+            $prev = $phase >= 2 ? $phase * 2 : 2;
+            if ($now === null && $phase < 64 && isset($all[$prev])) {
+                foreach ($all[$prev] as $pm => $pr) {
+                    if ($pm % 2 || !isset($all[$prev][$pm + 1])) continue;
+                    $po = $all[$prev][$pm + 1];
+                    if (($pr->who || $po->who) && !$pr->win && !$po->win && !$pr->irm && !$po->irm) { $hold = true; break; }
+                }
+            }
             // The furthest real match of the phase: the pace of the matches between two simulated sides.
             $pace = null;
-            foreach ($rows as $m => $r) {
+            foreach ($now !== null ? [] : $rows as $m => $r) {
                 if ($m % 2) continue;
                 $o = $rows[$m + 1] ?? null;
                 if (!$o || !$r->who || !$o->who) continue;
@@ -219,6 +239,7 @@ function trn_live_event($tourId, $team, $event) {
                 }
                 if (!$r->who || !$o->who) continue;
                 if (!isset($sim[$r->who]) && !isset($sim[$o->who])) continue;
+                if ($hold && isset($sim[$r->who]) && isset($sim[$o->who])) continue;
                 $w = trn_live_match($tourId, $team, $event, $phase, $m, $r, $o, $sim, $pace);
                 if ($w) {
                     trn_live_move_on($tourId, $team, $event, $m);
@@ -441,14 +462,43 @@ function trn_live_state($tourId) {
     $tourId = intval($tourId);
     // Qualification by individual event (the same keys as the duels, so that one choice of
     // events serves both): the event ranking the core writes (IndRank).
-    $out = ['events' => [], 'qual' => [], 'duels' => [], 'pending' => count(trn_shootoffs($tourId))];
-    $rs = safe_r_sql("SELECT EvCode, EvEventName, EvTeamEvent FROM Events
+    $out = ['events' => [], 'qual' => [], 'duels' => [], 'pending' => count(trn_shootoffs($tourId)), 'skips' => trn_qual_skips($tourId)];
+    // Events with archers of the training: the ones a coach wants to see, ticked by default.
+    $mine = [];
+    $rs = safe_r_sql("SELECT DISTINCT IndEvent AS Ev FROM Individuals INNER JOIN Entries ON EnId = IndId AND EnTournament = IndTournament
+        WHERE IndTournament = $tourId AND " . trn_not_ghost_sql($tourId));
+    while ($r = safe_fetch($rs)) $mine['I' . $r->Ev] = true;
+    $rs = safe_r_sql("SELECT DISTINCT TcEvent AS Ev FROM TeamComponent INNER JOIN Entries ON EnId = TcId AND EnTournament = TcTournament
+        WHERE TcTournament = $tourId AND " . trn_not_ghost_sql($tourId));
+    while ($r = safe_fetch($rs)) $mine['T' . $r->Ev] = true;
+    // In the order of the events' settings, individual events first, as the core lists them.
+    // The cut: last rank going on to the duels (plain brackets: the only ones the module launches).
+    $rs = safe_r_sql("SELECT EvCode, EvEventName, EvTeamEvent, EvMixedTeam, EvFinalFirstPhase, EvElimType, EvNumQualified, EvFirstQualified FROM Events
         WHERE EvTournament = $tourId AND EvCodeParent = '' ORDER BY EvTeamEvent, EvProgr, EvCode");
     while ($r = safe_fetch($rs)) {
-        $out['events'][] = ['key' => (intval($r->EvTeamEvent) ? 'T' : 'I') . $r->EvCode,
+        $key = (intval($r->EvTeamEvent) ? 'T' : 'I') . $r->EvCode;
+        $cut = intval($r->EvFinalFirstPhase) > 0 && intval($r->EvElimType) === 0 && intval($r->EvNumQualified) > 0
+            ? max(1, intval($r->EvFirstQualified)) - 1 + intval($r->EvNumQualified) : 0;
+        // fmt: the format a button of the live page shows or hides (I individual, T team, X mixed).
+        $out['events'][] = ['key' => $key, 'mine' => isset($mine[$key]) ? 1 : 0, 'cut' => $cut,
+            'fmt' => intval($r->EvTeamEvent) ? (intval($r->EvMixedTeam) ? 'X' : 'T') : 'I',
             'label' => $r->EvCode . ' - ' . $r->EvEventName . (intval($r->EvTeamEvent) ? ' (' . trn_text('LiveTeam') . ')' : '')];
     }
-    $rs = safe_r_sql("SELECT IndEvent, EnFirstName, EnName, QuScore, QuHits, IndRank, CoCode,
+    // Country flags of the World Archery athletes (core Flags table), written out as the core
+    // shows them (get_flag_ianseo(): TV/Photos/<code>-Fl-<country>.jpg, rewritten when the flag changed).
+    global $CFG;
+    $out['flags'] = [];
+    $code = (string)safe_fetch(safe_r_sql("SELECT ToCode FROM Tournament WHERE ToId = $tourId"))->ToCode;
+    $rs = safe_r_sql("SELECT FlCode, FlJPG, UNIX_TIMESTAMP(FlEntered) AS FlModded FROM Flags WHERE FlTournament = $tourId AND FlIocCode = 'FITA' AND FlJPG <> ''");
+    while ($r = safe_fetch($rs)) {
+        $img = 'TV/Photos/' . $code . '-Fl-' . $r->FlCode . '.jpg';
+        $f = $CFG->DOCUMENT_PATH . $img;
+        if (!is_file($f) || filemtime($f) < intval($r->FlModded)) {
+            if (!@file_put_contents($f, base64_decode($r->FlJPG))) continue;
+        }
+        $out['flags'][$r->FlCode] = $CFG->ROOT_DIR . $img;
+    }
+    $rs = safe_r_sql("SELECT IndEvent, EnId, EnFirstName, EnName, QuScore, QuHits, IndRank, CoCode,
             (SELECT GhKind FROM TrainingGhosts WHERE GhEntry = EnId) AS Kind
         FROM Individuals
         INNER JOIN Entries ON EnId = IndId AND EnTournament = IndTournament
@@ -458,14 +508,41 @@ function trn_live_state($tourId) {
         ORDER BY IndEvent, IndRank = 0, IndRank, QuScore DESC, EnFirstName");
     while ($r = safe_fetch($rs)) {
         $out['qual']['I' . $r->IndEvent][] = [
-            'name' => trim($r->EnFirstName . ' ' . $r->EnName), 'club' => (string)$r->CoCode,
+            'id' => intval($r->EnId), 'name' => trim($r->EnFirstName . ' ' . $r->EnName), 'club' => (string)$r->CoCode,
             'score' => intval($r->QuScore), 'hits' => intval($r->QuHits), 'rank' => intval($r->IndRank),
             'sim' => $r->Kind === null ? 0 : (intval($r->Kind) === 1 ? 2 : 1),
         ];
     }
 
-    // Matches under way (both sides known, no winner yet), and how many are over.
+    // Team qualification, by team event: the ranking the core writes (Teams, TeFinEvent = 1). The
+    // members in the archer column, the team's name (a country for World Archery teams) as the club.
+    // A team with an archer of the training is real; otherwise it takes the kind of its members.
+    $members = [];
+    $rs = safe_r_sql("SELECT TcCoId, TcSubTeam, TcEvent, EnFirstName, (SELECT GhKind FROM TrainingGhosts WHERE GhEntry = EnId) AS Kind
+        FROM TeamComponent INNER JOIN Entries ON EnId = TcId AND EnTournament = TcTournament
+        WHERE TcTournament = $tourId AND TcFinEvent = 1 ORDER BY TcOrder");
+    while ($r = safe_fetch($rs)) {
+        $k = $r->TcEvent . '|' . $r->TcCoId . '|' . $r->TcSubTeam;
+        $members[$k]['names'][] = (string)$r->EnFirstName;
+        $kind = $r->Kind === null ? 0 : (intval($r->Kind) === 1 ? 2 : 1);
+        $members[$k]['sim'] = min($members[$k]['sim'] ?? 2, $kind);
+    }
+    $rs = safe_r_sql("SELECT TeEvent, TeCoId, TeSubTeam, TeScore, TeHits, TeRank, CoName
+        FROM Teams INNER JOIN Countries ON CoId = TeCoId AND CoTournament = TeTournament
+        WHERE TeTournament = $tourId AND TeFinEvent = 1
+        ORDER BY TeEvent, TeRank = 0, TeRank, TeScore DESC, CoName");
+    while ($r = safe_fetch($rs)) {
+        $m = $members[$r->TeEvent . '|' . $r->TeCoId . '|' . $r->TeSubTeam] ?? ['names' => [], 'sim' => 0];
+        $out['qual']['T' . $r->TeEvent][] = [
+            'id' => 0, 'name' => implode(', ', $m['names']), 'club' => (string)$r->CoName . (intval($r->TeSubTeam) ? ' ' . (intval($r->TeSubTeam) + 1) : ''),
+            'score' => intval($r->TeScore), 'hits' => intval($r->TeHits), 'rank' => intval($r->TeRank), 'sim' => intval($m['sim']),
+        ];
+    }
+
+    // Every round of every bracket, each match with its two sides: the coach looks at any round, under way
+    // or over; 'current' = the first round with a match still to decide.
     $sims = [0 => trn_live_simulated($tourId, 0), 1 => trn_live_simulated($tourId, 1)];
+    $held = trn_live_held($tourId);
     foreach (trn_duel_events($tourId) as $ev) {
         $team = intval($ev->EvTeamEvent);
         $p = $team ? 'Tf' : 'Fin';
@@ -481,25 +558,116 @@ function trn_live_state($tourId) {
             ORDER BY GrPhase DESC, {$p}MatchNo");
         $rows = [];
         while ($r = safe_fetch($rs)) $rows[intval($r->M)] = $r;
-        $live = [];
+        $phases = [];
+        $current = null;
         $over = 0;
         foreach ($rows as $m => $r) {
             if ($m % 2 || !isset($rows[$m + 1])) continue;
             $o = $rows[$m + 1];
-            if (!intval($r->W) || !intval($o->W)) continue;
-            if (intval($r->WL) || intval($o->WL)) { $over++; continue; }
+            $ph = intval($r->GrPhase);
+            if (!isset($phases[$ph])) {
+                $phases[$ph] = ['phase' => $ph, 'label' => trn_phase_label($ph, intval($ev->EvFinalFirstPhase)), 'matches' => [],
+                    'held' => isset($held[$team . '|' . $ev->EvCode . '|' . $ph]) ? 1 : 0, 'sims' => 0];
+            }
+            if (!intval($r->W) && !intval($o->W)) continue;
             $side = function ($x) use ($sims, $team) {
-                return ['name' => trim((string)$x->N), 'sim' => isset($sims[$team][intval($x->W)]) ? 1 : 0,
-                    'score' => intval($x->EvMatchMode) ? intval($x->SS) : intval($x->S), 'arrows' => strlen(rtrim((string)$x->A))]; // bytes: arrow letters are ASCII.
+                return ['id' => $team ? 0 : intval($x->W), 'name' => trim((string)$x->N), 'sim' => intval($x->W) && isset($sims[$team][intval($x->W)]) ? 1 : 0,
+                    'score' => intval($x->EvMatchMode) ? intval($x->SS) : intval($x->S), 'win' => intval($x->WL),
+                    'arrows' => strlen(rtrim((string)$x->A))]; // bytes: arrow letters are ASCII.
             };
-            $live[] = ['phase' => intval($r->GrPhase), 'a' => $side($r), 'b' => $side($o)];
+            $decided = intval($r->WL) || intval($o->WL);
+            if ($decided) $over++;
+            if (!$decided && intval($r->W) && intval($o->W) && $current === null) $current = $ph;
+            $a = $side($r);
+            $b = $side($o);
+            if ($a['sim'] && $b['sim']) $phases[$ph]['sims']++;
+            $phases[$ph]['matches'][] = ['m' => $m, 'a' => $a, 'b' => $b, 'over' => $decided ? 1 : 0];
         }
-        if ($live || $over) {
-            $out['duels'][] = ['key' => ($team ? 'T' : 'I') . $ev->EvCode, 'event' => $ev->EvCode . ' - ' . $ev->EvEventName,
-                'team' => $team, 'live' => $live, 'over' => $over];
+        $phases = array_values(array_filter($phases, function ($x) { return $x['matches']; }));
+        if ($phases) {
+            if ($current === null) $current = end($phases)['phase'];
+            $out['duels'][] = ['key' => ($team ? 'T' : 'I') . $ev->EvCode, 'code' => $ev->EvCode, 'event' => $ev->EvCode . ' - ' . $ev->EvEventName,
+                'team' => $team, 'phases' => $phases, 'current' => $current, 'over' => $over];
         }
     }
     return $out;
+}
+
+/**
+ * Archers of the training who have arrows on a distance while an earlier one is not
+ * finished: with one QR code per distance, scanning the next distance's code by
+ * mistake sends the arrows there (and the simulated competitors follow them). A
+ * distance entered by totals, without arrows, counts as finished. Simulated
+ * competitors are never listed: their arrows are the module's own.
+ *
+ * @param int $tourId
+ * @return array List of ['id', 'name', 'target', 'dist' => distance shot too early, 'hits', 'prev' => unfinished distance, 'prevHits', 'prevN']
+ */
+function trn_qual_skips($tourId) {
+    $tourId = intval($tourId);
+    $n = [];
+    $rs = safe_r_sql("SELECT DiSession, DiDistance, DiEnds * DiArrows AS N FROM DistanceInformation WHERE DiTournament = $tourId AND DiType = 'Q'");
+    while ($r = safe_fetch($rs)) $n[intval($r->DiSession)][intval($r->DiDistance)] = intval($r->N);
+    $cols = [];
+    for ($d = 1; $d <= 8; $d++) $cols[] = "QuD{$d}Hits AS H$d, QuD{$d}Score AS S$d";
+    $out = [];
+    $rs = safe_r_sql("SELECT EnId, EnFirstName, EnName, QuSession, QuTargetNo, " . implode(', ', $cols) . "
+        FROM Entries INNER JOIN Qualifications ON QuId = EnId
+        WHERE EnTournament = $tourId AND QuHits > 0 AND " . trn_not_ghost_sql($tourId) . "
+        ORDER BY QuTargetNo");
+    while ($r = safe_fetch($rs)) {
+        $ses = intval($r->QuSession);
+        $open = 0;
+        for ($d = 1; $d <= 8; $d++) {
+            $need = $n[$ses][$d] ?? 0;
+            if ($need <= 0) continue;
+            $hits = intval($r->{'H' . $d});
+            if ($open && $hits > 0) {
+                // bytes: QuTargetNo is ASCII (session digit, target on three digits, letter).
+                $out[] = ['id' => intval($r->EnId), 'name' => trim($r->EnFirstName . ' ' . $r->EnName), 'target' => ltrim(substr((string)$r->QuTargetNo, 1), '0'),
+                    'dist' => $d, 'hits' => $hits, 'prev' => $open, 'prevHits' => intval($r->{'H' . $open}), 'prevN' => $n[$ses][$open]];
+                break;
+            }
+            $done = $hits >= $need || ($hits === 0 && intval($r->{'S' . $d}) > 0);
+            if (!$done && !$open) $open = $d;
+        }
+    }
+    return $out;
+}
+
+/**
+ * Remove the arrows shot too early (trn_qual_skips()) by the training's archers, as
+ * the coach asked from the live page: only those distances of those archers, never a
+ * simulated competitor. The ranking is then made again and the simulated competitors
+ * go back to the pace of the arrows that remain.
+ *
+ * @param int $tourId Must be the open competition.
+ * @param int $only One archer (EnId) only, 0 for all of them.
+ * @return int Archers corrected.
+ */
+function trn_qual_skips_clear($tourId, $only = 0) {
+    $tourId = intval($tourId);
+    $skips = trn_qual_skips($tourId);
+    if ($only > 0) $skips = array_values(array_filter($skips, function ($s) use ($only) { return $s['id'] === intval($only); }));
+    foreach ($skips as $s) {
+        $d = intval($s['dist']);
+        // Two statements: MySQL does not promise the order of the assignments of an UPDATE with a join.
+        safe_w_sql("UPDATE Qualifications INNER JOIN Entries ON EnId = QuId AND EnTournament = $tourId
+            SET QuD{$d}Score = 0, QuD{$d}Gold = 0, QuD{$d}Xnine = 0, QuD{$d}Hits = 0, QuD{$d}Arrowstring = ''
+            WHERE QuId = " . intval($s['id']) . " AND " . trn_not_ghost_sql($tourId));
+        safe_w_sql("UPDATE Qualifications INNER JOIN Entries ON EnId = QuId AND EnTournament = $tourId
+            SET QuScore = QuD1Score + QuD2Score + QuD3Score + QuD4Score + QuD5Score + QuD6Score + QuD7Score + QuD8Score,
+                QuGold = QuD1Gold + QuD2Gold + QuD3Gold + QuD4Gold + QuD5Gold + QuD6Gold + QuD7Gold + QuD8Gold,
+                QuXnine = QuD1Xnine + QuD2Xnine + QuD3Xnine + QuD4Xnine + QuD5Xnine + QuD6Xnine + QuD7Xnine + QuD8Xnine,
+                QuHits = QuD1Hits + QuD2Hits + QuD3Hits + QuD4Hits + QuD5Hits + QuD6Hits + QuD7Hits + QuD8Hits,
+                QuTimestamp = '" . date('Y-m-d H:i:s') . "'
+            WHERE QuId = " . intval($s['id']) . " AND " . trn_not_ghost_sql($tourId));
+    }
+    if ($skips) {
+        trn_recalc($tourId);
+        trn_ghost_qual_tick($tourId, !empty(trn_run($tourId)->RnRevealAll));
+    }
+    return count($skips);
 }
 
 /**
@@ -598,4 +766,224 @@ function trn_shootoff_save($tourId, $team, $event, $m, $arrows, $closest) {
         return $r && intval($r->W) > 0;
     }
     return false;
+}
+
+/**
+ * Name of a round as the coach knows it: 1/48, 1/24, 1/16… (the grid stores the 1/48 and the 1/24 as the
+ * powers of two 64 and 32), semi-final, bronze and gold medal matches.
+ *
+ * @param int $grPhase Grids.GrPhase.
+ * @param int $firstPhase Events.EvFinalFirstPhase.
+ * @return string
+ */
+function trn_phase_label($grPhase, $firstPhase) {
+    if ($grPhase === 0) return trn_text('PhaseGold');
+    if ($grPhase === 1) return trn_text('PhaseBronze');
+    $d = $grPhase;
+    if ($grPhase === 64 && $firstPhase === 48) $d = 48;
+    if ($grPhase === 32 && ($firstPhase === 24 || $firstPhase === 48)) $d = 24;
+    return '1/' . $d;
+}
+
+/**
+ * Rounds held by the coach (their simulated matches cancelled): "team|event|phase" => true, kept in the
+ * core's module parameters of the competition.
+ *
+ * @param int $tourId
+ * @return array
+ */
+function trn_live_held($tourId) {
+    require_once 'Common/Lib/Fun_Modules.php';
+    $list = getModuleParameter('TRAINING', 'HeldRounds', [], intval($tourId), true);
+    return is_array($list) ? $list : [];
+}
+
+/**
+ * Hold a round (its matches between two simulated sides wait) or release it.
+ *
+ * @param int $tourId
+ * @param int $team
+ * @param string $event
+ * @param int $phase
+ * @param bool $on
+ */
+function trn_live_hold($tourId, $team, $event, $phase, $on) {
+    $list = trn_live_held($tourId);
+    $k = intval($team) . '|' . $event . '|' . intval($phase);
+    if ($on === isset($list[$k])) return;
+    if ($on) $list[$k] = true; else unset($list[$k]);
+    if ($list) setModuleParameter('TRAINING', 'HeldRounds', $list, intval($tourId));
+    else delModuleParameter('TRAINING', 'HeldRounds', intval($tourId));
+}
+
+/**
+ * Cancel the matches between two simulated sides of a round, as the coach asks from the live page: their
+ * arrows go, their winners leave the next round, and the round is held until the coach plays it again.
+ * A match whose winner has shot already in the next round is left as it is.
+ *
+ * @param int $tourId Must be the open competition.
+ * @param int $team
+ * @param string $event
+ * @param int $phase Grids.GrPhase.
+ * @return array ['done' => matches cancelled, 'kept' => matches left because the next round has started]
+ */
+function trn_live_undo($tourId, $team, $event, $phase) {
+    trn_live_require();
+    $tourId = intval($tourId);
+    $team = $team ? 1 : 0;
+    $phase = intval($phase);
+    $p = $team ? 'Tf' : 'Fin';
+    $tbl = $team ? 'TeamFinals' : 'Finals';
+    $whoCol = $team ? 'TfTeam' : 'FinAthlete';
+    $ev = StrSafe_DB($event);
+    $sim = trn_live_simulated($tourId, $team);
+    $out = ['done' => 0, 'kept' => 0];
+    // The same lock as the ticks: a tick under way elsewhere must not write these matches again meanwhile.
+    $lock = StrSafe_DB('trn_live_' . $tourId);
+    safe_r_sql("SELECT GET_LOCK($lock, 15)");
+    trn_live_hold($tourId, $team, $event, $phase, true);
+    $all = trn_live_matches($tourId, $team, $event);
+    $rows = $all[$phase] ?? [];
+    foreach ($rows as $m => $r) {
+        if ($m % 2 || !isset($rows[$m + 1])) continue;
+        $o = $rows[$m + 1];
+        if (!$r->who || !$o->who || !isset($sim[$r->who]) || !isset($sim[$o->who])) continue;
+        if ($r->a === '' && $o->a === '' && $r->t === '' && $o->t === '' && !$r->win && !$o->win) continue;
+        // Where its sides went: the winner one round on, and in a semi-final the loser to the bronze match.
+        $slots = [];
+        if ($phase >= 4) $slots[] = [intdiv($phase, 2), $m >> 1];
+        if ($phase === 2) { $slots[] = [0, ($m >> 1) - 2]; $slots[] = [1, ($m >> 1)]; }
+        $busy = false;
+        foreach ($slots as $sl) {
+            $x = $all[$sl[0]][$sl[1]] ?? null;
+            $y = $all[$sl[0]][$sl[1] ^ 1] ?? null;
+            if ($x && in_array($x->who, [$r->who, $o->who], true) && (($x->a !== '') || ($y && $y->a !== ''))) $busy = true;
+        }
+        if ($busy) { $out['kept']++; continue; }
+        foreach ($slots as $sl) {
+            safe_w_sql("UPDATE $tbl SET $whoCol = 0 WHERE {$p}Tournament = $tourId AND {$p}Event = $ev AND {$p}MatchNo = " . intval($sl[1])
+                . " AND $whoCol IN (" . intval($r->who) . ', ' . intval($o->who) . ")");
+        }
+        safe_w_sql("UPDATE $tbl SET {$p}Arrowstring = '', {$p}Tiebreak = '', {$p}TbClosest = 0, {$p}TbDecoded = '', {$p}Score = 0, {$p}SetScore = 0,
+                {$p}SetPoints = '', {$p}SetPointsByEnd = '', {$p}WinnerSet = 0, {$p}Tie = 0, {$p}WinLose = 0, {$p}Hits = 0, {$p}Golds = 0, {$p}XNines = 0,
+                {$p}ArrowPosition = '', {$p}TiePosition = '', {$p}Status = 0, {$p}Confirmed = 0, {$p}DateTime = '" . date('Y-m-d H:i:s') . "'
+            WHERE {$p}Tournament = $tourId AND {$p}Event = $ev AND {$p}MatchNo IN ($m, " . ($m + 1) . ")");
+        $out['done']++;
+    }
+    safe_r_sql("SELECT RELEASE_LOCK($lock)");
+    if ($out['done']) {
+        require_once 'Common/Lib/Obj_RankFactory.php';
+        Obj_RankFactory::create($team ? 'FinalTeam' : 'FinalInd', ['eventsC' => [$event . '@-3']])->calculate();
+    }
+    return $out;
+}
+
+/**
+ * Duels under way of the training's real archers (or teams): both sides known, no winner yet, at least one
+ * side not simulated; for the printouts of the dashboard.
+ *
+ * @param int $tourId
+ * @param int $team
+ * @return array List of ['event', 'm' => even match number, 'phase' => GrPhase, 'label' => round, 'a', 'b' => names, 'target'].
+ */
+function trn_real_duels($tourId, $team) {
+    trn_live_require();
+    $tourId = intval($tourId);
+    $team = $team ? 1 : 0;
+    $p = $team ? 'Tf' : 'Fin';
+    $sim = trn_live_simulated($tourId, $team);
+    $nameOf = function ($col) use ($team) {
+        return $team ? "(SELECT CoName FROM Countries WHERE CoId = $col)" : "(SELECT CONCAT(EnFirstName, ' ', EnName) FROM Entries WHERE EnId = $col)";
+    };
+    $out = [];
+    foreach (trn_duel_events($tourId) as $ev) {
+        if (intval($ev->EvTeamEvent) !== $team || intval($ev->EvElimType) !== 0 || !intval($ev->Launched)) continue;
+        $who = $team ? 'TfTeam' : 'FinAthlete';
+        $rs = safe_r_sql("SELECT a.{$p}MatchNo AS M, a.$who AS W1, b.$who AS W2, " . $nameOf('a.' . $who) . " AS N1, " . $nameOf('b.' . $who) . " AS N2, GrPhase, FSTarget
+            FROM " . ($team ? 'TeamFinals' : 'Finals') . " a
+            INNER JOIN " . ($team ? 'TeamFinals' : 'Finals') . " b ON b.{$p}Tournament = a.{$p}Tournament AND b.{$p}Event = a.{$p}Event AND b.{$p}MatchNo = a.{$p}MatchNo + 1
+            INNER JOIN Grids ON GrMatchNo = a.{$p}MatchNo
+            LEFT JOIN FinSchedule ON FSTournament = a.{$p}Tournament AND FSEvent = a.{$p}Event AND FSTeamEvent = $team AND FSMatchNo = a.{$p}MatchNo
+            WHERE a.{$p}Tournament = $tourId AND a.{$p}Event = " . StrSafe_DB($ev->EvCode) . " AND a.{$p}MatchNo % 2 = 0
+              AND a.$who > 0 AND b.$who > 0 AND a.{$p}WinLose = 0 AND b.{$p}WinLose = 0
+            ORDER BY GrPhase DESC, a.{$p}MatchNo");
+        while ($r = safe_fetch($rs)) {
+            if (isset($sim[intval($r->W1)]) && isset($sim[intval($r->W2)])) continue;
+            $out[] = ['event' => (string)$ev->EvCode, 'eventName' => (string)$ev->EvEventName, 'm' => intval($r->M), 'phase' => intval($r->GrPhase),
+                'label' => trn_phase_label(intval($r->GrPhase), intval($ev->EvFinalFirstPhase)), 'a' => trim((string)$r->N1), 'b' => trim((string)$r->N2),
+                'target' => ltrim((string)$r->FSTarget, '0')];
+        }
+    }
+    return $out;
+}
+
+/**
+ * The matches a competitor can shoot from a slot of the bracket to the end: the next round's slot is the
+ * match number halved (the 1/48 and 1/24 are stored as 64 and 32), and from a semi-final both medal matches
+ * (gold: (m >> 1) - 2 in round 0, bronze: m >> 1 in round 1), as the core moves winners and losers.
+ *
+ * @param int $phase Grids.GrPhase of the slot.
+ * @param int $m Match number of the slot.
+ * @return array List of ['phase', 'm'].
+ */
+function trn_duel_path($phase, $m) {
+    $out = [];
+    while ($phase >= 4) {
+        $out[] = ['phase' => $phase, 'm' => $m];
+        $m >>= 1;
+        $phase = intdiv($phase, 2);
+    }
+    if ($phase === 2) {
+        $out[] = ['phase' => 2, 'm' => $m];
+        $out[] = ['phase' => 0, 'm' => ($m >> 1) - 2];
+        $out[] = ['phase' => 1, 'm' => $m >> 1];
+    } else {
+        $out[] = ['phase' => $phase, 'm' => $m];
+    }
+    return $out;
+}
+
+/**
+ * The QR sheets of the duels: one per real archer (or team) of each launched bracket, with every round
+ * they can reach from their first duel, its target (FinSchedule) and its name.
+ *
+ * @param int $tourId
+ * @return array List of ['team', 'event', 'eventName', 'name', 'rounds' => list of ['phase', 'm', 'label', 'target']].
+ */
+function trn_duel_qr_sheets($tourId) {
+    $tourId = intval($tourId);
+    $out = [];
+    foreach (trn_duel_events($tourId) as $ev) {
+        if (intval($ev->EvElimType) !== 0 || !intval($ev->Launched)) continue;
+        $team = intval($ev->EvTeamEvent);
+        $p = $team ? 'Tf' : 'Fin';
+        $who = $team ? 'TfTeam' : 'FinAthlete';
+        $sim = trn_live_simulated($tourId, $team);
+        $targets = [];
+        $rs = safe_r_sql("SELECT FSMatchNo, FSTarget FROM FinSchedule WHERE FSTournament = $tourId AND FSTeamEvent = $team AND FSEvent = " . StrSafe_DB($ev->EvCode));
+        while ($r = safe_fetch($rs)) $targets[intval($r->FSMatchNo)] = ltrim((string)$r->FSTarget, '0');
+        // Each competitor's first slot: the highest round they appear in.
+        $first = [];
+        $name = $team ? "(SELECT CoName FROM Countries WHERE CoId = TfTeam)" : "(SELECT CONCAT(EnFirstName, ' ', EnName) FROM Entries WHERE EnId = FinAthlete)";
+        $rs = safe_r_sql("SELECT $who AS W, {$p}MatchNo AS M, GrPhase, $name AS N FROM " . ($team ? 'TeamFinals' : 'Finals') . "
+            INNER JOIN Grids ON GrMatchNo = {$p}MatchNo
+            WHERE {$p}Tournament = $tourId AND {$p}Event = " . StrSafe_DB($ev->EvCode) . " AND $who > 0 ORDER BY GrPhase DESC, {$p}MatchNo");
+        while ($r = safe_fetch($rs)) {
+            $w = intval($r->W);
+            if (isset($sim[$w]) || isset($first[$w])) continue;
+            $first[$w] = [intval($r->GrPhase), intval($r->M), trim((string)$r->N)];
+        }
+        uasort($first, function ($a, $b) { return strcmp($a[2], $b[2]); });
+        foreach ($first as $f) {
+            $rounds = [];
+            foreach (trn_duel_path($f[0], $f[1]) as $st) {
+                // A match is known by its even slot; the target is the same on both.
+                $even = $st['m'] - $st['m'] % 2;
+                $rounds[] = ['phase' => $st['phase'], 'm' => $even, 'label' => trn_phase_label($st['phase'], intval($ev->EvFinalFirstPhase)),
+                    'target' => $targets[$st['m']] ?? ($targets[$even] ?? '')];
+            }
+            $out[] = ['team' => $team, 'event' => (string)$ev->EvCode, 'eventName' => (string)$ev->EvEventName, 'name' => $f[2], 'rounds' => $rounds];
+        }
+    }
+    return $out;
 }

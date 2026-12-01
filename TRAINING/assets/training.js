@@ -78,89 +78,203 @@
         });
         all('.trn-pick').forEach(function (c) { c.addEventListener('change', refresh); });
 
-        /* Team editor. */
+        /* Team editor. With the events of a competition (teams page): teams grouped by the event
+           their archers can make up, each event with its own "add" button offering only the archers
+           it admits; the training's archers first and tinted, the simulated ones after them. */
         var peopleNode = document.getElementById('trn-people');
         var people = peopleNode ? JSON.parse(peopleNode.textContent) : {};
+        var metaNode = document.getElementById('trn-people-meta');
+        var meta = metaNode ? JSON.parse(metaNode.textContent) : {};
         var picks = all('.trn-pick');
+        var teamsForm = document.getElementById('trn-teams-form');
 
         function candidates() {
             if (!picks.length) return Object.keys(people);
             return picks.filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.id; });
         }
+        function sameTeam(a, b) {
+            return a.name === b.name && a.members.slice().sort().join(',') === b.members.slice().sort().join(',');
+        }
 
         var editors = all('.trn-teams').map(function (box) {
             var kind = box.dataset.kind;
             var teams = JSON.parse(box.dataset.teams || '[]');
+            var events = JSON.parse(box.dataset.events || '[]');
+            var saved = {};
+            teams.forEach(function (tm) { saved[tm.id] = { name: tm.name, members: tm.members.slice() }; });
             var list = box.querySelector('.trn-team-list');
+            var addAll = box.querySelector('.trn-team-add');
+            var opened = {};
 
             function used(except) {
                 var u = {};
                 teams.forEach(function (tm, i) { if (i !== except) tm.members.forEach(function (m) { u[m] = true; }); });
                 return u;
             }
+            function fits(tm, ev) {
+                if (!tm.members.length) return tm.ev === ev.code;
+                return tm.members.every(function (m) { return !meta[m] || ev.cats.indexOf(meta[m].c) >= 0; });
+            }
+            function dirty(tm) {
+                if (!tm.id || !saved[tm.id]) return tm.name !== '' || tm.members.length > 0;
+                return !sameTeam(tm, saved[tm.id]);
+            }
+
+            /* The archers offered for a team: free, admitted by its event, the training's own first. */
+            function picker(tm, cats) {
+                var taken = used(-1);
+                var sel = el('select');
+                sel.appendChild(new Option(t('AddArcher'), ''));
+                var keys = candidates().filter(function (k) {
+                    return !taken[k] && (!cats || !meta[k] || cats.indexOf(meta[k].c) >= 0);
+                });
+                var byName = function (a, b) { return (people[a] || a).localeCompare(people[b] || b); };
+                var real = keys.filter(function (k) { return meta[k] && meta[k].r; }).sort(byName);
+                var sims = keys.filter(function (k) { return !(meta[k] && meta[k].r); }).sort(byName);
+                function group(label, ks, cls) {
+                    if (!ks.length) return;
+                    var g = label ? el('optgroup') : sel;
+                    if (label) g.label = label;
+                    ks.forEach(function (k) {
+                        var o = new Option(people[k] || k, k);
+                        if (cls) o.className = cls;
+                        g.appendChild(o);
+                    });
+                    if (label) sel.appendChild(g);
+                }
+                if (Object.keys(meta).length) {
+                    group(t('TeamsRealArchers'), real, 'trn-opt-real');
+                    group(t('TeamsSimArchers'), sims, '');
+                } else {
+                    group('', keys, '');
+                }
+                sel.addEventListener('change', function () {
+                    if (sel.value) { tm.members.push(sel.value); render(); }
+                });
+                return sel;
+            }
+
+            function teamRow(tm, i, cats) {
+                var row = el('div', 'trn-team');
+                var label = el('label', 'trn-team-name', t(kind === 'team' ? 'TeamN' : 'MixedN', i + 1) + ' : ');
+                var name = el('input');
+                name.type = 'text';
+                name.maxLength = 30;
+                name.name = 'team_name[' + kind + '][' + i + ']';
+                name.value = tm.name;
+                name.placeholder = t(kind === 'team' ? 'TeamN' : 'MixedN', i + 1);
+                label.appendChild(name);
+                row.appendChild(label);
+
+                var hidId = el('input');
+                hidId.type = 'hidden';
+                hidId.name = 'team_id[' + kind + '][' + i + ']';
+                hidId.value = tm.id || 0;
+                row.appendChild(hidId);
+                var hidMem = el('input');
+                hidMem.type = 'hidden';
+                hidMem.name = 'team_members[' + kind + '][' + i + ']';
+                hidMem.value = tm.members.join(',');
+                row.appendChild(hidMem);
+
+                tm.members.forEach(function (m) {
+                    var chip = el('span', 'trn-chip' + (meta[m] && meta[m].r ? ' trn-chip-real' : ''), people[m] || m);
+                    var x = el('button', 'trn-chip-x', '×');
+                    x.type = 'button';
+                    x.title = t('Remove');
+                    x.addEventListener('click', function () {
+                        tm.members = tm.members.filter(function (k) { return k !== m; });
+                        render();
+                    });
+                    chip.appendChild(x);
+                    row.appendChild(chip);
+                });
+                row.appendChild(picker(tm, cats));
+
+                var del = el('button', 'trn-btn trn-danger', t('RemoveTeam'));
+                del.type = 'button';
+                /* On the teams page a saved team is removed at once, after confirmation; the changes not
+                   saved on the other teams would be lost with the page, so the question says it. */
+                del.addEventListener('click', function () {
+                    if (!teamsForm) { teams.splice(i, 1); render(); return; }
+                    var others = teams.some(function (o, j) { return j !== i && dirty(o); });
+                    if (!window.confirm(t('RemoveTeamConfirm') + (others ? ' ' + t('RemoveTeamLoses') : ''))) return;
+                    if (!tm.id) { teams.splice(i, 1); render(); return; }
+                    teamsForm.elements.delete_kind.value = kind;
+                    teamsForm.elements.delete_id.value = String(tm.id);
+                    teamsForm.submit();
+                });
+                row.appendChild(del);
+
+                /* Saves this team only; shown while it differs from what is saved. */
+                if (teamsForm) {
+                    var save = el('button', 'trn-btn trn-primary trn-team-save', t('SaveTeam'));
+                    save.type = 'button';
+                    save.hidden = !dirty(tm);
+                    save.addEventListener('click', function () {
+                        teamsForm.elements.only_kind.value = kind;
+                        teamsForm.elements.only_idx.value = String(i);
+                        teamsForm.submit();
+                    });
+                    row.appendChild(save);
+                    name.addEventListener('input', function () { tm.name = name.value; save.hidden = !dirty(tm); });
+                } else {
+                    name.addEventListener('input', function () { tm.name = name.value; });
+                }
+                return row;
+            }
 
             function render() {
                 var allowed = {};
                 candidates().forEach(function (k) { allowed[k] = true; });
                 list.innerHTML = '';
-                teams.forEach(function (tm, i) {
-                    tm.members = tm.members.filter(function (m) { return allowed[m]; });
-                    var row = el('div', 'trn-team');
-                    var label = el('label', 'trn-team-name', t(kind === 'team' ? 'TeamN' : 'MixedN', i + 1) + ' : ');
-                    var name = el('input');
-                    name.type = 'text';
-                    name.maxLength = 30;
-                    name.name = 'team_name[' + kind + '][' + i + ']';
-                    name.value = tm.name;
-                    name.placeholder = t(kind === 'team' ? 'TeamN' : 'MixedN', i + 1);
-                    name.addEventListener('input', function () { tm.name = name.value; });
-                    label.appendChild(name);
-                    row.appendChild(label);
-
-                    var hidId = el('input');
-                    hidId.type = 'hidden';
-                    hidId.name = 'team_id[' + kind + '][' + i + ']';
-                    hidId.value = tm.id || 0;
-                    row.appendChild(hidId);
-                    var hidMem = el('input');
-                    hidMem.type = 'hidden';
-                    hidMem.name = 'team_members[' + kind + '][' + i + ']';
-                    hidMem.value = tm.members.join(',');
-                    row.appendChild(hidMem);
-
-                    tm.members.forEach(function (m) {
-                        var chip = el('span', 'trn-chip', people[m] || m);
-                        var x = el('button', 'trn-chip-x', '×');
-                        x.type = 'button';
-                        x.title = t('Remove');
-                        x.addEventListener('click', function () {
-                            tm.members = tm.members.filter(function (k) { return k !== m; });
-                            render();
-                        });
-                        chip.appendChild(x);
-                        row.appendChild(chip);
+                teams.forEach(function (tm) { tm.members = tm.members.filter(function (m) { return allowed[m]; }); });
+                if (!events.length) {
+                    teams.forEach(function (tm, i) { list.appendChild(teamRow(tm, i, null)); });
+                    return;
+                }
+                if (addAll) addAll.hidden = true;
+                var placed = {};
+                /* One foldable block per event, all folded at first; a block keeps its state across redraws. */
+                function block(key, label, count) {
+                    var sec = el('details', 'trn-team-event');
+                    sec.open = !!opened[key];
+                    sec.addEventListener('toggle', function () { opened[key] = sec.open; });
+                    var sum = el('summary', '', label + ' ');
+                    sum.appendChild(el('span', 'trn-note', t('TeamsCount', count)));
+                    sec.appendChild(sum);
+                    return sec;
+                }
+                events.forEach(function (ev) {
+                    var mine = [];
+                    teams.forEach(function (tm, i) {
+                        if (placed[i] || !fits(tm, ev)) return;
+                        placed[i] = true;
+                        tm.ev = ev.code;
+                        mine.push(i);
                     });
-
-                    var taken = used(-1);
-                    var sel = el('select');
-                    sel.appendChild(new Option(t('AddArcher'), ''));
-                    candidates().forEach(function (k) {
-                        if (!taken[k]) sel.appendChild(new Option(people[k] || k, k));
+                    var sec = block(ev.code, ev.label, mine.length);
+                    mine.forEach(function (i) { sec.appendChild(teamRow(teams[i], i, ev.cats)); });
+                    var add = el('button', 'trn-btn', t(kind === 'team' ? 'TeamAdd' : 'MixedAdd'));
+                    add.type = 'button';
+                    add.addEventListener('click', function () {
+                        teams.push({ id: 0, name: '', members: [], ev: ev.code });
+                        opened[ev.code] = true;
+                        render();
                     });
-                    sel.addEventListener('change', function () {
-                        if (sel.value) { tm.members.push(sel.value); render(); }
-                    });
-                    row.appendChild(sel);
-
-                    var del = el('button', 'trn-btn trn-danger', t('RemoveTeam'));
-                    del.type = 'button';
-                    del.addEventListener('click', function () { teams.splice(i, 1); render(); });
-                    row.appendChild(del);
-                    list.appendChild(row);
+                    sec.appendChild(add);
+                    list.appendChild(sec);
                 });
+                var rest = [];
+                teams.forEach(function (tm, i) { if (!placed[i]) rest.push(i); });
+                if (rest.length) {
+                    var other = block('', t('TeamsNoEvent'), rest.length);
+                    rest.forEach(function (i) { other.appendChild(teamRow(teams[i], i, null)); });
+                    list.appendChild(other);
+                }
             }
 
-            box.querySelector('.trn-team-add').addEventListener('click', function () {
+            if (addAll) addAll.addEventListener('click', function () {
                 teams.push({ id: 0, name: '', members: [] });
                 render();
             });
@@ -175,6 +289,12 @@
             editors.forEach(function (r) { r(); });
         }
         refresh();
+
+        /* Foldable blocks: the one the address names opens. */
+        if (window.location.hash.length > 1) {
+            var target = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
+            if (target && target.tagName === 'DETAILS') { target.open = true; target.scrollIntoView(); }
+        }
 
         /* Ranking: drag and drop, arrows, and the qualified line. */
         all('.trn-sortable').forEach(function (ol) {
