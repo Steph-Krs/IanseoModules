@@ -196,6 +196,88 @@ function trn_remove_entry($tourId, $enId) {
 }
 
 /**
+ * What taking out each World Archery athlete of a competition would carry along: the launched brackets
+ * they are in (alone or through a team), and the teams they belong to. Read in a few queries for the
+ * whole field.
+ *
+ * @param int $tourId
+ * @return array EnId => ['events' => ["team|code" => event name], 'teams' => [['kind', 'id', 'name']]]
+ *               (athletes with nothing to carry along are left out).
+ */
+function trn_wa_impacts($tourId) {
+    $tourId = intval($tourId);
+    $out = [];
+    $wa = [];
+    $rs = safe_r_sql("SELECT GhEntry FROM TrainingGhosts WHERE GhTournament = $tourId AND GhKind = 1");
+    while ($r = safe_fetch($rs)) $wa[intval($r->GhEntry)] = true;
+    if (!$wa) return [];
+
+    $rs = safe_r_sql("SELECT DISTINCT FinAthlete, FinEvent, EvEventName FROM Finals
+        INNER JOIN Events ON EvTournament = FinTournament AND EvCode = FinEvent AND EvTeamEvent = 0
+        WHERE FinTournament = $tourId AND FinAthlete > 0");
+    while ($r = safe_fetch($rs)) {
+        $en = intval($r->FinAthlete);
+        if (isset($wa[$en])) $out[$en]['events']['0|' . $r->FinEvent] = $r->FinEvent . ' - ' . $r->EvEventName;
+    }
+
+    $teamEvents = [];
+    $rs = safe_r_sql("SELECT DISTINCT TfTeam, TfEvent, EvEventName FROM TeamFinals
+        INNER JOIN Events ON EvTournament = TfTournament AND EvCode = TfEvent AND EvTeamEvent = 1
+        WHERE TfTournament = $tourId AND TfTeam > 0");
+    while ($r = safe_fetch($rs)) $teamEvents[intval($r->TfTeam)]['1|' . $r->TfEvent] = $r->TfEvent . ' - ' . $r->EvEventName;
+
+    foreach (trn_teams($tourId) as $kind => $teams) {
+        foreach ($teams as $id => $t) {
+            foreach ($t['members'] as $en) {
+                if (!isset($wa[$en])) continue;
+                $out[$en]['teams'][] = ['kind' => $kind, 'id' => $id, 'name' => $t['name']];
+                foreach ($teamEvents[$id] ?? [] as $k => $name) $out[$en]['events'][$k] = $name;
+            }
+        }
+    }
+    foreach ($out as $en => $i) $out[$en] += ['events' => [], 'teams' => []];
+    return $out;
+}
+
+/**
+ * Take a World Archery athlete out of the open training, with what it carries along
+ * (trn_wa_impacts()): the launched brackets they are in are reset, their teams removed.
+ *
+ * @param int $tourId Must be the open competition.
+ * @param int $enId
+ * @return bool False when the entry is not a World Archery athlete of this competition.
+ */
+function trn_wa_remove($tourId, $enId) {
+    $tourId = intval($tourId);
+    $enId = intval($enId);
+    $g = safe_fetch(safe_r_sql("SELECT GhEntry FROM TrainingGhosts WHERE GhTournament = $tourId AND GhEntry = $enId AND GhKind = 1"));
+    if (!$g) return false;
+    $impact = trn_wa_impacts($tourId)[$enId] ?? ['events' => [], 'teams' => []];
+
+    // The lock of the live ticks: a tick must not write in a bracket being reset.
+    $lock = StrSafe_DB('trn_live_' . $tourId);
+    safe_r_sql("SELECT GET_LOCK($lock, 15)");
+    foreach (array_keys($impact['events']) as $k) {
+        list($team, $event) = explode('|', $k, 2);
+        trn_duel_reset($tourId, intval($team), $event);
+    }
+    if ($impact['teams']) {
+        $drop = [];
+        foreach ($impact['teams'] as $t) $drop[$t['kind'] . '|' . $t['id']] = true;
+        $keep = ['team' => [], 'mixed' => []];
+        foreach (trn_teams($tourId) as $kind => $teams) {
+            foreach ($teams as $id => $t) {
+                if (!isset($drop[$kind . '|' . $id])) $keep[$kind][] = ['id' => $id, 'name' => $t['name'], 'members' => $t['members']];
+            }
+        }
+        trn_teams_save($tourId, $keep);
+    }
+    trn_remove_entry($tourId, $enId);
+    safe_r_sql("SELECT RELEASE_LOCK($lock)");
+    return true;
+}
+
+/**
  * The archers of the open competition.
  *
  * @param int $tourId

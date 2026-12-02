@@ -83,8 +83,10 @@ if ($run && intval($run->RnWaComp)) {
 $launched = false;
 foreach ($duelEvents as $e) if (intval($e->Launched)) $launched = true;
 if ($simCount || $launched) {
+    // With the QR code of the phone view: a coach who follows on a phone keeps the training moving too.
     echo '<div class="trn-live-alert"><b>' . trn_t('LiveKeepOpen') . '</b><br>' . trn_t('LiveKeepOpenWhy')
-        . '<br><a class="trn-btn trn-primary" href="live.php" target="TrainingLive">' . trn_t('LiveOpen') . '</a></div>';
+        . '<br><a class="trn-btn trn-primary" href="live.php" target="TrainingLive">' . trn_t('LiveOpen') . '</a>'
+        . trn_watch_block($tourId) . '</div>';
 }
 
 // 1. Archers and teams.

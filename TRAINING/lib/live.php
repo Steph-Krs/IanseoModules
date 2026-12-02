@@ -426,7 +426,7 @@ function trn_live_draw($tourId, $team, $event, $phase, $matchNo, $who, $oppWho, 
     $res = null;
     if ($s['kind'] === 'wa' && function_exists('trn_wa_match_arrows')) {
         $oppWa = isset($sim[$oppWho]) && $sim[$oppWho]['kind'] === 'wa' ? $sim[$oppWho]['wa'] : '';
-        $res = trn_wa_match_arrows($tourId, $team, $event, $phase, $s['wa'], $oppWa, $n, $so * 3, $letters, $rnd);
+        $res = trn_wa_match_arrows($tourId, $team, $event, $phase, $s['wa'], $oppWa, $n, $so * 3, $letters, $rnd, intval($par->arrows));
     }
     if (!$res) {
         $l = $s['levels'];
@@ -868,6 +868,8 @@ function trn_live_undo($tourId, $team, $event, $phase) {
                 {$p}SetPoints = '', {$p}SetPointsByEnd = '', {$p}WinnerSet = 0, {$p}Tie = 0, {$p}WinLose = 0, {$p}Hits = 0, {$p}Golds = 0, {$p}XNines = 0,
                 {$p}ArrowPosition = '', {$p}TiePosition = '', {$p}Status = 0, {$p}Confirmed = 0, {$p}DateTime = '" . date('Y-m-d H:i:s') . "'
             WHERE {$p}Tournament = $tourId AND {$p}Event = $ev AND {$p}MatchNo IN ($m, " . ($m + 1) . ")");
+        // The arrows kept for the replay go too: played again, the match is drawn by the rules of now.
+        safe_w_sql("DELETE FROM TrainingSimDuels WHERE SdTournament = $tourId AND SdTeam = $team AND SdEvent = $ev AND SdMatchNo IN ($m, " . ($m + 1) . ")");
         $out['done']++;
     }
     safe_r_sql("SELECT RELEASE_LOCK($lock)");

@@ -254,6 +254,42 @@ function trn_duel_launch_team($tourId, $event, $order) {
 }
 
 /**
+ * Put a launched bracket back to its state before the launch: empty grid recreated by the ruleset's
+ * function, every arrow of the event gone (the training's archers included), simulated duels and held
+ * rounds forgotten, final ranks reset. The coach launches it again from the ranking page.
+ * The caller holds the lock of the live ticks (trn_live_<ToId>).
+ *
+ * @param int $tourId Must be the open competition.
+ * @param int $team
+ * @param string $event
+ */
+function trn_duel_reset($tourId, $team, $event) {
+    trn_duels_require();
+    require_once 'Common/Lib/Fun_Modules.php';
+    $tourId = intval($tourId);
+    $team = $team ? 1 : 0;
+    $ev = StrSafe_DB($event);
+    if ($team) {
+        safe_w_sql("DELETE FROM TeamFinals WHERE TfTournament = $tourId AND TfEvent = $ev");
+        safe_w_sql("DELETE FROM TeamFinComponent WHERE TfcTournament = $tourId AND TfcEvent = $ev");
+    } else {
+        safe_w_sql("DELETE FROM Finals WHERE FinTournament = $tourId AND FinEvent = $ev");
+    }
+    $f = trn_create_finals_function((bool)$team);
+    $f($tourId, $ev);
+    safe_w_sql("DELETE FROM TrainingSimDuels WHERE SdTournament = $tourId AND SdTeam = $team AND SdEvent = $ev");
+    $held = getModuleParameter('TRAINING', 'HeldRounds', [], $tourId, true);
+    if (is_array($held) && $held) {
+        foreach (array_keys($held) as $k) {
+            if (strpos($k, $team . '|' . $event . '|') === 0) unset($held[$k]);
+        }
+        if ($held) setModuleParameter('TRAINING', 'HeldRounds', $held, $tourId);
+        else delModuleParameter('TRAINING', 'HeldRounds', $tourId);
+    }
+    ResetShootoff($event, $team, 0, $tourId);
+}
+
+/**
  * A target for every match of an event's bracket that has none (FinSchedule), written by the core's own
  * function (SetTargetDbAssign(), Final/LibFinals.php): one target per match, the two sides on A and B,
  * numbered from 1 in each round. ISK finds a match only by its target: without one, a phone scanning the

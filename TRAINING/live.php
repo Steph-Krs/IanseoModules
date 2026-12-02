@@ -64,16 +64,9 @@ foreach ($ghosts as $g) { if (intval($g->GhKind) === 1) $wa++; else $fict++; }
 // One compact bar above the tables: the results get the screen. The reminder to keep the page open sits
 // on the line of the title, its explanation unfolds, with the QR code of the phone view: a coach who
 // follows the results on a phone also keeps the simulated competitors moving.
-$watch = trn_watch_url($tourId);
-$qr = trn_qr_svg($watch['url'], 170, trn_text('LivePhoneQr'));
 trn_page_open(trn_text('LiveTitle'), ['assets/live.js'],
     '<details class="trn-live-alert trn-live-why"><summary><b>' . trn_t('LiveKeepOpen') . '</b> <span class="trn-note">' . trn_t('LivePhoneSummary') . '</span></summary>'
-    . '<div class="trn-live-why-body"><p>' . trn_t('LiveKeepOpenWhy') . '</p>'
-    . ($qr !== '' ? '<div class="trn-live-phone"><div class="trn-live-qr">' . $qr . '</div><div><p>' . trn_t('LivePhoneHelp') . '</p>'
-        . '<p><a href="' . trn_esc($watch['url']) . '" target="_blank" rel="noopener">' . trn_esc($watch['url']) . '</a></p>'
-        . ($watch['local'] ? '<p class="trn-msg trn-err">' . trn_t('LivePhoneLocal') . ' <a class="trn-btn" href="templates.php">' . trn_t('FormatsTitle') . '</a></p>' : '')
-        . '</div></div>' : '')
-    . '</div></details>',
+    . '<div class="trn-live-why-body"><p>' . trn_t('LiveKeepOpenWhy') . '</p>' . trn_watch_block($tourId) . '</div></details>',
     ['dashboard.php', trn_text('BackDashboard')]);
 
 echo '<div class="trn-live-bar">'

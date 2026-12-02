@@ -79,7 +79,22 @@ $num = function ($v, $n = 1) use ($dec) {
 // The scorecard is printed by the core for the open competition only.
 $open = intval($row->EnTournament) === intval($_SESSION['TourId'] ?? 0);
 trn_page_open(trn_text('CsTitleOf', $name), [], '', $key !== '' ? ['followup.php?key=' . rawurlencode($key), trn_text('BackFollowup')] : ['live.php', trn_text('LiveTitle')]);
-$out = ($open ? '<p><a class="trn-btn" href="scorecard.php?en=' . intval($row->EnId) . '" target="_blank" rel="noopener">' . trn_t('CsScorecard') . '</a></p>' : '')
+// Scorecards, printed by the core for the open competition only: the qualification, then each duel the
+// archer has shot (an opponent known), in the order of the rounds.
+$cards = '';
+if ($open) {
+    $cards = '<a class="trn-btn" href="scorecard.php?en=' . intval($row->EnId) . '" target="_blank" rel="noopener">' . trn_t('CsScorecardQual') . '</a>';
+    $rs = safe_r_sql("SELECT a.FinEvent, a.FinMatchNo, GrPhase, EvFinalFirstPhase FROM Finals a
+        INNER JOIN Finals b ON b.FinTournament = a.FinTournament AND b.FinEvent = a.FinEvent AND b.FinMatchNo = (a.FinMatchNo ^ 1) AND b.FinAthlete > 0
+        INNER JOIN Grids ON GrMatchNo = a.FinMatchNo
+        INNER JOIN Events ON EvTournament = a.FinTournament AND EvCode = a.FinEvent AND EvTeamEvent = 0
+        WHERE a.FinTournament = $tourId AND a.FinAthlete = " . intval($row->EnId) . " ORDER BY a.FinEvent, GrPhase DESC");
+    while ($r = safe_fetch($rs)) {
+        $cards .= ' <a class="trn-btn" href="duelcard.php?team=0&amp;event=' . rawurlencode($r->FinEvent) . '&amp;m=' . intval($r->FinMatchNo) . '" target="_blank" rel="noopener">'
+            . trn_t('CsScorecardDuel', ['round' => trn_phase_label(intval($r->GrPhase), intval($r->EvFinalFirstPhase)), 'event' => $r->FinEvent]) . '</a>';
+    }
+}
+$out = ($cards !== '' ? '<p>' . $cards . '</p>' : '')
     . '<p class="trn-lead">' . trn_esc($row->ToName) . ' - ' . trn_esc(trn_date($row->ToWhenFrom))
     . ' - ' . trn_esc(($row->DivDescription ?: $row->EnDivision) . ' ' . ($row->ClDescription ?: $row->EnClass)) . '</p>';
 

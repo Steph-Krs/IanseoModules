@@ -73,6 +73,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         trn_remove_entry($tourId, intval($_POST['en'] ?? 0));
         trn_recalc($tourId);
         trn_flash(trn_text('ArcherRemoved'));
+    } elseif ($act === 'wa_remove') {
+        $en = intval($_POST['en'] ?? 0);
+        // Brackets to reset or teams to remove: only once the coach has read what it means.
+        if (isset(trn_wa_impacts($tourId)[$en]) && ($_POST['force'] ?? '') !== '1') trn_redirect('participants.php?wa=' . $en . '#trn-wa');
+        if (trn_wa_remove($tourId, $en)) {
+            if ($sim) trn_simulate_qualification($tourId); else trn_recalc($tourId);
+            trn_flash(trn_text('ArcherRemoved'));
+        }
+        trn_redirect('participants.php#trn-wa');
     } elseif ($act === 'category') {
         $cat = explode('|', (string)($_POST['cat'] ?? ''), 2);
         if (count($cat) === 2) {
@@ -87,10 +96,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $entries = trn_entries($tourId);
 $ghosts = trn_ghosts($tourId);
 $cats = trn_tour_categories($tourId);
-$waCount = 0;
+$waEntries = [];
 foreach ($entries as $id => $e) {
-    if ($e->GhostKind !== null && intval($e->GhostKind) === 1) { $waCount++; unset($entries[$id]); }
+    if ($e->GhostKind !== null && intval($e->GhostKind) === 1) { $waEntries[$id] = $e; unset($entries[$id]); }
 }
+$waCount = count($waEntries);
 $sessions = trn_sessions($tourId);
 $year = intval(safe_fetch(safe_r_sql("SELECT YEAR(ToWhenTo) AS Y FROM Tournament WHERE ToId = $tourId"))->Y);
 $catSelect = function ($name, $current, $form = '') use ($cats) {
@@ -105,7 +115,43 @@ $catSelect = function ($name, $current, $form = '') use ($cats) {
 trn_page_open(trn_text('ParticipantsTitle'), ['assets/training.js'], '', ['dashboard.php', trn_text('BackDashboard')]);
 
 echo '<h2>' . trn_t('ParticipantsIn', count($entries) + $waCount) . '</h2>';
-if ($waCount) echo '<p class="trn-note">' . trn_t('WaAthletesIn', $waCount) . ' <a class="trn-btn" href="live.php">' . trn_t('LiveTitle') . '</a></p>';
+if ($waCount) {
+    // World Archery athletes, folded: a real field can count hundreds of them.
+    $impacts = trn_wa_impacts($tourId);
+    $ask = intval($_GET['wa'] ?? 0);
+    echo '<details class="trn-step trn-fold" id="trn-wa"' . (isset($waEntries[$ask]) ? ' open' : '') . '><summary><h2>'
+        . trn_t('WaAthletesTitle', $waCount) . '</h2> <span class="trn-note">' . trn_t('WaAthletesFold') . '</span></summary>';
+    if (isset($waEntries[$ask]) && isset($impacts[$ask])) {
+        $e = $waEntries[$ask];
+        $name = trim($e->EnFirstName . ' ' . $e->EnName);
+        echo '<div class="trn-msg trn-err"><p><b>' . trn_t('WaRemoveAsk', $name) . '</b></p><ul>';
+        foreach ($impacts[$ask]['events'] as $evName) echo '<li>' . trn_t('WaRemoveBracket', $evName) . '</li>';
+        foreach ($impacts[$ask]['teams'] as $t) echo '<li>' . trn_t($t['kind'] === 'mixed' ? 'WaRemoveMixed' : 'WaRemoveTeam', $t['name']) . '</li>';
+        echo '</ul>' . ($impacts[$ask]['events'] ? '<p>' . trn_t('WaRemoveRelaunch') . '</p>' : '')
+            . '<form method="post" class="trn-inline">' . trn_token_field()
+            . '<input type="hidden" name="act" value="wa_remove"><input type="hidden" name="en" value="' . $ask . '"><input type="hidden" name="force" value="1">'
+            . '<button type="submit" class="trn-btn trn-danger">' . trn_t('WaRemoveForce') . '</button></form> '
+            . '<a class="trn-btn" href="participants.php#trn-wa">' . trn_t('Cancel') . '</a></div>';
+    }
+    echo '<p class="trn-note">' . trn_t('WaAthletesLead') . ' <a class="trn-btn" href="live.php">' . trn_t('LiveTitle') . '</a></p>'
+        . '<table class="Tabella trn-table"><tr><th>' . trn_t('ColArcher') . '</th><th>' . trn_t('ColCountry') . '</th><th>'
+        . trn_t('ColCategory') . '</th><th>' . trn_t('WaColImpact') . '</th><th></th></tr>';
+    foreach ($waEntries as $id => $e) {
+        $name = trim($e->EnFirstName . ' ' . $e->EnName);
+        $notes = [];
+        foreach ($impacts[$id]['events'] ?? [] as $evName) $notes[] = trn_t('WaBadgeBracket', $evName);
+        foreach ($impacts[$id]['teams'] ?? [] as $t) $notes[] = trn_t($t['kind'] === 'mixed' ? 'WaBadgeMixed' : 'WaBadgeTeam', $t['name']);
+        $button = '<button type="submit" class="trn-btn trn-danger">' . trn_t('Remove') . '</button>';
+        // Nothing carried along: the browser's confirmation is enough; otherwise the server shows what it means.
+        $form = isset($impacts[$id])
+            ? '<form method="post" class="trn-inline">'
+            : '<form method="post" class="trn-inline" onsubmit="return confirm(this.dataset.confirm)" data-confirm="' . trn_esc(trn_text('ArcherRemoveConfirm', $name)) . '">';
+        echo '<tr><td>' . trn_esc($name) . '</td><td>' . trn_esc($e->CoCode) . '</td><td>' . trn_esc($e->EnDivision . ' ' . $e->EnClass) . '</td>'
+            . '<td>' . implode('<br>', $notes) . '</td><td>' . $form . trn_token_field()
+            . '<input type="hidden" name="act" value="wa_remove"><input type="hidden" name="en" value="' . intval($id) . '">' . $button . '</form></td></tr>';
+    }
+    echo '</table></details>';
+}
 if ($entries) {
     echo '<table class="Tabella trn-table"><tr><th>' . trn_t('ColArcher') . '</th><th>' . trn_t('FieldClub') . '</th><th>'
         . trn_t('ColCategory') . '</th><th>' . trn_t('ColTarget') . '</th><th></th></tr>';

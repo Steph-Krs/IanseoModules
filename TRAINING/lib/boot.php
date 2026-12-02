@@ -236,6 +236,23 @@ function trn_watch_key($tourId) {
 }
 
 /**
+ * The QR code of the phone view with its explanation and its address, for the reminder to keep the live
+ * page open (live page and dashboard).
+ *
+ * @param int $tourId
+ * @return string Empty when the QR encoder is missing.
+ */
+function trn_watch_block($tourId) {
+    $watch = trn_watch_url($tourId);
+    $qr = trn_qr_svg($watch['url'], 170, trn_text('LivePhoneQr'));
+    if ($qr === '') return '';
+    return '<div class="trn-live-phone"><div class="trn-live-qr">' . $qr . '</div><div><p>' . trn_t('LivePhoneHelp') . '</p>'
+        . '<p><a href="' . trn_esc($watch['url']) . '" target="_blank" rel="noopener">' . trn_esc($watch['url']) . '</a></p>'
+        . ($watch['local'] ? '<p class="trn-msg trn-err">' . trn_t('LivePhoneLocal') . ' <a class="trn-btn" href="templates.php">' . trn_t('FormatsTitle') . '</a></p>' : '')
+        . '</div></div>';
+}
+
+/**
  * Address of the phone view, as a phone of the training's network reaches it: the server address set for
  * ISK-Lite when there is one, else the address this page was opened with.
  *

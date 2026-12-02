@@ -411,9 +411,10 @@ function trn_wa_index($tourId, $team) {
  * @param int $tbCount Shoot-off arrows to draw.
  * @param array $letters Face letters.
  * @param callable $rnd
+ * @param int $per Arrows per end of the match.
  * @return array ['a', 't', 'c' => closest flag by shoot-off arrow, 'src']
  */
-function trn_wa_match_arrows($tourId, $team, $event, $phase, $who, $opp, $n, $tbCount, $letters, $rnd) {
+function trn_wa_match_arrows($tourId, $team, $event, $phase, $who, $opp, $n, $tbCount, $letters, $rnd, $per = 3) {
     $idx = trn_wa_index($tourId, $team)[$event] ?? ['by' => [], 'loss' => [], 'pool' => []];
     $mine = $idx['by'][$who] ?? [];
     $src = null;
@@ -450,8 +451,21 @@ function trn_wa_match_arrows($tourId, $team, $event, $phase, $who, $opp, $n, $tb
         if ($src) $how = 'near';
     }
 
-    $pool = $idx['pool'][$who] ?? [];
-    if (!$pool && $src) $pool = array_values(array_filter(array_merge($src['arr'], $src['tb']), 'strlen'));
+    // Arrows to add (a match the real one ended sooner, a longer format) follow the level of the match they
+    // come from, not of the whole competition (user's rule, 2026-12-02): a missing end takes the total of one
+    // of the athlete's real ends of that match, a single arrow is one of the arrows of that match; the other
+    // matches of the athlete only when this one has no arrow.
+    $matchArrows = $src ? array_values(array_filter(array_merge($src['arr'], $src['tb']), 'strlen')) : [];
+    $pool = $matchArrows ?: ($idx['pool'][$who] ?? []);
+    $value = function ($tok) use ($letters) { return trn_letters_value(trn_letters_from_print([$tok], $letters)); };
+    $per = max(1, intval($per));
+    $endTotals = [];
+    if ($src) {
+        for ($e = 0; $e * $per < count($src['arr']); $e++) {
+            $chunk = array_slice($src['arr'], $e * $per, $per);
+            if (count($chunk) === $per && count(array_filter($chunk, 'strlen')) === $per) $endTotals[] = array_sum(array_map($value, $chunk));
+        }
+    }
     $pick = function () use (&$pool, $rnd, $letters) {
         if ($pool) return $pool[intval($rnd() * count($pool))];
         // Nobody to take arrows from: about nine tenths of the face.
@@ -463,7 +477,18 @@ function trn_wa_match_arrows($tourId, $team, $event, $phase, $who, $opp, $n, $tb
     $tokens = [];
     for ($i = 0; $i < $n; $i++) {
         $t = $src['arr'][$i] ?? '';
-        $tokens[] = $t !== '' ? $t : $pick();
+        if ($t !== '') { $tokens[] = $t; continue; }
+        // A whole end missing: one of the real ends' totals of this match, its arrows drawn on the face.
+        $start = $i - $i % $per;
+        $endEmpty = $i === $start && count(array_filter(array_slice($src['arr'] ?? [], $start, $per), 'strlen')) === 0;
+        if ($endEmpty && $endTotals && $start + $per <= $n) {
+            $total = $endTotals[intval($rnd() * count($endTotals))];
+            // bytes: arrow letters are ASCII.
+            foreach (str_split(trn_arrows_for_total($letters, $per, $total, $rnd)) as $l) $tokens[] = (string)($GLOBALS['LetterPoint'][$l]['P'] ?? 'M');
+            $i += $per - 1;
+            continue;
+        }
+        $tokens[] = $pick();
     }
     $tb = [];
     for ($i = 0; $i < $tbCount; $i++) {

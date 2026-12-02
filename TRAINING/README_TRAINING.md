@@ -36,6 +36,10 @@ so the archers get the feeling of a real competition.
   still make up a team). Each team has its own "Save the team" button, shown while it differs from
   what is saved, next to the button that saves them all; "Remove the team" removes it at once, after
   confirmation. The events fold, all folded at first.
+- **World Archery athletes taken out**: in a training created from a World Archery competition, the
+  participants page lists its athletes in a folded table, each with a Remove button. When the athlete
+  is in a launched bracket or in a team, the page says what it implies and asks to confirm: the
+  brackets they are in are reset (every duel deleted, to launch again), their teams deleted.
 - **Statistics of an archer on a competition**: points end by end (target by target on a course)
   against the competition, the category or an archer picked, average per arrow, success zone on the
   face, spread of the arrows. Opened from the live page (icon next to each archer) and from the
@@ -162,17 +166,20 @@ ianseo, as ordinary competitions.
 | `UPDATE` | `TeamFinals` | `lib/duels.php:233` | review scope by hand |
 | `INSERT INTO` | `TeamFinComponent` | `lib/duels.php:240` | — |
 | `UPDATE` | `Events` | `lib/duels.php:248` | — |
+| `DELETE FROM` | `TeamFinals` | `lib/duels.php:273` | review scope by hand |
+| `DELETE FROM` | `TeamFinComponent` | `lib/duels.php:274` | review scope by hand |
+| `DELETE FROM` | `Finals` | `lib/duels.php:276` | review scope by hand |
 | `INSERT INTO` | `Countries` | `lib/entries.php:98` | — |
 | `INSERT INTO` | `Entries` | `lib/entries.php:138` | — |
 | `INSERT INTO` | `Qualifications` | `lib/entries.php:157` | — |
 | `UPDATE` | `Entries` | `lib/entries.php:179` | review scope by hand |
-| `UPDATE` | `Qualifications` | `lib/entries.php:302` | — |
-| `UPDATE` | `Session` | `lib/entries.php:385` | review scope by hand |
-| `UPDATE` | `Entries` | `lib/entries.php:387` | review scope by hand |
-| `UPDATE` | `Session` | `lib/entries.php:404` | review scope by hand |
-| `UPDATE` | `Entries` | `lib/entries.php:406` | review scope by hand |
-| `UPDATE` | `Qualifications` | `lib/entries.php:442` | — |
-| `UPDATE` | `Qualifications` | `lib/entries.php:456` | — |
+| `UPDATE` | `Qualifications` | `lib/entries.php:384` | — |
+| `UPDATE` | `Session` | `lib/entries.php:467` | review scope by hand |
+| `UPDATE` | `Entries` | `lib/entries.php:469` | review scope by hand |
+| `UPDATE` | `Session` | `lib/entries.php:486` | review scope by hand |
+| `UPDATE` | `Entries` | `lib/entries.php:488` | review scope by hand |
+| `UPDATE` | `Qualifications` | `lib/entries.php:524` | — |
+| `UPDATE` | `Qualifications` | `lib/entries.php:538` | — |
 | `UPDATE` | `Qualifications` | `lib/ghosts.php:463` | — |
 | `UPDATE` | `Qualifications` | `lib/live.php:655` | — |
 | `UPDATE` | `Qualifications` | `lib/live.php:658` | — |
@@ -183,11 +190,11 @@ ianseo, as ordinary competitions.
 | `DELETE FROM` | `Countries` | `lib/teams.php:109` | review scope by hand |
 | `UPDATE` | `Events` | `lib/teams.php:113` | — |
 | `INSERT INTO` | `Flags` | `lib/wa.php:267` | — |
-| `INSERT INTO` | `Tournament` | `lib/wa.php:562` | — |
-| `UPDATE` | `Events` | `lib/wa.php:605` | review scope by hand |
-| `UPDATE` | `Events` | `lib/wa.php:610` | — |
-| `DELETE FROM` | `EventClass` | `lib/wa.php:618` | — |
-| `DELETE FROM` | `Events` | `lib/wa.php:619` | — |
+| `INSERT INTO` | `Tournament` | `lib/wa.php:587` | — |
+| `UPDATE` | `Events` | `lib/wa.php:630` | review scope by hand |
+| `UPDATE` | `Events` | `lib/wa.php:635` | — |
+| `DELETE FROM` | `EventClass` | `lib/wa.php:643` | — |
+| `DELETE FROM` | `Events` | `lib/wa.php:644` | — |
 
 ### Tables owned by this module
 
@@ -203,6 +210,7 @@ ianseo, as ordinary competitions.
 | `INSERT INTO` | `TrainingGroups` | `lib/archers.php:128` | — |
 | `DELETE FROM` | `TrainingGroupMembers` | `lib/archers.php:139` | — |
 | `DELETE FROM` | `TrainingGroups` | `lib/archers.php:140` | — |
+| `DELETE FROM` | `TrainingSimDuels` | `lib/duels.php:280` | — |
 | `DELETE FROM` | `TrainingGhosts` | `lib/entries.php:194` | — |
 | `DELETE FROM` | `TrainingSimDuels` | `lib/entries.php:195` | — |
 | `INSERT INTO` | `TrainingGhosts` | `lib/ghosts.php:163` | — |
@@ -210,6 +218,7 @@ ianseo, as ordinary competitions.
 | `DELETE FROM` | `TrainingSimDuels` | `lib/ghosts.php:181` | — |
 | `UPDATE` | `TrainingGhosts` | `lib/ghosts.php:446` | — |
 | `REPLACE INTO` | `TrainingSimDuels` | `lib/live.php:450` | — |
+| `DELETE FROM` | `TrainingSimDuels` | `lib/live.php:872` | — |
 | `DELETE FROM` | `TrainingResults` | `lib/results.php:124` | — |
 | `INSERT INTO` | `TrainingResults` | `lib/results.php:131` | — |
 | `DELETE FROM` | `TrainingRuns` | `lib/results.php:272` | — |
@@ -224,10 +233,10 @@ ianseo, as ordinary competitions.
 | `UPDATE` | `TrainingTemplates` | `lib/transfer.php:87` | — |
 | `INSERT INTO` | `TrainingTemplates` | `lib/transfer.php:90` | — |
 | `INSERT INTO` | `TrainingGroups` | `lib/transfer.php:102` | — |
-| `INSERT INTO` | `TrainingGhosts` | `lib/wa.php:644` | — |
-| `INSERT INTO` | `TrainingRuns` | `lib/wa.php:668` | — |
-| `REPLACE INTO` | `TrainingWaData` | `lib/wa.php:670` | — |
-| `REPLACE INTO` | `TrainingWaData` | `lib/wa.php:673` | — |
+| `INSERT INTO` | `TrainingGhosts` | `lib/wa.php:669` | — |
+| `INSERT INTO` | `TrainingRuns` | `lib/wa.php:693` | — |
+| `REPLACE INTO` | `TrainingWaData` | `lib/wa.php:695` | — |
+| `REPLACE INTO` | `TrainingWaData` | `lib/wa.php:698` | — |
 | `REPLACE INTO` | `TrainingWaAthletes` | `lib/waathletes.php:165` | — |
 | `DELETE FROM` | `TrainingWaAthletes` | `lib/waathletes.php:177` | — |
 | `UPDATE` | `TrainingRuns` | `live.php:52` | — |

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 — 2026-12-02
+
+World Archery athletes can be taken out of a training, from a folded table of the participants page.
+When the athlete is in a launched bracket or in a team, the page says what it implies and asks to
+confirm: the launched brackets they are in are reset (every duel deleted, to launch again), their
+teams deleted. In the duels, the ends a World Archery athlete did not shoot in reality follow the
+level of that real match; cancelling a round forgets the arrows kept for its replay. Statistics page:
+a scorecard button per duel. Dashboard: QR code of the phone view in the reminder.
+
 ## 0.4.0 — 2026-12-02
 
 Real qualification arrows of the World Archery athletes: in a training created from a World Archery
