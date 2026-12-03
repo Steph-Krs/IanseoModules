@@ -233,7 +233,7 @@
 /* ---- Statistics of one competition (public/stats-comp.php, assets/compstats.js). Series colours
    follow the series (the archer, the competition, the category, an archer picked), never its rank;
    checked for colour-blind readers, with a legend and the table beside them. ---- */
-#bk-cs { --cs-me: #2a78d6; --cs-comp: #eb6834; --cs-cat: #1baf7a; --cs-pick: #eda100; }
+#bk-cs, #bk-ec { --cs-me: #2a78d6; --cs-comp: #eb6834; --cs-cat: #1baf7a; --cs-pick: #eda100; }
 #bk .bk-cs-cmp { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 0 0 10px; font-size: 13px; }
 #bk .bk-cs-cmp > span { color: #7d8183; }
 #bk .bk-cs-cmp label { display: inline-flex; gap: 5px; align-items: center; margin: 0; font-weight: 400; }
@@ -258,6 +258,7 @@
 #bk .bk-cs-s-comp { stroke: var(--cs-comp); background: var(--cs-comp); }
 #bk .bk-cs-s-cat { stroke: var(--cs-cat); background: var(--cs-cat); }
 #bk .bk-cs-s-pick { stroke: var(--cs-pick); background: var(--cs-pick); }
+#bk .bk-cs-s-all { stroke: var(--cs-me); background: var(--cs-me); }
 #bk .bk-cs-zone { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 #bk .bk-cs-zone label { margin: 0; }
 #bk .bk-cs-zone input[type=range] { flex: 1 1 180px; max-width: 360px; }
@@ -278,3 +279,34 @@
 #bk .bk-cs-b i { display: block; height: 7px; min-width: 1px; border-radius: 0 4px 4px 0; }
 #bk .bk-cs-b em { font-style: normal; color: #4c4e50; font-size: 11px; }
 #bk .bk-cs-dist th { text-align: left; background: #f4f6f9; color: #0254a8; }
+#bk .bk-zones { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: flex-start; }
+#bk .bk-zone-panel { flex: 1 1 420px; min-width: 0; }
+#bk .bk-zone-panel > h3 { margin: 4px 0 8px; font-size: 14px; color: #01367c; }
+#bk .bk-ec-filters { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 4px 0 6px; font-size: 13px; }
+#bk .bk-ec-filters label { margin: 0; display: inline-flex; align-items: center; gap: 4px; }
+#bk .bk-ec-filters input[type=date] { width: auto; padding: 2px 4px; }
+#bk .bk-ec-pick { margin: 0 0 8px; font-size: 13px; }
+#bk .bk-ec-pick summary { cursor: pointer; color: #0254a8; }
+#bk .bk-ec-list { display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow: auto; padding: 6px 0 0; }
+#bk .bk-ec-list label { margin: 0; font-weight: 400; }
+#bk .bk-ec-avg { color: #01367c; }
+#bk-ec h3 { font-size: 14px; color: #01367c; margin: 14px 0 6px; }
+#bk .bk-wa-inline { display: inline-block; margin: 0; }
+#bk .bk-wa-acts { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#bk .bk-wa-search { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-end; margin: 8px 0 12px; }
+#bk .bk-wa-search label { margin: 0; display: flex; flex-direction: column; gap: 3px; flex: 1 1 220px; }
+#bk .bk-wa-search .bk-btn { margin-top: 0; }
+#bk .bk-wa-table td { vertical-align: top; }
+#bk .bk-wa-out { color: #6b6f73; font-size: 12px; }
+#bk .bk-wa-ok { color: #1f8a4c; font-weight: 700; }
+#bk .bk-pal-have .bk-wa-acts { flex: 0 0 auto; }
+#bk .bk-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
+#bk .bk-tabs[hidden] { display: none; }
+#bk .bk-tab-b { border: 1px solid #c8d3e3; background: #fff; color: #0254a8; border-radius: 14px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+#bk .bk-tab-b.on { background: #01367c; border-color: #01367c; color: #fff; }
+#bk .bk-ztabs { display: none; }
+@media (max-width: 640px) {
+  #bk .bk-ztabs { display: flex; }
+  #bk .bk-zones .bk-zone-panel:not(.on) { display: none; }
+  #bk .bk-zones .bk-zone-panel > h3 { display: none; }
+}

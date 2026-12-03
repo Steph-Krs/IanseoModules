@@ -181,7 +181,8 @@ function bk_cs_figures(array $parsed)
         $byValue[$k]['n'] += $n;
     }
     usort($byValue, function ($a, $b) { return $b['w'] - $a['w']; });
-    foreach ($byValue as &$bv) { $bv['p'] = $arrows ? round(100 * $bv['n'] / $arrows, 2) : 0; unset($bv['n']); }
+    // n stays: the success zone tells how many arrows it holds (assets/zone.js).
+    foreach ($byValue as &$bv) $bv['p'] = $arrows ? round(100 * $bv['n'] / $arrows, 2) : 0;
     unset($bv);
     return array('ends' => $ends, 'avg' => $arrows ? round($points / $arrows, 3) : null, 'arrows' => $arrows,
         'spread' => $byValue, 'count' => count($parsed));
@@ -255,6 +256,24 @@ function bk_cs_face_kind($row)
     return '';
 }
 
+/**
+ * Most points one arrow scores on a face kind (bk_cs_face_kind), the best tie-break value
+ * included (X = 10, the 11 of a 3D animal): with the arrows per end it caps the scale of the
+ * end-by-end charts. Null when unknown (nature, run).
+ */
+function bk_cs_arrow_top($face)
+{
+    $m = array('wa' => 10, 'wa5' => 10, 'wa6' => 10, 'tri' => 10, 'field' => 6, '3d' => 11, 'beursault' => 4);
+    return $m[$face] ?? null;
+}
+
+/** Most points of one end: arrows per end × bk_cs_arrow_top(), null when either is unknown. */
+function bk_cs_end_top($per, $face)
+{
+    $top = bk_cs_arrow_top($face);
+    return $top && intval($per) > 0 ? intval($per) * $top : null;
+}
+
 /** One archer of the competition, for the comparison picked on the page. */
 function bk_cs_one($tourId, $enId, $nDist, $layout)
 {
@@ -264,4 +283,72 @@ function bk_cs_one($tourId, $enId, $nDist, $layout)
     $f = bk_cs_figures(array(bk_cs_parse($r, $nDist, $layout)));
     $f['name'] = trim($r->EnFirstName . ' ' . $r->EnName);
     return $f;
+}
+
+/**
+ * Face kind of a core target type (Targets.TarId), as bk_cs_face_kind() reads it: the duels are
+ * shot on the face of the final phases (EvFinalTargetType), not on the archer's own.
+ */
+function bk_cs_face_of_type($type, $category, $toType, $name = '')
+{
+    $row = (object) array('ToCategory' => $category, 'ToType' => $toType, 'TfName' => $name, 'QuD1Arrowstring' => 'x', 'TfT1' => intval($type));
+    return bk_cs_face_kind($row);
+}
+
+/**
+ * Arrows shot in the individual duels of a competition (match arrows and shoot-offs), as letter
+ * counts: [EnId => [letter => count]]. $where: more conditions on Finals.
+ */
+function bk_cs_duel_letters($tourId, $where = '')
+{
+    $L = bk_cs_letters();
+    $out = array();
+    $rs = safe_r_sql("SELECT FinAthlete, FinArrowstring, FinTiebreak FROM Finals
+        WHERE FinTournament = " . intval($tourId) . " AND FinAthlete > 0" . $where);
+    while ($r = safe_fetch($rs)) {
+        $s = (string) $r->FinArrowstring . (string) $r->FinTiebreak;
+        // bytes: one ASCII letter per arrow
+        for ($i = 0; $i < strlen($s); $i++) {
+            $c = $s[$i];
+            if (!isset($L[$c])) continue;
+            $out[intval($r->FinAthlete)][$c] = ($out[intval($r->FinAthlete)][$c] ?? 0) + 1;
+        }
+    }
+    return $out;
+}
+
+/** Figures of duel arrows (bk_cs_duel_letters() entries): spread by value and average arrow. */
+function bk_cs_duel_figures(array $letterSets)
+{
+    $parsed = array();
+    foreach ($letterSets as $l) $parsed[] = array(1 => array('ends' => array(), 'letters' => $l, 'per' => 1));
+    return bk_cs_figures($parsed);
+}
+
+/** Face of the duels of an entry (bk_cs_entry() row): that of the final phases of its individual event. */
+function bk_cs_duel_face($row)
+{
+    $t = safe_fetch(safe_r_sql("SELECT EvFinalTargetType FROM Individuals
+        INNER JOIN Events ON EvTournament = IndTournament AND EvCode = IndEvent AND EvTeamEvent = 0
+        WHERE IndId = " . intval($row->EnId) . " AND IndTournament = " . intval($row->EnTournament) . " AND EvFinalFirstPhase > 0 LIMIT 1"));
+    return $t ? bk_cs_face_of_type(intval($t->EvFinalTargetType), intval($row->ToCategory), intval($row->ToType)) : bk_cs_face_kind($row);
+}
+
+/**
+ * Spread of arrows counted elsewhere (World Archery: printed value => arrows), ordered as the core
+ * orders the values ($LetterPoint): [{v, w, n, p}].
+ */
+function bk_cs_spread_from_counts(array $counts)
+{
+    $order = array();
+    foreach (bk_cs_letters() as $l) $order[$l[0]] = max($order[$l[0]] ?? 0, $l[2]);
+    $total = array_sum($counts);
+    $out = array();
+    foreach ($counts as $v => $n) {
+        $v = (string) $v;
+        $out[] = array('v' => $v, 'w' => $order[$v] ?? (ctype_digit($v) ? intval($v) * 10 : 0), 'n' => intval($n),
+                       'p' => $total ? round(100 * $n / $total, 2) : 0);
+    }
+    usort($out, function ($a, $b) { return $b['w'] - $a['w']; });
+    return $out;
 }

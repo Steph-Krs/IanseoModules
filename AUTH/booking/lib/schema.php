@@ -11,7 +11,7 @@
  * already" — otherwise the ALTER fails on a new installation and stops the whole function.
  */
 
-if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 44);
+if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 45);
 
 // Every library of the module loads this file: the right "now" and the texts come with it.
 require_once __DIR__ . '/clock.php';
@@ -809,6 +809,18 @@ function bk_schema()
         BuWhen       DATETIME NOT NULL,
         BuData       MEDIUMTEXT NOT NULL,
         PRIMARY KEY (BuTournament, BuSession)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+    // v45 — the archer's World Archery results (lib/wahistory.php): the athlete they linked their
+    // licence to, and a copy of what World Archery publishes on them (JSON), fetched on request.
+    // BxAthlete = World Archery's athlete id, a plain number of their own.
+    safe_w_sql("CREATE TABLE IF NOT EXISTS BookingWaAthletes (
+        BxLicence  VARCHAR(25)  NOT NULL PRIMARY KEY,
+        BxAthlete  INT UNSIGNED NOT NULL,
+        BxName     VARCHAR(100) NOT NULL DEFAULT '',
+        BxNoc      VARCHAR(5)   NOT NULL DEFAULT '',
+        BxData     MEDIUMTEXT   NOT NULL,
+        BxUpdated  DATETIME     NOT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
     $_SESSION[$flag] = true;

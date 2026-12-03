@@ -36,8 +36,9 @@ in a few clicks. Designed for ianseo servers reachable online.
   offered to the category. **Change the registration** until it closes (bow, category, face,
   session, events, wishes) without losing its date or its payments.
 - 📈 **Statistics of a competition**: score end by end (target by target on a course), average
-  arrow, success zone at the percentage chosen, spread of the arrows, compared with the
-  competition, the category or an archer of the competition once the results are public.
+  arrow, success zones of the qualification and of the duels at the percentage chosen, spread of
+  the arrows, compared with the competition, the category or an archer of the competition once
+  the results are public.
 - 📅 **Calendar** of the competitions open for registration: filters (name, place, dates,
   type) and places left per session.
 - 🗺️ **Map** of the competitions and **directions** to the venue (Google Maps, Waze, Apple Maps);
@@ -59,8 +60,18 @@ in a few clicks. Designed for ianseo servers reachable online.
   distance and target face (or peg) — scores only compare within one. For each: a chart of every
   score with the thresholds of the national distinctions, the personal record, the distinctions
   earned and the next one with how far it is (worked out from the federation rules, as a guide),
-  the season's figures and the history. The badges are drawn from editable templates
-  (`booking/distinctions/`).
+  the season's figures, every shoot end by end with the success zones of the shoots shown, and
+  the history. The badges are drawn from editable templates (`booking/distinctions/`).
+- 🌍 **World Archery results**: the archer links their account to their World Archery athlete
+  profile (search by name in every country) and their international results are added, with the
+  arrows when World Archery publishes them. World Archery gives neither the distance nor the
+  face: a result enters a combination only when its category certainly matches a federation
+  round (rules written by hand, `booking/lib/wa-rules.json`), and never counts for the national
+  distinctions. A result already in the federation record keeps its place and only receives the
+  arrows; nothing is counted twice. Each result has its own statistics page (ends, success zones
+  of the qualification and of the duels), never compared with the other athletes: nothing is
+  fetched on people who are not on the server. An account made from a World Archery profile can
+  only link that one. Unlinking deletes the copy; it also goes with the account.
 - 📥 **Federation record import**: the archer adds every official result since their first
   licence to their statistics. A page walks them through 4 illustrated steps: open « Mon
   Palmarès » on the FFTA extranet in a new tab, with their own session, choose every season,
@@ -124,7 +135,8 @@ Tables created automatically, all prefixed `BK_`: `BookingArchers` (licensee acc
 `BookingSessions`, `BookingLog` (log and rate limiting), `BookingCompetitions` (opening of the
 registrations), `BookingRegistrations` (traceability), `BookingSessionRules` (opening of each session), `BookingClubManagers`, `BookingFedLicences`
 (licensee files of the foreign federations that publish one, refreshed each night),
-`BookingPalmares` (federation record imported by the archer, one row per round).
+`BookingPalmares` (federation record imported by the archer, one row per round),
+`BookingWaAthletes` (World Archery athlete linked by the archer and a copy of their public results).
 
 The registrations themselves are written into the **ianseo** tables (participants and targets),
 exactly like a manual entry: they show normally in every screen and export of the software.

@@ -294,6 +294,8 @@ function aut_anon_bk_tables($lic)
     if (aut_anon_table('BookingLedger')) safe_w_sql("UPDATE BookingLedger SET BlgAccount = $a WHERE BlgAccount = $l");
     // The federation record the person imported into their statistics: theirs alone, erased.
     if (aut_anon_table('BookingPalmares')) safe_w_sql("DELETE FROM BookingPalmares WHERE BpLicence = $l");
+    // Same for the World Archery athlete they linked and the copy of their results.
+    if (aut_anon_table('BookingWaAthletes')) safe_w_sql("DELETE FROM BookingWaAthletes WHERE BxLicence = $l");
     if (aut_anon_table('BookingPayments')) {
         safe_w_sql("UPDATE IGNORE BookingPayments SET PyLicence = $a WHERE PyLicence = $l");
         safe_w_sql("DELETE FROM BookingPayments WHERE PyLicence = $l");

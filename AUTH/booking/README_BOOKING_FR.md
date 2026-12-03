@@ -39,8 +39,9 @@ quelques clics. Pensé pour les serveurs ianseo accessibles en ligne.
   mixte proposées à sa catégorie. **Modifier son inscription** jusqu'à la clôture (arme, catégorie,
   blason, départ, épreuves, souhaits) sans perdre sa date ni ses paiements.
 - 📈 **Statistiques d'une compétition** : score volée par volée (cible par cible en parcours),
-  moyenne par flèche, zone de réussite au pourcentage choisi, répartition des flèches, comparées à la
-  compétition, à la catégorie ou à un archer de la compétition une fois les résultats publics.
+  moyenne par flèche, zones de réussite de la qualification et des duels au pourcentage choisi,
+  répartition des flèches, comparées à la compétition, à la catégorie ou à un archer de la
+  compétition une fois les résultats publics.
 - 📅 **Calendrier** des compétitions ouvertes aux inscriptions : filtres (nom, lieu, dates,
   type) et places restantes par départ.
 - 🗺️ **Carte** des compétitions et **itinéraire** vers le lieu (Google Maps, Waze, Plans) ; avec le
@@ -64,8 +65,20 @@ quelques clics. Pensé pour les serveurs ianseo accessibles en ligne.
   arme, distance et blason (ou piquet) — les scores ne se comparent qu'à l'intérieur d'une même
   combinaison. Pour chacune : graphique de tous les scores avec les paliers des distinctions
   nationales, record personnel, distinctions obtenues et prochaine à atteindre avec l'écart
-  (calculées d'après le règlement fédéral, à titre indicatif), chiffres de la saison et historique.
-  Les badges sont dessinés à partir de gabarits modifiables (`booking/distinctions/`).
+  (calculées d'après le règlement fédéral, à titre indicatif), chiffres de la saison, tous les tirs
+  volée par volée avec les zones de réussite des tirs affichés, et historique. Les badges sont
+  dessinés à partir de gabarits modifiables (`booking/distinctions/`).
+- 🌍 **Résultats World Archery** : l'archer relie son compte à sa fiche d'athlète World Archery
+  (recherche par nom dans tous les pays) et ses résultats internationaux s'ajoutent, avec le détail
+  des flèches quand World Archery le publie. World Archery ne donne ni la distance ni le blason : un
+  résultat n'entre dans une combinaison que si sa catégorie correspond avec certitude à une épreuve
+  fédérale (règles écrites à la main, `booking/lib/wa-rules.json`), et ne compte jamais pour les
+  distinctions nationales. Un résultat déjà dans le palmarès fédéral garde sa place et reçoit
+  seulement le détail des flèches ; rien n'est compté deux fois. Chaque résultat a sa page de
+  statistiques (volées, zones de réussite de la qualification et des duels), jamais comparée aux
+  autres athlètes : rien n'est récupéré sur des personnes absentes du serveur. Un compte créé
+  depuis une fiche World Archery ne peut relier que celle-ci. Délier supprime la copie ; elle part
+  aussi avec le compte.
 - 📥 **Import du palmarès fédéral** : l'archer ajoute à ses statistiques tous ses résultats
   officiels depuis sa première licence. Une page le guide en 4 étapes illustrées : il ouvre
   « Mon Palmarès » sur l'extranet de la FFTA dans un nouvel onglet, avec sa propre session, choisit
@@ -131,7 +144,8 @@ Tables créées automatiquement, toutes préfixées `BK_` : `BookingArchers` (co
 `BookingSessions`, `BookingLog` (journal et limitation des tentatives), `BookingCompetitions` (ouverture des
 inscriptions), `BookingRegistrations` (traçabilité), `BookingSessionRules` (ouverture de chaque départ), `BookingClubManagers`, `BookingFedLicences`
 (fichiers des licenciés des fédérations étrangères qui en publient un, mis à jour chaque nuit),
-`BookingPalmares` (palmarès fédéral importé par l'archer, une ligne par tir).
+`BookingPalmares` (palmarès fédéral importé par l'archer, une ligne par tir),
+`BookingWaAthletes` (fiche World Archery reliée par l'archer et copie de ses résultats publics).
 
 Les inscriptions elles-mêmes sont écrites dans les tables **de ianseo** (participants et cibles),
 exactement comme une saisie manuelle : elles apparaissent normalement dans tous les écrans et

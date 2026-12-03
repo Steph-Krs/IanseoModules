@@ -13,6 +13,7 @@
 require_once __DIR__ . '/distinctions.php';
 require_once __DIR__ . '/competition.php';
 require_once __DIR__ . '/palmares.php';
+require_once __DIR__ . '/wahistory.php';
 
 /** Disciplines of the statistics, in display order. */
 function bk_stats_disc_keys()
@@ -209,6 +210,8 @@ function bk_stats_entry_rounds($r, array $info, $all = false)
         $bow = (string) $r->EnDivision;
         $out[] = array(
             'tour' => intval($r->ToId), 'enid' => intval($r->EnId), 'code' => (string) $r->ToCode, 'name' => (string) $r->ToName,
+            // Distances of the entry this round is made of (lib/endstats.php reads their arrows).
+            'dists' => $g, 'split' => count($groups) > 1,
             'where' => (string) $r->ToWhere, 'date' => substr((string) $r->ToWhenFrom, 0, 10),   // bytes: ASCII date
             'dateTo' => substr((string) $r->ToWhenTo, 0, 10),   // bytes: ASCII date
             'disc' => $disc, 'bow' => $bow, 'bowName' => (string) ($r->DivDescription ?: $bow),
@@ -241,22 +244,35 @@ function bk_stats_local_rounds($licence)
 }
 
 /**
- * Every round of a licence, oldest first: those shot on this server, and those of the
- * federation record the archer imported (lib/palmares.php) — but for a day and a score already
- * here: a competition of this server is never counted twice, and its own figures (distance,
- * face, arrows) are the precise ones.
+ * [rounds of this server, rounds of the federation record not already among them] (same day and
+ * same score = the same shoot): what World Archery results are compared with.
  */
-function bk_stats_rounds($licence)
+function bk_stats_base_rounds($licence)
 {
-    static $cache = array();
-    if (isset($cache[$licence])) return $cache[$licence];
     $out = bk_stats_local_rounds($licence);
     $known = bk_pal_local_keys($out);
     $pal = array_values(array_filter(bk_pal_rounds($licence), function ($r) use ($known) {
         return !isset($known[$r['date'] . '|' . $r['score']]);
     }));
-    if ($pal) {
-        $out = array_merge($out, $pal);
+    return array($out, $pal);
+}
+
+/**
+ * Every round of a licence, oldest first: those shot on this server, and those of the
+ * federation record the archer imported (lib/palmares.php) — but for a day and a score already
+ * here: a competition of this server is never counted twice, and its own figures (distance,
+ * face, arrows) are the precise ones — then the World Archery results placed by a rule
+ * (lib/wahistory.php), merged the same way.
+ */
+function bk_stats_rounds($licence)
+{
+    static $cache = array();
+    if (isset($cache[$licence])) return $cache[$licence];
+    list($out, $pal) = bk_stats_base_rounds($licence);
+    $n = count($out) + count($pal);
+    // World Archery (lib/wahistory.php): a shoot already here is not counted twice.
+    list($out, ) = bk_wh_merge(array_merge($out, $pal), $licence);
+    if ($pal || count($out) > $n) {
         // Stable: rounds of one day keep their order.
         $i = 0;
         foreach ($out as &$r) $r['_i'] = $i++;
@@ -298,8 +314,11 @@ function bk_stats_combos(array $rounds)
     foreach ($rounds as $r) {
         $c = &$out[$r['disc']][$r['combo']];
         if (!$c) $c = array('key' => $r['combo'], 'disc' => $r['disc'], 'bow' => $r['bow'], 'rounds' => array());
-        // The latest names win (a division renamed, a face relabelled).
-        $c['bowName'] = $r['bowName']; $c['dist'] = $r['dist']; $c['faceLabel'] = $r['faceLabel'];
+        // The latest names win (a division renamed, a face relabelled), those of this server first:
+        // a World Archery result has no division of its own.
+        if (($r['src'] ?? '') !== 'wa' || empty($c['bowName'])) {
+            $c['bowName'] = $r['bowName']; $c['dist'] = $r['dist']; $c['faceLabel'] = $r['faceLabel'];
+        }
         $c['rounds'][] = $r;
         unset($c);
     }
@@ -493,10 +512,11 @@ function bk_stats_chart(array $rounds, $b)
         $t = (strtotime($r['date'] . ' 00:00:00 UTC') + ($k + 0.5) / $perDay[$r['date']] * 86400) * 1000;
         if ($p['v'] > $pts[$best]['v']) $best = $i;
         $pal = ($r['src'] ?? '') === 'pal';
+        $wa = ($r['src'] ?? '') === 'wa';
         $data[] = array('t' => $t, 'v' => $p['v'], 'n' => $r['name'], 'w' => $r['where'],
                         'd' => bk_date_range($r['date'], $r['dateTo']),
                         'k' => $r['rank'] > 0 ? strip_tags(bk_t('StatRanked', $r['rank'])) : '',
-                        'o' => $pal ? bk_t('StatFromPal') : '', 'p' => $pal ? 1 : 0);
+                        'o' => $pal ? bk_t('StatFromPal') : ($wa ? bk_t('StatFromWa') : ''), 'p' => $pal ? 1 : 0);
     }
     $data[$best]['rec'] = 1;
 

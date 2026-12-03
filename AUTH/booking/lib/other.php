@@ -408,6 +408,7 @@ function bk_other_self_delete($archer)
     }
     require_once __DIR__ . '/palmares.php';
     bk_pal_forget($lic);
+    safe_w_sql("DELETE FROM BookingWaAthletes WHERE BxLicence = " . StrSafe_DB($lic), false, array(1146));
     safe_w_sql("DELETE FROM BookingArchers WHERE BaId = $id");
     bk_log('ACCOUNT_SELF_DELETE', $lic);
     return $out;
@@ -440,6 +441,7 @@ function bk_other_purge()
         safe_w_sql("DELETE FROM BookingSessions WHERE BkArcher = $id");
         safe_w_sql("DELETE FROM BookingWaitlist WHERE BwLicence = " . StrSafe_DB($a->BaLicence) . " AND BwStatus = 0");
         safe_w_sql("DELETE FROM BookingPalmares WHERE BpLicence = " . StrSafe_DB($a->BaLicence), false, array(1146));
+        safe_w_sql("DELETE FROM BookingWaAthletes WHERE BxLicence = " . StrSafe_DB($a->BaLicence), false, array(1146));
         safe_w_sql("DELETE FROM LookUpEntries WHERE LueCode = " . StrSafe_DB($a->BaLicence)
             . " AND LueIocCode = " . StrSafe_DB($a->BaCountry) . " AND LueIocCode <> 'FRA'");
         safe_w_sql("DELETE FROM BookingArchers WHERE BaId = $id AND BaKind = 'OTHER'");

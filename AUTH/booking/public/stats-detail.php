@@ -9,6 +9,7 @@
  */
 require_once __DIR__ . '/boot.php';
 require_once dirname(__DIR__) . '/lib/stats.php';
+require_once dirname(__DIR__) . '/lib/endstats.php';
 
 $archer = bk_require_archer();
 $rounds = bk_stats_rounds($archer->BaLicence);
@@ -95,6 +96,34 @@ $out .= '<div class="bk-sx-card"><h2>' . bk_e(bk_t('StatFigures')) . '</h2><dl c
     . ($prev ? $fig($num($prev['avg'], 1), bk_t('StatSeasonAvg', $season - 1)) : '')
     . '</dl></div></div></div>';
 
+// ---- End by end: every shoot whose arrows are known, and the success zones of those shown ----
+$shoots = bk_es_shoots($all);
+if ($shoots) {
+    $hasDuels = false;
+    foreach ($shoots as &$sh) { $sh['day'] = bk_date_fr($sh['date']); $hasDuels = $hasDuels || $sh['dz']; }
+    unset($sh);
+    $field = in_array($combo['disc'], array('field', '3d', 'nature'), true);
+    $ec = array('shoots' => $shoots,
+        'deerImg' => bk_public_url('assets/target-3d.png') . '?v=' . bk_version(),
+        'bslImg' => bk_public_url('assets/target-beursault.png') . '?v=' . bk_version(),
+        't' => array('title' => bk_t('EcTitle'), 'srcLocal' => bk_t('EcSrcLocal'), 'srcWa' => bk_t('EcSrcWa'),
+            'from' => bk_t('EcFrom'), 'to' => bk_t('EcTo'), 'avg' => bk_t('EcAvg'), 'end' => bk_t($field ? 'EcTarget' : 'EcEnd'),
+            'more' => bk_t('EcMore'), 'none' => bk_t('EcNone'), 'all' => bk_t('EcAll'), 'tab' => bk_t($field ? 'CsTabCourse' : 'CsTabSeries'),
+            'zone' => bk_t('CsZoneResult'), 'zoneNone' => bk_t('CsZoneNone'), 'miss' => bk_t('CsMiss'),
+            'pct' => bk_t('CsZonePct'), 'spread' => bk_t('CsSpread')) + $seps);
+    $out .= '<div class="bk-sx-card" id="bk-ec" data-ec="' . bk_e(json_encode($ec, JSON_UNESCAPED_UNICODE)) . '"><h2>' . bk_e(bk_t('EcTitle')) . '</h2>'
+        . '<p class="bk-hint" style="margin-top:0">' . bk_e(bk_t('EcHint')) . '</p>'
+        . '<div class="bk-ec-filters" id="bk-ec-filters"></div>'
+        . '<details class="bk-ec-pick"><summary>' . bk_e(bk_t('EcShoots', count($shoots))) . '</summary><div class="bk-ec-list" id="bk-ec-list"></div></details>'
+        . '<div class="bk-tabs" id="bk-ec-dtabs" hidden></div>'
+        . '<div class="bk-cs-legend" id="bk-ec-legend"></div><div class="bk-cs-chart" id="bk-ec-chart"><noscript><p class="bk-sx-msg">'
+        . bk_e(bk_t('StatChartNoJs')) . '</p></noscript></div>'
+        . '<h3>' . bk_e(bk_t('CsZone')) . '</h3><div class="bk-zones"><div class="bk-zone-panel">' . ($hasDuels ? '<h3>' . bk_e(bk_t('CsZoneQual')) . '</h3>' : '')
+        . '<div id="bk-ec-zq"></div></div>'
+        . ($hasDuels ? '<div class="bk-zone-panel"><h3>' . bk_e(bk_t('CsZoneDuels')) . '</h3><div id="bk-ec-zd"></div></div>' : '')
+        . '</div></div>';
+}
+
 // ---- History: every round of the combination (the chart's table) ----
 $out .= '<div class="bk-sx-card"><h2>' . bk_e(bk_t('StatHistory')) . '</h2><div class="bk-sx-hist"><table><thead><tr>'
     . '<th>' . bk_e(bk_t('StatThDate')) . '</th><th>' . bk_e(bk_t('StatThComp')) . '</th><th>' . bk_e(bk_t('StatThCat')) . '</th>'
@@ -107,11 +136,15 @@ foreach (array_reverse($all) as $r) {
         $from[] = bk_t('StatFromPal');
         if (!in_array($r['conf'], array('exact', 'data'), true)) $from[] = bk_t('StatGuessed');
         if (!$r['official']) $from[] = bk_t('StatUnofficial');
+        if (!empty($r['wa'])) $from[] = bk_t('StatWaArrows');
+    } elseif ($r['src'] === 'wa') {
+        $from[] = bk_t('StatFromWa') . ' · ' . $r['clsName'];
     }
     $out .= '<tr class="' . ($isRec ? 'rec' : '') . (!$r['complete'] ? ' inc' : '') . '">'
         . '<td>' . bk_e(bk_date_fr($r['date'])) . '</td>'
         // A shoot of this server: its own statistics (lib/compstats.php).
-        . '<td>' . (!empty($r['enid']) ? '<a href="' . bk_e(bk_public_url('stats-comp.php?e=' . intval($r['enid']))) . '">' . bk_e($r['name']) . '</a>' : bk_e($r['name']))
+        . '<td>' . (!empty($r['enid']) ? '<a href="' . bk_e(bk_public_url('stats-comp.php?e=' . intval($r['enid']))) . '">' . bk_e($r['name']) . '</a>'
+            : (!empty($r['wa']) ? '<a href="' . bk_e(bk_wh_stats_url($r['wa']['comp'], $r['wa']['cat'])) . '">' . bk_e($r['name']) . '</a>' : bk_e($r['name'])))
         . ($r['where'] !== '' ? '<br><small>' . bk_e($r['where']) . '</small>' : '')
         . ($from ? '<br><small class="pal">' . bk_e(implode(' · ', $from)) . '</small>' : '') . '</td>'
         . '<td>' . bk_e($r['clsName']) . '</td>'
@@ -122,6 +155,8 @@ foreach (array_reverse($all) as $r) {
 }
 $out .= '</tbody></table></div></div>'
     . '<p class="bk-hint" style="margin-top:12px">' . bk_e(bk_t('StatDetailHint')) . '</p>'
-    . '<script src="' . bk_e(bk_public_url('assets/stats.js')) . '?v=' . bk_e(bk_version()) . '"></script>';
+    . '<script src="' . bk_e(bk_public_url('assets/stats.js')) . '?v=' . bk_e(bk_version()) . '"></script>'
+    . ($shoots ? '<script src="' . bk_e(bk_public_url('assets/zone.js')) . '?v=' . bk_e(bk_version()) . '"></script>'
+        . '<script src="' . bk_e(bk_public_url('assets/endchart.js')) . '?v=' . bk_e(bk_version()) . '"></script>' : '');
 echo $out;
 bk_foot();

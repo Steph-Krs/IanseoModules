@@ -2,6 +2,18 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.16.0 — 2026-12-03
+- Statistiques d'une compétition : **zones de réussite de la qualification et des duels côte à côte** (flèches des duels lues dans ianseo, comparées à la compétition et à la catégorie une fois les résultats publics), avec le nombre de flèches dans la zone.
+- Page d'une combinaison : nouvelle courbe **volée par volée** de tous les tirs dont les flèches sont connues, moyenne en trait épais, filtres de dates et de tirs, zones de réussite des tirs affichés.
+- **Résultats World Archery** : l'archer relie son compte à sa fiche d'athlète (recherche par nom dans tous les pays : le nom peut y être écrit autrement et un licencié peut tirer pour un autre pays). Ses résultats internationaux s'ajoutent aux statistiques, avec le détail des flèches quand World Archery le publie.
+- Un résultat World Archery n'entre dans une combinaison que si sa catégorie correspond avec certitude à une distance et un blason fédéraux (tir extérieur depuis 2014 : classique 70 m ou 60 m sur 122 cm, poulies 50 m sur 80 cm, arc nu 50 m sur 122 cm ; salle 18 m sur 40 cm ; fichier `booking/lib/wa-rules.json`). Écartés : tours 1440, tours réduits, notation à 11, Vegas, séries en ligne, campagne, 3D, para. **Jamais pour les distinctions nationales.**
+- Un résultat déjà enregistré dans le palmarès fédéral garde sa place et ses droits et reçoit le détail des flèches ; un tir de ce serveur n'est jamais compté deux fois.
+- Chaque résultat World Archery a sa **page de statistiques** (volée par volée, moyenne par flèche, zones de réussite de la qualification et des duels, duels gagnés et perdus, rang final), même pour une compétition non hébergée sur le serveur — **sans comparaison avec les autres athlètes** : rien n'est téléchargé sur des personnes absentes du serveur.
+- Un compte créé depuis une fiche World Archery (archer sans licence FFTA) ne peut relier que cette fiche, sans recherche.
+- Sur téléphone : **onglets par série** (Série 1, Série 2…) dans les courbes volée par volée, et deux onglets **Qualification / Duels** pour les zones de réussite.
+- Courbes volée par volée : **graduations entières** (chaque point sur la ligne de sa valeur), échelle limitée au **maximum d'une volée** (flèches par volée × meilleure flèche : 30 à 18 m, 60 en extérieur). Le rang de qualification s'affichait avec sa balise `<sup>`.
+- Politique de confidentialité : rubrique « Résultats World Archery ».
+
 ## 1.15.0 — 2026-11-28
 - Utilisateurs : les tableaux des organisateurs et des archers se **trient** en cliquant sur le titre d'une colonne (dernière connexion, licence, nom, club…). Dates et nombres commencent par le plus récent ou le plus grand, un second clic inverse, les cases vides restent en bas. Cliquer le titre du tableau le **replie** pour atteindre directement le journal. Tri et repli sont mémorisés dans le navigateur.
 - Invitation : **places restantes** de chaque départ dans « Départs et horaires » (« 96 places (21 places restantes) », ou « complet »), à l'écran, tant que les inscriptions sont ouvertes et que l'organisateur affiche les places restantes aux archers. Le PDF garde le nombre de places seul (une copie imprimée serait vite périmée).
