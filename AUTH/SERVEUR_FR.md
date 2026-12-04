@@ -524,7 +524,7 @@ lecture JSON et **toute** la configuration serait ignorée en silence) :
 ```json
 {
   "log_file": "/var/log/ianseo-auth.log",
-  "licsync":  { "username": "COMPTE-DE-SERVICE", "password": "…", "otp": "" },
+  "licsync":  { "username": "COMPTE-DE-SERVICE", "password": "…", "otp_secret": "" },
   "maintenance": {
     "on":     "sudo /usr/local/bin/ianseo-maintenance-on",
     "off":    "sudo /usr/local/bin/ianseo-maintenance-off",
@@ -1019,13 +1019,18 @@ consultent le calendrier des compétitions ouvertes et s'inscrivent en ligne.
 La base licenciés est maintenue par le serveur, pas par les organisateurs :
 
 1. Créer un **compte de service** dédié sur l'espace dirigeant (droits
-   minimaux : accès au téléchargement ianseo ; **sans MFA**, sinon le cron ne
-   peut pas s'authentifier — à défaut, MFA sur IP de confiance si disponible).
+   minimaux : accès au téléchargement ianseo).
 2. Renseigner `Modules/Custom/AUTH/config.local.json` (chmod **600**,
    propriétaire www-data) :
    ```json
-   { "licsync": { "username": "svc-ianseo", "password": "…", "otp": "" } }
+   { "licsync": { "username": "svc-ianseo", "password": "…", "otp_secret": "" } }
    ```
+   **Compte avec MFA** : `otp_secret` = la clé texte affichée sous le QR code à l'activation de
+   la MFA sur l'espace dirigeant (celle qu'une application d'authentification scannerait). Le
+   cron en calcule le code du moment : l'horloge du serveur doit être synchronisée (NTP). Clé non
+   notée à l'activation : désactiver puis réactiver la MFA sur l'espace dirigeant pour la revoir.
+   Laisser vide pour un compte sans MFA. La clé est rangée à côté du mot de passe : sur ce compte,
+   la MFA ne protège plus contre quelqu'un qui lirait ce fichier — d'où le chmod 600.
 3. Planification : la nuit, par `cron/maintenance.php` (ci-dessous), **et le matin** par
    `ianseo-licences` :
    ```bash

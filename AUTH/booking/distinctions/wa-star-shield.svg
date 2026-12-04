@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  World Archery Star award, recurve: the star on a shield (and Silver Star: the silver metal).
+  The first level (1000) is the star alone: layer wa_staronly hides the shield and the number.
+  The star block is the same as on the compound award (wa-star-round.svg).
+
+  ids changed by looks.json:
+    metal-1 … metal-4   the stops of the metal (gold by default, silver: layer wa_silver)
+    field shield-edge sheen   the shield: its enamel (fill), its metal edge, its shine
+    value               the number of points on the shield ("text")
+    star-mark star-mark-text   "World Archery" on the ring of the star
+  Shapes: edit them here, keeping the ids. Colours and texts: looks.json.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" id="badge" viewBox="0 0 200 224" width="200" height="224">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop id="metal-1" offset="0" stop-color="#fff3b8"/>
+      <stop id="metal-2" offset="0.4" stop-color="#e0b03a"/>
+      <stop id="metal-3" offset="0.62" stop-color="#a77a14"/>
+      <stop id="metal-4" offset="1" stop-color="#f0d27a"/>
+    </linearGradient>
+    <linearGradient id="enamel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.12"/>
+    </linearGradient>
+    <path id="star-arc" d="M 61.62,81.72 A 39.74,39.74 0 0 1 138.38,81.72"/>
+  </defs>
+  <path id="field" d="M 14,44 Q 62,42 100,10 Q 138,42 186,44 L 181,122 Q 172,186 100,218 Q 28,186 19,122 Z" fill="#2a7cb0"/>
+  <path id="sheen" d="M 14,44 Q 62,42 100,10 Q 138,42 186,44 L 181,122 Q 172,186 100,218 Q 28,186 19,122 Z" fill="url(#enamel)"/>
+  <path id="shield-edge" d="M 14,44 Q 62,42 100,10 Q 138,42 186,44 L 181,122 Q 172,186 100,218 Q 28,186 19,122 Z" fill="none" stroke="url(#metal)" stroke-width="5" stroke-linejoin="round"/>
+  <g id="star">
+    <path d="M 87.35,44.79 L 100,17.8 L 112.65,44.79 Z" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <path d="M 100,43.12 L 100,17.8 L 112.65,44.79 Z" fill="#000000" fill-opacity="0.2"/>
+    <circle cx="128.36" cy="52.96" r="5.83" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <path d="M 140.99,65.38 L 170.57,69.07 L 148.81,89.44 Z" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <path d="M 146.49,76.9 L 170.57,69.07 L 148.81,89.44 Z" fill="#000000" fill-opacity="0.2"/>
+    <circle cx="145.89" cy="106.91" r="5.83" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <path d="M 137.99,122.76 L 143.61,152.03 L 117.52,137.63 Z" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <path d="M 128.73,131.54 L 143.61,152.03 L 117.52,137.63 Z" fill="#000000" fill-opacity="0.2"/>
+    <circle cx="100" cy="140.26" r="5.83" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <path d="M 82.48,137.63 L 56.39,152.03 L 62.01,122.76 Z" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <path d="M 71.27,131.54 L 56.39,152.03 L 62.01,122.76 Z" fill="#000000" fill-opacity="0.2"/>
+    <circle cx="54.11" cy="106.91" r="5.83" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <path d="M 51.19,89.44 L 29.43,69.07 L 59.01,65.38 Z" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <path d="M 53.51,76.9 L 29.43,69.07 L 59.01,65.38 Z" fill="#000000" fill-opacity="0.2"/>
+    <circle cx="71.64" cy="52.96" r="5.83" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <circle cx="100" cy="92" r="50.88" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.8"/>
+    <circle cx="100" cy="92" r="49.28" fill="none" stroke="#7a5a10" stroke-width="0.5" stroke-opacity="0.6"/>
+    <text id="star-mark" font-family="'Arial Black', 'Helvetica Neue', Arial, sans-serif" font-weight="bold" font-size="11.13" fill="#1d1d1b" letter-spacing="0.4"><textPath id="star-mark-text" href="#star-arc" startOffset="50%" text-anchor="middle">World Archery</textPath></text>
+  </g>
+  <g id="face">
+    <circle cx="100" cy="92" r="38.16" fill="#ffffff"/>
+    <circle cx="100" cy="92" r="30.53" fill="#1c1c1c"/>
+    <circle cx="100" cy="92" r="22.9" fill="#2b8fd6"/>
+    <circle cx="100" cy="92" r="15.26" fill="#e1262d"/>
+    <circle cx="100" cy="92" r="7.63" fill="#ffe23a"/>
+    <circle cx="100" cy="92" r="38.16" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="92" r="34.34" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="92" r="30.53" fill="none" stroke="#ffffff" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="92" r="26.71" fill="none" stroke="#ffffff" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="92" r="22.9" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="92" r="19.08" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="92" r="15.26" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="92" r="11.45" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="92" r="7.63" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="92" r="3.82" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="92" r="1.91" fill="none" stroke="#1c1c1c" stroke-width="0.5"/>
+    <g id="bow" fill="none" stroke="url(#metal)" stroke-width="1.82" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 63.14,94.75 C 70.92,77 86.53,68.49 100,80.55 C 113.47,68.49 129.08,77 136.86,94.75"/>
+      <path d="M 63.14,94.75 L 100,114.9 L 136.86,94.75 M 100,114.9 L 100,65.29"/>
+    </g>
+  </g>
+  <circle cx="100" cy="92" r="38.16" fill="none" stroke="#7a5a10" stroke-width="0.7" stroke-opacity="0.7"/>
+  <text id="value" x="100" y="189" text-anchor="middle" font-family="'Arial Black', 'Helvetica Neue', Arial, sans-serif" font-weight="bold" font-size="26" fill="url(#metal)" stroke="#6b4e0c" stroke-width="0.5">1200</text>
+</svg>

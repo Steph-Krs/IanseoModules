@@ -101,6 +101,22 @@ foreach ($byDisc as $disc => $combos) {
     $out .= '</div></details>';
 }
 
+// World Archery awards (lib/wadist.php): one card per set where a round counted; otherwise a word
+// when rounds would have read one but none was shot at a competition that counts.
+$wad = bk_wad_awards($rounds);
+$could = false;
+foreach ($rounds as $r) if (bk_wad_ctx($r)) { $could = true; break; }
+if ($wad || $could) {
+    $out .= '<details class="bk-sd bk-wad"' . ($wad ? ' open' : '') . '><summary><span class="bk-sd-t"><b>' . bk_e(bk_t('WadTitle')) . '</b><span>'
+        . bk_e(bk_t('WadSub')) . '</span></span>' . $caret . '</summary><div class="bk-wad-list">';
+    if (!$wad) $out .= '<p class="bk-sx-msg">' . bk_e(bk_t('WadNone')) . '</p>';
+    foreach ($wad as $w) {
+        $out .= '<div class="bk-sx-card"><h2>' . bk_e(bk_wad_set_name($w['disc'], $w['set'])) . ' <small>' . bk_e(bk_wad_text($w['ctx'])) . '</small></h2>'
+            . bk_wad_card($w, $w['ctx'], $base, $w['age']) . '</div>';
+    }
+    $out .= '<p class="bk-hint">' . bk_e(bk_t('WadHint')) . '</p></div></details>';
+}
+
 // The last competitions, newest first, each opening its combination.
 $out .= '<h2 class="bk-stat-h">' . bk_e(bk_t('StatRecent')) . '</h2><div class="bk-stat-list">';
 foreach (array_slice(array_reverse($rounds), 0, 5) as $r) {

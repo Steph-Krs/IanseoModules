@@ -1,7 +1,7 @@
 {
-    "version": "1.16.0",
+    "version": "1.17.0",
     "date": "2026-12-03",
-    "notes": "1.16.0 : Statistiques d une competition : zones de reussite de la qualification et des duels cote a cote (fleches des duels lues dans ianseo, comparees a la competition et a la categorie une fois les resultats publics), avec le nombre de fleches dans la zone. Page d une combinaison : nouvelle courbe volee par volee de tous les tirs dont les fleches sont connues, moyenne en trait epais, filtres de dates et de tirs, zones de reussite des tirs affiches. Resultats World Archery : l archer relie son compte a sa fiche d athlete (recherche par nom dans tous les pays, le nom pouvant y etre ecrit autrement) ; ses resultats internationaux s ajoutent aux statistiques avec le detail des fleches quand World Archery le publie. Un resultat n entre dans une combinaison que si sa categorie correspond avec certitude a une distance et un blason federaux (tir exterieur depuis 2014 : classique 70 m ou 60 m 122 cm, poulies 50 m 80 cm, arc nu 50 m 122 cm ; salle 18 m 40 cm ; fichier booking/lib/wa-rules.json) ; jamais pour les distinctions nationales. Un resultat deja enregistre dans le palmares federal garde sa place et ses droits et recoit le detail des fleches ; un tir de ce serveur n est jamais compte deux fois. Chaque resultat World Archery a sa page de statistiques (volee par volee, moyenne par fleche, zones de reussite de la qualification et des duels, duels gagnes et perdus, rang final), meme pour une competition non hebergee sur le serveur, sans comparaison avec les autres athletes : rien n est telecharge sur des personnes absentes du serveur. Un compte cree depuis une fiche World Archery (archer sans licence FFTA) ne peut relier que cette fiche, sans recherche. Sur telephone : onglets par serie dans les courbes volee par volee, et deux onglets Qualification / Duels pour les zones de reussite. Courbes volee par volee : graduations entieres (chaque point sur la ligne de sa valeur), echelle limitee au maximum d une volee (fleches par volee x meilleure fleche : 30 a 18 m, 60 en exterieur) ; le rang de qualification s affichait avec sa balise <sup>. Politique de confidentialite : rubrique World Archery.",
+    "notes": "1.17.0 : Synchronisation automatique des licences avec un compte de l espace dirigeant protege par une double authentification (MFA) : nouvelle cle otp_secret dans licsync de config.local.json = la cle texte affichee sous le QR code a l activation de la MFA ; le serveur calcule lui-meme le code du moment (horloge du serveur synchronisee necessaire). Sans cette cle, un compte avec MFA fait echouer chaque synchronisation : le message du journal des taches le dit desormais. Ancienne cle otp (code fixe) toujours lue. Documentation serveur mise a jour. Distinctions World Archery dans les statistiques des archers : Target (70 m, 50 m poulies et arc nu, 18 m, 25 m), Silver Target (60 m, U18 et 50+), Star et Silver Star en arc classique et a poulies (epreuve 1440), Arrowhead (campagne 24 ou 48 cibles, 5 niveaux) ; baremes du reglement World Archery (livre 2, version 2026-08-15) et visuels dans booking/distinctions (rules.json, looks.json, gabarits wa-*.svg), modifiables comme les distinctions nationales. Comptent les competitions World Archery et les competitions du serveur declarees au calendrier international avec la distinction (Target, Star, Arrow head lus sur l extranet par SYNCHRO_FFTA) ; chaque niveau ne s obtient qu une fois, quel que soit le tour. Les resultats World Archery comptent desormais pour les distinctions nationales quand leur distance et leur blason sont ceux de l epreuve federale. Nouvelle discipline 1440 dans les statistiques ; les tours 1440 et les parcours de campagne World Archery y sont places.",
     "files": [
         "menu.php",
         "lib.php",
@@ -131,6 +131,7 @@
         "booking/lib/palmares-map.json",
         "booking/lib/palmares-rules.json",
         "booking/lib/wahistory.php",
+        "booking/lib/wadist.php",
         "booking/lib/wa-rules.json",
         "booking/lib/endstats.php",
         "booking/distinctions/logo.svg",
@@ -139,6 +140,10 @@
         "booking/distinctions/badge-round.svg",
         "booking/distinctions/badge-frame.svg",
         "booking/distinctions/badge-marmot.svg",
+        "booking/distinctions/wa-target.svg",
+        "booking/distinctions/wa-star-shield.svg",
+        "booking/distinctions/wa-star-round.svg",
+        "booking/distinctions/wa-arrowhead.svg",
         "booking/distinctions/figures.svg",
         "booking/distinctions/looks.json",
         "booking/distinctions/rules.json",

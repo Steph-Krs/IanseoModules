@@ -2,6 +2,15 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.17.0 — 2026-12-03
+- **Synchronisation automatique des licences avec un compte protégé par une double authentification** (MFA de l'espace dirigeant) : nouvelle clé `otp_secret` dans `licsync` de `config.local.json`, la clé texte affichée sous le QR code à l'activation de la MFA. Le serveur calcule lui-même le code du moment (horloge du serveur synchronisée nécessaire).
+- Sans cette clé, un compte avec MFA fait échouer chaque synchronisation : le message du journal des tâches le dit désormais.
+- L'ancienne clé `otp` (code fixe) est toujours lue. Documentation serveur (`SERVEUR.md`) mise à jour.
+- **Distinctions World Archery** dans les statistiques des archers : Target (70 m, 50 m poulies et arc nu, 18 m, 25 m), Silver Target (60 m, U18 et 50 ans et plus), Star et Silver Star en arc classique et à poulies (épreuve 1440), Arrowhead (campagne 24 ou 48 cibles, 5 niveaux). Barèmes du règlement World Archery (livre 2, version 2026-08-15), visuels dans `booking/distinctions/` (`rules.json`, `looks.json`, gabarits `wa-*.svg`), modifiables comme les distinctions nationales.
+- Comptent les compétitions World Archery et les compétitions du serveur **déclarées au calendrier international avec la distinction** (Target, Star, Arrow head, lus sur l'extranet par SYNCHRO_FFTA). Chaque niveau ne s'obtient qu'une fois, quel que soit le tour. Bloc « Distinctions internationales » sur la page des statistiques, carte sur la page d'une combinaison, badges dans la galerie de l'administrateur.
+- Les résultats World Archery comptent désormais pour les **distinctions nationales** quand leur distance et leur blason sont ceux de l'épreuve fédérale.
+- Nouvelle discipline **1440** dans les statistiques ; les tours 1440 et les parcours de campagne World Archery y sont placés (combinaisons à part).
+
 ## 1.16.0 — 2026-12-03
 - Statistiques d'une compétition : **zones de réussite de la qualification et des duels côte à côte** (flèches des duels lues dans ianseo, comparées à la compétition et à la catégorie une fois les résultats publics), avec le nombre de flèches dans la zone.
 - Page d'une combinaison : nouvelle courbe **volée par volée** de tous les tirs dont les flèches sont connues, moyenne en trait épais, filtres de dates et de tirs, zones de réussite des tirs affichés.

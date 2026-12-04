@@ -23,7 +23,11 @@
  * (about 50 s of writes saved), the statuses of the registrations are checked all the same.
  *
  * config.local.json (chmod 600):
- *   { "licsync": { "username": "service-account", "password": "…", "otp": "" } }
+ *   { "licsync": { "username": "service-account", "password": "…", "otp_secret": "" } }
+ *
+ * otp_secret: the base32 key shown under the QR code when MFA is enabled on the officers'
+ * space; the cron computes the code of the moment from it. Needs the server clock in sync (NTP).
+ * The older "otp" key (a fixed code) is still read, but a time-based code expires in 30 s.
  */
 
 if (php_sapi_name() !== 'cli') {
@@ -93,8 +97,14 @@ $cfg = aut_local_config()['licsync'] ?? array();
 $username = $cfg['username'] ?? '';
 $password = $cfg['password'] ?? '';
 $otp      = $cfg['otp'] ?? '';
+$otpKey   = preg_replace('/[^A-Za-z2-7]/', '', (string) ($cfg['otp_secret'] ?? ''));
 if ($username === '' || $password === '') {
     lic_fail('credentials missing from config.local.json ("licsync" key).');
+}
+if ($otpKey !== '') {
+    // The sign-in takes a few seconds: never start it at the very end of a 30 s step.
+    if (time() % 30 > 22) sleep(31 - time() % 30);
+    $otp = aut_totp_code($otpKey, intdiv(time(), 30));
 }
 
 /* ---- Sign-in + download ---- */
@@ -104,8 +114,11 @@ $error = '';
 $errCode = '';
 $ch = aut_ffta_curl_login($username, $password, $otp, $landing, $error, $ckOut, $errCode);
 $password = '';
+$otp = '';
 if (!$ch) {
     if ($errCode === 'OUTAGE' || $errCode === 'NETWORK') lic_skip($error);
+    if ($errCode === 'MFA_NEEDED') $error .= ' Add "otp_secret" to the "licsync" key of config.local.json.';
+    if ($errCode === 'MFA_BAD_CODE' && $otpKey !== '') $error .= ' Check "otp_secret" and the server clock (NTP).';
     lic_fail($error);
 }
 
@@ -120,7 +133,7 @@ $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 $finalUrl = curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
 curl_close($ch);
 
-if (strpos($finalUrl, '/login') !== false) lic_fail('session expired during the download (MFA on the service account?).');
+if (strpos($finalUrl, '/login') !== false) lic_fail('session expired during the download (MFA on the service account without "otp_secret"?).');
 if (!$data || $http !== 200) lic_fail("download failed (HTTP $http).");
 // bytes: the size of a download
 lic_log('File received (' . number_format(strlen($data)) . ' bytes).');

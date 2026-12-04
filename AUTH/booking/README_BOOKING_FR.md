@@ -79,6 +79,11 @@ quelques clics. Pensé pour les serveurs ianseo accessibles en ligne.
   autres athlètes : rien n'est récupéré sur des personnes absentes du serveur. Un compte créé
   depuis une fiche World Archery ne peut relier que celle-ci. Délier supprime la copie ; elle part
   aussi avec le compte.
+- 🏅 **Distinctions World Archery** : Target, Silver Target, Star et Silver Star (arc classique et à
+  poulies, épreuve 1440), Arrowhead (campagne, 24 ou 48 cibles), aux barèmes du règlement World
+  Archery (livre 2, 2026). Comptent les compétitions World Archery et les compétitions du serveur
+  déclarées au calendrier international avec la distinction (lue sur l'extranet par SYNCHRO_FFTA).
+  Règles et visuels modifiables comme ceux des distinctions nationales (`booking/distinctions/`).
 - 📥 **Import du palmarès fédéral** : l'archer ajoute à ses statistiques tous ses résultats
   officiels depuis sa première licence. Une page le guide en 4 étapes illustrées : il ouvre
   « Mon Palmarès » sur l'extranet de la FFTA dans un nouvel onglet, avec sa propre session, choisit

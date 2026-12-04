@@ -194,6 +194,111 @@
                     ]
                 }
             ]
+        },
+        "wa_target": {
+            "sets": [
+                {
+                    "id": "target",
+                    "columns": {"R70": {"bows": ["CL"], "match": {"disc": ["outdoor_int"], "dist": [70]}, "text": "70m"}, "C50": {"bows": ["CO"], "match": {"disc": ["outdoor_int"], "dist": [50]}, "text": "50m"}, "B50": {"bows": ["BB"], "match": {"disc": ["outdoor_int"], "dist": [50]}, "text": "50m"}, "RC18": {"bows": ["CL", "CO"], "match": {"disc": ["indoor"], "dist": [18]}, "text": "18m"}, "B18": {"bows": ["BB"], "match": {"disc": ["indoor"], "dist": [18]}, "text": "18m"}, "X25": {"bows": ["CL", "CO", "BB"], "match": {"disc": ["indoor"], "dist": [25]}, "text": "25m"}},
+                    "levels": [
+                        {"id": "wat_white", "badge": "watarget", "layers": ["wa_bg_white"], "R70": 500, "C50": 500, "B50": 480, "RC18": 500, "B18": 480, "X25": 500},
+                        {"id": "wat_black", "badge": "watarget", "layers": ["wa_bg_black"], "R70": 550, "C50": 550, "B50": 500, "RC18": 525, "B18": 500, "X25": 525},
+                        {"id": "wat_blue", "badge": "watarget", "layers": ["wa_bg_blue"], "R70": 600, "C50": 600, "B50": 550, "RC18": 550, "B18": 520, "X25": 550},
+                        {"id": "wat_red", "badge": "watarget", "layers": ["wa_bg_red"], "R70": 650, "C50": 650, "B50": 600, "RC18": 575, "B18": 540, "X25": 575},
+                        {"id": "wat_gold", "badge": "watarget", "layers": ["wa_bg_gold"], "R70": 675, "C50": 675, "B50": 625, "RC18": 585, "B18": 550, "X25": 585},
+                        {"id": "wat_purple", "badge": "watarget", "layers": ["wa_bg_purple"], "R70": 700, "C50": 700, "B50": 640, "RC18": 595, "B18": 560, "X25": 595}
+                    ]
+                },
+                {
+                    "id": "silver",
+                    "columns": {"R60": {"bows": ["CL"], "match": {"disc": ["outdoor_int"], "dist": [60]}, "text": "60m"}},
+                    "levels": [
+                        {"id": "wast_white", "badge": "watarget", "layers": ["wa_bg_white", "wa_silver"], "R60": 500},
+                        {"id": "wast_black", "badge": "watarget", "layers": ["wa_bg_black", "wa_silver"], "R60": 550},
+                        {"id": "wast_blue", "badge": "watarget", "layers": ["wa_bg_blue", "wa_silver"], "R60": 600},
+                        {"id": "wast_red", "badge": "watarget", "layers": ["wa_bg_red", "wa_silver"], "R60": 650},
+                        {"id": "wast_gold", "badge": "watarget", "layers": ["wa_bg_gold", "wa_silver"], "R60": 675},
+                        {"id": "wast_purple", "badge": "watarget", "layers": ["wa_bg_purple", "wa_silver"], "R60": 700}
+                    ]
+                }
+            ]
+        },
+        "wa_star": {
+            "sets": [
+                {
+                    "id": "recurve",
+                    "columns": {"S": {"bows": ["CL"], "match": {"disc": ["outdoor_1440"], "dist_by_sex": {"M": [90], "F": [70]}}, "text": "1440"}},
+                    "levels": [
+                        {"id": "wasr_1000", "badge": "wastarshield", "layers": ["wa_staronly"], "S": 1000},
+                        {"id": "wasr_1100", "badge": "wastarshield", "layers": ["wa_bg_black", "wa_n1100"], "S": 1100},
+                        {"id": "wasr_1200", "badge": "wastarshield", "layers": ["wa_bg_blue", "wa_n1200"], "S": 1200},
+                        {"id": "wasr_1300", "badge": "wastarshield", "layers": ["wa_bg_red", "wa_n1300"], "S": 1300},
+                        {"id": "wasr_1350", "badge": "wastarshield", "layers": ["wa_bg_gold", "wa_n1350"], "S": 1350},
+                        {"id": "wasr_1400", "badge": "wastarshield", "layers": ["wa_bg_purple", "wa_n1400"], "S": 1400}
+                    ]
+                },
+                {
+                    "id": "recurve_silver",
+                    "columns": {"S": {"bows": ["CL"], "match": {"disc": ["outdoor_1440"], "dist_by_sex": {"M": [70], "F": [60]}}, "text": "1440"}},
+                    "levels": [
+                        {"id": "wassr_1000", "badge": "wastarshield", "layers": ["wa_staronly", "wa_silver"], "S": 1000},
+                        {"id": "wassr_1100", "badge": "wastarshield", "layers": ["wa_bg_black", "wa_n1100", "wa_silver"], "S": 1100},
+                        {"id": "wassr_1200", "badge": "wastarshield", "layers": ["wa_bg_blue", "wa_n1200", "wa_silver"], "S": 1200},
+                        {"id": "wassr_1300", "badge": "wastarshield", "layers": ["wa_bg_red", "wa_n1300", "wa_silver"], "S": 1300},
+                        {"id": "wassr_1350", "badge": "wastarshield", "layers": ["wa_bg_gold", "wa_n1350", "wa_silver"], "S": 1350},
+                        {"id": "wassr_1400", "badge": "wastarshield", "layers": ["wa_bg_purple", "wa_n1400", "wa_silver"], "S": 1400}
+                    ]
+                },
+                {
+                    "id": "compound",
+                    "columns": {"S": {"bows": ["CO"], "match": {"disc": ["outdoor_1440"], "dist_by_sex": {"M": [90], "F": [70]}}, "text": "1440"}},
+                    "levels": [
+                        {"id": "wasc_1000", "badge": "wastarround", "layers": ["wa_bg_white", "wa_n1000"], "S": 1000},
+                        {"id": "wasc_1100", "badge": "wastarround", "layers": ["wa_bg_black", "wa_n1100"], "S": 1100},
+                        {"id": "wasc_1200", "badge": "wastarround", "layers": ["wa_bg_blue", "wa_n1200"], "S": 1200},
+                        {"id": "wasc_1300", "badge": "wastarround", "layers": ["wa_bg_red", "wa_n1300"], "S": 1300},
+                        {"id": "wasc_1350", "badge": "wastarround", "layers": ["wa_bg_gold", "wa_n1350"], "S": 1350},
+                        {"id": "wasc_1400", "badge": "wastarround", "layers": ["wa_bg_purple", "wa_n1400"], "S": 1400}
+                    ]
+                },
+                {
+                    "id": "compound_silver",
+                    "columns": {"S": {"bows": ["CO"], "match": {"disc": ["outdoor_1440"], "dist_by_sex": {"M": [70], "F": [60]}}, "text": "1440"}},
+                    "levels": [
+                        {"id": "wassc_1000", "badge": "wastarround", "layers": ["wa_bg_white", "wa_n1000", "wa_silver"], "S": 1000},
+                        {"id": "wassc_1100", "badge": "wastarround", "layers": ["wa_bg_black", "wa_n1100", "wa_silver"], "S": 1100},
+                        {"id": "wassc_1200", "badge": "wastarround", "layers": ["wa_bg_blue", "wa_n1200", "wa_silver"], "S": 1200},
+                        {"id": "wassc_1300", "badge": "wastarround", "layers": ["wa_bg_red", "wa_n1300", "wa_silver"], "S": 1300},
+                        {"id": "wassc_1350", "badge": "wastarround", "layers": ["wa_bg_gold", "wa_n1350", "wa_silver"], "S": 1350},
+                        {"id": "wassc_1400", "badge": "wastarround", "layers": ["wa_bg_purple", "wa_n1400", "wa_silver"], "S": 1400}
+                    ]
+                }
+            ]
+        },
+        "wa_arrowhead": {
+            "sets": [
+                {
+                    "id": "arrowhead",
+                    "columns": {"R24M": {"bows": ["CL"], "match": {"disc": ["field"], "sex": ["M"], "max": [432]}, "text": "24"}, "R24W": {"bows": ["CL"], "match": {"disc": ["field"], "sex": ["F"], "max": [432]}, "text": "24"}, "R48M": {"bows": ["CL"], "match": {"disc": ["field"], "sex": ["M"], "max": [864]}, "text": "48"}, "R48W": {"bows": ["CL"], "match": {"disc": ["field"], "sex": ["F"], "max": [864]}, "text": "48"}, "B24M": {"bows": ["BB"], "match": {"disc": ["field"], "sex": ["M"], "max": [432]}, "text": "24"}, "B24W": {"bows": ["BB"], "match": {"disc": ["field"], "sex": ["F"], "max": [432]}, "text": "24"}, "B48M": {"bows": ["BB"], "match": {"disc": ["field"], "sex": ["M"], "max": [864]}, "text": "48"}, "B48W": {"bows": ["BB"], "match": {"disc": ["field"], "sex": ["F"], "max": [864]}, "text": "48"}, "C24M": {"bows": ["CO"], "match": {"disc": ["field"], "sex": ["M"], "max": [432]}, "text": "24"}, "C24W": {"bows": ["CO"], "match": {"disc": ["field"], "sex": ["F"], "max": [432]}, "text": "24"}, "C48M": {"bows": ["CO"], "match": {"disc": ["field"], "sex": ["M"], "max": [864]}, "text": "48"}, "C48W": {"bows": ["CO"], "match": {"disc": ["field"], "sex": ["F"], "max": [864]}, "text": "48"}},
+                    "levels": [
+                        {"id": "wah_green", "badge": "waarrow", "layers": ["wa_ah_green"], "R24M": 219, "R24W": 196, "R48M": 438, "R48W": 392, "B24M": 191, "B24W": 182, "B48M": 382, "B48W": 364, "C24M": 292, "C24W": 275, "C48M": 584, "C48W": 550},
+                        {"id": "wah_grey", "badge": "waarrow", "layers": ["wa_ah_grey"], "R24M": 275, "R24W": 257, "R48M": 550, "R48W": 514, "B24M": 250, "B24W": 238, "B48M": 500, "B48W": 476, "C24M": 340, "C24W": 325, "C48M": 680, "C48W": 650},
+                        {"id": "wah_white", "badge": "waarrow", "layers": ["wa_ah_white"], "R24M": 309, "R24W": 293, "R48M": 618, "R48W": 586, "B24M": 287, "B24W": 272, "B48M": 574, "B48W": 544, "C24M": 367, "C24W": 352, "C48M": 734, "C48W": 704, "ages": ["U21", "S1", "S2", "S3"]},
+                        {"id": "wah_black", "badge": "waarrow", "layers": ["wa_ah_black"], "R24M": 333, "R24W": 320, "R48M": 666, "R48W": 640, "B24M": 315, "B24W": 295, "B48M": 630, "B48W": 590, "C24M": 387, "C24W": 373, "C48M": 774, "C48W": 746, "ages": ["U21", "S1", "S2", "S3"]},
+                        {"id": "wah_gold", "badge": "waarrow", "layers": ["wa_ah_gold"], "R24M": 351, "R24W": 340, "R48M": 702, "R48W": 680, "B24M": 336, "B24W": 313, "B48M": 672, "B48W": 626, "C24M": 401, "C24W": 389, "C48M": 802, "C48W": 778, "ages": ["U21", "S1", "S2", "S3"]}
+                    ]
+                }
+            ]
         }
-    }
+    },
+    "_about_wa": [
+        "World Archery performance awards (World Archery Rulebook, Book 2, version 2026-08-15, articles 6.2 to 6.4):",
+        "disciplines wa_target, wa_star and wa_arrowhead. Same shape as the national ones, plus 'match' on each",
+        "column: which rounds of the statistics it reads (disc, dist in metres, dist_by_sex, sex M/F, max = the",
+        "round's maximum: 432 = 24 field targets, 864 = 48). A round counts only when it was shot at a World",
+        "Archery competition or at a federation competition declared on the international calendar with this",
+        "award (extranet: Target, Star, Arrow head; lib/wadist.php). One award of each level per set, whatever",
+        "the round (rule 6.2): the levels of a set are earned once. Arrowhead: U18 only green and grey (6.2.4.4).",
+        "Ages are those of the federation's classes (U18 … S3); unknown age = no restriction."
+    ]
 }

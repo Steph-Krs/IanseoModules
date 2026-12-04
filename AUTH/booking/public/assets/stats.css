@@ -310,3 +310,6 @@
   #bk .bk-zones .bk-zone-panel:not(.on) { display: none; }
   #bk .bk-zones .bk-zone-panel > h3 { display: none; }
 }
+#bk .bk-wad-list { padding: 4px 2px 8px; }
+#bk .bk-wad-list .bk-sx-card h2 small { font-weight: 400; color: #6b6f73; font-size: 12px; }
+#bk .bk-wad-where { font-size: 11px; color: #6b6f73; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

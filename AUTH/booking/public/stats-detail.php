@@ -124,6 +124,19 @@ if ($shoots) {
         . '</div></div>';
 }
 
+// ---- World Archery award of the combination (lib/wadist.php), when its rounds can earn one ----
+$wctx = bk_wad_ctx($last);
+if ($wctx) {
+    $wad = bk_wad_awards($rounds);
+    $went = $wad[$wctx['disc'] . '|' . $wctx['set']] ?? null;
+    $marks = bk_wad_marks(array_map(function ($r) { return $r['tour'] ?? 0; }, $all));
+    $mine = 0;
+    foreach ($all as $r) if (bk_wad_eligible($r, $marks)) $mine++;
+    $out .= '<div class="bk-sx-card"><h2>' . bk_e(bk_t('WadCardTitle', bk_wad_set_name($wctx['disc'], $wctx['set']))) . '</h2>'
+        . bk_wad_card($went, $wctx, $base, $last['age'])
+        . '<p class="bk-hint">' . bk_e(bk_t($mine ? 'WadCount' : 'WadNoneHere', $mine)) . ' ' . bk_e(bk_t('WadHint')) . '</p></div>';
+}
+
 // ---- History: every round of the combination (the chart's table) ----
 $out .= '<div class="bk-sx-card"><h2>' . bk_e(bk_t('StatHistory')) . '</h2><div class="bk-sx-hist"><table><thead><tr>'
     . '<th>' . bk_e(bk_t('StatThDate')) . '</th><th>' . bk_e(bk_t('StatThComp')) . '</th><th>' . bk_e(bk_t('StatThCat')) . '</th>'

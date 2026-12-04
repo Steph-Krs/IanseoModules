@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  World Archery Star award, compound: the star on a coloured disc, COMPOUND over the top, the
+  number of points below (and Silver Star: the silver metal). The star block is the same as on
+  the recurve award (wa-star-shield.svg).
+
+  ids changed by looks.json:
+    metal-1 … metal-4   the stops of the metal (gold by default, silver: layer wa_silver)
+    field               the enamel of the level (fill)
+    mark mark-text      "COMPOUND"
+    value               the number of points ("text")
+    star-mark star-mark-text   "World Archery" on the ring of the star
+  Shapes: edit them here, keeping the ids. Colours and texts: looks.json.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" id="badge" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop id="metal-1" offset="0" stop-color="#fff3b8"/>
+      <stop id="metal-2" offset="0.4" stop-color="#e0b03a"/>
+      <stop id="metal-3" offset="0.62" stop-color="#a77a14"/>
+      <stop id="metal-4" offset="1" stop-color="#f0d27a"/>
+    </linearGradient>
+    <linearGradient id="enamel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.12"/>
+    </linearGradient>
+    <path id="arc-top" d="M 29.49,81.11 A 73,73 0 0 1 170.51,81.11"/>
+    <path id="star-arc" d="M 65.68,94.8 A 35.53,35.53 0 0 1 134.32,94.8"/>
+  </defs>
+  <circle id="rim" cx="100" cy="100" r="98.5" fill="url(#metal)"/>
+  <circle cx="100" cy="100" r="95.6" fill="none" stroke="#7a5a10" stroke-width="0.8"/>
+  <circle id="field" cx="100" cy="100" r="94.6" fill="#2a7cb0"/>
+  <circle id="sheen" cx="100" cy="100" r="94.6" fill="url(#enamel)"/>
+  <text id="mark" font-family="'Arial Black', 'Helvetica Neue', Arial, sans-serif" font-weight="bold" font-size="20" fill="#1d1d1b" letter-spacing="1"><textPath id="mark-text" href="#arc-top" startOffset="50%" text-anchor="middle">COMPOUND</textPath></text>
+  <circle id="ring" cx="100" cy="104" r="50.67" fill="none" stroke="url(#metal)" stroke-width="1.8"/>
+  <g id="star">
+    <path d="M 88.72,61.89 L 100,37.5 L 111.28,61.89 Z" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <path d="M 100,60.4 L 100,37.5 L 111.28,61.89 Z" fill="#000000" fill-opacity="0.2"/>
+    <circle cx="125.42" cy="69.01" r="5.22" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <path d="M 136.57,80.25 L 163.25,83.45 L 143.54,101.72 Z" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <path d="M 141.47,90.53 L 163.25,83.45 L 143.54,101.72 Z" fill="#000000" fill-opacity="0.2"/>
+    <circle cx="141.13" cy="117.36" r="5.22" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <path d="M 133.88,131.44 L 139.09,157.8 L 115.62,144.7 Z" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <path d="M 125.63,139.27 L 139.09,157.8 L 115.62,144.7 Z" fill="#000000" fill-opacity="0.2"/>
+    <circle cx="100" cy="147.25" r="5.22" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <path d="M 84.38,144.7 L 60.91,157.8 L 66.12,131.44 Z" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <path d="M 74.37,139.27 L 60.91,157.8 L 66.12,131.44 Z" fill="#000000" fill-opacity="0.2"/>
+    <circle cx="58.87" cy="117.36" r="5.22" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <path d="M 56.46,101.72 L 36.75,83.45 L 63.43,80.25 Z" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <path d="M 58.53,90.53 L 36.75,83.45 L 63.43,80.25 Z" fill="#000000" fill-opacity="0.2"/>
+    <circle cx="74.58" cy="69.01" r="5.22" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.6"/>
+    <circle cx="100" cy="104" r="45.6" fill="url(#metal)" stroke="#7a5a10" stroke-width="0.8"/>
+    <circle cx="100" cy="104" r="44" fill="none" stroke="#7a5a10" stroke-width="0.5" stroke-opacity="0.6"/>
+    <text id="star-mark" font-family="'Arial Black', 'Helvetica Neue', Arial, sans-serif" font-weight="bold" font-size="9.97" fill="#1d1d1b" letter-spacing="0.4"><textPath id="star-mark-text" href="#star-arc" startOffset="50%" text-anchor="middle">World Archery</textPath></text>
+  </g>
+  <g id="face">
+    <circle cx="100" cy="104" r="34.2" fill="#ffffff"/>
+    <circle cx="100" cy="104" r="27.36" fill="#1c1c1c"/>
+    <circle cx="100" cy="104" r="20.52" fill="#2b8fd6"/>
+    <circle cx="100" cy="104" r="13.68" fill="#e1262d"/>
+    <circle cx="100" cy="104" r="6.84" fill="#ffe23a"/>
+    <circle cx="100" cy="104" r="34.2" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="104" r="30.78" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="104" r="27.36" fill="none" stroke="#ffffff" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="104" r="23.94" fill="none" stroke="#ffffff" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="104" r="20.52" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="104" r="17.1" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="104" r="13.68" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="104" r="10.26" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="104" r="6.84" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="104" r="3.42" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="104" r="1.71" fill="none" stroke="#1c1c1c" stroke-width="0.5"/>
+    <g id="bow" fill="none" stroke="url(#metal)" stroke-width="1.63" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 66.96,106.46 C 73.94,90.56 87.93,82.93 100,93.74 C 112.07,82.93 126.06,90.56 133.04,106.46"/>
+      <path d="M 66.96,106.46 L 100,124.52 L 133.04,106.46 M 100,124.52 L 100,80.06"/>
+    </g>
+  </g>
+  <circle cx="100" cy="104" r="34.2" fill="none" stroke="#7a5a10" stroke-width="0.7" stroke-opacity="0.7"/>
+  <text id="value" x="100" y="186" text-anchor="middle" font-family="'Arial Black', 'Helvetica Neue', Arial, sans-serif" font-weight="bold" font-size="22" fill="#1d1d1b">1200</text>
+</svg>

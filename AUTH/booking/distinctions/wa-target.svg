@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  World Archery Target award (and Silver Target: the same with the silver metal).
+
+  ids changed by looks.json:
+    metal-1 … metal-4   the stops of the metal (gold by default, silver: layer wa_silver)
+    field               the enamel of the level (fill): white, black, blue, red, gold, purple
+    mark mark-text      "world archery" (fill of mark; the words are mark-text's "text")
+    title title-text    "TARGET"
+  The words are compressed to the length of their arc (textLength): tall letters whatever the font.
+  Shapes: edit them here, keeping the ids. Colours and texts: looks.json.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" id="badge" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop id="metal-1" offset="0" stop-color="#fff3b8"/>
+      <stop id="metal-2" offset="0.4" stop-color="#e0b03a"/>
+      <stop id="metal-3" offset="0.62" stop-color="#a77a14"/>
+      <stop id="metal-4" offset="1" stop-color="#f0d27a"/>
+    </linearGradient>
+    <linearGradient id="enamel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.12"/>
+    </linearGradient>
+    <path id="arc-top" d="M 38.44,128.7 A 67.92,67.92 0 1 1 161.56,128.7"/>
+    <path id="arc-bottom" d="M 40.34,159.66 A 84.38,84.38 0 0 0 159.66,159.66"/>
+  </defs>
+  <circle id="rim" cx="100" cy="100" r="98.5" fill="url(#metal)"/>
+  <circle cx="100" cy="100" r="95.6" fill="none" stroke="#7a5a10" stroke-width="0.8"/>
+  <circle id="field" cx="100" cy="100" r="94.6" fill="#ffffff"/>
+  <circle id="sheen" cx="100" cy="100" r="94.6" fill="url(#enamel)"/>
+  <text id="mark" font-family="Arial, 'Helvetica Neue', 'Liberation Sans', sans-serif" font-weight="bold" font-size="33" fill="#1d1d1b"><textPath id="mark-text" href="#arc-top" startOffset="50%" text-anchor="middle" textLength="220.49" lengthAdjust="spacingAndGlyphs">world archery</textPath></text>
+  <text id="title" font-family="Arial, 'Helvetica Neue', 'Liberation Sans', sans-serif" font-size="22" fill="#1d1d1b"><textPath id="title-text" href="#arc-bottom" startOffset="50%" text-anchor="middle" textLength="91.3" lengthAdjust="spacingAndGlyphs">TARGET</textPath></text>
+  <g id="face">
+    <circle cx="100" cy="100" r="57" fill="#ffffff"/>
+    <circle cx="100" cy="100" r="45.6" fill="#1c1c1c"/>
+    <circle cx="100" cy="100" r="34.2" fill="#2b8fd6"/>
+    <circle cx="100" cy="100" r="22.8" fill="#e1262d"/>
+    <circle cx="100" cy="100" r="11.4" fill="#ffe23a"/>
+    <circle cx="100" cy="100" r="57" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="100" r="51.3" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="100" r="45.6" fill="none" stroke="#ffffff" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="100" r="39.9" fill="none" stroke="#ffffff" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="100" r="34.2" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="100" r="28.5" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="100" r="22.8" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="100" r="17.1" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="100" r="11.4" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="100" r="5.7" fill="none" stroke="#1c1c1c" stroke-width="0.6" stroke-opacity="0.75"/>
+    <circle cx="100" cy="100" r="2.85" fill="none" stroke="#1c1c1c" stroke-width="0.5"/>
+  </g>
+  <circle cx="100" cy="100" r="57.6" fill="none" stroke="url(#metal)" stroke-width="1.6"/>
+</svg>

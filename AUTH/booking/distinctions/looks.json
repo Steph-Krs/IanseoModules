@@ -92,7 +92,11 @@
                 "archer-shape": {"data-figure": "archer-b"}
             }
         },
-        "marmot":  {"template": "badge-marmot.svg", "base": {}}
+        "marmot":  {"template": "badge-marmot.svg", "base": {}},
+        "watarget": {"template": "wa-target.svg", "base": {}},
+        "wastarshield": {"template": "wa-star-shield.svg", "base": {}},
+        "wastarround": {"template": "wa-star-round.svg", "base": {}},
+        "waarrow": {"template": "wa-arrowhead.svg", "base": {"metal-1": {"stop-color": "#ffffff"}, "metal-2": {"stop-color": "#c9cdd1"}, "metal-3": {"stop-color": "#8b9197"}, "metal-4": {"stop-color": "#e4e6e9"}}}
     },
     "layers": {
         "green":  {"panel": {"fill": "#05a44f"}},
@@ -228,6 +232,26 @@
             "felt": {"points": "0,150 0,0 45,-45 195,-45 195,105 150,150"},
             "felt-edge": {"points": "0,150 0,0 45,-45 195,-45 195,105 150,150"},
             "card-2": {"display": "inline"}, "card-3": {"display": "inline"}, "card-4": {"display": "inline"}
-        }
+        },
+        "wa_bg_white": {"field": {"fill": "#ffffff"}},
+        "wa_bg_black": {"field": {"fill": "#1c1c1c"}, "mark": {"fill": "url(#metal)"}, "title": {"fill": "url(#metal)"}, "value": {"fill": "url(#metal)"}},
+        "wa_bg_blue": {"field": {"fill": "#2a7cb0"}},
+        "wa_bg_red": {"field": {"fill": "#e1262d"}},
+        "wa_bg_gold": {"field": {"fill": "#e9b51f"}, "value": {"fill": "#4a3305", "stroke": "none"}},
+        "wa_bg_purple": {"field": {"fill": "#6a2c91"}, "mark": {"fill": "url(#metal)"}, "title": {"fill": "url(#metal)"}, "value": {"fill": "url(#metal)"}},
+        "wa_silver": {"metal-1": {"stop-color": "#ffffff"}, "metal-2": {"stop-color": "#c9cdd1"}, "metal-3": {"stop-color": "#8b9197"}, "metal-4": {"stop-color": "#e4e6e9"}},
+        "wa_gold": {"metal-1": {"stop-color": "#fff3b8"}, "metal-2": {"stop-color": "#e0b03a"}, "metal-3": {"stop-color": "#a77a14"}, "metal-4": {"stop-color": "#f0d27a"}},
+        "wa_n1000": {"value": {"text": "1000"}},
+        "wa_n1100": {"value": {"text": "1100"}},
+        "wa_n1200": {"value": {"text": "1200"}},
+        "wa_n1300": {"value": {"text": "1300"}},
+        "wa_n1350": {"value": {"text": "1350"}},
+        "wa_n1400": {"value": {"text": "1400"}},
+        "wa_staronly": {"field": {"display": "none"}, "sheen": {"display": "none"}, "shield-edge": {"display": "none"}, "value": {"display": "none"}},
+        "wa_ah_green": {"head": {"fill": "#2fae3a"}},
+        "wa_ah_grey": {"head": {"fill": "#8d9196"}},
+        "wa_ah_white": {"head": {"fill": "#ffffff"}},
+        "wa_ah_black": {"head": {"fill": "#1c1c1c"}},
+        "wa_ah_gold": {"head": {"fill": "#e9b51f"}, "metal-1": {"stop-color": "#fff3b8"}, "metal-2": {"stop-color": "#e0b03a"}, "metal-3": {"stop-color": "#a77a14"}, "metal-4": {"stop-color": "#f0d27a"}}
     }
 }

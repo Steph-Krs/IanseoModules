@@ -327,6 +327,7 @@ function bk_wh_place(array $res)
         foreach (array_keys($res['qspread']) as $v) $top = max($top, bk_wh_arrow_value($v));
         if ($top <= 6) return array('rule' => null, 'why' => 'excluded');
     }
+    $why = 'norule';
     foreach ((array) ($R['rules'] ?? array()) as $rule) {
         if (empty($rule['verified']) || intval($rule['disc'] ?? 0) !== intval($res['disc'] ?? 0)) continue;
         if (!in_array((string) $res['cat'], (array) ($rule['cats'] ?? array()), true)) continue;
@@ -334,7 +335,10 @@ function bk_wh_place(array $res)
         if (!empty($rule['to']) && $res['date'] > $rule['to']) continue;
         $max = intval($rule['max'] ?? 0);
         if ($max <= 0 || empty($rule['ffta'])) continue;
-        if (intval($res['score']) > $max) return array('rule' => null, 'why' => 'over');
+        // More than this round can score: a longer round may follow (1440 after 720, 48 targets after 24).
+        if (intval($res['score']) > $max) { $why = 'over'; continue; }
+        // Ends published on another number of distances: not this round (a double 720 is no 1440).
+        if (!empty($rule['distances']) && !empty($res['ends']) && count((array) $res['ends']) !== intval($rule['distances'])) { $why = 'short'; continue; }
         // Ends published that do not add up to the score: World Archery's score is of another
         // round than its arrows (seen: World Games 2017, 347 for 72 arrows). Not placed.
         $sum = 0;
@@ -347,7 +351,7 @@ function bk_wh_place(array $res)
         if (!$full || $arrows > intval($rule['arrows'] ?? 0)) return array('rule' => null, 'why' => 'short');
         return array('rule' => $rule, 'why' => '');
     }
-    return array('rule' => null, 'why' => 'norule');
+    return array('rule' => null, 'why' => $why);
 }
 
 /** Age class (U11…S3) of an archer born in $birthYear on $date, as the federation's set counts it; '' unknown. */
@@ -382,19 +386,25 @@ function bk_wh_results($licence)
             $arrows = intval($p['rule']['arrows']);
             $dist = intval($f['dist']);
             $ends = intval(ceil($arrows / ($f['disc'] === 'indoor' ? 3 : 6)));
-            $face = intval($f['face']);
+            // A face that is a diameter (cm), or a key with its own label (field: 24 or 48 targets).
+            $faceKey = (string) $f['face'];
+            $face = ctype_digit($faceKey) ? intval($faceKey) : 0;
+            $faceLabel = $face > 0 ? $face . ' cm' : bk_t((string) ($f['label'] ?? $faceKey));
+            // Metres walked: one distance for a 720 or an indoor round; none known for a 1440 or a course.
+            $walk = in_array($f['disc'], array('outdoor_int', 'indoor'), true) ? $ends * 2 * $dist : 0;
             $round = array(
                 'tour' => 'wa' . intval($res['comp']), 'enid' => 0, 'code' => 'WA' . intval($res['comp']), 'name' => (string) $res['name'],
                 'where' => (string) $res['place'], 'date' => (string) $res['date'], 'dateTo' => (string) ($res['dateTo'] ?: $res['date']),
                 'disc' => (string) $f['disc'], 'bow' => (string) $f['bow'], 'bowName' => bk_t('WhBow' . $f['bow']),
                 'cls' => $age !== '' ? $age . ($sex === 'F' ? 'F' : 'H') : '', 'clsName' => (string) $res['cat'],
                 'age' => $age, 'sex' => $sex, 'dist' => $dist, 'distText' => $dist . 'm',
-                'faceW' => $face, 'faceKey' => (string) $face, 'faceLabel' => $face . ' cm', 'trispot' => $f['disc'] === 'indoor',
-                'combo' => $f['disc'] . '|' . $f['bow'] . '|' . $dist . '|' . $face,
+                'faceW' => $face, 'faceKey' => $faceKey, 'faceLabel' => $faceLabel, 'trispot' => $f['disc'] === 'indoor',
+                'combo' => $f['disc'] . '|' . $f['bow'] . '|' . $dist . '|' . $faceKey,
                 'score' => intval($res['score']), 'max' => intval($p['rule']['max']), 'best1' => 0, 'complete' => true,
-                'rank' => intval($res['qrank']), 'arrows' => $arrows, 'walk' => $ends * 2 * $dist, 'honours' => null,
-                // World Archery: shown with the other shoots, never a national distinction.
-                'src' => 'wa', 'conf' => 'exact', 'official' => false, 'badge' => false,
+                'rank' => intval($res['qrank']), 'arrows' => $arrows, 'walk' => $walk, 'honours' => null,
+                // The federation accepts World Archery competitions for its distinctions, where the
+                // distance and face are those of its round (ffta_badge of the rule).
+                'src' => 'wa', 'conf' => 'exact', 'official' => true, 'badge' => !empty($p['rule']['ffta_badge']),
                 'wa' => bk_wh_figures($res, $f),
             );
         }

@@ -72,6 +72,11 @@ in a few clicks. Designed for ianseo servers reachable online.
   of the qualification and of the duels), never compared with the other athletes: nothing is
   fetched on people who are not on the server. An account made from a World Archery profile can
   only link that one. Unlinking deletes the copy; it also goes with the account.
+- 🏅 **World Archery awards**: Target, Silver Target, Star and Silver Star (recurve and compound,
+  1440 round), Arrowhead (field, 24 or 48 targets), with the scores of the World Archery Rulebook
+  (book 2, 2026). They count World Archery competitions and the competitions of the server declared
+  on the international calendar with the award (read on the FFTA extranet by SYNCHRO_FFTA). Rules
+  and pictures are editable like the national ones (`booking/distinctions/`).
 - 📥 **Federation record import**: the archer adds every official result since their first
   licence to their statistics. A page walks them through 4 illustrated steps: open « Mon
   Palmarès » on the FFTA extranet in a new tab, with their own session, choose every season,

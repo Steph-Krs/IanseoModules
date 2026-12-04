@@ -14,17 +14,18 @@ require_once __DIR__ . '/distinctions.php';
 require_once __DIR__ . '/competition.php';
 require_once __DIR__ . '/palmares.php';
 require_once __DIR__ . '/wahistory.php';
+require_once __DIR__ . '/wadist.php';
 
 /** Disciplines of the statistics, in display order. */
 function bk_stats_disc_keys()
 {
-    return array('indoor', 'outdoor_int', 'outdoor_nat', 'field', '3d', 'nature', 'beursault', 'run', 'other');
+    return array('indoor', 'outdoor_int', 'outdoor_nat', 'outdoor_1440', 'field', '3d', 'nature', 'beursault', 'run', 'other');
 }
 
 /** Calendar discipline of a statistics discipline, for its picture (bk_disc_icon). */
 function bk_stats_icon_key($disc)
 {
-    $m = array('indoor' => 'salle', 'outdoor_int' => 'ext', 'outdoor_nat' => 'ext', 'field' => 'campagne',
+    $m = array('indoor' => 'salle', 'outdoor_int' => 'ext', 'outdoor_nat' => 'ext', 'outdoor_1440' => 'ext', 'field' => 'campagne',
                '3d' => '3d', 'nature' => 'nature', 'beursault' => 'beursault', 'run' => 'run');
     return $m[$disc] ?? 'ext';
 }
@@ -50,11 +51,15 @@ function bk_stats_season($date)
 
 /**
  * Discipline of one round. $max = the round's maximum score: the badges count full rounds only
- * (60 arrows indoors, 72 outdoors), anything else (a mixed-team trophy over 36 arrows…) is "other".
+ * (60 arrows indoors, 72 outdoors, 144 for a 1440), anything else (a mixed-team trophy over 36
+ * arrows…) is "other".
  */
 function bk_stats_disc($r, $cls, $max)
 {
     $type = intval($r->ToType);
+    // The 1440 round (four distances, 144 arrows): what the World Archery Star awards read. The
+    // federation's set has no 1440: such a competition uses the international classes.
+    if ($type === 1 && $max === 1440) return 'outdoor_1440';
     if (!$cls) return 'other';
     if (in_array($type, array(6, 7, 8), true)) return $max === 600 ? 'indoor' : 'other';
     if (in_array($type, array(1, 2, 3, 4, 5), true)) {
@@ -102,7 +107,7 @@ function bk_stats_entries($licence, $upcoming = false)
     for ($d = 1; $d <= 8; $d++) $sel[] = "QuD{$d}Score, QuD{$d}Hits, Td{$d}, TdDist{$d}, TfW{$d}, TfT{$d}";
     // Distances by category: the same LIKE match as the core (Common/Lib/Fun_Scheduler.php).
     $rs = safe_r_sql("SELECT ToId, ToCode, ToName, ToWhere, ToWhenFrom, ToWhenTo, ToType, ToTypeName, ToTypeSubRule,
-                ToNumDist, ToMaxDistScore, EnId, EnDivision, EnClass, DivDescription, ClDescription,
+                ToNumDist, ToMaxDistScore, EnId, EnDivision, EnClass, EnSex, DivDescription, ClDescription,
                 QuSession, QuScore, QuClRank, QuIrmType, QuArrow, QuD1Arrowstring, TdClasses, TfName, " . implode(', ', $sel) . "
         FROM Entries
         INNER JOIN Tournament ON ToId = EnTournament
@@ -216,7 +221,8 @@ function bk_stats_entry_rounds($r, array $info, $all = false)
             'dateTo' => substr((string) $r->ToWhenTo, 0, 10),   // bytes: ASCII date
             'disc' => $disc, 'bow' => $bow, 'bowName' => (string) ($r->DivDescription ?: $bow),
             'cls' => (string) $r->EnClass, 'clsName' => (string) ($r->ClDescription ?: $r->EnClass),
-            'age' => $cls['age'] ?? '', 'sex' => $cls['sex'] ?? '',
+            // Sex of the class, else of the entry (a 1440 with the international classes).
+            'age' => $cls['age'] ?? '', 'sex' => $cls['sex'] ?? (intval($r->EnSex) === 1 ? 'F' : 'M'),
             'dist' => $dist, 'distText' => $dist > 0 ? $dist . 'm' : '',
             'faceW' => $faceW, 'faceKey' => $faceKey, 'faceLabel' => $faceLabel,
             // A triple face (TrgIndSmall / TrgCOIndSmall): what the 18 m stars accept besides the 40 cm face.

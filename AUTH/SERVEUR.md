@@ -519,7 +519,7 @@ JSON reading fail and **the whole** configuration would be silently ignored):
 ```json
 {
   "log_file": "/var/log/ianseo-auth.log",
-  "licsync":  { "username": "SERVICE-ACCOUNT", "password": "…", "otp": "" },
+  "licsync":  { "username": "SERVICE-ACCOUNT", "password": "…", "otp_secret": "" },
   "maintenance": {
     "on":     "sudo /usr/local/bin/ianseo-maintenance-on",
     "off":    "sudo /usr/local/bin/ianseo-maintenance-off",
@@ -1014,13 +1014,18 @@ consult the calendar of open competitions and register online.
 The licensee database is maintained by the server, not by the organisers:
 
 1. Create a dedicated **service account** on the officers' space (minimal
-   rights: access to the ianseo download; **without MFA**, otherwise the cron cannot
-   authenticate — failing that, MFA on a trusted IP if available).
+   rights: access to the ianseo download).
 2. Fill in `Modules/Custom/AUTH/config.local.json` (chmod **600**,
    owner www-data):
    ```json
-   { "licsync": { "username": "svc-ianseo", "password": "…", "otp": "" } }
+   { "licsync": { "username": "svc-ianseo", "password": "…", "otp_secret": "" } }
    ```
+   **Account with MFA**: `otp_secret` = the text key shown under the QR code when MFA is
+   enabled on the officers' space (the one an authenticator app would scan). The cron computes
+   the code of the moment from it, so the server clock must be in sync (NTP). Key not noted at
+   the time: disable then enable MFA again on the officers' space to see it. Leave it empty for
+   an account without MFA. The key sits next to the password: on this account, MFA then no
+   longer protects against someone able to read this file — hence the chmod 600.
 3. Scheduling: at night by `cron/maintenance.php` (below), **and in the morning** by
    `ianseo-licences`:
    ```bash
