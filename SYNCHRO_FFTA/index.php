@@ -1,13 +1,14 @@
 <?php
 /**
- * SYNCHRO_FFTA — dépôt du fichier résultats sur l'extranet FFTA (page « dépôt »).
+ * SYNCHRO_FFTA — deposit of the results file on the FFTA extranet (the « deposit » page).
  *
- * Phase 1 : navigation seule. L'épreuve correspondante est trouvée automatiquement ;
- * le bouton de dépôt est présent mais inerte, aucun fichier n'est envoyé.
+ * The matching extranet event is found on its own; the TXT made by ianseo's FFTA export is
+ * deposited after confirmation, on the able-bodied and / or the para event.
  */
 define('HTDOCS', dirname(__DIR__, 3));
 require_once(HTDOCS . '/config.php');
 require_once(__DIR__ . '/ExtranetClient.php');
+require_once(__DIR__ . '/lib/lang.php');
 
 CheckTourSession(true);
 checkFullACL(AclCompetition, 'cExport', AclReadOnly);
@@ -15,23 +16,36 @@ checkFullACL(AclCompetition, 'cExport', AclReadOnly);
 $q    = safe_r_sql('SELECT ToName, ToCommitee, ToComDescr, ToWhere, ToVenue, ToWhenFrom, ToWhenTo
     FROM Tournament WHERE ToId=' . intval($_SESSION['TourId']));
 $TOUR = safe_fetch($q);
-// Ville de la compétition : « Ville » (ToVenue, utilisée par l'export FFTA) ou, à défaut,
-// « Lieu » (ToWhere) pour une compétition saisie à la main.
+// Town of the competition: ToVenue (used by the FFTA export) or else ToWhere, for a competition
+// typed in by hand.
 $TOUR->City = ($TOUR->ToVenue !== '') ? $TOUR->ToVenue : $TOUR->ToWhere;
 
 $AJAX = $CFG->ROOT_DIR . 'Modules/Custom/SYNCHRO_FFTA/ajax.php';
-$BASE = ExtranetClient::BASE_PROD;   // dépôt validé : extranet de production
+$BASE = ExtranetClient::BASE_PROD;   // deposit checked: production extranet
 
-// AUTH (module de comptes) actif : sa barre (#aut-bar) prend la main sur les changements
-// de rôle — la nôtre (#itxt-bar) ne doit ni apparaître ni proposer de sélecteur de rôle.
-// Le rôle extranet est alors aligné automatiquement sur la vue AUTH (voir ajax.php).
+// AUTH (accounts module) active: its bar (#aut-bar) handles the role changes; ours (#itxt-bar)
+// must neither show nor offer a role selector. The extranet role then follows the AUTH view on its
+// own (see ajax.php).
 $AUTH_ON = !empty($CFG->USERAUTH) && !empty($_SESSION['AUTH_ENABLE']);
 
-$PAGE_TITLE = 'Intégration TXT — Extranet FFTA';
+$JS_TEXTS = sfa_js_texts([
+    'DpEventTitle', 'DpSignInFirst', 'DpRetryIn', 'DpTryAgainIn', 'DpBlocked', 'DpOffline', 'DpNeedsNet',
+    'DpRetry', 'DpNeedBoth', 'DpConnecting', 'DpError', 'DpClosed', 'DpSearching', 'DpSearchShort',
+    'DpCount', 'DpNoMatch', 'DpFDisc', 'DpFOrg', 'DpNoFilter', 'DpFiltered', 'DpAnd', 'DpHidden',
+    'DpNothing', 'DpColState', 'DpColDates', 'DpColName', 'DpColPlace', 'DpColOrg', 'DpColCarac',
+    'DpParaGrouped', 'DpPara', 'DpCurrent', 'DpDepositTitle', 'DpNobody', 'DpToDeposit', 'DpAbleLine',
+    'DpParaLine', 'DpAbleEvent', 'DpAbleMissing', 'DpParaEvent', 'DpParaMissing', 'DpAbleWarn',
+    'DpParaWarnHead', 'DpParaWarn', 'DpEmail', 'DpDeposit', 'DpTxtFrom', 'DpEmailNeeded', 'DpConfirm',
+    'DpWorking', 'DpFailed', 'DpRejected', 'DpDone', 'DpReport', 'DpRejectedHead', 'DpRejectedText',
+    'DpDepositFailed', 'DpAnyKo', 'DpNoReport', 'DpConcordance', 'DpAgrement', 'DpDate', 'DpPlace',
+    'DpSideAble', 'DpSidePara',
+]);
+
+$PAGE_TITLE = sfa_text('DpPageTitle');
 include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 ?>
 <style>
-    /* Charte FFTA (ffta.fr) — voir CHARTE_GRAPHIQUE.md à la racine du projet */
+    /* ffta.fr palette: see CHARTE_GRAPHIQUE.md at the root of the project */
     #itxt { --bleu:#0254a8; --bleu-fonce:#01367c; --bleu-nuit:#082c7c; --bleu-clair:#f0f4ff;
             --corail:#ff5043; --vert:#2ad56e; --gris:#4c4e50; --gris-clair:#7d8183;
             --bord:#d2d4d6; --fond:#f7f7f7; width:100%; }
@@ -69,7 +83,7 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
     #itxt table.list tr.best td { background:#e8f7ee; box-shadow:inset 3px 0 0 var(--vert); }
     #itxt table.list tr.sel  td { background:var(--bleu-clair); box-shadow:inset 3px 0 0 var(--bleu); }
 
-    /* Pastilles : couleurs de l'extranet, volontairement inchangées */
+    /* Pills: the extranet's own colours, kept on purpose */
     #itxt .pill { border:2px solid #aaa; background:#ddd; color:#333; border-radius:5px;
                   padding:1px 6px; font-size:11px; font-weight:bold; }
     #itxt .pill.ok { background:#d2f4cd; border-color:#75ae77; color:#04ac0b; }
@@ -92,7 +106,7 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
     #itxt details[open] { margin-top:10px; }
     #itxt .login { max-width:420px; }
 
-    /* Barre de session — convention partagée avec AUTH (#aut-bar), id propre */
+    /* Session bar: convention shared with AUTH (#aut-bar), our own id */
     #itxt-bar { position:fixed; top:4px; right:8px; z-index:99989; background:var(--bleu-fonce, #01367c);
                 color:#fff; font:11px Verdana,Arial,sans-serif; border-radius:14px; padding:4px 12px;
                 opacity:.94; box-shadow:0 1px 4px rgba(0,0,0,.3); display:none; }
@@ -101,7 +115,7 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
     #itxt-bar a { color:#a7d6ff; text-decoration:none; margin-left:10px; cursor:pointer; }
     #itxt-bar a:hover { color:#fff; text-decoration:underline; }
 
-    /* Indicateur de chargement — 3 points qui rebondissent (repli en fondu si animation réduite) */
+    /* Loading mark: three bouncing dots (a fade when motion is reduced) */
     #itxt .sfa-dots { display:inline-flex; gap:6px; vertical-align:middle; margin-left:4px; }
     #itxt .sfa-dots i { width:8px; height:8px; border-radius:50%; background:var(--bleu); opacity:.4;
         animation:sfaBounce 1s ease-in-out infinite; }
@@ -114,61 +128,63 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
     }
 </style>
 
-<div id="itxt-bar">🔗 Extranet FFTA
+<?php
+$fromDay = date('Y-m-d', strtotime($TOUR->ToWhenFrom . ' -1 day'));
+$toDay   = date('Y-m-d', strtotime($TOUR->ToWhenTo . ' +1 day'));
+$dates   = sfa_t('DpDatesRange', [
+    'from' => date('d/m/Y', strtotime($TOUR->ToWhenFrom)),
+    'to'   => date('d/m/Y', strtotime($TOUR->ToWhenTo)),
+]);
+
+echo '<div id="itxt-bar">🔗 Extranet FFTA
     <select id="bar-role" style="display:none"></select>
-    <a id="bar-logout">Déconnexion</a>
+    <a id="bar-logout">' . sfa_t('DpLogout') . '</a>
 </div>
 
 <div id="itxt">
 
-  <div class="banner">
-    <b>Extranet FFTA</b> (<?= htmlspecialchars($BASE) ?>).
-    Le fichier TXT (produit par l'export FFTA de ianseo) est <b>réellement déposé</b> sur l'extranet
-    après confirmation.
-  </div>
+  <div class="banner"><b>Extranet FFTA</b> (' . sfa_e($BASE) . '). ' . sfa_t('DpBanner') . '</div>
 
   <div class="warn" id="itxt-wait" style="display:none"></div>
 
-  <!-- Affiché tant que la session extranet n'est pas vérifiée : évite de faire croire
-       à l'utilisateur qu'il doit se reconnecter alors qu'un cookie valide existe. -->
+  <!-- Shown while the extranet session is being checked: the user is not led to believe a new
+       sign-in is needed when a valid cookie exists. -->
   <div class="card login" id="checking">
     <h3>Extranet FFTA</h3>
-    <div><p class="muted" style="margin:0">Vérification de la session en cours
+    <div><p class="muted" style="margin:0">' . sfa_t('DpChecking') . '
       <span class="sfa-dots"><i></i><i></i><i></i></span></p></div>
   </div>
 
   <div class="card login" id="auth" style="display:none">
-    <h3>Connexion à l'extranet FFTA</h3>
+    <h3>' . sfa_t('DpLoginTitle') . '</h3>
     <div>
-      <p class="muted" style="margin-top:0">Identifiants de l'Espace Dirigeant : l'extranet s'ouvre
-        depuis celui-ci. Ni stockés, ni journalisés.</p>
-      <p><label for="u">Identifiant</label><br><input type="text" id="u" class="full" autocomplete="off"></p>
-      <p><label for="p">Mot de passe</label><br><input type="password" id="p" class="full" autocomplete="new-password"></p>
-      <p><label for="o">Code de double authentification <small class="muted">— laisser vide si non activée</small></label><br>
-        <input type="text" id="o" class="full" autocomplete="off" maxlength="8" inputmode="numeric" placeholder="6 chiffres"></p>
-      <p><button type="button" class="primary" id="btn-login">Se connecter</button>
+      <p class="muted" style="margin-top:0">' . sfa_t('DpLoginHelp') . '</p>
+      <p><label for="u">' . sfa_t('DpUser') . '</label><br><input type="text" id="u" class="full" autocomplete="off"></p>
+      <p><label for="p">' . sfa_t('DpPass') . '</label><br><input type="password" id="p" class="full" autocomplete="new-password"></p>
+      <p><label for="o">' . sfa_t('DpOtp') . ' <small class="muted">— ' . sfa_t('DpOtpHint') . '</small></label><br>
+        <input type="text" id="o" class="full" autocomplete="off" maxlength="8" inputmode="numeric" placeholder="' . sfa_t('DpOtpPh') . '"></p>
+      <p><button type="button" class="primary" id="btn-login">' . sfa_t('DpSignIn') . '</button>
          <span id="m1" class="muted"></span></p>
     </div>
   </div>
 
   <div class="cols">
     <div class="card">
-      <h3>Compétition ianseo</h3>
+      <h3>' . sfa_t('DpTourTitle') . '</h3>
       <div>
         <dl class="kv">
-          <dt>Nom</dt><dd><?= htmlspecialchars($TOUR->ToName) ?></dd>
-          <dt>Ville</dt><dd><?= htmlspecialchars($TOUR->City) ?></dd>
-          <dt>Organisateur</dt><dd><?= htmlspecialchars($TOUR->ToCommitee . ' — ' . $TOUR->ToComDescr) ?></dd>
-          <dt>Dates</dt><dd><?= date('d/m/Y', strtotime($TOUR->ToWhenFrom)) ?>
-            au <?= date('d/m/Y', strtotime($TOUR->ToWhenTo)) ?></dd>
+          <dt>' . sfa_t('DpName') . '</dt><dd>' . sfa_e($TOUR->ToName) . '</dd>
+          <dt>' . sfa_t('DpTown') . '</dt><dd>' . sfa_e($TOUR->City) . '</dd>
+          <dt>' . sfa_t('DpOrganiser') . '</dt><dd>' . sfa_e($TOUR->ToCommitee . ' — ' . $TOUR->ToComDescr) . '</dd>
+          <dt>' . sfa_t('DpDates') . '</dt><dd>' . $dates . '</dd>
         </dl>
         <div style="clear:both"></div>
       </div>
     </div>
 
     <div id="event-box">
-      <div class="card"><h3>Épreuve sur l'extranet</h3>
-        <div><p class="muted">Connecte-toi pour retrouver l'épreuve correspondante.</p></div>
+      <div class="card"><h3>' . sfa_t('DpEventTitle') . '</h3>
+        <div><p class="muted">' . sfa_t('DpSignInFirst') . '</p></div>
       </div>
     </div>
   </div>
@@ -176,36 +192,44 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
   <div id="deposit"></div>
 
   <details id="manual" style="display:none">
-    <summary>Ce n'est pas la bonne épreuve ? Choisir manuellement</summary>
+    <summary>' . sfa_t('DpManual') . '</summary>
     <div class="card" style="margin-top:10px">
-      <h3>Épreuves de l'extranet</h3>
+      <h3>' . sfa_t('DpEventsTitle') . '</h3>
       <div>
         <p>
-          <label for="from">Du</label>
-          <input type="date" id="from" value="<?= date('Y-m-d', strtotime($TOUR->ToWhenFrom . ' -1 day')) ?>">
-          <label for="to">au</label>
-          <input type="date" id="to" value="<?= date('Y-m-d', strtotime($TOUR->ToWhenTo . ' +1 day')) ?>">
-          <button type="button" id="btn-list">Rechercher</button>
+          <label for="from">' . sfa_t('DpFrom') . '</label>
+          <input type="date" id="from" value="' . $fromDay . '">
+          <label for="to">' . sfa_t('DpTo') . '</label>
+          <input type="date" id="to" value="' . $toDay . '">
+          <button type="button" id="btn-list">' . sfa_t('DpSearch') . '</button>
           <span id="m3" class="muted"></span>
         </p>
         <p class="muted">
-          <label style="font-weight:400"><input type="checkbox" id="f-disc" checked> Discipline de la compétition</label>
+          <label style="font-weight:400"><input type="checkbox" id="f-disc" checked> ' . sfa_t('DpFilterDisc') . '</label>
           &nbsp;
-          <label style="font-weight:400"><input type="checkbox" id="f-org" checked> Organisateur <?= htmlspecialchars($TOUR->ToCommitee) ?></label>
+          <label style="font-weight:400"><input type="checkbox" id="f-org" checked> ' . sfa_t('DpFilterOrg', $TOUR->ToCommitee) . '</label>
         </p>
         <div id="list"></div>
       </div>
     </div>
   </details>
-
 </div>
+';
+?>
 
 <script>
 (function () {
     'use strict';
     var AJAX = '<?= addslashes($AJAX) ?>';
-    var AUTH_ON = <?= $AUTH_ON ? 'true' : 'false' ?>;   // AUTH présent : #itxt-bar masquée, rôle auto
+    var AUTH_ON = <?= $AUTH_ON ? 'true' : 'false' ?>;   // AUTH present: #itxt-bar hidden, role followed
+    var SFA_T = <?= $JS_TEXTS ?>;
     var $ = function (id) { return document.getElementById(id); };
+
+    /** A text of the page; a is put in place of {$a}. */
+    function T(k, a) {
+        var s = SFA_T[k] || k;
+        return a === undefined ? s : s.split('{$a}').join(String(a));
+    }
 
     function send(action, data) {
         var body = new URLSearchParams(Object.assign({itxt_action: action}, data || {}));
@@ -236,7 +260,7 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
             box.style.display = '';
             (function tick() {
                 if (left <= 0) { box.style.display = 'none'; resolve(); return; }
-                box.innerHTML = '⏳ ' + esc(text || '') + ' Nouvel essai automatique dans <b>' + left + ' s</b>.';
+                box.innerHTML = '⏳ ' + esc(text || '') + ' <b>' + esc(T('DpRetryIn', left)) + '</b>';
                 left--;
                 setTimeout(tick, 1000);
             })();
@@ -245,7 +269,7 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 
     /** Message of an answer that asks to wait, for the actions not retried on their own. */
     function waitText(r) {
-        return r.msg + ' Réessayez dans ' + r.wait + ' s.';
+        return r.msg + ' ' + T('DpTryAgainIn', r.wait);
     }
 
     function msg(id, text, isErr) {
@@ -260,12 +284,13 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
         return d.innerHTML;
     }
 
-    // Chargement animé (3 points) : texte + points qui rebondissent.
+    // Loading mark: text and three bouncing dots.
     function dots(t) { return (t ? esc(t) + ' ' : '') + '<span class="sfa-dots"><i></i><i></i><i></i></span>'; }
     function loadCard(t) { return '<p class="muted">' + dots(t) + '</p>'; }
     function msgLoad(id, t) { var x = $(id); x.className = 'muted'; x.innerHTML = dots(t); }
+    function eventCard(inner) { return '<div class="card"><h3>' + esc(T('DpEventTitle')) + '</h3><div>' + inner + '</div></div>'; }
 
-    /** Empilement des barres flottantes : on se place sous celles déjà présentes. */
+    /** Floating bars stack up: ours goes under those already there. */
     function placeBar() {
         var bar = $('itxt-bar'), top = 4;
         document.querySelectorAll('[id$="-bar"]').forEach(function (o) {
@@ -277,22 +302,22 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
         bar.style.top = top + 'px';
     }
 
-    // ── Connexion ───────────────────────────────────────────────────────────
+    // Sign-in
 
     /**
-     * Passe la page en état « connecté » : bloc de connexion masqué. Si AUTH est présent,
-     * SA barre (#aut-bar) porte déjà le changement de rôle — la nôtre reste masquée et le
-     * rôle extranet a été aligné automatiquement côté serveur (voir ajax.php), sans UI ici.
+     * Puts the page in the signed-in state: sign-in block hidden. With AUTH, ITS bar (#aut-bar)
+     * already carries the role change: ours stays hidden and the extranet role was aligned by the
+     * server (see ajax.php), with nothing to choose here.
      */
     function connected(roles, shared) {
         $('auth').style.display = 'none';
 
         if (!AUTH_ON) {
-            $('itxt-bar').style.display = 'block';  // 'block' explicite : la règle CSS porte display:none
+            $('itxt-bar').style.display = 'block';  // explicit 'block': the CSS rule says display:none
             placeBar();
 
-            // Session ouverte par la connexion ianseo (module AUTH) : elle ne nous
-            // appartient pas, la fermer ici n'aurait aucun sens.
+            // Session opened by the ianseo sign-in (AUTH module): it is not ours, closing it here
+            // would make no sense.
             $('bar-logout').style.display = shared ? 'none' : '';
 
             roles = roles || [];
@@ -312,46 +337,46 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
         search();
     }
 
-    // Session extranet déjà ouverte (mot de passe saisi plus tôt dans cette session ianseo) ?
-    /** Fin de vérification : on masque le « Vérification… » et on montre la bonne chose. */
+    /** Check over: the waiting card is hidden and the right thing shown. */
     function doneChecking(showLogin) {
         $('checking').style.display = 'none';
         $('auth').style.display = showLogin ? '' : 'none';
     }
 
+    // Extranet session already open (password typed earlier in this ianseo session)?
     post('status').then(function (r) {
         if (r.ok && r.logged) { doneChecking(false); connected(r.roles, r.shared); return; }
-        // Hors ligne : le dire clairement plutôt que d'afficher un formulaire de connexion
-        // qui échouera et ferait croire à un problème d'identifiants.
+        // Offline: said plainly rather than a sign-in form that would fail and suggest a
+        // credentials problem.
         if (r.ok && (r.offline || r.blocked)) { doneChecking(false); offlineNotice(r.msg, r.blocked); return; }
-        doneChecking(true);   // pas de session valide → formulaire
+        doneChecking(true);   // no valid session: the form
     }).catch(function () { doneChecking(true); });
 
-    /** Bandeau « pas de connexion » (ou « accès refusé ») en tête de page, formulaire masqué. */
-    function offlineNotice(msg, blocked) {
+    /** "No connection" (or "access refused") notice at the top of the page, form hidden. */
+    function offlineNotice(text, blocked) {
         $('checking').style.display = 'none';
         $('auth').style.display = 'none';
         var box = document.createElement('div');
         box.className = 'warn';
         box.style.cssText = 'border-left-color:#cc3333;background:#fdecea;margin-bottom:16px';
-        box.innerHTML = '<b>' + (blocked ? 'L\'extranet refuse l\'accès au module.' : 'Pas de connexion à Internet.') + '</b><br>'
-            + esc(msg || 'Le dépôt des résultats nécessite une connexion à l\'extranet FFTA.')
+        box.innerHTML = '<b>' + esc(T(blocked ? 'DpBlocked' : 'DpOffline')) + '</b><br>'
+            + esc(text || T('DpNeedsNet'))
             + '<br><button type="button" class="primary" style="margin-top:8px" '
-            + 'onclick="location.reload()">Réessayer</button>';
+            + 'onclick="location.reload()">' + esc(T('DpRetry')) + '</button>';
         $('itxt').insertBefore(box, $('itxt').firstChild);
     }
 
     $('btn-login').addEventListener('click', function () {
         var u = $('u').value.trim(), p = $('p').value, o = $('o').value.trim();
-        if (!u || !p) { msg('m1', 'Identifiant et mot de passe requis.', true); return; }
+        if (!u || !p) { msg('m1', T('DpNeedBoth'), true); return; }
 
-        msgLoad('m1', 'Connexion');
+        msgLoad('m1', T('DpConnecting'));
         post('login', {itxt_user: u, itxt_pass: p, itxt_otp: o}, true).then(function (r) {
             $('p').value = ''; $('o').value = '';
             if (r.wait) { msg('m1', waitText(r), true); return; }
             if (!r.ok) { msg('m1', r.msg, true); return; }
             connected(r.roles, false);
-        }).catch(function (e) { msg('m1', 'Erreur : ' + e.message, true); });
+        }).catch(function (e) { msg('m1', T('DpError', e.message), true); });
     });
 
     $('bar-logout').addEventListener('click', function () {
@@ -360,13 +385,12 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
             $('auth').style.display = '';
             $('manual').style.display = 'none';
             $('deposit').innerHTML = '';
-            $('event-box').innerHTML = '<div class="card"><h3>Épreuve sur l\'extranet</h3>'
-                + '<div><p class="muted">Connecte-toi pour retrouver l\'épreuve correspondante.</p></div></div>';
-            msg('m1', 'Session fermée.');
+            $('event-box').innerHTML = eventCard('<p class="muted">' + esc(T('DpSignInFirst')) + '</p>');
+            msg('m1', T('DpClosed'));
         });
     });
 
-    // Bascule de rôle directement au changement, sans bouton de validation
+    // Role switched as soon as it changes, no button to confirm
     $('bar-role').addEventListener('change', function () {
         post('role', {itxt_role: this.value}).then(function (r) {
             if (r.ok) { search(); }
@@ -374,17 +398,16 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
         });
     });
 
-    // ── Recherche de l'épreuve ──────────────────────────────────────────────
+    // Finding the event
     // One search at a time: filter changes during a search ask for ONE more search, not a burst.
     var searching = false, searchAgain = false;
 
     function search() {
         if (searching) { searchAgain = true; return; }
         searching = true;
-        $('event-box').innerHTML = '<div class="card"><h3>Épreuve sur l\'extranet</h3>'
-            + '<div>' + loadCard('Recherche en cours') + '</div></div>';
+        $('event-box').innerHTML = eventCard(loadCard(T('DpSearching')));
         $('deposit').innerHTML = '';
-        msgLoad('m3', 'Recherche');
+        msgLoad('m3', T('DpSearchShort'));
 
         post('list', {
             itxt_from:   $('from').value.trim(),
@@ -396,16 +419,16 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
             if (!r.ok) { fail(r.msg); msg('m3', '', false); return; }
 
             lastEvents = r.events || [];
-            msg('m3', r.events.length + ' épreuve(s).');
+            msg('m3', T('DpCount', r.events.length));
             renderList(r.events, r.suggested, r.filters, r.total);
 
             if (r.suggested)               { loadEvent(r.suggested); }
             else if (r.events.length === 1) { loadEvent(r.events[0].id); }
             else {
                 $('manual').setAttribute('open', 'open');
-                fail('Aucune épreuve ne ressemble à cette compétition — choisis-la dans la liste ci-dessous.');
+                fail(T('DpNoMatch'));
             }
-        }).catch(function (e) { fail('Erreur : ' + e.message); })
+        }).catch(function (e) { fail(T('DpError', e.message)); })
         .then(function () {
             searching = false;
             if (searchAgain) { searchAgain = false; search(); }
@@ -413,8 +436,7 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
     }
 
     function fail(text) {
-        $('event-box').innerHTML = '<div class="card"><h3>Épreuve sur l\'extranet</h3>'
-            + '<div><p class="err">' + esc(text) + '</p></div></div>';
+        $('event-box').innerHTML = eventCard('<p class="err">' + esc(text) + '</p>');
     }
 
     $('btn-list').addEventListener('click', search);
@@ -424,13 +446,13 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
     function filterNote(f, total, shown) {
         if (!f) { return ''; }
         var active = [];
-        if (f.discipline.on) { active.push('discipline « ' + f.discipline.label + ' »'); }
-        if (f.agrement.on)   { active.push('organisateur ' + f.agrement.code); }
-        if (!active.length)  { return '<p class="muted">Aucun filtre : toutes les épreuves de la période.</p>'; }
+        if (f.discipline.on) { active.push(T('DpFDisc', f.discipline.label)); }
+        if (f.agrement.on)   { active.push(T('DpFOrg', f.agrement.code)); }
+        if (!active.length)  { return '<p class="muted">' + esc(T('DpNoFilter')) + '</p>'; }
 
-        var n = 'Filtré sur ' + active.join(' et ') + '.';
-        if (total > shown) { n += ' ' + (total - shown) + ' épreuve(s) masquée(s).'; }
-        return '<p class="muted">' + n + '</p>';
+        var n = T('DpFiltered', active.join(T('DpAnd')));
+        if (total > shown) { n += ' ' + T('DpHidden', total - shown); }
+        return '<p class="muted">' + esc(n) + '</p>';
     }
 
     var lastEvents = [];
@@ -439,19 +461,21 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
         var box = $('list');
         if (!events.length) {
             box.innerHTML = filterNote(filters, total, 0)
-                + '<p class="muted">Rien sur cette période — élargis les dates ou décoche les filtres.</p>';
+                + '<p class="muted">' + esc(T('DpNothing')) + '</p>';
             return;
         }
 
-        var h = filterNote(filters, total, events.length)
-              + '<table class="list"><thead><tr><th>État</th><th>Dates</th><th>Nom</th>'
-              + '<th>Lieu</th><th>Organisateur</th><th>Caractéristiques</th></tr></thead><tbody>';
+        var h = filterNote(filters, total, events.length) + '<table class="list"><thead><tr>';
+        ['DpColState', 'DpColDates', 'DpColName', 'DpColPlace', 'DpColOrg', 'DpColCarac'].forEach(function (k) {
+            h += '<th>' + esc(T(k)) + '</th>';
+        });
+        h += '</tr></thead><tbody>';
         events.forEach(function (ev) {
             var pills = '';
             Object.keys(ev.pills).forEach(function (k) {
                 pills += '<span class="pill ' + ev.pills[k] + '">' + esc(k) + '</span> ';
             });
-            var para = ev.para ? ' <span class="pill" title="Valide + Para : para regroupé">＋ Para</span>' : '';
+            var para = ev.para ? ' <span class="pill" title="' + esc(T('DpParaGrouped')) + '">＋ ' + esc(T('DpPara')) + '</span>' : '';
             h += '<tr data-id="' + esc(ev.id) + '"' + (ev.id === suggested ? ' class="best"' : '') + '>'
                + '<td>' + (pills || esc(ev.etat)) + '</td><td>' + esc(ev.dates) + '</td>'
                + '<td>' + esc(ev.nom) + para + '</td><td>' + esc(ev.lieu) + '</td>'
@@ -468,7 +492,7 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
         });
     }
 
-    // ── Épreuve retenue + cadre de dépôt ────────────────────────────────────
+    // Chosen event and deposit frame
     // One event page at a time: only the LAST row clicked meanwhile is fetched next.
     var evLoading = false, evNext = null;
 
@@ -476,8 +500,8 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
         if (evLoading) { evNext = id; return; }
         evLoading = true;
         var ev = lastEvents.filter(function (e) { return String(e.id) === String(id); })[0] || {id: id, carac: ''};
-        // Épreuve para si sa discipline (en tête des caractéristiques) commence par « Para ».
-        // Une compétition Valide+Para est regroupée : la ligne valides porte para_id.
+        // A para event when its discipline (first in the characteristics) begins with "Para".
+        // An able-bodied + para competition is grouped: the able-bodied row carries para_id.
         var isParaRow  = /^\s*para/i.test(ev.carac || '');
         var validesVid = isParaRow ? '' : String(ev.id);
         var paraVid    = isParaRow ? String(ev.id) : (ev.para_id ? String(ev.para_id) : '');
@@ -490,13 +514,13 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
             }
             if (!r.ok) { fail(r.msg); return; }
 
-            var h = '<div class="card"><h3>Épreuve sur l\'extranet</h3><div><dl class="kv">';
-            ['Nom de l\'épreuve', 'Discipline', 'Date', 'Lieu', 'Structure Organisatrice',
-             'Type d\'épreuve', 'Caractéristiques'].forEach(function (k) {
-                if (r.details[k]) { h += '<dt>' + esc(k) + '</dt><dd>' + esc(r.details[k]) + '</dd>'; }
+            // The extranet's own labels, in the order the server picked them.
+            var h = '<dl class="kv">';
+            (r.shown || []).forEach(function (kv) {
+                h += '<dt>' + esc(kv[0]) + '</dt><dd>' + esc(kv[1]) + '</dd>';
             });
             h += '</dl><div style="clear:both"></div>' + concordance(r.compare)
-               + block('Données actuelles', r.donnees, r.donnees_text);
+               + block(T('DpCurrent'), r.donnees, r.donnees_text);
             if (r.links.length) {
                 h += '<p>';
                 r.links.forEach(function (l) {
@@ -504,55 +528,51 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
                 });
                 h += '</p>';
             }
-            $('event-box').innerHTML = h + '</div></div>';
+            $('event-box').innerHTML = eventCard(h);
 
             renderDeposit(r, validesVid, paraVid);
         }).catch(function (e) {
             evLoading = false; evNext = null;
-            fail('Erreur : ' + e.message);
+            fail(T('DpError', e.message));
         });
     }
 
-    // Cadre de dépôt : dépose côté valides et/ou para selon où sont les archers dans ianseo.
+    // Deposit frame: able-bodied and / or para side, after where the archers are in ianseo.
     function renderDeposit(r, validesVid, paraVid) {
         var c = r.counts || {valides: 0, para: 0};
         var email = (r.insert && r.insert.email) ? r.insert.email : '';
+        var head = '<div class="card"><h3>' + esc(T('DpDepositTitle')) + '</h3><div>';
 
         if (c.valides === 0 && c.para === 0) {
-            $('deposit').innerHTML = '<div class="card"><h3>Dépôt du fichier TXT</h3><div>'
-                + '<p class="err">Aucun archer inscrit dans cette compétition ianseo — rien à déposer.</p>'
-                + '</div></div>';
+            $('deposit').innerHTML = head + '<p class="err">' + esc(T('DpNobody')) + '</p></div></div>';
             return;
         }
 
-        var warn = '', h = '<div class="card"><h3>Dépôt du fichier TXT</h3><div>';
-        h += '<p><b>À déposer :</b></p><ul style="margin:4px 0 10px">';
+        var warn = '', h = head;
+        h += '<p><b>' + esc(T('DpToDeposit')) + '</b></p><ul style="margin:4px 0 10px">';
         if (c.valides > 0) {
-            h += '<li>' + c.valides + ' archer(s) <b>valides</b> → '
-               + (validesVid ? 'épreuve valides' : '<span class="err">épreuve valides absente</span>') + '</li>';
+            h += '<li>' + esc(T('DpAbleLine', c.valides)) + ' → '
+               + (validesVid ? esc(T('DpAbleEvent')) : '<span class="err">' + esc(T('DpAbleMissing')) + '</span>') + '</li>';
             if (!validesVid) {
-                warn += '<p class="warn">Des archers valides sont présents mais l\'épreuve valides n\'apparaît pas '
-                     + 'sur l\'extranet.</p>';
+                warn += '<p class="warn">' + esc(T('DpAbleWarn')) + '</p>';
             }
         }
         if (c.para > 0) {
-            h += '<li>' + c.para + ' archer(s) <b>para</b> → '
-               + (paraVid ? 'épreuve para' : '<span class="err">épreuve para absente</span>') + '</li>';
+            h += '<li>' + esc(T('DpParaLine', c.para)) + ' → '
+               + (paraVid ? esc(T('DpParaEvent')) : '<span class="err">' + esc(T('DpParaMissing')) + '</span>') + '</li>';
             if (!paraVid) {
-                warn += '<p class="warn"><b>L\'épreuve para n\'apparaît pas sur l\'extranet.</b> '
-                     + 'La compétition n\'a probablement pas été déclarée « Valide + Para » au calendrier fédéral. '
-                     + 'Corrigez la déclaration sur l\'extranet pour pouvoir y déposer les résultats para.</p>';
+                warn += '<p class="warn"><b>' + esc(T('DpParaWarnHead')) + '</b> ' + esc(T('DpParaWarn')) + '</p>';
             }
         }
         h += '</ul>' + warn;
 
-        h += '<p><label for="mail">Adresse e-mail du déposant</label><br>'
+        h += '<p><label for="mail">' + esc(T('DpEmail')) + '</label><br>'
            + '<input type="email" id="mail" style="width:340px" value="' + esc(email) + '"></p>';
 
         var canDeposit = (c.valides > 0 && validesVid) || (c.para > 0 && paraVid);
         h += '<p><button type="button" class="primary" id="btn-deposit"' + (canDeposit ? '' : ' disabled') + '>'
-           + 'Déposer sur l\'extranet</button> '
-           + '<span class="muted">TXT produit par l\'export FFTA de ianseo.</span></p>'
+           + esc(T('DpDeposit')) + '</button> '
+           + '<span class="muted">' + esc(T('DpTxtFrom')) + '</span></p>'
            + '<div id="dep-report"></div></div></div>';
 
         $('deposit').innerHTML = h;
@@ -560,14 +580,14 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
         var btn = $('btn-deposit');
         if (btn) btn.addEventListener('click', function () {
             var mail = ($('mail').value || '').trim();
-            if (!mail) { $('dep-report').innerHTML = '<p class="err">Adresse e-mail requise.</p>'; return; }
+            if (!mail) { $('dep-report').innerHTML = '<p class="err">' + esc(T('DpEmailNeeded')) + '</p>'; return; }
             var sides = [];
-            if (c.valides > 0 && validesVid) sides.push('valides');
-            if (c.para > 0 && paraVid) sides.push('para');
-            if (!confirm('Déposer les résultats (' + sides.join(' + ') + ') sur l\'extranet FFTA ?')) return;
+            if (c.valides > 0 && validesVid) sides.push(T('DpSideAble'));
+            if (c.para > 0 && paraVid) sides.push(T('DpSidePara'));
+            if (!confirm(T('DpConfirm', sides.join(' + ')))) return;
 
             btn.disabled = true;
-            $('dep-report').innerHTML = loadCard('Génération du TXT et dépôt en cours');
+            $('dep-report').innerHTML = loadCard(T('DpWorking'));
             // noRetry: a deposit is never resent on its own after a delay.
             post('deposit', {
                 itxt_email: mail,
@@ -579,48 +599,46 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
                 showReports(d.reports || {});
             }).catch(function (e) {
                 btn.disabled = false;
-                $('dep-report').innerHTML = '<p class="err">Erreur : ' + esc(e.message) + '</p>';
+                $('dep-report').innerHTML = '<p class="err">' + esc(T('DpError', e.message)) + '</p>';
             });
         });
     }
 
     function showReports(reports) {
         var h = '', anyKo = false;
-        ['valides', 'para'].forEach(function (side) {
-            var rep = reports[side];
+        [['valides', 'DpSideAble'], ['para', 'DpSidePara']].forEach(function (s) {
+            var rep = reports[s[0]];
             if (!rep) return;
 
             var ko = rep.ok && rep.ko;
             if (ko) anyKo = true;
 
-            var head = !rep.ok ? '<span class="pill ko">Échec</span>'
-                     : ko      ? '<span class="pill ko">Lignes rejetées (KO)</span>'
-                               : '<span class="pill ok">Déposé sans erreur</span>';
+            var head = !rep.ok ? '<span class="pill ko">' + esc(T('DpFailed')) + '</span>'
+                     : ko      ? '<span class="pill ko">' + esc(T('DpRejected')) + '</span>'
+                               : '<span class="pill ok">' + esc(T('DpDone')) + '</span>';
 
             h += '<div class="card" style="margin-top:10px' + (ko ? ';border:2px solid #cc3333' : '')
-               + '"><h3' + (ko ? ' style="background:#cc3333"' : '') + '>Rapport — ' + side + '</h3><div>';
+               + '"><h3' + (ko ? ' style="background:#cc3333"' : '') + '>' + esc(T('DpReport', T(s[1]))) + '</h3><div>';
             h += '<p>' + head + '</p>';
             if (ko) {
                 h += '<p class="warn" style="border-left-color:#cc3333;background:#fdecea">'
-                   + '<b>Des lignes ont été refusées.</b> Corrigez ces erreurs dans ianseo puis redéposez : '
-                   + 'tant qu\'elles ne sont pas corrigées, les archers concernés ne sont pas pris en compte '
-                   + 'et risquent d\'être pénalisés.</p>';
+                   + '<b>' + esc(T('DpRejectedHead')) + '</b> ' + esc(T('DpRejectedText')) + '</p>';
             }
             h += rep.ok ? (rep.report || '')
-                        : ('<p class="err">' + esc(rep.wait ? waitText(rep) : (rep.msg || 'Échec du dépôt.')) + '</p>');
+                        : ('<p class="err">' + esc(rep.wait ? waitText(rep) : (rep.msg || T('DpDepositFailed'))) + '</p>');
             h += '</div></div>';
         });
 
         if (anyKo) {
             h = '<div class="warn" style="border-left-color:#cc3333;background:#fdecea;font-weight:bold">'
-              + '⚠ Le dépôt contient des lignes en erreur (KO) — voir le détail ci-dessous.</div>' + h;
+              + esc(T('DpAnyKo')) + '</div>' + h;
         }
-        $('dep-report').innerHTML = h || '<p class="muted">Aucun rapport.</p>';
+        $('dep-report').innerHTML = h || '<p class="muted">' + esc(T('DpNoReport')) + '</p>';
     }
 
     /**
-     * Bloc de l'extranet : liste libellé/valeur quand il y en a une (dépôt déjà fait),
-     * sinon la phrase brute (« Aucun fichier n'a encore été déposé »).
+     * A block of the extranet: label / value list when there is one (deposit already made), the
+     * plain sentence otherwise (no file deposited yet).
      */
     function block(title, pairs, text) {
         var keys = pairs ? Object.keys(pairs) : [];
@@ -639,25 +657,25 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
         return h + '</dl><div style="clear:both"></div>';
     }
 
-    /** Concordance ianseo ↔ extranet sur les points qui invalident un TXT. */
+    /** ianseo against the extranet, on the points that make a TXT invalid. */
     function concordance(c) {
         if (!c) { return ''; }
         var norm = function (s) { return (s || '').toUpperCase(); };
         var rows = [
-            ['N° d\'agrément', c.agrement.ianseo, c.agrement.extranet,
+            ['DpAgrement', c.agrement.ianseo, c.agrement.extranet,
              c.agrement.ianseo && norm(c.agrement.extranet).indexOf(norm(c.agrement.ianseo)) !== -1],
-            ['Date', c.date.ianseo, c.date.extranet,
+            ['DpDate', c.date.ianseo, c.date.extranet,
              norm(c.date.extranet).indexOf(norm(c.date.ianseo)) !== -1],
-            ['Lieu', c.lieu.ianseo, c.lieu.extranet,
+            ['DpPlace', c.lieu.ianseo, c.lieu.extranet,
              norm(c.lieu.extranet).indexOf(norm(c.lieu.ianseo)) !== -1 ||
              norm(c.lieu.ianseo).indexOf(norm(c.lieu.extranet)) !== -1]
         ];
 
-        var h = '<p style="margin-bottom:4px"><b>Concordance avec ianseo</b></p>';
+        var h = '<p style="margin-bottom:4px"><b>' + esc(T('DpConcordance')) + '</b></p>';
         rows.forEach(function (r) {
             h += '<p class="chk"><span class="' + (r[3] ? 'ok' : 'bad') + '">' + (r[3] ? '✓' : '✗')
-               + '</span> ' + esc(r[0]) + ' — ianseo : <b>' + esc(r[1] || '—')
-               + '</b> · extranet : <b>' + esc(r[2] || '—') + '</b></p>';
+               + '</span> ' + esc(T(r[0])) + ' — ianseo <b>' + esc(r[1] || '—')
+               + '</b> · extranet <b>' + esc(r[2] || '—') + '</b></p>';
         });
         return h;
     }
@@ -666,4 +684,4 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 })();
 </script>
 
-<?php include($CFG->DOCUMENT_PATH . 'Common/Templates/tail.php'); ?>
+<?php include($CFG->DOCUMENT_PATH . 'Common/Templates/tail.php');

@@ -1,20 +1,20 @@
 <?php
 /**
- * SYNCHRO_FFTA — moteur de correspondance des types de compétition.
+ * SYNCHRO_FFTA — matching engine of the competition types.
  *
- * Propose un type ianseo (ToType + sous-règle) à partir d'une épreuve de l'extranet,
- * d'après le fichier éditable MAPPING_TYPES_COMPETITION.md (embarqué dans le module — voir
- * sfa_mapping_file_path()) et les règles françaises réelles de ianseo (Modules/Sets/FR/sets.php).
+ * Offers an ianseo type (ToType + sub-rule) for an extranet event, after the editable file
+ * MAPPING_TYPES_COMPETITION.md (shipped in the module, see sfa_mapping_file_path()) and the real
+ * French rules of ianseo (Modules/Sets/FR/sets.php).
  *
- * La proposition n'est jamais imposée : create.php la présélectionne dans un menu que
- * l'organisateur peut corriger. En cas de doute, on renvoie « non créable » plutôt que
- * de deviner.
+ * The offer is never forced: create.php preselects it in a list the organiser may correct. When in
+ * doubt, "cannot be created" is answered rather than a guess.
  */
+require_once __DIR__ . '/lib/lang.php';
 
 /**
- * Le module BOOKING (inscriptions en ligne, fusionné dans AUTH) est-il installé et actif ?
- * Détection par fichier — BOOKING vit sous Modules/Custom/AUTH/, hors du balayage de
- * module_exists() (réservé à Modules/*). Aucun require : juste savoir s'il est là.
+ * Is the BOOKING module (online entries, merged into AUTH) installed and active?
+ * Detected by its file: BOOKING lives under Modules/Custom/AUTH/, out of the reach of
+ * module_exists() (Modules/* only). Nothing is required: only whether it is there.
  */
 function sfa_booking_present(): bool
 {
@@ -24,7 +24,7 @@ function sfa_booking_present(): bool
         && is_file($CFG->DOCUMENT_PATH . 'Modules/Custom/AUTH/booking/admin/competition.php');
 }
 
-/** Enlève les accents, met en majuscules, compacte les espaces. */
+/** Drops the accents, upper-cases, squeezes the spaces. */
 function sfa_normalize(string $s): string
 {
     $s = strtr($s, [
@@ -39,16 +39,16 @@ function sfa_normalize(string $s): string
     return trim(preg_replace('/\s+/u', ' ', $s));
 }
 
-/** Premier token entre backticks d'une cellule Markdown, ou ''. */
+/** First token between backticks in a Markdown cell, or ''. */
 function sfa_backtick(string $cell): string
 {
     return preg_match('/`([^`]+)`/', $cell, $m) ? trim($m[1]) : '';
 }
 
 /**
- * Règles françaises réelles de ianseo, lues (non exécutées) dans sets.php.
- * Retour : ['types' => [ToType,...], 'rules' => [ToType => [cle => 'SetFRxxx']]].
- * Le d_SubRule attendu par le formulaire natif = cle + 1 (cf. Tournament/index.php).
+ * Real French rules of ianseo, read (not run) in sets.php.
+ * Returns ['types' => [ToType,...], 'rules' => [ToType => [key => 'SetFRxxx']]].
+ * The d_SubRule the core form expects = key + 1 (see Tournament/index.php).
  */
 function sfa_fr_sets(): array
 {
@@ -62,7 +62,7 @@ function sfa_fr_sets(): array
     // Comments out: block ones too, which may sit inside a list — « 50/*, 51*/ » made 50
     // unreadable and dropped Beursault from the types offered.
     $src   = preg_replace('~/\*.*?\*/~s', '', $src);
-    $src   = preg_replace('~^\s*//.*$~m', '', $src);   // ignore les lignes commentées
+    $src   = preg_replace('~^\s*//.*$~m', '', $src);   // lines commented out are skipped
     $types = [];
     $rules = [];
 
@@ -87,10 +87,63 @@ function sfa_fr_sets(): array
     return $cache = ['types' => $types, 'rules' => $rules];
 }
 
-/** d_SubRule (index attendu par le formulaire natif) pour une sous-règle d'un type, ou 0. */
+/**
+ * International set of ianseo ('default', Modules/Sets/FITA/sets.php): the types the French set
+ * does not have (1440, field 24+24) are created with it, as the core page does when that set is
+ * chosen. Same shape as sfa_fr_sets(). The file builds its lists in loops, so it is run, in a
+ * scope of its own, with the type list it expects.
+ */
+function sfa_wa_sets(): array
+{
+    static $cache = null;
+    if ($cache !== null) {
+        return $cache;
+    }
+    $cache = ['types' => [], 'rules' => []];
+    $file  = $GLOBALS['CFG']->DOCUMENT_PATH . 'Modules/Sets/FITA/sets.php';
+    if (!is_readable($file)) {
+        return $cache;
+    }
+    $set = (function () use ($file) {
+        $TourTypes = [];
+        $q = safe_r_sql('SELECT TtId, TtType FROM TourTypes');
+        while ($r = safe_fetch($q)) {
+            $TourTypes[(string) $r->TtId] = $r->TtType;
+        }
+        $SetType = [];
+        include $file;
+
+        return $SetType['default'] ?? [];
+    })();
+    foreach (array_keys($set['types'] ?? []) as $t) {
+        $cache['types'][] = (int) $t;
+    }
+    foreach ($set['rules'] ?? [] as $t => $list) {
+        $cache['rules'][(int) $t] = array_values((array) $list);
+    }
+
+    return $cache;
+}
+
+/** Set a type is created with: the French one when it has the type, the international one otherwise. */
+function sfa_type_rule(int $toType): string
+{
+    return in_array($toType, sfa_fr_sets()['types'], true) || !in_array($toType, sfa_wa_sets()['types'], true)
+        ? 'FR' : 'default';
+}
+
+/** Sub-rules of a type, in the set it is created with: [key => 'SetXxx']. */
+function sfa_type_rules(int $toType): array
+{
+    $sets = sfa_type_rule($toType) === 'FR' ? sfa_fr_sets() : sfa_wa_sets();
+
+    return $sets['rules'][$toType] ?? [];
+}
+
+/** d_SubRule (the index the core form expects) of a sub-rule of a type, or 0. */
 function sfa_subrule_index(int $toType, string $subRule): int
 {
-    foreach (sfa_fr_sets()['rules'][$toType] ?? [] as $key => $code) {
+    foreach (sfa_type_rules($toType) as $key => $code) {
         if ($code === $subRule) {
             return $key + 1;
         }
@@ -99,7 +152,7 @@ function sfa_subrule_index(int $toType, string $subRule): int
     return 0;
 }
 
-/** Lit et découpe les lignes d'un tableau Markdown en gérant les pipes échappés `\|`. */
+/** Splits the rows of a Markdown table, escaped pipes `\|` included. */
 function sfa_md_rows(array $lines): array
 {
     $rows = [];
@@ -108,10 +161,10 @@ function sfa_md_rows(array $lines): array
         if ($line === '' || $line[0] !== '|') {
             continue;
         }
-        if (preg_match('/^\|[\s:|-]+\|?$/', $line)) {   // ligne de séparation ---|---
+        if (preg_match('/^\|[\s:|-]+\|?$/', $line)) {   // separator row ---|---
             continue;
         }
-        $line  = str_replace('\\|', "\x01", $line);     // protège les pipes échappés
+        $line  = str_replace('\\|', "\x01", $line);     // keeps the escaped pipes
         $cells = array_map(function ($c) {
             return trim(str_replace("\x01", '|', $c));
         }, explode('|', trim($line, '|')));
@@ -122,17 +175,16 @@ function sfa_md_rows(array $lines): array
 }
 
 /**
- * Chemin du fichier de correspondance. Embarqué DANS le module (pas à la racine du projet) et
- * inscrit dans version.json → files[] : une mise à jour du module (admin/update.php) le
- * resynchronise depuis GitHub sur tous les serveurs — pousser une correction sur le dépôt suffit
- * à la propager partout, sans copie manuelle serveur par serveur.
+ * Path of the mapping file. Shipped IN the module (not at the root of the project) and listed in
+ * version.json files[]: a module update (admin/update.php) brings it again from GitHub on every
+ * server, so a correction pushed to the repository reaches them all, with no copy by hand.
  */
 function sfa_mapping_file_path(): string
 {
     return __DIR__ . '/MAPPING_TYPES_COMPETITION.md';
 }
 
-/** Sections du fichier de mapping (par en-tête ##/###). */
+/** Sections of the mapping file (by ## / ### heading). */
 function sfa_mapping_sections(): array
 {
     static $cache = null;
@@ -159,7 +211,7 @@ function sfa_mapping_sections(): array
     return $cache;
 }
 
-/** Disciplines extranet : [code normalisé de libellé => code discipline]. */
+/** Extranet disciplines: [normalised label => discipline code]. */
 function sfa_disciplines(): array
 {
     $out = [];
@@ -180,7 +232,7 @@ function sfa_disciplines(): array
     return $out;
 }
 
-/** Lignes du tableau de correspondance §3 : disc, format, champ, toType, sub. */
+/** Rows of the mapping table §3: disc, format, champ, toType, sub. */
 function sfa_base_rows(): array
 {
     $out = [];
@@ -191,7 +243,7 @@ function sfa_base_rows(): array
         foreach (sfa_md_rows($lines) as $r) {
             $disc = sfa_backtick($r[0] ?? '');
             if ($disc === '') {
-                continue;   // en-tête, ligne « ajouter des lignes »…
+                continue;   // heading, "add rows" line…
             }
             $out[] = [
                 'disc'   => $disc,
@@ -207,7 +259,7 @@ function sfa_base_rows(): array
     return $out;
 }
 
-/** Règles d'affinage §3bis : [toType => [ ['re'=>regex, 'sub'=>SetFRxxx], ... ]]. */
+/** Refining rules §3bis: [toType => [ ['re'=>regex, 'sub'=>SetFRxxx], ... ]]. */
 function sfa_refine_rules(): array
 {
     $out = [];
@@ -229,20 +281,20 @@ function sfa_refine_rules(): array
 }
 
 /**
- * Propose un type ianseo pour une épreuve de l'extranet.
+ * Offers an ianseo type for an extranet event.
  *
- * @param string $disciplineText texte « Discipline » de la page épreuve (ex. « Tir 3D — 1 X 24 CIBLES »)
- * @param string $formatText     libellé de format / caractéristiques
- * @param string $typeEpreuve    « Type d'épreuve » (individuel / par équipe / championnat…)
- * @param string $name           nom de l'épreuve (pour l'affinage regex)
- * @param bool   $valideParaTag  l'épreuve porte le tag « Valide + Para » → sous-règle Para
+ * @param string $disciplineText the event page's discipline text (e.g. « Tir 3D — 1 X 24 CIBLES »)
+ * @param string $formatText     format / characteristics label
+ * @param string $typeEpreuve    event type (individual / team / championship…)
+ * @param string $name           event name (for the regex refining)
+ * @param bool   $valideParaTag  the event carries the « Valide + Para » tag: para sub-rule
  * @return array ['creatable'=>bool,'toType'=>int,'sub'=>string,'subIdx'=>int,'why'=>string]
  */
 function sfa_propose(string $disciplineText, string $formatText, string $typeEpreuve, string $name, bool $valideParaTag = false): array
 {
     $none = ['creatable' => false, 'toType' => 0, 'sub' => '', 'subIdx' => 0, 'why' => ''];
 
-    // 1) Discipline extranet → code, par le plus long libellé contenu dans le texte.
+    // 1) Extranet discipline to code, by the longest label found in the text.
     $normDisc = sfa_normalize($disciplineText);
     $disc = '';
     $best = 0;
@@ -254,15 +306,13 @@ function sfa_propose(string $disciplineText, string $formatText, string $typeEpr
     }
     if ($disc === '') {
         $why = is_readable(sfa_mapping_file_path())
-            ? 'Discipline extranet non reconnue.'
-            : 'Fichier de correspondance introuvable sur ce serveur (' . sfa_mapping_file_path()
-              . ') — mettez à jour le module SYNCHRO_FFTA (admin/update.php) pour le récupérer '
-              . 'depuis GitHub.';
+            ? sfa_text('MapNoDisc')
+            : sfa_text('MapNoFile', sfa_mapping_file_path());
 
         return $none + ['why' => $why];
     }
 
-    // 2) Meilleure ligne §3 pour cette discipline (format + individuel/équipe).
+    // 2) Best row of §3 for this discipline (format + individual / team).
     $normFmt  = sfa_normalize($formatText . ' ' . $disciplineText);
     $isTeam   = strpos(sfa_normalize($typeEpreuve), 'EQUIPE') !== false;
     $row      = null;
@@ -279,7 +329,7 @@ function sfa_propose(string $disciplineText, string $formatText, string $typeEpr
         if ($champTeam === $isTeam) {
             $score += 5;
         } else {
-            $score -= 50;   // ne pas coller une ligne équipe à un individuel, et inversement
+            $score -= 50;   // a team row never goes to an individual event, nor the reverse
         }
         if ($score > $rowScore) {
             $rowScore = $score;
@@ -288,13 +338,13 @@ function sfa_propose(string $disciplineText, string $formatText, string $typeEpr
     }
 
     if ($row === null || $row['toType'] === 0) {
-        return $none + ['why' => 'Type ianseo indisponible pour cette discipline (voir MAPPING_TYPES_COMPETITION.md).'];
+        return $none + ['why' => sfa_text('MapNoType')];
     }
 
     $toType = $row['toType'];
     $sub    = $row['sub'];
 
-    // 3) Affinage §3bis par le nom de l'épreuve.
+    // 3) Refining §3bis by the event name.
     foreach (sfa_refine_rules()[$toType] ?? [] as $rule) {
         if (@preg_match('/' . str_replace('/', '\/', $rule['re']) . '/iu', sfa_normalize($name))) {
             $sub = $rule['sub'];
@@ -302,8 +352,8 @@ function sfa_propose(string $disciplineText, string $formatText, string $typeEpr
         }
     }
 
-    // 4) Tag « Valide + Para » → sous-règle Para du type (englobe valides et para).
-    // Une compétition Valide+Para se crée en une seule compétition ianseo avec cette règle.
+    // 4) « Valide + Para » tag: the para sub-rule of the type (able-bodied and para together).
+    // Such a competition is made as ONE ianseo competition with this rule.
     if ($valideParaTag) {
         $paraByType = [3 => 'SetFRTAE-Para', 6 => 'SetFrSelectifPara',
                        7 => 'SetFrSelectifPara', 8 => 'SetFrSelectifPara'];
@@ -324,8 +374,8 @@ function sfa_propose(string $disciplineText, string $formatText, string $typeEpr
 }
 
 /**
- * Famille de discipline par ToType, lue dans la colonne « Famille » du §2 (`### Types de
- * compétition (ToType)`). Retour : [ToType => 'TAE'|'18m'|'Campagne'|'3D'|'Beursault'|...].
+ * Discipline family per ToType, read in the « Famille » column of §2 (the ToType section).
+ * Returns [ToType => 'TAE'|'18m'|'Campagne'|'3D'|'Beursault'|...].
  */
 function sfa_session_families(): array
 {
@@ -348,9 +398,9 @@ function sfa_session_families(): array
 }
 
 /**
- * Bornes du nombre d'archers par cible/peloton (§5.A), par famille de discipline.
- * Retour : [famille => ['min'=>int,'max'=>int,'default'=>int,'fixed'=>bool]].
- * `fixed` (min===max) signale un champ à afficher grisé, sans choix possible (ex. Beursault).
+ * Limits of the archers per target / group (§5.A), per discipline family.
+ * Returns [family => ['min'=>int,'max'=>int,'default'=>int,'fixed'=>bool]].
+ * `fixed` (min===max) marks a field shown greyed, with no choice (e.g. Beursault).
  */
 function sfa_rythme_bounds(): array
 {
@@ -375,11 +425,11 @@ function sfa_rythme_bounds(): array
 }
 
 /**
- * Configuration du nombre de cibles/pelotons autorisés (§5.B), par famille de discipline.
- * Retour : [famille => ['mode'=>'stepper','default'=>int,'title'=>string,'unit'=>string]]
- *        ou [famille => ['mode'=>'toggle','off'=>int,'on'=>int,'title'=>…,'unit'=>…]].
- * 'title' = titre de la colonne (« Cibles autorisées » / « Pelotons autorisés »),
- * 'unit'  = nom de l'unité au singulier, pour « Archers / cible » ou « Archers / peloton ».
+ * Number of targets / groups allowed (§5.B), per discipline family.
+ * Returns [family => ['mode'=>'stepper','default'=>int,'title'=>string,'unit'=>string]]
+ *      or [family => ['mode'=>'toggle','off'=>int,'on'=>int,'title'=>…,'unit'=>…]].
+ * 'title' = column title (targets or groups allowed), 'unit' = the unit in the singular, for the
+ * "archers per target" or "archers per group" label.
  */
 function sfa_pelotons_config(): array
 {
@@ -395,8 +445,8 @@ function sfa_pelotons_config(): array
                 continue;
             }
             $labels = [
-                'title' => sfa_backtick($r[5] ?? '') ?: 'Cibles autorisées',
-                'unit'  => sfa_backtick($r[6] ?? '') ?: 'cible',
+                'title' => sfa_backtick($r[5] ?? '') ?: sfa_text('MapTargets'),
+                'unit'  => sfa_backtick($r[6] ?? '') ?: sfa_text('MapTarget'),
             ];
             if (strpos($mode, 'STEPPER') !== false) {
                 $out[$fam] = $labels + ['mode' => 'stepper',
@@ -416,8 +466,8 @@ function sfa_pelotons_config(): array
 }
 
 /**
- * Libellé du rythme de tir (§5.D), pour le commentaire de planning du départ.
- * Retour : [famille => [archers => 'AB-CD']], la famille '*' valant pour toutes les disciplines.
+ * Shooting rotation label (§5.D), for the schedule comment of a session.
+ * Returns [family => [archers => 'AB-CD']], family '*' standing for every discipline.
  */
 function sfa_rythme_labels(): array
 {
@@ -440,9 +490,8 @@ function sfa_rythme_labels(): array
 }
 
 /**
- * Libellé du rythme pour une famille et un nombre d'archers/cible : la ligne de la famille prime
- * sur la ligne générique '*'. Chaîne vide si inconnu — l'appelant omet alors la mention plutôt
- * que d'inventer un libellé.
+ * Rotation label of a family and a number of archers per target: the family's row wins over the
+ * generic '*' row. '' when unknown: the caller then leaves the mention out instead of inventing one.
  */
 function sfa_rythme_label(string $family, int $archers): string
 {
@@ -452,9 +501,9 @@ function sfa_rythme_label(string $family, int $archers): string
 }
 
 /**
- * Durées de départ connues (§5.C), par famille et nombre d'archers/cible.
- * Retour : [famille => [archers => minutes]]. Table volontairement incomplète : une combinaison
- * absente laisse le champ « Durée » libre côté formulaire, sans valeur devinée.
+ * Known session lengths (§5.C), per family and number of archers per target.
+ * Returns [family => [archers => minutes]]. Incomplete on purpose: a missing pair leaves the
+ * length field free in the form, with no guessed value.
  */
 function sfa_session_durations(): array
 {

@@ -20,23 +20,24 @@ require_once(__DIR__ . '/lib/events.php');
 
 CheckTourSession(false);
 
-// Droit de créer une compétition, calqué sur la page native (Tournament/index.php) :
-// on ne bloque que si AUTH est actif ET l'utilisateur n'a pas le droit. Sur localhost
-// (AUTH court-circuité, AUTH_ENABLE vide), la création reste permise comme pour « Nouveau ».
+// Right to create a competition, as on the core page (Tournament/index.php): blocked only when
+// AUTH is active AND the user lacks the right. On localhost (AUTH bypassed, AUTH_ENABLE empty),
+// creating stays allowed, as for the core's « New ».
 $sfaAuthOn = !empty($CFG->USERAUTH) && !empty($_SESSION['AUTH_ENABLE']);
 if ($sfaAuthOn && empty($_SESSION['AUTH_ROOT']) && !possibleFeature(AclRoot, AclReadWrite)) {
     http_response_code(403);
-    sfa_json(['ok' => false, 'msg' => 'Droit de création requis.']);
+    sfa_json(['ok' => false, 'msg' => sfa_text('ErrCreateRight')]);
 }
 
 sfa_schema();
 
-// La base extranet vient de sfa_base('ext') (session.php) — production pour la création.
+// The extranet base comes from sfa_base('ext') (session.php): production for the creation.
 $action = $_POST['sfa_action'] ?? '';
 
-/** Sortie JSON propre : on jette d'abord tout ce qui aurait pu être émis. */
+/** Clean JSON output: whatever may have been emitted before is dropped first. */
 function sfa_json($data) {
     while (ob_get_level()) { ob_end_clean(); }
+    $data += ['error' => empty($data['ok']) ? 1 : 0, 'msg' => ''];
     JsonOut($data);
 }
 
@@ -76,7 +77,7 @@ switch ($action) {
             }
             sfa_json(['ok' => true, 'logged' => false]);
         }
-        // AUTH présent : le rôle extranet suit sa vue, sans sélecteur manuel (create.php).
+        // AUTH present: the extranet role follows its view, no manual selector (create.php).
         $roles = sfa_sync_role_with_auth($client, $res['roles']);
         sfa_json(['ok' => true, 'logged' => true, 'roles' => $roles, 'shared' => $shared,
                   'disciplines' => $client->calendarDisciplines()]);
@@ -87,12 +88,12 @@ switch ($action) {
         $pass = $_POST['sfa_pass'] ?? '';
         $otp  = $_POST['sfa_otp']  ?? '';
         unset($_POST['sfa_user'], $_POST['sfa_pass'], $_POST['sfa_otp']);
-        // Ouvre les deux espaces (un minimum de saisies). La création a besoin de
-        // l'extranet : son résultat pilote l'écran ; le statut dirigeant est joint.
+        // Opens both spaces (as few sign-ins as can be). The creation needs the extranet: its
+        // result drives the page; the Espace Dirigeant status comes along.
         $res = sfa_login($user, $pass, $otp, ['ext', 'dir']);
         $out = $res['ext'];
         if (!empty($out['ok'])) {
-            // AUTH présent : le rôle extranet suit sa vue, sans sélecteur manuel (create.php).
+            // AUTH present: the extranet role follows its view, no manual selector (create.php).
             $extClient    = new ExtranetClient(sfa_own_cookie('ext'), sfa_base('ext'));
             $out['roles'] = sfa_sync_role_with_auth($extClient, $out['roles'] ?? []);
             $out['disciplines'] = $extClient->calendarDisciplines();
@@ -107,7 +108,7 @@ switch ($action) {
         break;
 
     case 'logout':
-        sfa_logout();   // nos deux cookies ; ne touche jamais ceux d'AUTH
+        sfa_logout();   // our two cookies; AUTH's are never touched
         sfa_json(['ok' => true]);
         break;
 
@@ -126,7 +127,7 @@ switch ($action) {
         $res = $client->calendar($from, $to, $disc);
         if (!empty($res['ok'])) {
             sfa_events_save_list($res['events']);
-            $res['events'] = ExtranetClient::groupPara($res['events']);   // fusionne les lignes Valide+Para
+            $res['events'] = ExtranetClient::groupPara($res['events']);   // merges the able-bodied + para rows
         }
         sfa_json($res);
         break;
@@ -136,7 +137,7 @@ switch ($action) {
         $id  = preg_replace('/\D/', '', (string) ($_POST['sfa_id'] ?? ''));
         $row = $id !== '' ? sfa_event_get((int) $id) : null;
         if (!$row) {
-            sfa_json(['ok' => false, 'msg' => 'Cette épreuve n\'est plus dans la liste : relancez la recherche.']);
+            sfa_json(['ok' => false, 'msg' => sfa_text('ErrEventGone')]);
         }
 
         // Venue: the « Détail » box of the calendar, unless it was read a short while ago.
@@ -157,7 +158,7 @@ switch ($action) {
         $code     = sfa_event_code($id, (string) $row->FeDateFrom);
         // bytes: the code and the event number are ASCII
         $codeWarn = strlen($code) > 8
-            ? 'Code trop long (' . strlen($code) . ' car., max 8) — n° d\'épreuve à ' . strlen($id) . ' chiffres.'
+            ? sfa_text('ErrCodeLong', ['len' => strlen($code), 'digits' => strlen($id)])
             : '';
 
         // Same text as the calendar shows (« Tir 3D - 1 X 24 CIBLES - Duels »): the §3 rows of the
@@ -213,5 +214,5 @@ switch ($action) {
 
     default:
         http_response_code(400);
-        sfa_json(['ok' => false, 'msg' => 'Action inconnue.']);
+        sfa_json(['ok' => false, 'msg' => sfa_text('ErrAction')]);
 }

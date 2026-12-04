@@ -1,111 +1,112 @@
-# Passerelle extranet FFTA
+# FFTA extranet gateway
 
-Module pour [I@nseo](https://www.ianseo.net/), le logiciel de gestion de compétitions de tir à
-l'arc.
+A module for [I@nseo](https://www.ianseo.net/), the archery competition management software. —
+*[Version française](README_SYNCHRO_FFTA_FR.md)*
 
-Fait le pont entre ianseo et l'**extranet FFTA** : dépôt des résultats et création d'une
-compétition depuis une épreuve du calendrier. (La mention FFTA est ici **fonctionnelle** : le
-module dialogue réellement avec les services de la FFTA.)
+Bridges ianseo and the **FFTA extranet** (the French archery federation's online system): upload of
+the results, and creation of a competition from an event of the federal calendar. (FFTA is named here
+**for what the module does**: it really talks to the federation's services.)
 
-## Fonctionnalités
+## Features
 
-- 📤 Dépôt des résultats d'une compétition sur l'extranet (fichier TXT), depuis le menu
-  **Compétition**, juste sous **Exports**
-- 🆕 Création d'une compétition ianseo **depuis une épreuve du calendrier de l'extranet** (dates,
-  catégories et paramètres pré-remplis), recherche par période et par discipline (formule comprise),
-  épreuves avec duels signalées, **lieu précis pré-rempli** avec son adresse et ses coordonnées GPS
-  (modifiable)
-- 🕗 Pour chaque départ : heure d'**ouverture du greffe**, **inspection du matériel** pendant
-  l'entraînement ou à son heure, **entraînement** compris dans le départ ou à son heure (reportés dans
-  le programme de la compétition), **parcours repiqueté ou identique**
-  (Campagne, 3D, Nature, à partir du 2ᵉ départ) et **temps de tir international** (TAE), reportés
-  dans le commentaire du départ
-- 🔐 Réutilise une session extranet déjà ouverte quand elle existe ; l'extranet n'ayant plus de
-  formulaire de connexion, il s'ouvre depuis l'Espace Dirigeant (session ouverte par la connexion à
-  ianseo, ou formulaire de connexion en repli, double authentification comprise), et se rouvre de
-  lui-même tant que la session de l'Espace Dirigeant est valide — un minimum de saisies
-  d'identifiants, pour le dépôt comme pour la création
-- 🐢 Ménage les sites FFTA : requêtes espacées, réponses récentes réutilisées, pause affichée avec un
-  compte à rebours quand le site demande de ralentir, message explicite quand il refuse l'accès
+- 📤 Upload of a competition's results to the extranet (TXT file), from the **Competition** menu,
+  just under **Exports**
+- 🆕 Creation of an ianseo competition **from an event of the extranet calendar** (dates, categories
+  and settings prefilled), search by period and by discipline (format included), events with
+  matches flagged, **exact venue prefilled** with its address and GPS coordinates (editable)
+- 🕗 For each session: opening time of the **registration desk**, **equipment inspection** during
+  the practice or at its own time, **practice** within the session or at its own time (written in
+  the competition's programme), **course shot again or identical** (field, 3D, nature, from the
+  2nd session on) and **international shooting time** (outdoor target), written in the session
+  comment
+- 🔐 Reuses an extranet session already open when there is one; the extranet no longer has a
+  sign-in form, so it is opened from the Espace Dirigeant (session opened by the ianseo sign-in, or
+  the module's sign-in form as a fallback, two-factor code included), and reopens on its own while
+  the Espace Dirigeant session is valid — as few credential entries as possible, for the upload as
+  for the creation
+- 🐢 Spares the FFTA sites: spaced requests, recent answers reused, a pause shown with a countdown
+  when the site asks to slow down, a plain message when it refuses access
+- 🎯 Formats the French rules of ianseo do not know (1440, field 2 × 24 targets) are created with
+  the international rules
+- 🌍 Pages in French, English, Spanish, German and Italian
 
-## Images des compétitions créées
+## Images of the competitions created
 
-À la création, le module remplit les trois images de la compétition (celles que ianseo affiche sur
-les documents et sur les dossards) depuis le dossier `assets/` du module :
+At creation, the module fills the competition's three images (those ianseo shows on documents and
+bibs) from the module's `assets/` folder:
 
-| Emplacement ianseo | Fichier | Contenu attendu |
+| ianseo slot | File | Expected content |
 |---|---|---|
-| `ToLeft` — logo de gauche | `assets/ToLeft.*` | logo fédéral |
-| `ToRight` — logo de droite | `assets/ToRight.*` | logo du club organisateur |
-| `ToBottom` — bandeau du bas | `assets/ToBottom.*` | pied de page |
+| `ToLeft` — left logo | `assets/ToLeft.*` | federation logo |
+| `ToRight` — right logo | `assets/ToRight.*` | organising club's logo |
+| `ToBottom` — bottom banner | `assets/ToBottom.*` | footer |
 
-`.jpg`, `.jpeg` et `.png` sont acceptés indifféremment.
+`.jpg`, `.jpeg` and `.png` are all accepted.
 
-Le logo de droite est d'abord cherché **en ligne**, sur l'extranet, d'après le numéro d'agrément de
-l'organisateur ; `assets/ToRight.*` ne sert que si cette recherche échoue (club sans logo, serveur
-hors ligne…).
+The right logo is first looked for **online**, on the extranet, from the organiser's affiliation
+number; `assets/ToRight.*` is used only when that search fails (club without a logo, server
+offline…).
 
-### Changer les images
+### Changing the images
 
-- **Pour tous les serveurs** : remplacer les fichiers `assets/ToLeft.*`, `ToRight.*`, `ToBottom.*`
-  sur le dépôt. Ils font partie de la mise à jour du module, donc chaque serveur les reçoit
-  automatiquement à la mise à jour suivante.
-- **Pour un seul serveur** : déposer un fichier suffixé **`-local`** à côté, par exemple
-  `assets/ToRight-local.png` ou `assets/ToBottom-local.jpg`. Il est prioritaire sur l'image par
-  défaut et **n'est jamais écrasé ni supprimé par une mise à jour** du module (il ne fait pas
-  partie des fichiers livrés). Le retirer suffit à revenir à l'image par défaut.
+- **For every server**: replace the files `assets/ToLeft.*`, `ToRight.*`, `ToBottom.*` in the
+  repository. They are part of the module update, so every server gets them at its next update.
+- **For one server only**: put a file with the **`-local`** suffix next to it, for example
+  `assets/ToRight-local.png` or `assets/ToBottom-local.jpg`. It wins over the default image and is
+  **never overwritten or deleted by a module update** (it is not one of the files delivered).
+  Removing it brings the default image back.
 
-> Le suffixe `-local` reprend la convention déjà utilisée par les autres modules pour ce qui est
-> propre à un serveur et ne doit pas être écrasé (`config.local.json`).
+> The `-local` suffix follows the convention the other modules already use for what belongs to one
+> server and must not be overwritten (`config.local.json`).
 
-## Base de données
+## Database
 
-À la création d'une compétition, le module écrit dans les tables de ianseo, comme le ferait la
-saisie manuelle : compétition, départs, et lignes du programme (`Scheduler`) pour l'ouverture du
-greffe et l'inspection du matériel.
+When a competition is created, the module writes in the ianseo tables as typing it by hand would:
+competition, sessions, and programme lines (`Scheduler`) for the registration desk and the
+equipment inspection.
 
-### Table `FftaEvents` — le calendrier fédéral, pour tous les modules
+### Table `FftaEvents` — the federal calendar, for every module
 
-Créée automatiquement à la première ouverture de la page de création. Une ligne par épreuve du
-calendrier de l'extranet, mise à jour à chaque recherche ; le lieu s'y ajoute quand l'épreuve est
-choisie. Les autres modules peuvent la lire (jamais l'écrire) :
+Created on its own the first time the creation page is opened. One row per event of the extranet
+calendar, updated at each search; the venue is added when the event is chosen. Other modules may
+read it (never write it):
 
-| Colonne | Contenu |
+| Column | Content |
 |---|---|
-| `FeId` | numéro de l'épreuve sur l'extranet (clé) |
-| `FeCode` | code de la compétition ianseo correspondante (`Tournament.ToCode`) : `F` + saison + numéro |
-| `FeSeason`, `FeName`, `FeDateFrom`, `FeDateTo` | saison, nom, dates |
-| `FeOrgCode`, `FeOrgName` | organisateur (agrément, nom) |
-| `FeState` | `A` validée, `R` reportée, `X` annulée |
-| `FeDiscipline`, `FeFormat`, `FeChampionship` | discipline, formule, type d'épreuve tels que l'extranet les écrit |
-| `FeValidePara`, `FeDistinction` | Valide + Para, distinction |
-| `FeDuels` | `1` avec duels, `0` sans (dit par le détail de l'épreuve), **vide (NULL) quand l'extranet n'a rien dit** — à ne jamais lire comme « sans duel » |
-| `FeCity` | ville affichée par le calendrier |
-| `FeVenueName`, `FeVenueStreet`, `FeVenueZip`, `FeVenueCity`, `FeVenueCountry` | lieu précis (vide tant que l'extranet ne le connaît pas) |
-| `FeLatitude`, `FeLongitude` | coordonnées GPS du lieu |
-| `FeVenueOwn` | `1` : l'organisateur a remplacé le lieu proposé à la création |
-| `FeSeenAt`, `FeDetailAt` | dernière lecture dans une recherche, dernière lecture du détail |
+| `FeId` | event number on the extranet (key) |
+| `FeCode` | code of the matching ianseo competition (`Tournament.ToCode`): `F` + season + number |
+| `FeSeason`, `FeName`, `FeDateFrom`, `FeDateTo` | season, name, dates |
+| `FeOrgCode`, `FeOrgName` | organiser (affiliation number, name) |
+| `FeState` | `A` validated, `R` postponed, `X` cancelled |
+| `FeDiscipline`, `FeFormat`, `FeChampionship` | discipline, format, event type as the extranet writes them |
+| `FeValidePara`, `FeDistinction` | able-bodied + para, award |
+| `FeDuels` | `1` with matches, `0` without (said by the event details), **empty (NULL) when the extranet said nothing** — never to be read as "without matches" |
+| `FeCity` | town shown by the calendar |
+| `FeVenueName`, `FeVenueStreet`, `FeVenueZip`, `FeVenueCity`, `FeVenueCountry` | exact venue (empty while the extranet does not know it) |
+| `FeLatitude`, `FeLongitude` | GPS coordinates of the venue |
+| `FeVenueOwn` | `1`: the organiser replaced the venue offered at creation |
+| `FeSeenAt`, `FeDetailAt` | last read in a search, last read of the details |
 
-**Coordonnées GPS** : elles ne restent que si l'organisateur a gardé, à la création, le lieu proposé
-par l'extranet. S'il l'a modifié, elles sont effacées et ne sont plus jamais réécrites depuis
-l'extranet (`FeVenueOwn = 1`). Quand le lieu n'est pas encore défini sur l'extranet (« INCONNU »,
-« A DEFINIR »), l'adresse affichée par l'extranet est celle de l'organisateur : elle n'est pas
-reprise. Les coordonnées de contact de l'organisateur ne sont jamais enregistrées.
+**GPS coordinates** stay only if the organiser kept, at creation, the venue offered by the
+extranet. If it was changed, they are erased and never written again from the extranet
+(`FeVenueOwn = 1`). When the venue is not set yet on the extranet (« INCONNU », « A DEFINIR »), the
+address the extranet shows is the organiser's: it is not taken. The organiser's contact details are
+never stored.
 
-Jointure avec une compétition ianseo : `JOIN FftaEvents ON ToCode = FeCode COLLATE utf8mb4_unicode_ci`
-(la collation se pose du côté de la colonne du module).
+Join with an ianseo competition: `JOIN FftaEvents ON ToCode = FeCode COLLATE utf8mb4_unicode_ci`
+(the collation goes on the module's column).
 
-## Accès
+## Access
 
-- Dépôt des résultats : depuis une compétition ouverte, droit `Exports`.
-- Création depuis l'extranet : hors compétition, là où « Nouveau » est disponible.
-- Page de mise à jour : réservée à l'administrateur.
+- Results upload: from an open competition, `Exports` right.
+- Creation from the extranet: with no competition open, where « New » is available.
+- Update page: administrator only.
 
-## Installation, mise à jour, désinstallation
+## Installation, update, uninstallation
 
-Voir le [README général](../README.md). En résumé : copier le dossier `SYNCHRO_FFTA/` et
-`_shared/` dans `Modules/Custom/` (ou `install.sh` / `install.ps1`). Mises à jour et
-désinstallation depuis ianseo : menu **Modules › Synchro FFTA › Mise à jour**.
+See the [main README](../README.md). In short: copy the `SYNCHRO_FFTA/` and `_shared/` folders into
+`Modules/Custom/` (or `install.sh` / `install.ps1`). Updates and uninstallation from ianseo: menu
+**Modules › Synchro FFTA › Update**.
 
 <!-- BEGIN DATABASE WRITES (generated — do not edit by hand) -->
 ## Database writes
@@ -114,21 +115,21 @@ désinstallation depuis ianseo : menu **Modules › Synchro FFTA › Mise à jou
 
 | Statement | Table | Location | Notes |
 |---|---|---|---|
-| `UPDATE` | `Tournament` | `create-finish.php:74` | review scope by hand |
-| `UPDATE` | `Tournament` | `create-finish.php:79` | review scope by hand |
-| `UPDATE` | `Tournament` | `create-finish.php:107` | review scope by hand |
-| `UPDATE` | `IdCards` | `create-finish.php:151` | review scope by hand |
-| `INSERT INTO` | `Scheduler` | `create-run.php:61` | — |
-| `INSERT INTO` | `Tournament` | `create-run.php:184` | — |
-| `DELETE FROM` | `LookUpEntries` | `licences-sync.php:147` | review scope by hand |
-| `INSERT INTO` | `LookUpEntries` | `licences-sync.php:165` | — |
-| `UPDATE` | `LookUpPaths` | `licences-sync.php:170` | review scope by hand |
-| `DELETE FROM` | `LookUpEntries` | `licences-sync.php:222` | review scope by hand |
-| `INSERT IGNORE INTO` | `LookUpEntries` | `licences-sync.php:234` | — |
-| `INSERT INTO` | `LookUpPaths` | `licences-sync.php:271` | — |
-| `UPDATE` | `Entries` | `licences-sync.php:284` | — |
-| `UPDATE` | `Entries` | `licences-sync.php:296` | — |
+| `UPDATE` | `Tournament` | `create-finish.php:80` | review scope by hand |
+| `UPDATE` | `Tournament` | `create-finish.php:85` | review scope by hand |
+| `UPDATE` | `Tournament` | `create-finish.php:112` | review scope by hand |
+| `UPDATE` | `IdCards` | `create-finish.php:155` | review scope by hand |
+| `INSERT INTO` | `Scheduler` | `create-run.php:60` | — |
+| `INSERT INTO` | `Tournament` | `create-run.php:180` | — |
+| `DELETE FROM` | `LookUpEntries` | `licences-sync.php:164` | review scope by hand |
+| `INSERT INTO` | `LookUpEntries` | `licences-sync.php:182` | — |
+| `UPDATE` | `LookUpPaths` | `licences-sync.php:187` | review scope by hand |
+| `DELETE FROM` | `LookUpEntries` | `licences-sync.php:242` | review scope by hand |
+| `INSERT IGNORE INTO` | `LookUpEntries` | `licences-sync.php:255` | — |
+| `INSERT INTO` | `LookUpPaths` | `licences-sync.php:292` | — |
 | `UPDATE` | `Entries` | `licences-sync.php:306` | — |
+| `UPDATE` | `Entries` | `licences-sync.php:318` | — |
+| `UPDATE` | `Entries` | `licences-sync.php:328` | — |
 
 ### Tables owned by this module
 

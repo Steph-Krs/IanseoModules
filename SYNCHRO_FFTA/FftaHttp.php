@@ -14,6 +14,8 @@
  *  - detection: an anti-bot answer is reported as such (`blocked`), instead of being read as
  *    "wrong credentials" or "nothing found".
  */
+require_once __DIR__ . '/lib/lang.php';
+
 class FftaHttp
 {
     const USER_AGENT = 'Mozilla/5.0 (compatible; ianseo/synchro-ffta)';
@@ -238,20 +240,16 @@ class FftaHttp
     public static function netMessage(int $errno, string $err, string $base): string
     {
         if (self::isOffline($errno)) {
-            return 'Cette étape nécessite une connexion à Internet, et ' . $base . ' est injoignable. '
-                 . 'Vérifiez votre connexion réseau puis réessayez. '
-                 . 'Il ne s\'agit ni d\'un problème d\'identifiants, ni d\'un calendrier vide.';
+            return sfa_text('NetOffline', $base);
         }
 
-        return 'Erreur réseau : ' . $err;
+        return sfa_text('NetError', $err);
     }
 
     /** Why the page must wait — the page adds the countdown itself. */
     public static function waitMessage(string $why): string
     {
-        return $why === 'queue'
-            ? 'D\'autres demandes vers le site FFTA partent déjà de ce serveur : la vôtre est mise en attente.'
-            : 'Le site FFTA a demandé de ralentir les échanges : le module patiente avant de le solliciter à nouveau.';
+        return sfa_text($why === 'queue' ? 'NetQueue' : 'NetPause');
     }
 
     /** Factual message for an anti-bot or refusal answer. */
@@ -259,16 +257,14 @@ class FftaHttp
     {
         switch ($kind) {
             case 'challenge':
-                return $base . ' a répondu par une page de vérification anti-robot au lieu de la page '
-                     . 'demandée. Le module ne peut pas franchir cette vérification. Réessayez plus tard.';
+                return sfa_text('NetChallenge', $base);
             case 'captcha':
-                return $base . ' demande de résoudre un captcha. Le module ne peut pas le faire à votre place. '
-                     . 'Réessayez plus tard.';
+                return sfa_text('NetCaptcha', $base);
             case 'unavailable':
-                return $base . ' est momentanément indisponible (erreur 503). Réessayez plus tard.';
+                return sfa_text('NetUnavailable', $base);
         }
 
-        return $base . ' a refusé la requête (erreur 403).';
+        return sfa_text('NetDenied', $base);
     }
 
     /**

@@ -1,16 +1,16 @@
 <?php
 /**
- * SYNCHRO_FFTA — préremplissage post-création : logos (FFTA + club) et dossard par défaut.
+ * SYNCHRO_FFTA — filled in after the creation: logos (FFTA + club) and the default bib.
  *
- * Appelé en tant que BackTo de Common/TourOn.php (donc APRÈS create-run.php) : la session
- * tournoi complète (ACL, TourCodeSafe...) n'existe qu'une fois CreateTourSession() passée, ce
- * qui n'est vrai qu'à partir de cette page — CheckTourSession(true) échouerait encore dans
- * create-run.php lui-même.
+ * Called as the BackTo of Common/TourOn.php (so AFTER create-run.php): the full competition
+ * session (ACL, TourCodeSafe...) exists only once CreateTourSession() has run, which is true from
+ * this page on — CheckTourSession(true) would still fail in create-run.php itself.
  *
- * Le dossard est importé en rejouant EXACTEMENT ce que fait le bouton natif « Importer »
- * (baseForm(this)) de Accreditation/IdCards.php : requête HTTP interne portant la même
- * session, jamais de réimplémentation du format .ianseo (gzcompress(serialize(...))).
+ * The bib is imported by replaying EXACTLY what the core « Import » button (baseForm(this)) of
+ * Accreditation/IdCards.php does: an internal HTTP request carrying the same session, never a
+ * rewrite of the .ianseo format (gzcompress(serialize(...))).
  */
+require_once __DIR__ . '/lib/lang.php';
 define('HTDOCS', dirname(__DIR__, 3));
 require_once(HTDOCS . '/config.php');
 require_once($CFG->DOCUMENT_PATH . 'Common/CheckPictures.php');
@@ -22,21 +22,18 @@ CheckTourSession(true);
 $tid = (int) $_SESSION['TourId'];
 
 /**
- * Trouve l'image à utiliser pour un emplacement (ToLeft / ToRight / ToBottom) dans assets/,
- * en .jpg, .jpeg ou .png indifféremment.
+ * Finds the image for a slot (ToLeft / ToRight / ToBottom) in assets/, as .jpg, .jpeg or .png.
  *
- * Deux niveaux, dans cet ordre :
- *  1. `<nom>-local.<ext>` — surcharge propre à CE serveur. Elle n'est pas dans files[] de
- *     version.json, donc aucune mise à jour du module ne l'écrase ni ne la supprime : c'est le
- *     moyen pour un organisateur de mettre ses propres images sans les perdre. (Même logique et
- *     même suffixe que les `config.local.json` des autres modules.)
- *  2. `<nom>.<ext>` — l'image par défaut livrée avec le module, mise à jour depuis le dépôt.
- * Avant ces deux niveaux, un autre module peut fournir l'image (`default-images.php`).
+ * Two levels, in this order:
+ *  1. `<name>-local.<ext>` — override of THIS server. It is not in the files[] of version.json,
+ *     so no module update overwrites or deletes it: an organiser's way to put their own images
+ *     without losing them. (Same idea and suffix as the `config.local.json` of other modules.)
+ *  2. `<name>.<ext>` — the default image shipped with the module, updated from the repository.
+ * Before both levels, another module may supply the image (`default-images.php`).
  *
- * À chaque niveau on retient le fichier le plus RÉCEMMENT modifié : version.json fige des noms
- * exacts, donc changer l'extension d'une image sur le dépôt (vécu : ToRight.png → ToRight.jpg)
- * livre la nouvelle sans effacer l'ancienne sur les serveurs qui l'avaient déjà — les deux
- * coexistent, et c'est la dernière déployée qui doit gagner.
+ * At each level the most RECENTLY changed file wins: version.json holds exact names, so changing
+ * an image's extension in the repository (seen: ToRight.png → ToRight.jpg) delivers the new one
+ * without deleting the old one on servers that had it — both stay, and the last deployed wins.
  */
 function sfa_asset_image(string $base): ?string
 {
@@ -53,10 +50,9 @@ function sfa_asset_image(string $base): ?string
         $found = [];
         foreach (['jpg', 'jpeg', 'png', 'JPG', 'JPEG', 'PNG'] as $ext) {
             foreach (glob(__DIR__ . '/assets/' . $name . '.' . $ext) ?: [] as $file) {
-                // Clé = chemin réel : dédoublonne sur un système de fichiers insensible à la
-                // casse (Windows), où 'jpg' et 'JPG' ramènent le même fichier. On garde la
-                // PREMIÈRE occurrence (extensions minuscules d'abord) pour ne pas retourner un
-                // chemin à la casse du motif au lieu de celle du fichier réel.
+                // Key = real path: removes duplicates on a case-insensitive file system (Windows),
+                // where 'jpg' and 'JPG' bring the same file. The FIRST one is kept (lower-case
+                // extensions first), so the path has the file's own case, not the pattern's.
                 $key = realpath($file);
                 if (!isset($found[$key])) {
                     $found[$key] = $file;
@@ -76,9 +72,9 @@ function sfa_asset_image(string $base): ?string
     return null;
 }
 
-// ── Logos + footer ────────────────────────────────────────────────────────────
-// Écrit comme le fait Tournament/ManLogo.php (StrSafe_DB(file_get_contents(...)), limite native
-// 262143 octets pour un mediumblob Tournament.ToImgL/ToImgR/ToImgB).
+// Logos and footer
+// Written as Tournament/ManLogo.php does (StrSafe_DB(file_get_contents(...)), the core's limit of
+// 262143 bytes for the mediumblob Tournament.ToImgL / ToImgR / ToImgB).
 $leftFile = sfa_asset_image('ToLeft');
 if ($leftFile && filesize($leftFile) > 0 && filesize($leftFile) <= 262143) {
     safe_w_sql("UPDATE Tournament SET ToImgL=" . StrSafe_DB(file_get_contents($leftFile)) . " WHERE ToId=$tid");
@@ -89,10 +85,9 @@ if ($bottomFile && filesize($bottomFile) > 0 && filesize($bottomFile) <= 262143)
     safe_w_sql("UPDATE Tournament SET ToImgB=" . StrSafe_DB(file_get_contents($bottomFile)) . " WHERE ToId=$tid");
 }
 
-// ToRight = logo du club, récupéré depuis l'extranet FFTA (endpoint public, vérifié sans
-// authentification : renvoie directement du image/png). Si l'appel échoue (club sans logo, pas
-// d'accès internet...), on retombe sur l'image par défaut assets/ToRight.* — jamais de blocage
-// de la création pour ça.
+// ToRight = the club's logo, from the FFTA extranet (public endpoint, checked without signing in:
+// it answers image/png directly). When the call fails (club without a logo, no Internet...), the
+// default image assets/ToRight.* is used — the creation is never blocked for it.
 $toRightData = null;
 $q = safe_r_sql("SELECT ToCommitee FROM Tournament WHERE ToId=$tid");
 if (($r = safe_fetch($q)) && trim((string) $r->ToCommitee) !== '') {
@@ -119,17 +114,16 @@ if ($toRightData !== null) {
 
 CheckPictures($_SESSION['TourCodeSafe']);
 
-// ── Dossard par défaut ───────────────────────────────────────────────────────
-// IMPORTANT : ne JAMAIS passer CardNumber dans cette requête. IdCards.php redirige (cd_redirect,
-// avant même d'atteindre la logique d'import) dès que CardNumber est présent dans la requête
-// mais qu'aucune ligne IdCards ne correspond encore — ce qui est TOUJOURS le cas ici (compétition
-// neuve). Omettre CardNumber reproduit le tout premier accès natif à la page (aucun dossard
-// existant) : le script continue alors normalement avec CardNumber=0 par défaut.
+// Default bib
+// IMPORTANT: NEVER send CardNumber in this request. IdCards.php redirects (cd_redirect, before even
+// reaching the import) as soon as CardNumber is in the request while no IdCards row matches yet —
+// ALWAYS the case here (new competition). Leaving CardNumber out replays the very first core visit
+// of the page (no bib yet): the script then goes on with CardNumber=0 by default.
 $dossardFile = __DIR__ . '/assets/Dossard-A6-2027.ianseo';
 if (is_readable($dossardFile)) {
     $sid  = session_id();
     $name = session_name();
-    session_write_close();   // libère le verrou : la requête interne partage la même session
+    session_write_close();   // releases the lock: the internal request shares the session
 
     $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
     $host   = $_SERVER['HTTP_HOST'] ?? 'localhost';
@@ -144,26 +138,26 @@ if (is_readable($dossardFile)) {
             'ImportBackNumbers' => new CURLFile($dossardFile, 'application/octet-stream', 'Dossard-A6-2027.ianseo'),
         ],
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_COOKIE         => $name . '=' . $sid,   // même session ianseo
+        CURLOPT_COOKIE         => $name . '=' . $sid,   // same ianseo session
         CURLOPT_TIMEOUT        => 30,
-        CURLOPT_SSL_VERIFYPEER => false,   // requête vers soi-même (certif local possible)
+        CURLOPT_SSL_VERIFYPEER => false,   // request to this very server (local certificate possible)
         CURLOPT_SSL_VERIFYHOST => false,
     ]);
     curl_exec($ch);
     curl_close($ch);
 
-    @session_start();   // réouvre la session pour la suite du script
+    @session_start();   // reopens the session for the rest of the script
 
-    // baseForm(this) ne transmet pas de libellé : IdCards.php reprend le nom existant ou, à
-    // défaut (notre cas), une traduction générique ("Qualification Athlète Numéro"). On force
-    // ici le libellé demandé, seule différence volontaire avec l'import natif.
+    // baseForm(this) sends no label: IdCards.php keeps the existing name or else (our case) a
+    // generic translation. The label asked for is set here, the only deliberate difference with
+    // the core import.
     if (safe_num_rows(safe_r_sql("SELECT 1 FROM IdCards WHERE IcTournament=$tid AND IcType='Q' AND IcNumber=0"))) {
-        safe_w_sql("UPDATE IdCards SET IcName=" . StrSafe_DB('Dossard')
+        safe_w_sql("UPDATE IdCards SET IcName=" . StrSafe_DB(sfa_text('BibCardName'))
             . " WHERE IcTournament=$tid AND IcType='Q' AND IcNumber=0");
     }
 }
 
-// ── Étape suivante (identique à create-run.php) ──────────────────────────────
+// Next step (the same as create-run.php)
 $nextPage = sfa_booking_present()
     ? 'Modules/Custom/AUTH/booking/admin/competition.php'
     : 'Partecipants/index.php';

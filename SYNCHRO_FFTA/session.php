@@ -1,7 +1,7 @@
 <?php
 /**
- * SYNCHRO_FFTA — gestion des sessions FFTA (extranet + Espace Dirigeant), commune
- * à tous les flux du module.
+ * SYNCHRO_FFTA — the FFTA sessions (extranet + Espace Dirigeant), shared by every flow of the
+ * module.
  *
  * Two DISTINCT spaces:
  *   - extranet   (extranet.ffta.fr)    → results deposit, creation: ExtranetClient
@@ -19,7 +19,8 @@
  */
 require_once(__DIR__ . '/ExtranetClient.php');
 require_once(__DIR__ . '/DirigeantClient.php');
-require_once(__DIR__ . '/mapping.php');   // sfa_normalize(), utilisé par sfa_auth_matching_role()
+require_once(__DIR__ . '/mapping.php');   // sfa_normalize(), used by sfa_auth_matching_role()
+require_once(__DIR__ . '/lib/lang.php');
 
 /**
  * Target base per space, both in PRODUCTION (validated):
@@ -34,7 +35,7 @@ function sfa_base(string $space): string
         : ExtranetClient::BASE_PROD;
 }
 
-/** Clés de convention (publiées par AUTH ou par nous) selon l'espace. */
+/** Keys of the convention (published by AUTH or by us), per space. */
 function sfa_conv_keys(string $space): array
 {
     return $space === 'dir'
@@ -42,14 +43,38 @@ function sfa_conv_keys(string $space): array
         : ['FFTA_EXTRANET_COOKIE', 'FFTA_EXTRANET_BASE'];
 }
 
-// ── Cookie propre au module (créé par un login depuis nos pages) ─────────────
+// Our own cookie (made by a sign-in from our pages)
+
+/**
+ * File of our own cookie for a space, named after the PHP session id. The core empties $_SESSION
+ * each time a competition is opened (CreateTourSession: only AUTH_User and AUTH_Pwd survive) — and
+ * a creation ends by opening the new competition — but it keeps the session id: the cookie is found
+ * again from it, and the session keys are put back (bug of 0.10.8: signing in again after each
+ * creation). The session id is the secret of the visitor; only its hash names the file.
+ */
+function sfa_own_path(string $space): ?string
+{
+    $sid = session_id();
+    if ($sid === '' || !preg_match('/^[a-z]+$/', $space)) return null;
+    return rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'sfa_' . $space . '_' . hash('sha256', 'sfa|' . $space . '|' . $sid);
+}
+
+/** Removes the cookie files of sessions gone for more than two days (signed out by expiry). */
+function sfa_own_purge(): void
+{
+    foreach ((array) glob(rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'sfa_*') as $f) {
+        if (is_file($f) && filemtime($f) < time() - 2 * 86400) @unlink($f);
+    }
+}
 
 function sfa_own_cookie(string $space, bool $create = false): ?string
 {
     $key = 'SFA_COOKIE_' . $space;
     if ($create) {
         sfa_own_cookie_destroy($space);
-        $f = tempnam(sys_get_temp_dir(), 'sfa_' . $space . '_');
+        sfa_own_purge();
+        $f = sfa_own_path($space) ?? tempnam(sys_get_temp_dir(), 'sfa_' . $space . '_');
+        @touch($f);
         @chmod($f, 0600);
         $_SESSION[$key] = $f;
         sfa_publish_own($space);
@@ -58,32 +83,40 @@ function sfa_own_cookie(string $space, bool $create = false): ?string
     }
 
     $f = $_SESSION[$key] ?? null;
+    if ($f && file_exists($f)) return $f;
+    // The session was emptied by the opening of a competition: same session id, same file.
+    $f = sfa_own_path($space);
+    if ($f && is_file($f) && filesize($f) > 0) {
+        $_SESSION[$key] = $f;
+        sfa_publish_own($space);
+        return $f;
+    }
 
-    return ($f && file_exists($f)) ? $f : null;
+    return null;
 }
 
 function sfa_own_cookie_destroy(string $space): void
 {
     $key = 'SFA_COOKIE_' . $space;
-    $f = $_SESSION[$key] ?? null;
+    $f = $_SESSION[$key] ?? sfa_own_path($space);
     if ($f && file_exists($f)) {
         @unlink($f);
     }
     unset($_SESSION[$key]);
 
-    // ne dé-publie que si la convention pointait NOTRE cookie (pas celui d'AUTH)
+    // unpublished only when the convention pointed at OUR cookie (never AUTH's)
     [$ck, $bk] = sfa_conv_keys($space);
     if (($_SESSION[$ck] ?? null) === $f) {
         unset($_SESSION[$ck], $_SESSION[$bk]);
     }
 }
 
-/** Publie notre cookie sous la convention (pour les autres modules), si AUTH ne l'a pas déjà fait. */
+/** Publishes our cookie under the convention (for the other modules), unless AUTH already did. */
 function sfa_publish_own(string $space): void
 {
     [$ck, $bk] = sfa_conv_keys($space);
     if (!empty($_SESSION[$ck]) && rtrim($_SESSION[$bk] ?? '', '/') === rtrim(sfa_base($space), '/')) {
-        return;   // déjà publié (probablement par AUTH) — on n'écrase pas
+        return;   // already published (by AUTH, most likely): not overwritten
     }
     $own = $_SESSION['SFA_COOKIE_' . $space] ?? null;
     if ($own && file_exists($own)) {
@@ -92,14 +125,14 @@ function sfa_publish_own(string $space): void
     }
 }
 
-// ── Cookie publié par un autre module (AUTH), si même serveur ────────────────
+// Cookie published by another module (AUTH), when it is for the same server
 
 function sfa_shared_cookie(string $space): ?string
 {
     [$ck, $bk] = sfa_conv_keys($space);
     $c = $_SESSION[$ck] ?? '';
     $b = $_SESSION[$bk] ?? '';
-    // ne pas confondre avec notre propre publication
+    // not to be mistaken for our own publication
     if ($c !== '' && $c === ($_SESSION['SFA_COOKIE_' . $space] ?? null)) {
         return null;
     }
@@ -117,7 +150,7 @@ function sfa_is_shared(string $space): bool
     return sfa_own_cookie($space) === null && sfa_shared_cookie($space) !== null;
 }
 
-// ── Login unifié : ouvre les deux espaces, stocke les deux cookies ───────────
+// One sign-in: opens both spaces, keeps both cookies
 
 /**
  * Opens the extranet from an Espace Dirigeant session, in our own extranet cookie.
@@ -217,19 +250,19 @@ function sfa_ext_session(string $page = ExtranetClient::LIST_PAGE): array
     return [$res, $res['ok'] ? $client : null, false];
 }
 
-/** Détruit uniquement nos cookies (jamais ceux d'AUTH). */
+/** Destroys our cookies only (never AUTH's). */
 function sfa_logout(): void
 {
     sfa_own_cookie_destroy('ext');
     sfa_own_cookie_destroy('dir');
 }
 
-// ── Rôle extranet aligné sur la vue AUTH (aucune UI de sélection quand AUTH est présent) ─
+// Extranet role following the AUTH view (no choice to make on the page when AUTH is present)
 
 /**
- * AUTH (module de comptes) est-il actif pour cette session ? Même condition que la garde
- * de création (create.php/ajax-create.php) : installé (USERAUTH) ET son bootstrap a tourné
- * (AUTH_ENABLE), donc AUTH_ROLE/AUTH_SCOPE sont disponibles en session.
+ * Is AUTH (the accounts module) active for this session? Same condition as the creation guard
+ * (create.php / ajax-create.php): installed (USERAUTH) AND its bootstrap ran (AUTH_ENABLE), so
+ * AUTH_ROLE / AUTH_SCOPE are in the session.
  */
 function sfa_auth_present(): bool
 {
@@ -239,11 +272,10 @@ function sfa_auth_present(): bool
 }
 
 /**
- * Nom de la structure AUTH actuellement active (rôle + périmètre), tel que connu depuis
- * dirigeant.ffta.fr (AUTH_VIEWS, publié par aut_session_apply — même source de noms que
- * l'extranet, les deux étant opérés par la FFTA). Le label de AUTH est « Nom (code) » pour
- * CD/CR/CLUB (aut_ffta_map_structure) — on retire le suffixe entre parenthèses.
- * Retourne '' si indéterminable (AUTH absent, pas de vue correspondante).
+ * Name of the active AUTH structure (role + scope), as known from dirigeant.ffta.fr (AUTH_VIEWS,
+ * published by aut_session_apply — the same source of names as the extranet, both run by the
+ * FFTA). AUTH's label is "Name (code)" for CD / CR / CLUB (aut_ffta_map_structure): the part in
+ * brackets is dropped. '' when it cannot be told (no AUTH, no matching view).
  */
 function sfa_auth_view_name(): string
 {
@@ -259,22 +291,21 @@ function sfa_auth_view_name(): string
 }
 
 /**
- * Valeur de rôle extranet (chxMxDrx) correspondant à la vue AUTH courante (AUTH_ROLE), ou
- * null si AUTH absent ou aucune correspondance trouvée dans les rôles disponibles.
+ * Extranet role value (chxMxDrx) matching the current AUTH view (AUTH_ROLE), or null without
+ * AUTH or without a match among the roles offered.
  *
- * Les libellés extranet portent le NIVEAU (Fédération/Département/Régional/Club) mais pas
- * de code d'agrément. Pour un niveau qui n'a qu'un seul candidat, ça suffit. Pour CLUB, un
- * compte peut gérer PLUSIEURS clubs à la fois (cas réel vérifié : un compte peut être à la
- * fois « Gestionnaire Club Club Fédération » — une structure administrative bien réelle,
- * pas un leurre à écarter systématiquement — ET gestionnaire d'un club d'archers) : on
- * départage alors par le NOM de la structure AUTH active (sfa_auth_view_name), le seul
- * signal fiable puisque l'extranet ne donne aucun code d'agrément dans ses libellés.
+ * The extranet labels carry the LEVEL (federation, department, region, club) but no affiliation
+ * number. For a level with a single candidate that is enough. For CLUB, one account may manage
+ * SEVERAL clubs (real case: an account both "Gestionnaire Club Club Fédération" — a real
+ * administrative structure, not a decoy to drop — AND manager of an archery club): the NAME of
+ * the active AUTH structure (sfa_auth_view_name) decides, the only reliable signal since the
+ * extranet gives no affiliation number in its labels.
  */
 function sfa_auth_matching_role(array $roles): ?string
 {
     $authRole = $_SESSION['AUTH_ROLE'] ?? '';
     $pattern  = [
-        'FED'   => '/F[ée]d[ée]ration/iu',   // vue Administrateur : le plus proche est Fédération
+        'FED'   => '/F[ée]d[ée]ration/iu',   // administrator view: the federation is the closest
         'ADMIN' => '/F[ée]d[ée]ration/iu',
         'CR'    => '/R[ée]gional|Ligue/iu',
         'CD'    => '/D[ée]partement(al)?/iu',
@@ -287,8 +318,8 @@ function sfa_auth_matching_role(array $roles): ?string
 
     $candidates = [];
     foreach ($roles as $r) {
-        // « Mes informations personnelles » : gestion de compte, pas un niveau organisationnel.
-        if (stripos($r['label'], 'informations personnelles') !== false) {
+        // "Mes informations personnelles": account management, not a level of the organisation.
+        if (preg_match('/informations personnelles/iu', $r['label'])) {
             continue;
         }
         if (preg_match($pattern, $r['label'])) {
@@ -303,7 +334,7 @@ function sfa_auth_matching_role(array $roles): ?string
         return $candidates[0]['value'];
     }
 
-    // Plusieurs candidats au même niveau (typiquement CLUB) : on départage par le nom.
+    // Several candidates at one level (CLUB, typically): the name decides.
     $name = sfa_normalize(sfa_auth_view_name());
     if ($name !== '') {
         foreach ($candidates as $c) {
@@ -313,13 +344,13 @@ function sfa_auth_matching_role(array $roles): ?string
         }
     }
 
-    return $candidates[0]['value'];   // repli : premier trouvé si le nom ne permet pas de trancher
+    return $candidates[0]['value'];   // fallback: the first one when the name does not decide
 }
 
 /**
- * Si AUTH est présent, aligne le rôle extranet sur sa vue courante (bascule silencieuse,
- * sans UI) et retourne les rôles à jour. Sans AUTH, ou sans correspondance, retourne les
- * rôles reçus tels quels — le sélecteur manuel de la page reste alors la seule voie.
+ * With AUTH, switches the extranet role to its current view (silently, nothing to choose) and
+ * returns the roles as they are now. Without AUTH, or without a match, returns the roles given:
+ * the selector of the page is then the only way.
  */
 function sfa_sync_role_with_auth(ExtranetClient $client, array $roles): array
 {
@@ -348,7 +379,7 @@ function sfa_sync_role_with_auth(ExtranetClient $client, array $roles): array
 }
 
 /**
- * Client prêt à l'emploi pour un espace, depuis la session disponible, ou JsonOut d'erreur.
+ * A client ready for a space, from the session there is, or a JsonOut error.
  * 'ext' → ExtranetClient, 'dir' → DirigeantClient.
  */
 function sfa_client(string $space)
@@ -356,8 +387,9 @@ function sfa_client(string $space)
     $f = sfa_any_cookie($space);
     if (!$f) {
         JsonOut([
+            'error'   => 1,
             'ok'      => false,
-            'msg'     => 'Aucune session ' . ($space === 'dir' ? 'Espace Dirigeant' : 'extranet') . ' — connecte-toi d\'abord.',
+            'msg'     => sfa_text($space === 'dir' ? 'ErrNoSessionDir' : 'ErrNoSessionExt'),
             'relogin' => true,
         ]);
     }

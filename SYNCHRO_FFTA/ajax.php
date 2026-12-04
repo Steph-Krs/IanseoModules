@@ -4,9 +4,9 @@
  * One action per step of the assistant. Extranet sessions (own cookie, cookie published by AUTH,
  * role aligned on the AUTH view) are those of session.php, shared with the creation flow.
  */
-// Avant tout chargement : toute sortie parasite (warning/notice, BOM) émise avant le JSON
-// fausserait le Content-Length calculé par JsonOut (strlen du JSON seul) → réponse
-// tronquée côté navigateur. On capture donc dès la première ligne, et on jette avant d'émettre.
+// Before anything is loaded: any stray output (warning, notice, BOM) sent before the JSON would
+// make the Content-Length computed by JsonOut (the JSON alone) wrong, and the browser would get a
+// truncated answer. So output is captured from the first line, and dropped before answering.
 ob_start();
 
 define('HTDOCS', dirname(__DIR__, 3));
@@ -21,10 +21,11 @@ $action = $_POST['itxt_action'] ?? '';
 /** Clean JSON output: whatever may have been emitted before is dropped first. */
 function itxt_json($data) {
     while (ob_get_level()) { ob_end_clean(); }
+    $data += ['error' => empty($data['ok']) ? 1 : 0, 'msg' => ''];
     JsonOut($data);
 }
 
-/** Compétition ianseo courante : sert au pré-remplissage et au rapprochement. */
+/** The open ianseo competition: used to prefill and to match. */
 function itxt_tournament(): stdClass
 {
     $q = safe_r_sql('SELECT ToName, ToCommitee, ToComDescr, ToWhere, ToVenue, ToWhenFrom, ToWhenTo,
@@ -32,14 +33,14 @@ function itxt_tournament(): stdClass
         FROM Tournament WHERE ToId=' . intval($_SESSION['TourId']));
 
     $t = safe_fetch($q);
-    // La ville de la compétition vit dans « Ville » (ToVenue) — ce que l'export FFTA utilise —
-    // ou, pour une compétition créée à la main, dans « Lieu » (ToWhere). On expose la bonne.
+    // The town of the competition is in ToVenue (what the FFTA export uses) or, for a competition
+    // made by hand, in ToWhere. The right one is given.
     $t->City = ($t->ToVenue !== '') ? $t->ToVenue : $t->ToWhere;
 
     return $t;
 }
 
-/** Date d'un <input type="date"> (AAAA-MM-JJ) → format attendu par l'extranet (JJ/MM/AAAA). */
+/** Date of a date field (YYYY-MM-DD) to the extranet's format (DD/MM/YYYY). */
 function itxt_date_fr(string $iso, string $fallback): string
 {
     $d = preg_match('/^\d{4}-\d{2}-\d{2}$/', $iso) ? $iso : $fallback;
@@ -48,9 +49,9 @@ function itxt_date_fr(string $iso, string $fallback): string
 }
 
 /**
- * Code discipline extranet (search[Discipline]) de la compétition ianseo.
- * Même correspondance que Modules/Sets/FR/exports/index.php ; sert uniquement à filtrer
- * la liste, jamais à produire le TXT. Retourne '' si la catégorie n'est pas reconnue.
+ * Extranet discipline code (search[Discipline]) of the ianseo competition.
+ * Same mapping as Modules/Sets/FR/exports/index.php; only filters the list, never makes the TXT.
+ * '' when the category is not known.
  */
 function itxt_discipline(stdClass $t): string
 {
@@ -73,22 +74,27 @@ function itxt_discipline(stdClass $t): string
     return '';
 }
 
+/** Name of an extranet discipline, in the user's language. */
 function itxt_discipline_label(string $code): string
 {
-    $labels = [
-        'T' => 'Tir à l\'Arc Extérieur', 'S' => 'Tir à 18m', 'C' => 'Tir en Campagne',
-        '3' => 'Tir 3D', 'B' => 'Tir Beursault', 'F' => 'Tir Fita', 'E' => 'Tir Fédéral',
-        'H' => 'Para-tir à l\'arc en extérieur', 'I' => 'Para-tir à l\'arc à 18m',
-    ];
-
-    return $labels[$code] ?? '';
+    return isset(itxt_discipline_patterns()[$code]) ? sfa_text('Disc' . ($code === '3' ? '3D' : $code)) : '';
 }
 
-/** La compétition ianseo comporte-t-elle des catégories para ? */
+/** How each discipline begins the characteristics of an extranet event (the extranet's words). */
+function itxt_discipline_patterns(): array
+{
+    return [
+        'T' => '/^Tir à l.Arc Ext[ée]rieur/iu', 'S' => '/^Tir à 18 ?m/iu', 'C' => '/^Tir en Campagne/iu',
+        '3' => '/^Tir 3D/iu', 'B' => '/^Tir Beursault/iu', 'F' => '/^Tir Fita/iu', 'E' => '/^Tir F[ée]d[ée]ral/iu',
+        'H' => '/^Para-tir à l.arc en ext[ée]rieur/iu', 'I' => '/^Para-tir à l.arc à 18 ?m/iu',
+    ];
+}
+
+/** Does the ianseo competition have para categories? */
 function itxt_has_para(stdClass $t): bool
 {
     if (stripos((string) $t->ToTypeSubRule, 'Para') !== false) {
-        return true;   // sous-règle Valide+Para (SetFRTAE-Para, SetFrSelectifPara…)
+        return true;   // able-bodied + para sub-rule (SetFRTAE-Para, SetFrSelectifPara…)
     }
     $q = safe_r_sql('SELECT 1 FROM Divisions
         WHERE DivTournament=' . intval($_SESSION['TourId']) . ' AND DivIsPara=1 LIMIT 1');
@@ -97,10 +103,10 @@ function itxt_has_para(stdClass $t): bool
 }
 
 /**
- * Disciplines extranet acceptables pour cette compétition. Une compétition Valide+Para
- * concerne DEUX épreuves extranet (valides + para) — l'extranet ne filtre que sur une
- * discipline, donc au-delà d'une, on élargit et on filtre côté module.
- * @return string[] ex. ['T','H'] (TAE valide+para) ou ['T'] (valides seul)
+ * Extranet disciplines that fit this competition. An able-bodied + para competition has TWO
+ * extranet events (able-bodied and para); the extranet filters on one discipline only, so beyond
+ * one the search is widened and the module filters.
+ * @return string[] e.g. ['T','H'] (outdoor able-bodied + para) or ['T'] (able-bodied only)
  */
 function itxt_disciplines(stdClass $t): array
 {
@@ -109,7 +115,7 @@ function itxt_disciplines(stdClass $t): array
         return [];
     }
     $set  = [$base];
-    $para = ['T' => 'H', 'S' => 'I'];   // contrepartie para (extérieur / 18m)
+    $para = ['T' => 'H', 'S' => 'I'];   // para counterpart (outdoor / 18 m)
     if (isset($para[$base]) && itxt_has_para($t)) {
         $set[] = $para[$base];
     }
@@ -118,14 +124,14 @@ function itxt_disciplines(stdClass $t): array
 }
 
 /**
- * Génère le TXT résultats en appelant l'export OFFICIEL (Modules/Sets/FR/exports/index.php),
- * jamais en le réimplémentant. Requête HTTP interne portant la session ianseo courante ;
- * l'export renvoie un octet-stream quand le fichier est produit (sinon le formulaire HTML).
+ * Makes the TXT results by calling the OFFICIAL export (Modules/Sets/FR/exports/index.php), never
+ * by rewriting it. Internal HTTP request carrying the current ianseo session; the export answers
+ * an octet-stream when the file is made (the HTML form otherwise).
  *
- * @param string $lev  S = Sélectif (valides), SP = Sélectif Para. Ne JAMAIS utiliser N
- *                     (Championnat de France) : sans filtre, interdit dans ce module.
- * @return array|null ['content'=>string, 'filename'=>string] (nom officiel A+Discipline+Agrément.txt
- *                     lu dans l'en-tête Content-Disposition de l'export), ou null si échec
+ * @param string $lev  S = selective (able-bodied), SP = selective para. NEVER N (French
+ *                     championship): unfiltered, forbidden in this module.
+ * @return array|null ['content'=>string, 'filename'=>string] (official name A+discipline+number.txt
+ *                     read in the export's Content-Disposition header), or null on failure
  */
 function itxt_generate_txt(string $lev): ?array
 {
@@ -133,7 +139,7 @@ function itxt_generate_txt(string $lev): ?array
 
     $sid  = session_id();
     $name = session_name();
-    session_write_close();   // libère le verrou : la requête interne partage la même session
+    session_write_close();   // releases the lock: the internal request shares the session
 
     $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
     $host   = $_SERVER['HTTP_HOST'] ?? 'localhost';
@@ -144,10 +150,10 @@ function itxt_generate_txt(string $lev): ?array
     curl_setopt_array($ch, [
         CURLOPT_URL            => $url,
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_HEADER         => true,   // on lit l'en-tête pour le nom de fichier officiel
-        CURLOPT_COOKIE         => $name . '=' . $sid,   // même session ianseo
+        CURLOPT_HEADER         => true,   // the header gives the official file name
+        CURLOPT_COOKIE         => $name . '=' . $sid,   // same ianseo session
         CURLOPT_TIMEOUT        => 120,
-        CURLOPT_SSL_VERIFYPEER => false,   // requête vers soi-même (certif local possible)
+        CURLOPT_SSL_VERIFYPEER => false,   // request to this very server (local certificate possible)
         CURLOPT_SSL_VERIFYHOST => false,
     ]);
     $resp   = curl_exec($ch);
@@ -156,17 +162,18 @@ function itxt_generate_txt(string $lev): ?array
     $hsize  = (int) curl_getinfo($ch, CURLINFO_HEADER_SIZE);
     curl_close($ch);
 
-    @session_start();   // réouvre la session pour la suite du script
+    @session_start();   // reopens the session for the rest of the script
 
-    // TXT généré = octet-stream ; sinon (lev invalide, pas de données) = page HTML.
+    // TXT made = octet-stream; otherwise (bad lev, no data) = HTML page.
     if ($code !== 200 || stripos($ctype, 'octet-stream') === false || $resp === false) {
         return null;
     }
 
+    // bytes: CURLINFO_HEADER_SIZE is a byte count
     $headers = substr($resp, 0, $hsize);
     $body    = substr($resp, $hsize);
 
-    // Nom de fichier OFFICIEL généré par l'export (A + Discipline + Agrément + .txt).
+    // OFFICIAL file name made by the export (A + discipline + number + .txt).
     $filename = 'export.txt';
     if (preg_match('/filename\*?=(?:UTF-8\'\')?"?([^"\r\n;]+)"?/i', $headers, $m)) {
         $filename = trim($m[1]);
@@ -176,13 +183,13 @@ function itxt_generate_txt(string $lev): ?array
 }
 
 /**
- * Nombre d'inscrits par côté (valides / para) dans la compétition ianseo.
- * Sert à décider où déposer : côté para → épreuve para, côté valides → épreuve valides.
+ * Entries per side (able-bodied / para) in the ianseo competition.
+ * Decides where to deposit: para side to the para event, able-bodied side to the other.
  */
 function itxt_side_counts(): array
 {
-    // Seules les divisions « athlète » (DivAthlete='1') sont des participants ;
-    // les autres (équipes, divisions techniques) ne se déposent pas.
+    // Only athlete divisions (DivAthlete='1') are participants; the others (teams, technical
+    // divisions) are not deposited.
     $q = safe_r_sql('SELECT DivIsPara AS p, COUNT(*) AS n FROM Entries
         INNER JOIN Divisions ON DivId=EnDivision AND DivTournament=EnTournament
         WHERE EnTournament=' . intval($_SESSION['TourId']) . " AND DivAthlete='1'
@@ -200,7 +207,7 @@ function itxt_side_counts(): array
     return $out;
 }
 
-/** Score de ressemblance entre une ligne extranet et la compétition ianseo. */
+/** How much an extranet row looks like the ianseo competition. */
 function itxt_score(array $ev, stdClass $t): int
 {
     $score = 0;
@@ -235,8 +242,8 @@ function itxt_score(array $ev, stdClass $t): int
 
 switch ($action) {
 
-    // Session extranet déjà ouverte pour cette session ianseo ? Le mot de passe
-    // n'est demandé qu'une fois : tant que le cookie vit, on reprend la main.
+    // Extranet session already open for this ianseo session? The password is asked once: while
+    // the cookie lives, the work goes on.
     case 'status':
         // A dead extranet session is reopened through the Espace Dirigeant when that one lives.
         [$res, $client, $shared] = sfa_ext_session();
@@ -316,8 +323,8 @@ switch ($action) {
         $fDisc   = !empty($_POST['itxt_f_disc']) && !empty($discSet);
         $fOrg    = !empty($_POST['itxt_f_org'])  && $t->ToCommitee !== '';
 
-        // L'extranet ne filtre que sur UNE discipline. Un seul code → filtre extranet ;
-        // plusieurs (Valide+Para) → on demande tout puis on filtre au jeu côté module.
+        // The extranet filters on ONE discipline. One code: extranet filter; several (able-bodied +
+        // para): everything is asked, then the module filters.
         $extDisc = ($fDisc && count($discSet) === 1) ? $discSet[0] : 'all';
 
         $res = $client->listEvents($from, $to, $extDisc);
@@ -327,13 +334,13 @@ switch ($action) {
 
         $res['total'] = count($res['events']);
 
-        // Filtre discipline côté module quand le jeu compte plusieurs disciplines.
+        // Discipline filter of the module when the set has several disciplines.
         if ($fDisc && count($discSet) > 1) {
-            $labels = array_map('itxt_discipline_label', $discSet);
-            $res['events'] = array_values(array_filter($res['events'], function ($ev) use ($labels) {
+            $patterns = array_intersect_key(itxt_discipline_patterns(), array_flip($discSet));
+            $res['events'] = array_values(array_filter($res['events'], function ($ev) use ($patterns) {
                 $carac = ltrim($ev['carac']);
-                foreach ($labels as $lab) {
-                    if ($lab !== '' && stripos($carac, $lab) === 0) {   // discipline en tête des caractéristiques
+                foreach ($patterns as $re) {
+                    if (preg_match($re, $carac)) {   // the discipline begins the characteristics
                         return true;
                     }
                 }
@@ -347,7 +354,7 @@ switch ($action) {
             }));
         }
 
-        // Regroupe la ligne valides et la ligne para d'une même compétition (para_id).
+        // Groups the able-bodied row and the para row of one competition (para_id).
         $res['events'] = ExtranetClient::groupPara($res['events']);
 
         $discLabels = implode(' + ', array_filter(array_map('itxt_discipline_label', $discSet)));
@@ -374,8 +381,8 @@ switch ($action) {
         $client = sfa_client('ext');
         $res    = $client->event($_POST['itxt_id'] ?? '');
 
-        // Le cadre de dépôt est chargé dans la foulée : c'est ce que l'utilisateur
-        // veut voir, inutile de le lui faire demander par un clic de plus.
+        // The deposit frame is loaded at once: it is what the user wants to see, no need for one
+        // more click.
         if (!empty($res['ok']) && !empty($res['can_insert'])) {
             $res['insert'] = $client->insertForm($res['vid']);
         }
@@ -387,7 +394,17 @@ switch ($action) {
                 'date'      => ['ianseo' => date('d/m/Y', strtotime($t->ToWhenFrom)), 'extranet' => $res['details']['Date'] ?? ''],
                 'lieu'      => ['ianseo' => $t->City, 'extranet' => $res['details']['Lieu'] ?? ''],
             ];
-            $res['counts'] = itxt_side_counts();   // archers valides / para
+            $res['counts'] = itxt_side_counts();   // able-bodied / para archers
+            // Details shown on the page: the extranet's labels and values, in this order.
+            $res['shown'] = [];
+            foreach (['/^Nom de l.[ée]preuve$/u', '/^Discipline$/u', '/^Date$/u', '/^Lieu$/u',
+                      '/^Structure Organisatrice$/u', '/^Type d.[ée]preuve$/u', '/^Caract[ée]ristiques$/u'] as $re) {
+                foreach ($res['details'] as $k => $v) {
+                    if ($v !== '' && preg_match($re, $k)) {
+                        $res['shown'][] = [$k, $v];
+                    }
+                }
+            }
         }
 
         itxt_json($res);
@@ -396,46 +413,44 @@ switch ($action) {
     case 'deposit':
         $client = sfa_client('ext');
         $email  = trim($_POST['itxt_email'] ?? '');
-        $vVid   = trim($_POST['itxt_valides_vid'] ?? '');    // épreuve extranet valides
-        $pVid   = trim($_POST['itxt_para_vid'] ?? '');       // épreuve extranet para
+        $vVid   = trim($_POST['itxt_valides_vid'] ?? '');    // able-bodied extranet event
+        $pVid   = trim($_POST['itxt_para_vid'] ?? '');       // para extranet event
 
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            itxt_json(['ok' => false, 'msg' => 'Adresse e-mail invalide.']);
+            itxt_json(['ok' => false, 'msg' => sfa_text('DepBadEmail')]);
         }
 
         $counts  = itxt_side_counts();
         $reports = [];
 
-        // Le nom du fichier (A + Discipline + Agrément + .txt) vient de l'export lui-même :
-        // c'est ce que l'extranet vérifie. On ne le fabrique jamais à la main.
-        // Valides = 'S' (Sélectif) ; para = 'SP'. Jamais 'N' (Championnat de France, sans filtre).
+        // The file name (A + discipline + number + .txt) comes from the export itself: it is what
+        // the extranet checks. It is never made by hand.
+        // Able-bodied = 'S' (selective); para = 'SP'. Never 'N' (French championship, unfiltered).
 
         if ($counts['valides'] > 0) {
             if ($vVid === '') {
-                $reports['valides'] = ['ok' => false, 'msg' => 'Archers valides présents, mais épreuve valides introuvable sur l\'extranet.'];
+                $reports['valides'] = ['ok' => false, 'msg' => sfa_text('DepNoAbleEvent')];
             } else {
                 $g = itxt_generate_txt('S');
                 $reports['valides'] = (!$g || $g['content'] === '')
-                    ? ['ok' => false, 'msg' => 'Export valides vide (aucun résultat ?).']
+                    ? ['ok' => false, 'msg' => sfa_text('DepAbleEmpty')]
                     : $client->deposit($vVid, $email, $g['content'], $g['filename']);
             }
         }
 
         if ($counts['para'] > 0) {
             if ($pVid === '') {
-                $reports['para'] = ['ok' => false, 'msg' => 'Épreuve para absente de l\'extranet : la compétition '
-                    . 'n\'a probablement pas été déclarée « Valide + Para » au calendrier fédéral. Corrigez la '
-                    . 'déclaration sur l\'extranet pour déposer les résultats para.'];
+                $reports['para'] = ['ok' => false, 'msg' => sfa_text('DepNoParaEvent')];
             } else {
                 $g = itxt_generate_txt('SP');
                 $reports['para'] = (!$g || $g['content'] === '')
-                    ? ['ok' => false, 'msg' => 'Export para vide (aucun résultat ?).']
+                    ? ['ok' => false, 'msg' => sfa_text('DepParaEmpty')]
                     : $client->deposit($pVid, $email, $g['content'], $g['filename']);
             }
         }
 
         if (empty($reports)) {
-            itxt_json(['ok' => false, 'msg' => 'Aucun archer à déposer dans cette compétition.']);
+            itxt_json(['ok' => false, 'msg' => sfa_text('DepNobody')]);
         }
         itxt_json(['ok' => true, 'reports' => $reports]);
         break;
@@ -447,5 +462,5 @@ switch ($action) {
 
     default:
         http_response_code(400);
-        itxt_json(['ok' => false, 'msg' => 'Action inconnue.']);
+        itxt_json(['ok' => false, 'msg' => sfa_text('ErrAction')]);
 }

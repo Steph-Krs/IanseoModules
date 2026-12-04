@@ -1,16 +1,15 @@
 <?php
 /**
- * SYNCHRO_FFTA — exécution de la création assistée.
+ * SYNCHRO_FFTA — runs the assisted creation.
  *
- * Reçoit le formulaire #review (infos de base déjà validées côté extranet + paramètres
- * assistés : ISK, départs, cibles, rythme), crée la compétition puis redirige vers
- * la saisie des participants.
+ * Receives the #review form (basic data already checked against the extranet + assisted settings:
+ * ISK, sessions, targets, rotation), creates the competition, then goes on to the entries.
  *
- * Principe : on réutilise au MAXIMUM le code cœur de ianseo — GetSetupFile (distances/
- * blasons par type), insertSession (départs + cibles + rythme + régénération des cibles),
- * setModuleParameter/Set_Tournament_Option (ISK), CreateTourSession (ouverture). Seul
- * l'INSERT de base est répliqué depuis Tournament/index.php (schéma stable) — à garder
- * synchronisé si ianseo ajoute une colonne obligatoire à la création.
+ * Rule: the ianseo core code is reused as MUCH as possible — GetSetupFile (distances / faces per
+ * type), insertSession (sessions + targets + rotation + targets rebuilt),
+ * setModuleParameter / Set_Tournament_Option (ISK), CreateTourSession (opening). Only the basic
+ * INSERT is replicated from Tournament/index.php (stable schema) — to keep in step if ianseo adds
+ * a column required at creation.
  * The free-text programme lines (registration desk, equipment inspection) are the other replicated
  * INSERT, from Scheduler/AjaxInsert.php (see sfa_schedule_text()).
  */
@@ -21,7 +20,7 @@ require_once($CFG->DOCUMENT_PATH . 'Common/Fun_Sessions.inc.php');
 require_once($CFG->DOCUMENT_PATH . 'Common/Fun_Various.inc.php');            // calcMaxTeamPerson
 require_once($CFG->DOCUMENT_PATH . 'Common/Lib/Fun_Modules.php');            // setModuleParameter
 require_once($CFG->DOCUMENT_PATH . 'Tournament/Fun_ManSessions.inc.php');    // insertSession
-require_once($CFG->DOCUMENT_PATH . 'Scheduler/LibScheduler.php');           // InsertSched* (planning natif)
+require_once($CFG->DOCUMENT_PATH . 'Scheduler/LibScheduler.php');           // InsertSched* (core programme)
 require_once(__DIR__ . '/mapping.php');
 require_once(__DIR__ . '/lib/schema.php');
 require_once(__DIR__ . '/lib/events.php');
@@ -31,7 +30,7 @@ sfa_schema();
 
 $backTo = $CFG->ROOT_DIR . 'Modules/Custom/SYNCHRO_FFTA/create.php';
 
-/** Retour à la page de création avec un message d'erreur. */
+/** Back to the creation page with an error message. */
 function sfa_fail(string $msg): void
 {
     global $backTo;
@@ -64,7 +63,7 @@ function sfa_schedule_text(int $tid, string $day, string $hhmm, string $subTitle
         . ", SchShift=NULL, SchOrder=$order, SchTargets='', SchLink='', SchLocation=''");
 }
 
-// ── Champs de base ───────────────────────────────────────────────────────────
+// Basic fields
 $code    = preg_replace('/[^0-9a-z._-]+/i', '_', trim($_POST['d_ToCode'] ?? ''));
 $name    = trim($_POST['d_ToName'] ?? '');
 $toType  = (int) ($_POST['d_ToType'] ?? 0);
@@ -76,17 +75,18 @@ $toY     = (int) ($_POST['xx_ToWhenToYear'] ?? 0);
 $toM     = (int) ($_POST['xx_ToWhenToMonth'] ?? 0);
 $toD     = (int) ($_POST['xx_ToWhenToDay'] ?? 0);
 
+// bytes: the code was just reduced to ASCII
 if ($code === '' || strlen($code) > 8) {
-    sfa_fail('Code compétition invalide.');
+    sfa_fail(sfa_text('RunBadCode'));
 }
 if ($name === '' || $toType === 0 || $fromY === 0) {
-    sfa_fail('Nom, discipline et dates sont requis.');
+    sfa_fail(sfa_text('RunNeedBasics'));
 }
 
-// ── Départs : validés AVANT l'INSERT ─────────────────────────────────────────
-// Tous les champs de chaque départ sont obligatoires. La vérification doit précéder la création
-// de la compétition : échouer après l'INSERT laisserait une compétition à moitié configurée.
-// Tableaux parallèles indexés par la même clé (l'index de ligne côté JS).
+// Sessions: checked BEFORE the INSERT
+// Every field of every session is required. The check comes before the competition is created:
+// failing after the INSERT would leave a half-configured competition.
+// Parallel arrays indexed by the same key (the row index of the page script).
 $sesDays  = $_POST['sfa_ses_day']      ?? [];
 $sesTimes = $_POST['sfa_ses_time']     ?? [];
 $sesCible = $_POST['sfa_ses_cibles']   ?? [];
@@ -101,7 +101,7 @@ $sesWarmT = $_POST['sfa_ses_warmtime'] ?? [];   // practice time, when it is not
 $sesOpt   = $_POST['sfa_ses_opt']      ?? [];   // [row => [key => 1]], questions of §5.E
 
 if (!is_array($sesDays) || !count($sesDays)) {
-    sfa_fail('Au moins un départ est nécessaire pour créer la compétition.');
+    sfa_fail(sfa_text('RunNoSession'));
 }
 // HH:MM of each row, checked once and reused below: '' for a time that is not asked.
 $times = [];
@@ -110,8 +110,7 @@ foreach ($sesDays as $i => $day) {
     if ((int) ($sesCible[$i] ?? 0) <= 0 || (int) ($sesAth[$i] ?? 0) <= 0
         || (int) ($sesDur[$i] ?? 0) <= 0
         || !preg_match('/^\d{4}-\d{2}-\d{2}$/', trim((string) $day)) || $start === '') {
-        sfa_fail('Chaque départ doit indiquer le nombre de cibles, le nombre d\'archers par cible, '
-               . 'le jour, l\'heure et la durée.');
+        sfa_fail(sfa_text('RunSessionFields'));
     }
     $train     = !empty($sesTrain[$i]);
     $inspTrain = !empty($sesInspT[$i]);
@@ -122,26 +121,23 @@ foreach ($sesDays as $i => $day) {
         'warm'  => $train ? '' : sfa_hhmm((string) ($sesWarmT[$i] ?? '')),
     ];
     if ($t['desk'] === '') {
-        sfa_fail('Chaque départ doit indiquer l\'heure d\'ouverture du greffe.');
+        sfa_fail(sfa_text('RunNoDesk'));
     }
     if (!$inspTrain && $t['insp'] === '') {
-        sfa_fail('Indiquez l\'heure de l\'inspection du matériel pour chaque départ où elle n\'a pas lieu '
-               . 'pendant l\'entraînement.');
+        sfa_fail(sfa_text('RunNoInspect'));
     }
     // The practice is required in every discipline: within the session, or at its own time.
     if (!$train && $t['warm'] === '') {
-        sfa_fail('Indiquez l\'heure de l\'entraînement pour chaque départ où il n\'est pas compris dans l\'horaire.');
+        sfa_fail(sfa_text('RunNoPractice'));
     }
     foreach (['desk', 'insp', 'warm'] as $k) {
         if ($t[$k] !== '' && $t[$k] > $start) {
-            sfa_fail('L\'ouverture du greffe, l\'inspection du matériel et l\'entraînement ne peuvent pas être '
-                   . 'après le début des tirs.');
+            sfa_fail(sfa_text('RunTooLate'));
         }
     }
-    // Le nombre de volées n'est exigé que si l'entraînement est compris dans l'horaire.
+    // The number of practice ends is required only when the practice is within the session.
     if ($train && (int) ($sesWarm[$i] ?? 0) <= 0) {
-        sfa_fail('Indiquez le nombre de volées d\'entraînement pour chaque départ où '
-               . 'l\'entraînement est compris dans l\'horaire.');
+        sfa_fail(sfa_text('RunNoWarmEnds'));
     }
     $times[$i] = $t;
 }
@@ -150,31 +146,31 @@ foreach ($sesDays as $i => $day) {
 // stop on the unique key with a raw database error (case seen after a creation was retried).
 $q = safe_r_sql('SELECT ToName FROM Tournament WHERE ToCode=' . StrSafe_DB($code));
 if ($r = safe_fetch($q)) {
-    sfa_fail('Cette épreuve a déjà été créée sur ce serveur : la compétition « ' . $r->ToName
-           . ' » porte déjà le code ' . $code . '. Ouvrez-la depuis la liste des compétitions.');
+    sfa_fail(sfa_text('RunExists', ['name' => $r->ToName, 'code' => $code]));
 }
 
-// Droit de créer (et, sous AUTH, enregistrement de la revendication du code — comme la
-// page native le fait via possibleFeature).
+// Right to create (and, with AUTH, the claim on the code is recorded — as the core page does
+// through possibleFeature).
 $authOn = !empty($CFG->USERAUTH) && !empty($_SESSION['AUTH_ENABLE']);
 if ($authOn && empty($_SESSION['AUTH_ROOT']) && !possibleFeature(AclRoot, AclReadWrite, $code)) {
-    sfa_fail('Vous n\'avez pas le droit de créer cette compétition.');
+    sfa_fail(sfa_text('RunNoRight'));
 }
 
-// Sous-règle : index (formulaire) → code (stockage) via les règles FR réelles.
-$fr      = sfa_fr_sets();
-$subCode = $fr['rules'][$toType][$subIdx - 1] ?? '';
+// Set and sub-rule: index (form) to code (stored), in the set the type is created with (French,
+// or international for the types the French set does not have).
+$rule    = sfa_type_rule($toType);
+$subCode = sfa_type_rules($toType)[$subIdx - 1] ?? '';
 
 $dbVer   = GetParameter('DBUpdate');
 $tz      = trim($_POST['d_ToTimeZone'] ?? '+01:00');
 
-// ── INSERT de base (répliqué depuis Tournament/index.php, schéma stable) ─────
+// Basic INSERT (replicated from Tournament/index.php, stable schema)
 $fromDate = sprintf('%04d-%02d-%02d', $fromY, $fromM, $fromD);
 $toDate   = sprintf('%04d-%02d-%02d', $toY, $toM, $toD);
 
-// « Lieu » (ToWhere) ne doit JAMAIS être vide : une compétition sans lieu devient
-// inaccessible aux utilisateurs (listes, booking…). Si l'organisateur n'a pas précisé
-// de lieu exact (gymnase/stade), on reprend la ville — jamais de champ vide en base.
+// ToWhere must NEVER be empty: a competition without a venue cannot be reached by the users
+// (lists, booking…). When the organiser gave no exact venue (hall, ground), the town is used —
+// never an empty field in the database.
 $venue = trim($_POST['d_ToVenue'] ?? '');
 $where = trim($_POST['d_ToWhere'] ?? '');
 if ($where === '') {
@@ -200,7 +196,7 @@ $Insert = "INSERT INTO Tournament SET "
     . ", ToUseHHT="    . (int) ($_POST['xx_ToUseHHT'] ?? 0)
     . ", ToDbVersion=" . StrSafe_DB($dbVer)
     . ", ToTypeSubRule=" . StrSafe_DB($subCode)
-    . ", ToLocRule="   . StrSafe_DB('FR')
+    . ", ToLocRule="   . StrSafe_DB($rule)
     . ", ToIsORIS="    . StrSafe_DB('')
     . ", ToVenue="     . StrSafe_DB($venue)
     . ", ToCountry="   . StrSafe_DB(trim($_POST['d_ToCountry'] ?? 'FRA'));
@@ -208,7 +204,7 @@ $Insert = "INSERT INTO Tournament SET "
 safe_w_sql($Insert);
 $tid = safe_w_last_id();
 if (!$tid) {
-    sfa_fail('Échec de la création (INSERT).');
+    sfa_fail(sfa_text('RunInsertFailed'));
 }
 
 // Calendar event behind this competition: its extranet coordinates stay only when the organiser
@@ -218,27 +214,27 @@ if ($eprv !== '' && ($ev = sfa_event_get((int) $eprv)) && $ev->FeCode === $code)
     sfa_event_venue_decision((int) $eprv, (string) ($_POST['d_ToWhere'] ?? ''));
 }
 
-// ── Setup natif du type (distances / blasons / classes) ──────────────────────
-// On renseigne la session pour d'éventuels besoins internes ; l'ouverture propre
-// se fera par TourOn.php à la fin (flux natif).
+// Core set-up of the type (distances / faces / classes)
+// The session is filled in for any internal need; the proper opening is done by TourOn.php at the
+// end (core flow).
 $_SESSION['TourId']           = $tid;
 $_SESSION['TourCode']         = $code;
 $_SESSION['TourRealWhenFrom'] = $fromDate;
 $_SESSION['TourRealWhenTo']   = $toDate;
 
-GetSetupFile($tid, $toType, 'FR', $subIdx ?: 1, $subCode);
+GetSetupFile($tid, $toType, $rule, $subIdx ?: 1, $subCode);
 calcMaxTeamPerson([], true, $tid);
 
-// ── Départs (un départ = une ligne, configuré dans create.php selon la famille de discipline
-// — voir MAPPING_TYPES_COMPETITION.md §5). Déjà validés plus haut, avant l'INSERT. ───────────
+// Sessions (one session = one row, set in create.php after the discipline family — see
+// MAPPING_TYPES_COMPETITION.md §5). Already checked above, before the INSERT.
 //
-// Le planning réel d'un départ n'est PAS porté par Session mais par sa PREMIÈRE DISTANCE
-// (DistanceInformation : DiDay / DiStart / DiDuration / DiOptions) — c'est là que le Scheduler,
-// l'affichage terrain et BOOKING vont lire date, heure, durée et commentaire. Vérifié sur une
-// compétition réelle correctement configurée (ToId 181) : SesDtStart/SesDtEnd y sont vides et
-// SesName porte un vrai nom de départ (« HCL & FCO »), pas un commentaire.
-// On laisse donc SesName vide (l'organisateur le nommera s'il veut) et on écrit le planning via
-// les fonctions natives du planning (Scheduler/LibScheduler.php), jamais en SQL recopié.
+// The real schedule of a session is NOT held by Session but by its FIRST DISTANCE
+// (DistanceInformation: DiDay / DiStart / DiDuration / DiOptions) — where the Scheduler, the field
+// displays and BOOKING read date, time, length and comment. Checked on a real, well-configured
+// competition (ToId 181): SesDtStart / SesDtEnd are empty there and SesName holds a real session
+// name (« HCL & FCO »), not a comment.
+// So SesName stays empty (the organiser may name it) and the schedule is written with the core
+// programme functions (Scheduler/LibScheduler.php), never with copied SQL.
 $family  = sfa_session_families()[$toType] ?? '';
 $options = sfa_session_options()[$family] ?? [];   // §5.E questions of this discipline
 
@@ -249,11 +245,11 @@ foreach ($sesDays as $i => $day) {
     $time    = trim((string) $sesTimes[$i]);
     $archers = (int) $sesAth[$i];
 
-    // SesType 'Q' : insertSession met à jour ToNumSession, régénère les cibles
-    // et crée/recopie les lignes DistanceInformation du départ (nécessaires juste après).
+    // SesType 'Q': insertSession updates ToNumSession, rebuilds the targets and creates / copies
+    // the DistanceInformation rows of the session (needed just after).
     insertSession($tid, $order, 'Q', '', null, (int) $sesCible[$i], $archers, 1, 0);
 
-    // Distance 1 = le départ entier (convention ianseo, cf. Scheduler et BOOKING).
+    // Distance 1 = the whole session (ianseo convention, see the Scheduler and BOOKING).
     InsertSchedDate([$order => [1 => $day]]);
     InsertSchedTime([$order => [1 => $time]]);
     InsertSchedDuration([$order => [1 => (int) $sesDur[$i]]]);
@@ -269,24 +265,24 @@ foreach ($sesDays as $i => $day) {
         InsertSchedDuration([$order => [1 => ($sh * 60 + $sm) - ($wh * 60 + $wm)]], 'Warm');
     }
 
+    // The programme is written in French whatever the user's language: it is the federal
+    // programme of a French competition, and other modules read its wording (mandates).
     $comment = [];
     if (!empty($sesTrain[$i])) {
-        // « Entraînement (3 volées) suivi des qualifications en rythme AB-CD » — même forme que
-        // ce que saisissent les organisateurs (relevé sur une compétition réelle). Le libellé du
-        // rythme vient du §5.D du fichier de correspondance ; s'il est inconnu pour ce nombre
-        // d'archers, on omet la mention plutôt que d'inventer un libellé.
+        // "Practice (3 ends) then qualification in AB-CD rotation" — the form organisers type (seen
+        // on a real competition). The rotation label comes from §5.D of the mapping file; when it
+        // is unknown for this number of archers, the mention is left out instead of invented.
         $rythme    = sfa_rythme_label($family, $archers);
         $volees    = (int) $sesWarm[$i];
-        $comment[] = 'Entraînement (' . $volees . ' volée' . ($volees > 1 ? 's' : '') . ')'
-                   . ' suivi des qualifications'
-                   . ($rythme !== '' ? ' en rythme ' . $rythme : '');
+        $comment[] = sfa_text($volees > 1 ? 'ProgPracticeN' : 'ProgPractice1', $volees, 'fr')
+                   . ($rythme !== '' ? ' ' . sfa_text('ProgRotation', $rythme, 'fr') : '');
     } elseif ($warm !== '') {
         // The programme shows the comment of a session with a warm-up AS the warm-up line: it must
         // say what that line is.
-        $comment[] = 'Entraînement';
+        $comment[] = sfa_text('ProgPractice', null, 'fr');
     }
     if (!empty($sesInspT[$i])) {
-        $comment[] = 'Inspection du matériel pendant l\'entraînement';
+        $comment[] = sfa_text('ProgInspectDuring', null, 'fr');
     }
     // §5.E questions: which ones apply is decided here from the discipline and the session order,
     // never from the form — only the ticked state comes from it.
@@ -315,12 +311,14 @@ foreach ($sesDays as $i => $day) {
     $day  = trim((string) $day);
     $desk = $times[$i]['desk'];
     $insp = $times[$i]['insp'];
+    $deskText = sfa_text('ProgDesk', null, 'fr');
+    $inspText = sfa_text('ProgInspect', null, 'fr');
     if ($insp === '') {
-        $lines = [[$desk, 'Ouverture du greffe', '']];
+        $lines = [[$desk, $deskText, '']];
     } elseif ($desk === $insp) {
-        $lines = [[$desk, 'Ouverture du greffe', 'Inspection du matériel']];
+        $lines = [[$desk, $deskText, $inspText]];
     } else {
-        $lines = [[$desk, 'Ouverture du greffe', ''], [$insp, '', 'Inspection du matériel']];
+        $lines = [[$desk, $deskText, ''], [$insp, '', $inspText]];
     }
     foreach ($lines as [$hhmm, $subTitle, $text]) {
         $deskLines[$day . '|' . $hhmm . '|' . $subTitle . '|' . $text] = [$day, $hhmm, $subTitle, $text];
@@ -330,14 +328,14 @@ foreach ($deskLines as [$day, $hhmm, $subTitle, $text]) {
     sfa_schedule_text($tid, $day, $hhmm, $subTitle, $text);
 }
 
-// ── Saisie par téléphone (ISK-NG) ────────────────────────────────────────────
-// Le formulaire envoie les champs natifs Module[ISK-NG][...] (bloc et champs rendus
-// par ianseo). On les stocke via setModuleParameter (générique → suit l'ajout de
-// nouveaux champs côté ianseo), et on mappe le mode vers UseApi comme la page native.
+// Scoring by phone (ISK-NG)
+// The form sends the core fields Module[ISK-NG][...] (block and fields drawn by ianseo). They are
+// stored with setModuleParameter (generic, so it follows new ianseo fields), and the mode is
+// mapped to UseApi as the core page does.
 $isk = $_POST['Module']['ISK-NG'] ?? [];
 $iskMode = $isk['Mode'] ?? '';
 if (in_array($iskMode, ['ng-lite', 'ng-pro', 'ng-live'], true)) {
-    // Pro sans licence → Lite (règle native).
+    // Pro without a licence: Lite (core rule).
     if ($iskMode === 'ng-pro' && trim($isk['LicenseNumber'] ?? '') === '') {
         $iskMode = 'ng-lite';
         $isk['Mode'] = 'ng-lite';
@@ -352,10 +350,10 @@ if (in_array($iskMode, ['ng-lite', 'ng-pro', 'ng-live'], true)) {
     Set_Tournament_Option('UseApi', $apiType[$iskMode], false, $tid);
 }
 
-// ── Ouverture propre (TourOn natif) puis préremplissage (logos + dossard) ────
-// create-finish.php calcule lui-même l'étape suivante (BOOKING ou saisie manuelle) une fois
-// son préremplissage terminé — il ne peut pas se faire ICI : CheckTourSession(true) n'est
-// vraie qu'une fois CreateTourSession() passée dans TourOn.php.
+// Proper opening (core TourOn) then filling in (logos + bib)
+// create-finish.php works out the next step itself (BOOKING or entries by hand) once its filling
+// in is done — it cannot be done HERE: CheckTourSession(true) is true only once
+// CreateTourSession() has run in TourOn.php.
 CD_redirect($CFG->ROOT_DIR . 'Common/TourOn.php?ToId=' . $tid
     . '&BackTo=' . $CFG->ROOT_DIR . 'Modules/Custom/SYNCHRO_FFTA/create-finish.php');
 exit;

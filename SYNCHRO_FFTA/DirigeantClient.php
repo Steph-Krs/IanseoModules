@@ -39,13 +39,13 @@ class DirigeantClient
     private static function msg(string $err): string
     {
         if ($err === 'MFA_NEEDED') {
-            return 'Ce compte utilise la double authentification : saisissez le code à 6 chiffres.';
+            return sfa_text('ErrMfaNeeded');
         }
         if ($err === 'MFA_BAD_CODE') {
-            return 'Code de double authentification incorrect ou expiré. Réessayez avec un code frais.';
+            return sfa_text('ErrMfaBad');
         }
 
-        return $err !== '' ? $err : 'Identifiants Espace Dirigeant incorrects.';
+        return $err !== '' ? $err : sfa_text('ErrDirCredentials');
     }
 
     /**
@@ -92,7 +92,7 @@ class DirigeantClient
             if (preg_match($p, $page['body'], $m)) { $csrf = $m[1]; break; }
         }
         if (!$csrf) {
-            return ['ok' => false, 'msg' => 'Token CSRF introuvable (page de connexion modifiée ?).'];
+            return ['ok' => false, 'msg' => sfa_text('ErrCsrf')];
         }
 
         $post = ['_token' => $csrf, 'username' => $user, 'password' => $pass];
@@ -212,7 +212,7 @@ class DirigeantClient
         }
         // redirected to the login page = expired session
         if (strpos($r['url'], '/login') !== false) {
-            return ['ok' => false, 'code' => $r['code'], 'body' => '', 'error' => 'Session expirée', 'relogin' => true];
+            return ['ok' => false, 'code' => $r['code'], 'body' => '', 'error' => sfa_text('ErrSessionExpired'), 'relogin' => true];
         }
         if ($r['code'] !== 200) {
             return ['ok' => false, 'code' => $r['code'], 'body' => '', 'error' => 'HTTP ' . $r['code'], 'relogin' => false];

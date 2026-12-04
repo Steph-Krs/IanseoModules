@@ -2,6 +2,13 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 0.11.0 — 2026-12-04
+
+- La connexion à l’extranet est conservée entre deux créations de compétition. Ouvrir une compétition — ce que fait la fin d’une création — vidait la session ianseo (le cœur ne garde que l’identité du compte) et obligeait à se reconnecter à chaque création. Le cookie de connexion porte désormais le nom de la session, qui ne change pas : il est retrouvé après l’ouverture d’une compétition et republié pour les autres modules.
+- Création depuis le calendrier : une « Epreuve 1440 » est proposée en type 1440, et une épreuve de campagne « (12 connues + 12 inconnues) X2 » en campagne 2 × 24 cibles, toutes deux avec les règles internationales de ianseo (les règles françaises n’ont pas ces types). Les compétitions déjà créées ne sont pas modifiées.
+- Pages du module traduites en français, anglais, espagnol, allemand et italien, d’après la langue choisie dans ianseo. Le programme de la compétition (ouverture du greffe, inspection du matériel, entraînement) reste écrit en français : c’est le programme fédéral, et d’autres modules en lisent les libellés.
+- Changement de rôle sur l’extranet : le bouton du formulaire est lu sur la page de l’extranet au lieu d’être écrit dans le module.
+
 ## 0.10.8 — 2026-11-23
 
 Création depuis le calendrier de l’extranet : après un changement de rôle extranet (choisi dans la barre, ou aligné automatiquement sur la vue du module AUTH), la recherche pouvait ne renvoyer aucune épreuve. Le formulaire du calendrier lu sous l’ancien rôle était renvoyé avec le nouveau niveau ; il est désormais relu après chaque changement de rôle.

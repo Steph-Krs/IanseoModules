@@ -1,13 +1,13 @@
 <?php
 /**
- * SYNCHRO_FFTA — injection de la synchro licenciés sur LookupTableLoad.php.
+ * SYNCHRO_FFTA — licence holders sync injected into LookupTableLoad.php.
  *
- * Inclus par menu.php (lui-même chargé sur toutes les pages). Ne s'active que sur
- * LookupTableLoad.php quand le formulaire de téléchargement est affiché : on intercepte
- * la case « FRA » pour faire la synchro authentifiée via licences-sync.php, en streaming.
+ * Included by menu.php (itself loaded on every page). Active only on LookupTableLoad.php while its
+ * download form shows: the « FRA » box is intercepted to run the authenticated sync of
+ * licences-sync.php, streamed.
  *
- * Repris de l'ancien module Import_licence_direct (dont l'endpoint pointait vers un
- * fichier inexistant Modules/Sets/FR/FFTAAjax.php) — corrigé et intégré ici.
+ * Taken over from the former Import_licence_direct module (whose endpoint pointed at a missing
+ * Modules/Sets/FR/FFTAAjax.php), fixed and integrated here.
  */
 
 if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') !== 'LookupTableLoad.php') {
@@ -32,9 +32,10 @@ if (!$__sfa_form) {
     return;
 }
 
+require_once __DIR__ . '/lib/lang.php';
 $__sfa_endpoint = $CFG->ROOT_DIR . 'Modules/Custom/SYNCHRO_FFTA/licences-sync.php';
 
-ob_implicit_flush(false);   // stoppe le flush implicite pendant la capture
+ob_implicit_flush(false);   // no implicit flush while the page is captured
 ob_start();
 
 register_shutdown_function(function () use ($__sfa_endpoint) {
@@ -44,10 +45,16 @@ register_shutdown_function(function () use ($__sfa_endpoint) {
     }
 
     $url = addslashes($__sfa_endpoint);
+    $T = [];
+    foreach (['LiTitle', 'LiOnce', 'LiUser', 'LiPass', 'LiMfa', 'LiMfaMore', 'LiMfaEmpty', 'LiMfaPh', 'LiMfaHelp', 'LiCancel', 'LiSync'] as $k) {
+        $T[$k] = sfa_t($k);
+    }
+    $T['LiMfaHelp'] = sfa_text('LiMfaHelp');   // carries its own <b> mark-up
+    $js = sfa_js_texts(['LiNeedBoth', 'LiConnecting', 'LiError']);
 
     $injection = <<<INJECT
 
-<!-- ── SYNCHRO_FFTA — synchro licenciés (Espace Dirigeant) ─────────────── -->
+<!-- SYNCHRO_FFTA: licence holders sync (Espace Dirigeant) -->
 <style>
   #ffta-dots{display:inline-flex;gap:5px;vertical-align:middle;margin-left:4px}
   #ffta-dots i{width:7px;height:7px;border-radius:50%;background:#0254a8;opacity:.4;
@@ -62,55 +69,46 @@ register_shutdown_function(function () use ($__sfa_endpoint) {
             z-index:99999;align-items:center;justify-content:center">
   <div style="background:#fff;padding:2em;border-radius:8px;width:360px;
               box-shadow:0 4px 24px rgba(0,0,0,.35)">
-    <h3 style="margin-top:0;color:#01367c">Espace Dirigeant FFTA</h3>
-    <p style="color:#666;font-size:.9em;margin-bottom:1.2em">
-      Identifiants utilisés une seule fois · jamais stockés · jamais loggés
-    </p>
+    <h3 style="margin-top:0;color:#01367c">{$T['LiTitle']}</h3>
+    <p style="color:#666;font-size:.9em;margin-bottom:1.2em">{$T['LiOnce']}</p>
     <div style="margin-bottom:.9em">
-      <label style="display:block;margin-bottom:3px">Identifiant</label>
+      <label style="display:block;margin-bottom:3px">{$T['LiUser']}</label>
       <input type="text" id="ffta-user" autocomplete="off"
              style="width:100%;box-sizing:border-box;padding:8px;
                     border:1px solid #ccc;border-radius:4px">
     </div>
     <div style="margin-bottom:.9em">
-      <label style="display:block;margin-bottom:3px">Mot de passe</label>
+      <label style="display:block;margin-bottom:3px">{$T['LiPass']}</label>
       <input type="password" id="ffta-pass" autocomplete="new-password"
              style="width:100%;box-sizing:border-box;padding:8px;
                     border:1px solid #ccc;border-radius:4px">
     </div>
     <div style="margin-bottom:1.2em">
       <label style="display:block;margin-bottom:3px">
-        Code MFA
-        <span id="ffta-mfa-i" title="Cliquer pour en savoir plus"
+        {$T['LiMfa']}
+        <span id="ffta-mfa-i" title="{$T['LiMfaMore']}"
               style="display:inline-block;width:16px;height:16px;line-height:16px;text-align:center;
                      border-radius:50%;background:#0254a8;color:#fff;font-size:11px;font-style:italic;
                      cursor:pointer;font-family:serif">i</span>
-        <small style="color:#888">— laisser vide si non activée</small>
+        <small style="color:#888">{$T['LiMfaEmpty']}</small>
       </label>
       <input type="text" id="ffta-otp" autocomplete="off"
-             maxlength="8" inputmode="numeric" placeholder="6 chiffres"
+             maxlength="8" inputmode="numeric" placeholder="{$T['LiMfaPh']}"
              style="width:100%;box-sizing:border-box;padding:8px;
                     border:1px solid #ccc;border-radius:4px">
       <div id="ffta-mfa-help" style="display:none;margin-top:6px;font-size:.8em;color:#555;
                   background:#eef4fb;border-left:3px solid #0254a8;border-radius:0 4px 4px 0;padding:6px 8px">
-        La double authentification (MFA) ajoute une sécurité à votre compte. Elle s'active dans les
-        paramètres de votre <b>Espace Dirigeant</b> (fortement recommandé). Si elle est activée, saisissez
-        ici le <b>code à 6 chiffres</b> affiché par votre application d'authentification (Google
-        Authenticator, FreeOTP…). Sinon, laissez ce champ vide.
+        {$T['LiMfaHelp']}
       </div>
     </div>
     <div id="ffta-err" style="color:#cc3333;margin-bottom:.8em;display:none"></div>
     <div style="display:flex;gap:.8em;justify-content:flex-end">
       <button type="button" id="ffta-cancel"
               style="padding:8px 18px;border:1px solid #ccc;
-                     background:#f5f5f5;border-radius:4px;cursor:pointer">
-        Annuler
-      </button>
+                     background:#f5f5f5;border-radius:4px;cursor:pointer">{$T['LiCancel']}</button>
       <button type="button" id="ffta-confirm"
               style="padding:8px 18px;background:#0254a8;color:#fff;
-                     border:none;border-radius:4px;cursor:pointer">
-        Synchroniser
-      </button>
+                     border:none;border-radius:4px;cursor:pointer">{$T['LiSync']}</button>
     </div>
   </div>
 </div>
@@ -122,15 +120,17 @@ register_shutdown_function(function () use ($__sfa_endpoint) {
 <script>
 (function () {
     'use strict';
+    var SFA_T = $js;
+    function T(k) { return SFA_T[k] || k; }
     var ENDPOINT = '$url';
     var modal    = document.getElementById('ffta-modal');
     var result   = document.getElementById('ffta-result');
     var form     = document.getElementById('FrmDownload');
     var fraChk   = form ? form.querySelector('input[name="Download[FRA]"]') : null;
 
-    if (!fraChk) return; // pas de case FRA sur cette page
+    if (!fraChk) return; // no FRA box on this page
 
-    // « i » MFA : déplie/replie l'explication
+    // MFA "i": folds and unfolds the explanation
     var iBtn = document.getElementById('ffta-mfa-i');
     if (iBtn) iBtn.addEventListener('click', function () {
         var h = document.getElementById('ffta-mfa-help');
@@ -138,10 +138,10 @@ register_shutdown_function(function () use ($__sfa_endpoint) {
     });
 
     form.addEventListener('submit', function (e) {
-        if (!fraChk.checked) return; // autre case → comportement normal
+        if (!fraChk.checked) return; // another box: the page's own behaviour
         e.preventDefault();
-        // Session Espace Dirigeant déjà disponible (AUTH ou précédente) ? → synchro directe,
-        // sans redemander les identifiants.
+        // An Espace Dirigeant session already there (AUTH, or a previous sign-in): sync at once,
+        // without asking the credentials again.
         var body = new URLSearchParams({ffta_action: 'status'});
         fetch(ENDPOINT, {method: 'POST', credentials: 'same-origin',
             headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: body.toString()})
@@ -158,7 +158,7 @@ register_shutdown_function(function () use ($__sfa_endpoint) {
     document.getElementById('ffta-confirm').addEventListener('click', function () {
         var u = document.getElementById('ffta-user').value.trim();
         var p = document.getElementById('ffta-pass').value;
-        if (!u || !p) { showErr('Identifiant et mot de passe requis.'); return; }
+        if (!u || !p) { showErr(T('LiNeedBoth')); return; }
         doSync(u, p, document.getElementById('ffta-otp').value.trim());
     });
 
@@ -176,8 +176,15 @@ register_shutdown_function(function () use ($__sfa_endpoint) {
         clearClose();
         form.insertAdjacentElement('afterend', result);
         result.style.display = 'block';
-        result.innerHTML = '<span style="color:#666">Connexion à l\'Espace Dirigeant FFTA'
-            + '<span id="ffta-dots"><i></i><i></i><i></i></span></span>';
+        result.innerHTML = '';
+        var wait = document.createElement('span');
+        wait.style.color = '#666';
+        wait.textContent = T('LiConnecting');
+        var dots = document.createElement('span');
+        dots.id = 'ffta-dots';
+        dots.innerHTML = '<i></i><i></i><i></i>';
+        wait.appendChild(dots);
+        result.appendChild(wait);
 
         var body = new URLSearchParams({
             ffta_action   : 'sync',
@@ -209,7 +216,10 @@ register_shutdown_function(function () use ($__sfa_endpoint) {
             return pump();
         })
         .catch(function (err) {
-            result.innerHTML += '<b style="color:#cc3333">Erreur : ' + err.message + '</b>';
+            var b = document.createElement('b');
+            b.style.color = '#cc3333';
+            b.textContent = T('LiError') + ' ' + err.message;
+            result.appendChild(b);
         });
     }
 

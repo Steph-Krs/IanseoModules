@@ -1,15 +1,15 @@
 <?php
 /**
  * Modules/Custom/SYNCHRO_FFTA/licences-sync.php
- * Endpoint de synchronisation des licenciés depuis l'Espace Dirigeant FFTA
+ * Sync of the licence holders from the FFTA Espace Dirigeant
  * (dirigeant.ffta.fr → parametres_ianseo.ffta → table LookUpEntries).
  *
- * Appelé uniquement par le JS injecté dans LookupTableLoad.php (licences-inject.php).
- * Espace DISTINCT de l'extranet (voir ExtranetClient.php) : ici c'est l'Espace Dirigeant.
+ * Called only by the script injected into LookupTableLoad.php (licences-inject.php). A space
+ * DISTINCT from the extranet (see ExtranetClient.php): here it is the Espace Dirigeant.
  *
- * Réutilise le cookie de session Espace Dirigeant s'il existe (celui d'AUTH via la
- * convention FFTA_DIRIGEANT_*, ou un cookie propre déjà ouvert) : dans ce cas aucun
- * identifiant n'est demandé. Sinon, login (avec MFA via AUTH si présent — DirigeantClient).
+ * Reuses an Espace Dirigeant session cookie when there is one (AUTH's, through the
+ * FFTA_DIRIGEANT_* convention, or one of our own already open): no credentials are asked then.
+ * Otherwise, sign-in (with MFA through AUTH when present — DirigeantClient).
  */
 
 if (empty($_POST['ffta_action']) || !in_array($_POST['ffta_action'], ['sync', 'status'], true)) {
@@ -24,91 +24,107 @@ require_once('Common/Fun_Various.inc.php');
 require_once('Common/Lib/Fun_DateTime.inc.php');
 require_once('Common/CheckPictures.php');
 require_once(__DIR__ . '/session.php');
+require_once(__DIR__ . '/lib/lang.php');
 
 CheckTourSession(true);
 checkFullACL(AclParticipants, 'pAdvancedTarget', AclReadWrite);
 
-// ── Statut : une session Espace Dirigeant est-elle déjà disponible ? ──────
+// Status: is an Espace Dirigeant session already there?
 if ($_POST['ffta_action'] === 'status') {
-    while (ob_get_level()) ob_end_clean();   // pas de sortie parasite avant le JSON
+    while (ob_get_level()) ob_end_clean();   // nothing before the JSON
     $f = sfa_any_cookie('dir');
     $logged = $f && (new DirigeantClient($f, sfa_base('dir')))->session();
-    header('Content-Type: application/json; charset=UTF-8');
-    JsonOut(['ok' => true, 'logged' => (bool) $logged]);
+    JsonOut(['error' => 0, 'msg' => '', 'ok' => true, 'logged' => (bool) $logged]);
 }
 
-// ── Limite mémoire identique à LookupTableLoad.php ───────────────────────
+// Same memory limit as LookupTableLoad.php.
 ini_set('memory_limit', '512M');
 
-// ── Identifiants (éventuels) copiés puis effacés de $_POST ────────────────
+// Credentials (if any) copied, then wiped out of $_POST.
 $_ffta_username = $_POST['ffta_username'] ?? '';
 $_ffta_password = $_POST['ffta_password'] ?? '';
 $_ffta_otp      = $_POST['ffta_otp']      ?? '';
 
 foreach (['ffta_username', 'ffta_password', 'ffta_otp'] as $k) {
     if (isset($_POST[$k])) {
+        // bytes: the memory of the secret is overwritten byte for byte
         $_POST[$k] = str_repeat("\0", max(1, strlen($_POST[$k])));
         unset($_POST[$k]);
     }
 }
 
-// ── Streaming direct — pas de JSON, pas de buffer ─────────────────────────
+// Streamed straight out: no JSON, no buffer.
 while (ob_get_level()) ob_end_clean();
 
 header('Content-Type: text/html; charset=UTF-8');
 header('Cache-Control: no-cache');
-header('X-Accel-Buffering: no');    // désactive le buffer nginx si présent
+header('X-Accel-Buffering: no');    // turns nginx buffering off, if present
 ob_implicit_flush(true);
 
-// Padding initial pour forcer le passage des buffers minimaux éventuels
+// First padding, to get through the smallest buffers on the way.
 echo str_repeat(' ', 1024);
 flush();
 
 _sfa_lic_run($_ffta_username, $_ffta_password, $_ffta_otp);
 
-// Effacement des copies locales après usage
+// The local copies are wiped out after use.
+// bytes: the memory of the secrets is overwritten byte for byte
 $n = strlen($_ffta_username); $_ffta_username = str_repeat("\0", max(1,$n)); unset($_ffta_username, $n);
+// bytes: same
 $n = strlen($_ffta_password); $_ffta_password = str_repeat("\0", max(1,$n)); unset($_ffta_password, $n);
+// bytes: same
 $n = strlen($_ffta_otp);      $_ffta_otp      = str_repeat("\0", max(1,$n)); unset($_ffta_otp, $n);
 
 exit;
 
 
-// ══════════════════════════════════════════════════════════════════════════
-// FONCTIONS
-// ══════════════════════════════════════════════════════════════════════════
+// Functions
+
+/** One line of the streamed log. */
+function _sfa_lic_say(string $html): void
+{
+    echo $html . '<br>';
+    flush();
+}
+
+/** An error line of the streamed log. */
+function _sfa_lic_err(string $text): void
+{
+    echo '<b style="color:red">' . sfa_e($text) . '</b>';
+    flush();
+}
 
 function _sfa_lic_run(string $username, string $password, string $otp = ''): void {
 
-    // Identifiants fournis → login Espace Dirigeant (MFA gérée via AUTH si présent).
+    // Credentials given: sign in to the Espace Dirigeant (MFA through AUTH when present).
     if ($username !== '' && $password !== '') {
-        echo '1) Connexion à l\'Espace Dirigeant FFTA…<br>'; flush();
+        _sfa_lic_say(sfa_t('LsStep1'));
         $res = sfa_login($username, $password, $otp, ['dir']);
         if (empty($res['dir']['ok'])) {
-            echo '<b style="color:red">' . htmlspecialchars($res['dir']['msg'] ?? 'Connexion refusée.') . '</b>'; flush();
+            _sfa_lic_err($res['dir']['msg'] ?? sfa_text('LsRefused'));
             return;
         }
     }
 
-    // Réutilise la session Espace Dirigeant (celle ouverte à l'instant, celle d'AUTH,
-    // ou une précédente du module).
+    // Reuses the Espace Dirigeant session (the one just opened, AUTH's, or a former one of the module).
     $cookie = sfa_any_cookie('dir');
     if (!$cookie) {
-        echo '<b style="color:red">Aucune session Espace Dirigeant — renseignez vos identifiants.</b>'; flush();
+        _sfa_lic_err(sfa_text('LsNoSession'));
         return;
     }
 
-    echo '2) Téléchargement du fichier des licenciés…<br>'; flush();
+    _sfa_lic_say(sfa_t('LsStep2'));
     $dl = (new DirigeantClient($cookie, sfa_base('dir')))->downloadLicences();
     if (!$dl['ok']) {
-        echo '<b style="color:red">Échec du téléchargement : ' . htmlspecialchars($dl['error']) . '</b>';
-        if (!empty($dl['relogin'])) echo '<br>Session expirée — reconnectez-vous.';
+        _sfa_lic_err(sfa_text('LsDownloadFailed', $dl['error']));
+        if (!empty($dl['relogin'])) echo '<br>' . sfa_t('LsExpired');
         flush();
         return;
     }
 
+    // bytes: the size of a file
     $size = strlen($dl['body']);
-    echo '3) Fichier reçu (' . number_format($size) . ' octets). Import…<br>'; flush();
+    _sfa_lic_say(sfa_t('LsStep3', number_format($size)));
 
     $tmpFile = tempnam(sys_get_temp_dir(), 'ffta_imp_');
     chmod($tmpFile, 0600);
@@ -127,7 +143,7 @@ function _sfa_lic_run(string $username, string $password, string $otp = ''): voi
 function _ffta_import(string $file): void {
     $data = file_get_contents($file);
     if (!$data) {
-        echo '<b style="color:red">Lecture du fichier temporaire impossible</b>'; flush();
+        _sfa_lic_err(sfa_text('LsReadTmp'));
         return;
     }
     if ($u = @gzuncompress($data)) $data = $u;
@@ -144,8 +160,9 @@ function _ffta_import(string $file): void {
 
 function _ffta_importJson($archers): void {
     $ioc = 'FRA';
+    // The licence list of a country is shared by every competition: replaced as a whole.
     safe_w_sql("DELETE FROM LookUpEntries WHERE LueIocCode='$ioc'");
-    echo '4) Insertion :<br>'; flush();
+    _sfa_lic_say(sfa_t('LsStep4'));
     $n = 0;
     safe_w_BeginTransaction();
     foreach ($archers as $r) {
@@ -169,9 +186,10 @@ function _ffta_importJson($archers): void {
     safe_w_Commit();
     safe_w_sql("UPDATE LookUpPaths SET LupLastUpdate='" . date('Y-m-d H:i:s')
              . "' WHERE LupIocCode='$ioc'");
-    echo '<br>' . number_format($n) . ' athlètes importés.<br>'; flush();
+    echo '<br>';
+    _sfa_lic_say(sfa_t('LsImported', number_format($n)));
     _ffta_entriesCheck();
-    echo '6) Synchronisation terminée.'; flush();
+    echo sfa_t('LsStep6'); flush();
 }
 
 function _ffta_importTabulated(string $data): void {
@@ -183,32 +201,33 @@ function _ffta_importTabulated(string $data): void {
 
     $fp = @fopen($work, 'r');
     if (!$fp) {
-        echo '<b style="color:red">Ouverture fichier de travail impossible</b>'; flush();
+        _sfa_lic_err(sfa_text('LsOpenWork'));
         return;
     }
 
     $buf = fgets($fp);
     if (!preg_match('/VERSION: [0-9]+\.[0-9]+/', $buf)) {
         fclose($fp); @unlink($work);
-        echo '<b style="color:red">Format invalide (VERSION)</b>'; flush(); return;
+        _sfa_lic_err(sfa_text('LsBadVersion')); return;
     }
     [, $ver] = explode(':', $buf);
     if (trim($ver) !== '2.0') {
         fclose($fp); @unlink($work);
-        echo '<b style="color:red">Version incompatible : ' . htmlspecialchars(trim($ver)) . '</b>'; flush(); return;
+        _sfa_lic_err(sfa_text('LsWrongVersion', trim($ver))); return;
     }
 
     $buf = fgets($fp);
     if (!preg_match('/DATE: \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/', $buf)) {
         fclose($fp); @unlink($work);
-        echo '<b style="color:red">Format de date invalide</b>'; flush(); return;
+        _sfa_lic_err(sfa_text('LsBadDate')); return;
     }
     $date = str_replace('DATE: ', '', trim($buf));
 
     $buf = rtrim(fgets($fp));
+    // bytes: an ASCII header of the file
     if (substr($buf, 0, 4) !== 'IOC:') {
         fclose($fp); @unlink($work);
-        echo '<b style="color:red">Code IOC manquant</b>'; flush(); return;
+        _sfa_lic_err(sfa_text('LsNoIoc')); return;
     }
     $ioc = preg_replace('/[^A-Z0-9_]/', '', strtoupper(trim(str_replace('IOC:', '', $buf))));
     if (empty($ioc)) $ioc = 'FRA';
@@ -216,21 +235,23 @@ function _ffta_importTabulated(string $data): void {
     $buf = fgets($fp);
     if (!preg_match('/CLUBS/', $buf)) {
         fclose($fp); @unlink($work);
-        echo '<b style="color:red">Section CLUBS manquante</b>'; flush(); return;
+        _sfa_lic_err(sfa_text('LsNoClubs')); return;
     }
 
+    // The licence list of a country is shared by every competition: replaced as a whole.
     safe_w_sql("DELETE FROM LookUpEntries WHERE LueIocCode='$ioc'");
     safe_w_BeginTransaction();
 
     $clubs = [];
     while (($buf = fgets($fp)) !== false) {
+        // bytes: drops the line feed, one byte
         $buf = substr($buf, 0, -1);
         if ($buf === 'ENTRIES') break;
         $row = explode("\t", $buf);
         $clubs[$row[0]] = [$row[1] ?? '', $row[2] ?? ''];
     }
 
-    echo '4) Insertion :<br>'; flush();
+    _sfa_lic_say(sfa_t('LsStep4'));
     $tpl = "INSERT IGNORE INTO LookUpEntries SET "
          . "LueCode=%s, LueIocCode=" . StrSafe_DB($ioc)
          . ", LueFamilyName=%s, LueName=%s, LueSex=%d, LueCtrlCode='%s'"
@@ -270,14 +291,15 @@ function _ffta_importTabulated(string $data): void {
 
     safe_w_sql("INSERT INTO LookUpPaths SET LupIocCode='$ioc', LupLastUpdate='$date'"
              . " ON DUPLICATE KEY UPDATE LupLastUpdate='$date'");
-    echo '<br>' . number_format($n) . ' athlètes importés.<br>'; flush();
+    echo '<br>';
+    _sfa_lic_say(sfa_t('LsImported', number_format($n)));
     _ffta_entriesCheck();
-    echo '6) Synchronisation terminée.'; flush();
+    echo sfa_t('LsStep6'); flush();
 }
 
 function _ffta_entriesCheck(): void {
     if (IsBlocked(BIT_BLOCK_PARTICIPANT)) return;
-    echo '5) Mise à jour des statuts…<br>'; flush();
+    _sfa_lic_say(sfa_t('LsStep5'));
     $tid = StrSafe_DB($_SESSION['TourId']);
     $now = date('Y-m-d H:i:s');
 

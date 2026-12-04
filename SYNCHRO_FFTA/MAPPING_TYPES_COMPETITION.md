@@ -77,17 +77,24 @@ champ nom-de-famille, jamais codé en dur en PHP/JS (`sfa_session_families()` da
 
 | ToType | Libellé ianseo (fr) | Distances | Famille |
 |---|---|---|---|
+| `1` | 1440 (FITA) — règles internationales | 4 | `TAE` |
 | `3` | TAE 70m/50m | 2 | `TAE` |
 | `6` | 2x18 m | 2 | `18m` |
 | `7` | Salle 25 m | 2 | `18m` |
 | `8` | Salle 18+25 m | 4 | `18m` |
 | `9` | Campagne 12+12 | 1 | `Campagne` |
+| `10` | Campagne 24+24 — règles internationales | 2 | `Campagne` |
 | `11` | 3D | 1 | `3D` |
 | `50` | Beursault | 1 | `Beursault` |
 
 > Le Para n'a pas de famille à part : c'est une sous-règle de TAE (`SetFRTAE-Para`) et de 18m
 > (`SetFrSelectifPara`, ToType 6/7/8) — il partage donc automatiquement les paramètres de départ
 > de sa famille (§5), sans détection spécifique nécessaire.
+
+> Les types `1` et `10` n'existent pas dans les règles françaises de ianseo : le module les crée
+> avec les **règles internationales** (set `default`, fichiers `Modules/Sets/FITA/Setup_1.php` et
+> `Setup_10.php`), comme le ferait la page native avec « Règles internationales » choisi. Les
+> classes sont alors celles de World Archery, pas les catégories françaises.
 
 ### Sous-règles disponibles par type (`ToTypeSubRule`)
 
@@ -112,14 +119,20 @@ champ nom-de-famille, jamais codé en dur en PHP/JS (`sfa_session_families()` da
 | 7 | `SetFrSelectifPara` | Sélectif + Para |
 | **8** (Salle 18+25 m) | `SetFrSelectif` | Sélectif |
 | 8 | `SetFrSelectifPara` | Sélectif + Para |
+| **1** (1440, international) | `SetAllClass` | Toutes les classes |
+| 1 | `SetOneClass` | Une seule classe |
+| 1 | `SetJ-SClass` | Classes Juniors et Seniors |
+| 1 | `SetYouthClass` | Classes Jeunes |
 | **9** (Campagne) | `SetFRDominical` | (dominical) |
 | 9 | `SetFRChampionship` | (championnat) |
+| **10** (Campagne 24+24, international) | `SetAllClass` | Toutes les classes |
+| 10 | `SetJ-SClass` | Classes Juniors et Seniors |
 | **11** (3D) | `SetFRDominical` | (dominical) |
 | 11 | `SetFRChampionship` | (championnat) |
 | **50** (Beursault) | `SetFrBouquet` | Bouquet Provincial |
 | 50 | `SetFrBeursault` | Beursault |
 
-> Remarque : ianseo n'a **pas encore** de type « Tir Nature », « Run archery », « Loisirs » ni « 1440 »
+> Remarque : ianseo n'a **pas encore** de type « Tir Nature », « Run archery » ni « Loisirs »
 > (à venir côté FFTA). En attendant, ces disciplines extranet restent **non créables** : ligne sans
 > `ToType` dans le tableau §3 → le module l'affiche comme « type indisponible dans ianseo » et bloque
 > la création plutôt que d'inventer.
@@ -140,10 +153,11 @@ Laisser `ToType` / `ToTypeSubRule` vides si la combinaison ne doit **pas** être
 | `S` Tir à 18m | Tir à 18m | `I` | 6 | `SetFrSelectif` | Sélectif |
 | `I` Para-tir à 18m | Para-tir à l'arc à 18m | `I` | 6 | `SetFrSelectifPara` | Sélectif + Para |
 | `C` Tir en Campagne | 12 CONNUES + 12 INCONNUES | `I` | 9 | `SetFRDominical` | (dominical) |
-| `C` Tir en Campagne | (12 CONNUES + 12 INCONNUES) X2 | `I` | 9 | *pas encore créé* |  |
+| `C` Tir en Campagne | (12 CONNUES + 12 INCONNUES) X2 | `I` | 10 | `SetAllClass` | 2 × 24 cibles (48), règles internationales |
 | `3` Tir 3D | 1 X 24 CIBLES | `I` | 11 | `SetFRDominical` | (dominical) |
 | `3` Tir 3D | 1 X 24 CIBLES - Duels | `I-R` | 11 | `SetFRChampionship` | (championnat) |
 | `B` Tir Beursault | Beursault sélectif | `I` | 50 | `SetFrBeursault` | Beursault |
+| `D` Divers | Epreuve 1440 | `I` | 1 | `SetAllClass` | 1440 (4 distances), règles internationales |
 | `B` Tir Beursault | Bouquet Provincial | `I` | 50 | `SetFrBouquet` | Bouquet Provincial |
 | *(ajouter des lignes)* |  |  |  |  |  |
 

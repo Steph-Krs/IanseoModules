@@ -68,7 +68,9 @@ class ExtranetClient
     {
         $doc = new DOMDocument();
         libxml_use_internal_errors(true);
-        $doc->loadHTML('<?xml encoding="utf-8" ?>' . $html);
+        // The closing mark is split so that no tool reading this file as a template takes it
+        // for the end of the PHP block.
+        $doc->loadHTML('<?xml encoding="utf-8" ?' . '>' . $html);
         libxml_clear_errors();
 
         return new DOMXPath($doc);
@@ -84,7 +86,7 @@ class ExtranetClient
         return trim(str_replace("\xC2\xA0", ' ', $s));
     }
 
-    /** Preselected value of a <select>, or null when the select is absent. */
+    /** Preselected value of the select list named $name, or null when the list is absent. */
     private function selectedOption(string $html, string $name): ?string
     {
         $xp   = $this->dom($html);
@@ -118,7 +120,7 @@ class ExtranetClient
             return ['ok' => false, 'blocked' => true, 'msg' => FftaHttp::blockMessage('captcha', $this->base)];
         }
 
-        return ['ok' => false, 'msg' => 'Session extranet expirée — reconnecte-toi.', 'relogin' => true];
+        return ['ok' => false, 'msg' => sfa_text('ErrExtExpired'), 'relogin' => true];
     }
 
     // ── Session cache ────────────────────────────────────────────────────────
@@ -175,7 +177,7 @@ class ExtranetClient
         $cache = $_SESSION[$this->ctxKey()]['cache'] ?? [];
         $cache[$key] = ['t' => time(), 'v' => $value];
         uasort($cache, function ($a, $b) {
-            return $b['t'] <=> $a['t'];
+            return $b['t'] - $a['t'];
         });
         $_SESSION[$this->ctxKey()]['cache'] = array_slice($cache, 0, self::CACHE_KEEP, true);
     }
@@ -222,9 +224,9 @@ class ExtranetClient
         if (strtolower((string) parse_url($r['url'], PHP_URL_HOST)) !== strtolower((string) parse_url($this->base, PHP_URL_HOST))) {
             // Still on the space: its sign-in page, its session is over.
             if (strpos($r['url'], 'two-factor') !== false) {
-                return ['ok' => false, 'msg' => 'L\'Espace Dirigeant attend le code de double authentification — reconnecte-toi en le saisissant.', 'relogin' => true];
+                return ['ok' => false, 'msg' => sfa_text('ErrDirMfaWait'), 'relogin' => true];
             }
-            return ['ok' => false, 'msg' => 'Session Espace Dirigeant expirée — reconnecte-toi.', 'relogin' => true];
+            return ['ok' => false, 'msg' => sfa_text('ErrDirExpired'), 'relogin' => true];
         }
         $roles = $this->parseRoles($r['body']);
         if (self::isLoginPage($r['body']) || !$roles) {
@@ -248,6 +250,12 @@ class ExtranetClient
                 'label'    => self::txt($opt),
                 'selected' => $opt->hasAttribute('selected'),
             ];
+        }
+        // The role form is posted with its button, whose label is the extranet's own word:
+        // kept as the page gives it.
+        $submit = $xp->query('//input[@name="modMxDrx"]')->item(0);
+        if ($submit && $submit->getAttribute('value') !== '') {
+            $_SESSION[$this->ctxKey()]['roleSubmit'] = $submit->getAttribute('value');
         }
 
         return $roles;
@@ -333,9 +341,25 @@ class ExtranetClient
 
     public function switchRole(string $value): array
     {
+        // The button of the role form, read with the roles; the page is read again when this
+        // session has not seen it yet.
+        if (empty($_SESSION[$this->ctxKey()]['roleSubmit'])) {
+            $r = $this->request('/');
+            if ($f = $this->fail($r)) {
+                return $f;
+            }
+            if (self::isLoginPage($r['body'])) {
+                return $this->expiredMessage($r);
+            }
+            $this->parseRoles($r['body']);
+        }
+        $submit = $_SESSION[$this->ctxKey()]['roleSubmit'] ?? '';
+        if ($submit === '') {
+            return ['ok' => false, 'msg' => sfa_text('ErrRoleForm')];
+        }
         $r = $this->request('/', [
             'chxMxDrx' => $value,
-            'modMxDrx' => 'Enregistrer',
+            'modMxDrx' => $submit,
         ]);
 
         if ($f = $this->fail($r)) {
@@ -669,8 +693,7 @@ class ExtranetClient
         // The event number hides in the « Détail » link: if the extranet changes how it encodes
         // it, say so instead of offering events that could never be created.
         if ($noId > 0 && !$events) {
-            return ['ok' => false, 'msg' => 'Le numéro des épreuves n\'a pas pu être lu dans le calendrier de '
-                . 'l\'extranet (' . $noId . ' épreuve(s)) : la page a changé, le module doit être adapté.'];
+            return ['ok' => false, 'msg' => sfa_text('ErrCalNoId', $noId)];
         }
         $this->cacheSet($cacheKey, $res);
 
@@ -721,7 +744,7 @@ class ExtranetClient
             if ($id === '') {
                 $id = self::eprvIdFromLink($href);
             }
-            if ($detailHref === '' && ($a->getAttribute('rel') === 'dialog' || $a->getAttribute('title') === 'Détail')) {
+            if ($detailHref === '' && ($a->getAttribute('rel') === 'dialog' || preg_match('/^D[ée]tail$/u', $a->getAttribute('title')))) {
                 $detailHref = $href;
             }
         }
@@ -743,7 +766,7 @@ class ExtranetClient
         $html  = $cell->ownerDocument->saveHTML($cell);
         $html  = preg_split('/<hr\b/i', $html)[0];
         $parts = [];
-        foreach (preg_split('/<br\s*\/?>/i', $html) as $p) {
+        foreach (preg_split('/<br\s*\/{0,1}>/i', $html) as $p) {
             $p = trim(str_replace("\xC2\xA0", ' ', html_entity_decode(strip_tags($p), ENT_QUOTES, 'UTF-8')));
             if ($p !== '') {
                 $parts[] = preg_replace('/\s+/u', ' ', $p);
@@ -814,7 +837,7 @@ class ExtranetClient
     public function eventDetail(string $id): array
     {
         if (!ctype_digit($id)) {
-            return ['ok' => false, 'msg' => 'Numéro d\'épreuve invalide.'];
+            return ['ok' => false, 'msg' => sfa_text('ErrEventId')];
         }
         // The link of the event's row, as the calendar wrote it in a search of this session;
         // otherwise the same link rebuilt, in the form the live calendar uses.
@@ -837,8 +860,7 @@ class ExtranetClient
             return $this->expiredMessage($r);
         }
         if ($r['code'] >= 500) {
-            return ['ok' => false, 'msg' => 'L\'extranet a répondu par une erreur serveur (' . $r['code']
-                . ') au lieu du détail de l\'épreuve.'];
+            return ['ok' => false, 'msg' => sfa_text('ErrDetail500', $r['code'])];
         }
 
         $xp   = $this->dom($r['body']);
@@ -851,7 +873,7 @@ class ExtranetClient
             }
         }
         if (!isset($rows['Lieu']) && !isset($rows['Adresse'])) {
-            return ['ok' => false, 'msg' => 'Le détail de l\'épreuve n\'a pas pu être lu sur l\'extranet.'];
+            return ['ok' => false, 'msg' => sfa_text('ErrDetailRead')];
         }
 
         // Address: one piece per <br> — place name, street line(s), « 83300 DRAGUIGNAN - FRANCE »,
@@ -882,8 +904,14 @@ class ExtranetClient
 
         $duels = null;
         $distinction = '';
-        if (isset($rows['Compléments'])) {
-            foreach ($this->cellLines($rows['Compléments']) as $l) {
+        $more = null;
+        foreach ($rows as $label => $cell) {
+            if (preg_match('/^Compl[ée]ments$/iu', $label)) {
+                $more = $cell;
+            }
+        }
+        if ($more) {
+            foreach ($this->cellLines($more) as $l) {
                 if (preg_match('/^Duel\s*:\s*(\w+)/iu', $l, $m)) {
                     $duels = (mb_strtolower($m[1]) === 'oui');
                 } elseif (preg_match('/^Distinction\s*:\s*(.+)$/iu', $l, $m)) {
@@ -907,7 +935,7 @@ class ExtranetClient
     {
         $html  = $cell->ownerDocument->saveHTML($cell);
         $lines = [];
-        foreach (preg_split('/<br\s*\/?>/i', $html) as $p) {
+        foreach (preg_split('/<br\s*\/{0,1}>/i', $html) as $p) {
             $p = trim(str_replace("\xC2\xA0", ' ', html_entity_decode(strip_tags($p), ENT_QUOTES, 'UTF-8')));
             if ($p !== '') {
                 $lines[] = preg_replace('/\s+/u', ' ', $p);
@@ -951,13 +979,13 @@ class ExtranetClient
         $res = [
             'ok'           => true,
             'id'           => $id,
-            'details'      => $this->parseBlock($xp, 'Détails de l\'épreuve'),
+            'details'      => $this->parseBlock($xp, '/D[ée]tails de l.[ée]preuve/u'),
             // « Données actuelles » block: label/value list when a deposit exists, a plain
             // sentence otherwise — both are returned, the page chooses.
-            'donnees'      => $this->parseBlock($xp, 'Données actuelles'),
-            'donnees_text' => $this->blockText($xp, 'Données actuelles'),
-            'pdf'          => $this->parseBlock($xp, 'PDF Résultats'),
-            'pdf_text'     => $this->blockText($xp, 'PDF Résultats'),
+            'donnees'      => $this->parseBlock($xp, '/Donn[ée]es actuelles/u'),
+            'donnees_text' => $this->blockText($xp, '/Donn[ée]es actuelles/u'),
+            'pdf'          => $this->parseBlock($xp, '/PDF R[ée]sultats/u'),
+            'pdf_text'     => $this->blockText($xp, '/PDF R[ée]sultats/u'),
             'links'        => $links,
             'can_insert'   => $canInsert,
             'vid'          => $vId ?: $id,
@@ -1001,10 +1029,11 @@ class ExtranetClient
         return $c ? self::txt($c) : '';
     }
 
+    /** Body of the mxg card whose title matches the pattern $title (the extranet's own words). */
     private function blockNode(DOMXPath $xp, string $title): ?DOMNode
     {
         foreach ($xp->query('//h5[contains(@class,"mxgt")]') as $h5) {
-            if (mb_strpos(self::txt($h5), $title) !== false) {
+            if (preg_match($title, self::txt($h5))) {
                 return $xp->query('following-sibling::div[contains(@class,"mxgc")][1]', $h5)->item(0);
             }
         }
@@ -1027,7 +1056,7 @@ class ExtranetClient
             return $f;
         }
         if (self::isLoginPage($r['body']) || trim($r['body']) === '') {
-            return ['ok' => false, 'msg' => 'Cadre de dépôt non renvoyé (session expirée ?).'];
+            return ['ok' => false, 'msg' => sfa_text('ErrNoDepositFrame')];
         }
 
         $xp    = $this->dom($r['body']);
