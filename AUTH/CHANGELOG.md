@@ -2,6 +2,11 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.17.1 — 2026-12-04
+- Distinctions World Archery : les **compétitions nationales**, toutes déclarées à World Archery (championnats de France, TNJ, D1, finales DR et D2), comptent aussi, sur le serveur comme dans le palmarès importé (tirs officiels dont la distance et le blason sont certains, comme pour les distinctions nationales). Texte d'aide corrigé.
+- Statistiques d'une combinaison : distinctions nationales et internationales obtenues **réunies dans une seule carte**, classées par niveau, chacune sur quatre lignes (nom, palier et distance, date, compétition) ; survoler une distinction met en évidence sa compétition sur le graphique d'évolution (si elle y est visible), et survoler une compétition du graphique met en évidence les distinctions qu'elle a fait obtenir ; carte « Prochaines distinctions » avec la prochaine nationale et la prochaine internationale ; espace entre les cartes empilées sous la grille.
+- Accueil : la prochaine distinction internationale n'apparaît qu'une fois toutes les distinctions nationales de la discipline obtenues.
+
 ## 1.17.0 — 2026-12-03
 - **Synchronisation automatique des licences avec un compte protégé par une double authentification** (MFA de l'espace dirigeant) : nouvelle clé `otp_secret` dans `licsync` de `config.local.json`, la clé texte affichée sous le QR code à l'activation de la MFA. Le serveur calcule lui-même le code du moment (horloge du serveur synchronisée nécessaire).
 - Sans cette clé, un compte avec MFA fait échouer chaque synchronisation : le message du journal des tâches le dit désormais.

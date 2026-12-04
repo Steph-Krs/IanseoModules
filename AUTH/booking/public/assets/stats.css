@@ -73,6 +73,9 @@
 #bk .bk-sx-card { background: #fff; border: 1px solid #d2d4d6; border-radius: 8px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, .08); padding: 14px 16px; min-width: 0; }
 #bk .bk-sx-card h2 { margin: 0 0 10px; font-size: 14px; color: #0254a8; }
+/* Cards stacked outside the grid: the same space as the grid's gap (the columns already have theirs). */
+#bk .bk-sx-card + .bk-sx-card { margin-top: 14px; }
+#bk .bk-sx-main > .bk-sx-card, #bk .bk-sx-side > .bk-sx-card { margin-top: 0; }
 #bk .bk-sx-rec { text-align: center; }
 #bk .bk-sx-rec .n { font-weight: 600; color: #20263d; margin-top: 4px; }
 #bk .bk-sx-rec .m { font-size: 13px; color: #4c4e50; }
@@ -84,6 +87,8 @@
 #bk .bk-ring .gm { font-size: 14px; fill: #7d8183; }
 #bk .bk-sx-next { display: flex; gap: 14px; align-items: center; }
 #bk .bk-sx-next-pic { flex: 0 0 auto; }
+/* National then World Archery: two next distinctions in one card. */
+#bk .bk-sx-next + .bk-sx-next, #bk .bk-sx-msg + .bk-sx-next { margin-top: 14px; padding-top: 14px; border-top: 1px solid #eef0f3; }
 #bk .bk-sx-next-t { flex: 1 1 auto; min-width: 0; }
 #bk .bk-sx-next-t b { display: block; font-size: 16px; color: #20263d; }
 #bk .bk-sx-next-t .o { font-size: 13px; color: #4c4e50; }
@@ -100,6 +105,9 @@
 #bk .bk-sx-e .p { display: flex; justify-content: center; align-items: flex-end; height: 92px; }
 #bk .bk-sx-e b { display: block; font-size: 13px; color: #20263d; margin-top: 4px; }
 #bk .bk-sx-e .ok { color: #04ac0b; font-weight: 700; }
+/* Tile and chart point of the same round, highlighted together (assets/stats.js). */
+#bk .bk-sx-e { border-radius: 8px; padding: 4px 2px; outline: none; transition: background-color .15s, box-shadow .15s; }
+#bk .bk-sx-e.on, #bk .bk-sx-e:focus-visible { background: #f0f4ff; box-shadow: 0 0 0 2px #a7d6ff; }
 #bk .bk-sx-hist { overflow-x: auto; }
 #bk .bk-sx-hist table { width: 100%; border-collapse: collapse; font-size: 13px; }
 #bk .bk-sx-hist th { text-align: left; font-size: 12px; color: #7d8183; font-weight: 600; padding: 6px 8px;
@@ -312,4 +320,4 @@
 }
 #bk .bk-wad-list { padding: 4px 2px 8px; }
 #bk .bk-wad-list .bk-sx-card h2 small { font-weight: 400; color: #6b6f73; font-size: 12px; }
-#bk .bk-wad-where { font-size: 11px; color: #6b6f73; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#bk .bk-sx-where { font-size: 11px; color: #6b6f73; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

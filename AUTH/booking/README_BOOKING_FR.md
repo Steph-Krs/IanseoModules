@@ -81,8 +81,10 @@ quelques clics. Pensé pour les serveurs ianseo accessibles en ligne.
   aussi avec le compte.
 - 🏅 **Distinctions World Archery** : Target, Silver Target, Star et Silver Star (arc classique et à
   poulies, épreuve 1440), Arrowhead (campagne, 24 ou 48 cibles), aux barèmes du règlement World
-  Archery (livre 2, 2026). Comptent les compétitions World Archery et les compétitions du serveur
-  déclarées au calendrier international avec la distinction (lue sur l'extranet par SYNCHRO_FFTA).
+  Archery (livre 2, 2026). Comptent les compétitions World Archery, les compétitions du serveur
+  déclarées au calendrier international avec la distinction (lue sur l'extranet par SYNCHRO_FFTA) et
+  les compétitions nationales, toutes déclarées à World Archery (championnats de France, TNJ, D1,
+  finales DR et D2), sur le serveur ou dans le palmarès importé.
   Règles et visuels modifiables comme ceux des distinctions nationales (`booking/distinctions/`).
 - 📥 **Import du palmarès fédéral** : l'archer ajoute à ses statistiques tous ses résultats
   officiels depuis sa première licence. Une page le guide en 4 étapes illustrées : il ouvre

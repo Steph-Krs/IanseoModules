@@ -194,8 +194,8 @@ $blkComps .= '</section>';
 
 // History (lib/stats.php): competitions shot on this server, arrows, the year of the first one,
 // and the next national distinction to reach — in the discipline of the next competition the
-// archer is registered in, else in the last one they shot. Before any competition, what will
-// show here.
+// archer is registered in, else in the last one they shot; the World Archery one only once no
+// national one is left to reach there. Before any competition, what will show here.
 require_once dirname(__DIR__) . '/lib/stats.php';
 $hist = bk_stats_rounds($archer->BaLicence);
 $blkHistory = '<section class="bk-block"><div class="bk-block-h"><h2>' . bk_e(bk_t('HomeHistory')) . '</h2>'
@@ -222,12 +222,15 @@ if (!$hist) {
     if ($ctx) {
         // The age class of that competition: a new season may open (or close) a level.
         $b = bk_stats_ctx_badges($ctx, bk_stats_badges($hist), $ref['age']);
+        // The World Archery award to reach in the same set, shown only once the national ones are done.
+        $wctx = bk_wad_ctx($ref);
+        $went = $wctx ? (bk_wad_awards($hist)[$wctx['disc'] . '|' . $wctx['set']] ?? null) : null;
         $shot = false;
         foreach ($hist as $r) if ($r['combo'] === $ref['combo']) $shot = true;
         $blkHistory .= '<div class="bk-hh-next"><h3>' . bk_e(bk_t('StatNext')) . '</h3><p class="bk-hint">'
             . bk_e($up ? bk_t('HomeHistForNext', $ref['name']) : bk_t('HomeHistForLast')) . '<br>'
             . bk_e(bk_t('DistDisc' . $ref['disc']) . ' · ' . $ref['bowName'] . ($ref['dist'] > 0 ? ' · ' . $ref['dist'] . ' m' : '')) . '</p>'
-            . bk_stats_next_html($b, bk_public_url(), 56)
+            . bk_stats_next_all_html($b, $wctx, $went, $ref['age'], bk_public_url(), 56, true)
             // The page of that combination, once the archer has shot it.
             . ($shot ? '<p class="bk-hh-more"><a href="' . bk_e(bk_public_url('stats-detail.php?k=' . rawurlencode($ref['combo']))) . '">'
                 . bk_e(bk_t('HomeHistDetail')) . ' →</a></p>' : '')

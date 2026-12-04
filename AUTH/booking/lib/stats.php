@@ -471,6 +471,22 @@ function bk_stats_next_html(array $b, $base, $h = 80)
             : bk_t('StatProgressNone')) . '</div></div></div>';
 }
 
+/**
+ * The next distinctions of a combination: the national one (bk_stats_next_html), then the World
+ * Archery one of the same round's award set. $b = national context entry or null, $wctx = World
+ * Archery context (bk_wad_ctx) or null, $went = its entry of bk_wad_awards() or null.
+ * $waOnlyWhenDone (home page): the World Archery one only once no national level is left to reach
+ * at this age class. The national "all earned" message gives way to a World Archery award to reach.
+ */
+function bk_stats_next_all_html($b, $wctx, $went, $age, $base, $h = 80, $waOnlyWhenDone = false)
+{
+    $wa = $wctx ? bk_wad_next_html($went, $wctx, $base, $age, $h) : '';
+    if (!$b) return '<p class="bk-sx-msg">' . bk_e(bk_t('StatNoBadge')) . '</p>' . $wa;
+    if ($b['next'] && $waOnlyWhenDone) $wa = '';
+    $quiet = !$b['next'] && $wa !== '' && !bk_stats_closed_of($b, $b['age']);
+    return ($quiet ? '' : bk_stats_next_html($b, $base, $h)) . $wa;
+}
+
 /** Arrows shot and metres walked to fetch them, over a list of rounds. */
 function bk_stats_totals(array $rounds)
 {
@@ -519,7 +535,7 @@ function bk_stats_chart(array $rounds, $b)
         if ($p['v'] > $pts[$best]['v']) $best = $i;
         $pal = ($r['src'] ?? '') === 'pal';
         $wa = ($r['src'] ?? '') === 'wa';
-        $data[] = array('t' => $t, 'v' => $p['v'], 'n' => $r['name'], 'w' => $r['where'],
+        $data[] = array('t' => $t, 'v' => $p['v'], 'id' => bk_round_ref($r), 'n' => $r['name'], 'w' => $r['where'],
                         'd' => bk_date_range($r['date'], $r['dateTo']),
                         'k' => $r['rank'] > 0 ? strip_tags(bk_t('StatRanked', $r['rank'])) : '',
                         'o' => $pal ? bk_t('StatFromPal') : ($wa ? bk_t('StatFromWa') : ''), 'p' => $pal ? 1 : 0);

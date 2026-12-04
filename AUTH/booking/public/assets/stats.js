@@ -204,6 +204,7 @@
             line('m', p.k);
             line('o', p.o);
             [].forEach.call(svg.querySelectorAll('.pt'), function (d) { d.classList.toggle('on', +d.getAttribute('data-i') === i); });
+            tiles(p.id);
             var cross = svg.querySelector('.cross'), x = xOf(p.t), y = yOf(p.v);
             cross.setAttribute('x1', x);
             cross.setAttribute('x2', x);
@@ -216,9 +217,31 @@
             tip.style.left = Math.max(0, Math.min(fb.width - w, px - w / 2)) + 'px';
             tip.style.top = (py - h - 14 < 0 ? py + 16 : py - h - 14) + 'px';
         }
+        // The distinctions a round earned (tiles of the page carrying its reference), and back: a
+        // tile hovered or focused shows its round, when that round is on the chart and in view.
+        function tiles(id) {
+            [].forEach.call(document.querySelectorAll('.bk-sx-e[data-round]'), function (t) {
+                t.classList.toggle('on', !!id && t.getAttribute('data-round') === id);
+            });
+        }
+        [].forEach.call(document.querySelectorAll('.bk-sx-e[data-round]'), function (t) {
+            function enter() {
+                var id = t.getAttribute('data-round'), i = -1;
+                pts.forEach(function (p, k) { if (p.id === id) i = k; });
+                if (i >= 0 && svg && vis.indexOf(i) >= 0) show(i);
+                else { hide(); tiles(id); }
+            }
+            function leave() { hide(); }
+            t.addEventListener('mouseenter', enter);
+            t.addEventListener('focus', enter);
+            t.addEventListener('mouseleave', leave);
+            t.addEventListener('blur', leave);
+        });
+
         function hide() {
             cur = -1;
             tip.hidden = true;
+            tiles(null);
             if (!svg) return;
             svg.querySelector('.cross').classList.remove('on');
             [].forEach.call(svg.querySelectorAll('.pt'), function (d) { d.classList.remove('on'); });

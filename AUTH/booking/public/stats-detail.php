@@ -3,8 +3,9 @@
  * booking/public/stats-detail.php — one combination of the competitor's statistics.
  *
  * A combination = a discipline, a bow, a distance and a target face (or a peg): the scores of
- * one page compare. Chart of every round, personal record, the next national distinction and
- * how far it is, the distinctions earned, a few figures, and the history (the chart's table).
+ * one page compare. Chart of every round, personal record, the next national and World Archery
+ * distinctions and how far they are, the distinctions earned (both kinds mixed), a few figures, and
+ * the history (the chart's table).
  * ?k = the combination key (lib/stats.php), checked against the archer's own rounds.
  */
 require_once __DIR__ . '/boot.php';
@@ -29,7 +30,6 @@ $base = bk_public_url();
 $honours = $b && $b['measure'] === 'honours';
 $seps = bk_number_seps();
 $num = function ($v, $dec = 0) use ($seps) { return number_format($v, $dec, $seps['dec'], $seps['thousands']); };
-$pts = function ($v) use ($honours) { return bk_t($honours ? 'DistHonours' : 'DistPts', $v); };
 
 $discName = bk_t('DistDisc' . $combo['disc']);
 bk_head($discName);
@@ -43,21 +43,22 @@ $out .= '<div class="bk-sx-head"><h1>' . bk_e($discName) . '</h1>'
     . '<div class="bk-sx-cat">' . bk_e(bk_t('StatLatestCat', $last['clsName'])) . '</div></div>'
     . bk_slot('stats', array('disc' => (string) $combo['disc']));
 
-// ---- Distinctions earned, the highest first (under the chart) ----
-$earned = '';
-if ($b && $b['earned']) {
-    $earned = '<div class="bk-sx-card"><h2>' . bk_e(bk_t('StatEarned')) . '</h2><div class="bk-sx-earned">';
-    foreach (array_reverse($b['ladder']) as $lv) {
-        if (!isset($b['earned'][$lv['id']])) continue;
-        $r = $b['earned'][$lv['id']];
-        $name = bk_t('DistLvl' . $lv['id']);
-        $earned .= '<div class="bk-sx-e" title="' . bk_e($r['name'] . ' — ' . bk_date_fr($r['date'])) . '"><div class="p">'
-            . bk_dist_visual($b['ctx'], $lv['id'], $name, $base, 80) . '</div>'
-            . '<b>' . bk_e($name) . '</b>' . bk_e($pts($lv['score'])) . ' <span class="ok" aria-hidden="true">✓</span>'
-            . '<div>' . bk_e(bk_t('StatEarnedOn', bk_date_fr($r['date']))) . '</div></div>';
-    }
-    $earned .= '</div></div>';
+// World Archery award set of the combination (lib/wadist.php), when its rounds can earn one.
+$wctx = bk_wad_ctx($last);
+$went = null;
+$mine = 0;
+if ($wctx) {
+    $went = bk_wad_awards($rounds)[$wctx['disc'] . '|' . $wctx['set']] ?? null;
+    $marks = bk_wad_marks(array_map(function ($r) { return $r['tour'] ?? 0; }, $all));
+    foreach ($all as $r) if (bk_wad_eligible($r, $marks)) $mine++;
 }
+
+// ---- Distinctions earned, national and international mixed, the highest first (under the chart) ----
+$sets = array();
+if ($b && $b['earned']) $sets[] = array('ctx' => $b['ctx'], 'earned' => $b['earned'], 'honours' => $honours);
+if ($went && $went['earned']) $sets[] = array('ctx' => $wctx, 'earned' => $went['earned']);
+$tiles = bk_dist_tiles($sets, $base);
+$earned = $tiles !== '' ? '<div class="bk-sx-card"><h2>' . bk_e(bk_t('StatEarned')) . '</h2>' . $tiles . '</div>' : '';
 
 // ---- Chart and the distinctions earned; the record, the next distinction and the figures beside ----
 $chart = bk_stats_chart($done, $b);
@@ -75,8 +76,10 @@ if ($best) {
     $out .= '</div>';
 }
 
-$out .= '<div class="bk-sx-card"><h2>' . bk_e(bk_t('StatNext')) . '</h2>';
-$out .= ($b ? bk_stats_next_html($b, $base, 80) : '<p class="bk-sx-msg">' . bk_e(bk_t('StatNoBadge')) . '</p>') . '</div>';
+$out .= '<div class="bk-sx-card"><h2>' . bk_e(bk_t('StatNextPl')) . '</h2>'
+    . bk_stats_next_all_html($b, $wctx, $went, $last['age'], $base, 80)
+    . ($wctx ? '<p class="bk-hint">' . bk_e(bk_t($mine ? 'WadCount' : 'WadNoneHere', $mine)) . ' ' . bk_e(bk_t('WadHint')) . '</p>' : '')
+    . '</div>';
 
 // Figures: rounds, arrows, metres walked to fetch them, this season against the last one.
 $tot = bk_stats_totals($all);
@@ -122,19 +125,6 @@ if ($shoots) {
         . '<div id="bk-ec-zq"></div></div>'
         . ($hasDuels ? '<div class="bk-zone-panel"><h3>' . bk_e(bk_t('CsZoneDuels')) . '</h3><div id="bk-ec-zd"></div></div>' : '')
         . '</div></div>';
-}
-
-// ---- World Archery award of the combination (lib/wadist.php), when its rounds can earn one ----
-$wctx = bk_wad_ctx($last);
-if ($wctx) {
-    $wad = bk_wad_awards($rounds);
-    $went = $wad[$wctx['disc'] . '|' . $wctx['set']] ?? null;
-    $marks = bk_wad_marks(array_map(function ($r) { return $r['tour'] ?? 0; }, $all));
-    $mine = 0;
-    foreach ($all as $r) if (bk_wad_eligible($r, $marks)) $mine++;
-    $out .= '<div class="bk-sx-card"><h2>' . bk_e(bk_t('WadCardTitle', bk_wad_set_name($wctx['disc'], $wctx['set']))) . '</h2>'
-        . bk_wad_card($went, $wctx, $base, $last['age'])
-        . '<p class="bk-hint">' . bk_e(bk_t($mine ? 'WadCount' : 'WadNoneHere', $mine)) . ' ' . bk_e(bk_t('WadHint')) . '</p></div>';
 }
 
 // ---- History: every round of the combination (the chart's table) ----

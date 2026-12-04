@@ -74,8 +74,10 @@ in a few clicks. Designed for ianseo servers reachable online.
   only link that one. Unlinking deletes the copy; it also goes with the account.
 - 🏅 **World Archery awards**: Target, Silver Target, Star and Silver Star (recurve and compound,
   1440 round), Arrowhead (field, 24 or 48 targets), with the scores of the World Archery Rulebook
-  (book 2, 2026). They count World Archery competitions and the competitions of the server declared
-  on the international calendar with the award (read on the FFTA extranet by SYNCHRO_FFTA). Rules
+  (book 2, 2026). They count World Archery competitions, the competitions of the server declared
+  on the international calendar with the award (read on the FFTA extranet by SYNCHRO_FFTA) and the
+  national competitions, all declared to World Archery (French championships, TNJ, D1, DR and D2
+  finals), on the server or in the imported federation record. Rules
   and pictures are editable like the national ones (`booking/distinctions/`).
 - 📥 **Federation record import**: the archer adds every official result since their first
   licence to their statistics. A page walks them through 4 illustrated steps: open « Mon
