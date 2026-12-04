@@ -956,6 +956,7 @@ $lang['FfMfaNeeded']       = 'Ihr FFTA-Konto verlangt einen Code der Zwei-Faktor
 $lang['FfMfaBad']          = 'Code der Zwei-Faktor-Authentifizierung abgelehnt oder abgelaufen.';
 $lang['FfBadCredentials']  = 'Benutzername oder Passwort falsch.';
 $lang['FfNoLicence']       = 'Anmeldung erfolgreich, aber Ihre Lizenznummer konnte im Lizenzinhaber-Bereich nicht gelesen werden. Melden Sie das dem Veranstalter.';
+$lang['FfActionNeeded'] = 'Die FFTA hat Ihre Zugangsdaten akzeptiert, aber ihr Lizenzinhaber-Bereich verlangt zuerst etwas von Ihnen (zum Beispiel die Zwei-Faktor-Authentifizierung einzuschalten oder eine Bedingung zu akzeptieren). Melden Sie sich einmal auf {$a} an, erledigen Sie das Verlangte und kommen Sie dann hierher zurück.';
 $lang['FfAmbiguous']       = 'Anmeldung erfolgreich, aber auf der Seite stehen mehrere Lizenznummern. Melden Sie das dem Veranstalter.';
 
 /* Organiser menu (adm-lib.php) */

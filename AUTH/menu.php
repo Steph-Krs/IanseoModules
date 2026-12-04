@@ -156,6 +156,11 @@ if ($_aut_vol) {
     if ($_aut_root) {
         echo '<a href="' . $_aut_r . 'Modules/Custom/AUTH/admin/">' . htmlspecialchars(aut_t('BarAccounts')) . "</a>\n";
     }
+    // The same person's archer space, without signing in again when possible (space-lib.php).
+    if (!aut_imp_get() && is_file(__DIR__ . '/booking/lib/archer.php')) {
+        echo '<a href="' . $_aut_r . 'Modules/Custom/AUTH/switch-space.php?aut_csrf=' . rawurlencode(aut_csrf_token()) . '" title="'
+            . htmlspecialchars(aut_t('BarArcherSpaceTitle')) . '">' . htmlspecialchars(aut_t('BarArcherSpace')) . "</a>\n";
+    }
     if (!aut_imp_get()) {
         echo '<a href="' . $_aut_r . 'Modules/Authentication/Setup2FA.php" title="' . htmlspecialchars(aut_t('Bar2faTitle')) . "\">2FA</a>\n";
     }
@@ -411,6 +416,47 @@ document.addEventListener('DOMContentLoaded', function () {
 JS;
     }
     unset($_aut_t, $_aut_rs, $_aut_n, $_aut_rows, $_aut_link);
+}
+
+/* ---- What's new for the organisers (news-lib.php), on the ianseo home page in place of the
+       presentation block hidden above. Reads only, guarded (aut_news_ready + $force): nothing
+       shows while the tables do not exist yet (created by the organiser pages). ---- */
+if ($_aut_logged && !$_aut_vol && strcasecmp(aut_script_rel(), '/index.php') === 0) {
+    require_once(__DIR__ . '/news-lib.php');
+    if (aut_news_ready()) {
+        $_aut_q = aut_imp_get() ? false : safe_r_sql("SELECT AuId FROM AuthUsers WHERE AuUsername = " . StrSafe_DB($_SESSION['AUTH_User']), false, true);
+        $_aut_u = $_aut_q ? safe_fetch($_aut_q) : null;
+        $_aut_who = $_aut_u ? 'U' . intval($_aut_u->AuId) : '';
+        $_aut_page = $CFG->ROOT_DIR . 'Modules/Custom/AUTH/whatsnew.php';
+        $_aut_css = aut_news_assets();   // first: the box then leaves them out of the template
+        $_aut_html = $_aut_who !== '' ? aut_news_box_html(aut_news_box_items('org', $_aut_who), array(
+            't'    => 'aut_t',
+            'go'   => function ($id) use ($_aut_page) { return $_aut_page . '?go=' . $id; },
+            'post' => $_aut_page,
+            'csrf' => array('aut_csrf', aut_csrf_token()),
+            'all'  => $_aut_page,
+        )) : '';
+        // Always a way to every item, even once the box is hidden or emptied.
+        $_aut_latest = array_slice(aut_news_list('org'), 0, 3);
+        if ($_aut_latest) {
+            $_aut_html .= '<div class="aut-news-mini"><b>' . htmlspecialchars(aut_t('NewsPageTitle')) . '</b> · ';
+            $_aut_t = array();
+            foreach ($_aut_latest as $_aut_n) $_aut_t[] = htmlspecialchars(aut_news_text($_aut_n)[0]);
+            $_aut_html .= implode(' · ', $_aut_t) . ' — <a href="' . htmlspecialchars($_aut_page) . '">'
+                . htmlspecialchars(aut_t('NewsAllLink')) . '</a></div>';
+        }
+        if ($_aut_html !== '') {
+            // The style and the script of the box stay outside the template (a template's scripts never run).
+            echo $_aut_css
+                . '<style>.aut-news-mini { margin:0 0 14px; font-size:13px; } .aut-news-mini a { color:#0254a8; }</style>'
+                . '<template id="aut-news-tpl">' . $_aut_html . '</template>'
+                . '<script>document.addEventListener("DOMContentLoaded", function () {'
+                . 'var t = document.getElementById("aut-news-tpl"), w = document.querySelector(".WhatIanseoDoes");'
+                . 'if (!t || !w) return; var d = document.createElement("div"); d.id = "aut-news-home";'
+                . 'd.appendChild(t.content.cloneNode(true)); w.parentNode.insertBefore(d, w); });</script>' . "\n";
+        }
+        unset($_aut_q, $_aut_u, $_aut_who, $_aut_page, $_aut_css, $_aut_html, $_aut_latest, $_aut_t, $_aut_n);
+    }
 }
 
 // admin warning (ADMIN account signed in OR localhost browsing): deployed files missing or

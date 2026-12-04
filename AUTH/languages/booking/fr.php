@@ -955,6 +955,7 @@ $lang['FfMfaNeeded']       = 'Votre compte FFTA demande un code de double authen
 $lang['FfMfaBad']          = 'Code de double authentification refusé ou expiré.';
 $lang['FfBadCredentials']  = 'Identifiant ou mot de passe incorrect.';
 $lang['FfNoLicence']       = 'Connexion réussie, mais votre numéro de licence n\'a pas pu être lu sur l\'espace licencié. Signalez-le à l\'organisateur.';
+$lang['FfActionNeeded'] = 'La FFTA a accepté vos identifiants, mais son espace licencié vous demande d\'abord quelque chose (par exemple activer la double authentification ou accepter une condition). Connectez-vous une fois sur {$a}, faites ce qui est demandé, puis revenez ici.';
 $lang['FfAmbiguous']       = 'Connexion réussie, mais plusieurs numéros de licence figurent sur la page. Signalez-le à l\'organisateur.';
 
 /* Organiser menu (adm-lib.php) */

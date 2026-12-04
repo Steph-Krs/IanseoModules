@@ -32,7 +32,10 @@ if ($hasCompetitor) {
     require_once($CFG->DOCUMENT_PATH . 'Modules/Custom/AUTH/booking/lib/totp.php');   // licensee 2FA (optional)
     bk_schema();
     $compEnabled = bk_ffta_enabled();
-    if (bk_current_archer()) { CD_redirect($root . 'Modules/Custom/AUTH/booking/public/' . bk_next_after_login()); die(); }
+    // A signed-in archer goes to their space, unless they came for the organiser tab: one person
+    // may hold both sessions (space-lib.php).
+    $wantsOrg = (($_GET['p'] ?? '') === 'org') || (($_POST['role'] ?? '') === 'org');
+    if (!$wantsOrg && bk_current_archer()) { CD_redirect($root . 'Modules/Custom/AUTH/booking/public/' . bk_next_after_login()); die(); }
 }
 
 $errO = $errC = '';
@@ -176,7 +179,7 @@ if ($method === 'POST' && ($_POST['role'] ?? '') === 'comp' && $hasCompetitor
                 aut_ffta_outage_note('licencie', (string) ($res['msg'] ?? ''));
             }
             // network / FFTA page / licence reading: not a fraudulent attempt → not counted
-            if (!in_array($res['err'] ?? '', array('NETWORK', 'UNAVAILABLE', 'NO_CSRF', 'NO_LICENCE', 'AMBIGUOUS_LICENCE'), true)) {
+            if (!in_array($res['err'] ?? '', array('NETWORK', 'UNAVAILABLE', 'NO_CSRF', 'NO_LICENCE', 'AMBIGUOUS_LICENCE', 'ACTION_NEEDED'), true)) {
                 bk_log('LOGIN_FAIL', $ident);
             } else {
                 bk_log('READ_' . ($res['err'] ?? 'ERR'), $ident);
@@ -366,7 +369,7 @@ if ($stage === 'totp') {
             . '<div class="sub">' . aut_t('LoginOrgSub') . "</div>\n"
             . ($errO !== '' ? $err($errO) : ($o ? $warnBox($o) : ''))
             . $signForm('org', 'username', aut_t('LoginOrgUser'), 'dirigeant.ffta.fr',
-                        $active === 'org' ? ($_POST['username'] ?? '') : '', false)
+                        $active === 'org' ? (string) ($_POST['username'] ?? ($_GET['u'] ?? '')) : '', false)
             . "</div>\n";
     }
 

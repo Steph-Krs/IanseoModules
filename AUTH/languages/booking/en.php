@@ -957,6 +957,7 @@ $lang['FfMfaNeeded']       = 'Your FFTA account asks for a two-factor authentica
 $lang['FfMfaBad']          = 'Two-factor authentication code refused or expired.';
 $lang['FfBadCredentials']  = 'Wrong identifier or password.';
 $lang['FfNoLicence']       = 'Signed in, but your licence number could not be read on the licensee space. Tell the organiser.';
+$lang['FfActionNeeded'] = 'The FFTA accepted your credentials, but its licensee space first asks you something (for instance to turn on the double authentication or to accept a condition). Sign in once on {$a}, do what is asked, then come back here.';
 $lang['FfAmbiguous']       = 'Signed in, but several licence numbers appear on the page. Tell the organiser.';
 
 /* Organiser menu (adm-lib.php) */

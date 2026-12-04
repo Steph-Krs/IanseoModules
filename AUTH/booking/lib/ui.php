@@ -129,6 +129,65 @@ function bk_nav_icon($name)
  *  - 'card' : centred card (sign-in, errors);
  *  - 'page' : full width with the navigation bar (signed-in space).
  */
+/**
+ * Link of the top bar to the organiser space of the same person (AUTH space-lib.php): the ianseo
+ * home when their organiser session of this browser is still valid, else the organiser sign-in
+ * with the identifier filled in when an organiser account is linked to this archer. Nothing
+ * otherwise, nor during an administrator's observation.
+ */
+function bk_org_space_url($archer)
+{
+    global $CFG;
+    static $cache = array();
+    $lib = dirname(__DIR__, 2) . '/space-lib.php';
+    if (!$archer || !empty($archer->BK_IMP) || !is_file($lib)) return '';
+    $id = intval($archer->BaId);
+    if (isset($cache[$id])) return $cache[$id];
+    require_once $lib;
+    $url = '';
+    if (aut_space_org_session()) {
+        $url = $CFG->ROOT_DIR;
+    } elseif ($org = aut_space_org_of_archer($id)) {
+        $url = $CFG->ROOT_DIR . 'Modules/Custom/AUTH/login.php?p=org&u=' . rawurlencode((string) $org->AuUsername);
+    }
+    return $cache[$id] = $url;
+}
+
+function bk_org_space_link($archer)
+{
+    $url = bk_org_space_url($archer);
+    if ($url === '') return '';
+    return '        <a href="' . bk_e($url) . '" title="' . bk_e(aut_t('BkOrgSpaceTitle')) . '">' . bk_nav_icon('user')
+        . '<span class="bk-nav-lab">' . bk_e(aut_t('BkOrgSpace')) . "</span></a>\n";
+}
+
+/**
+ * "Sign out" item of the phone bottom bar. When an organiser space is reachable (same rule as
+ * the top bar, which phones hide), the item opens a small menu: sign out, or go to the organiser
+ * space — otherwise a phone user had no way there but signing out and in again.
+ */
+function bk_botnav_quit($archer)
+{
+    $out = bk_e(bk_public_url('logout.php'));
+    $org = bk_org_space_url($archer);
+    if ($org === '') {
+        return '    <a class="bk-bn" href="' . $out . '">' . bk_nav_icon('out')
+            . '<span>' . bk_e(bk_t('BotQuit')) . "</span></a>\n";
+    }
+    return '    <button type="button" class="bk-bn bk-bn-quit" id="bk-bn-quit" aria-haspopup="true" aria-expanded="false"'
+        . ' aria-controls="bk-bn-pop">' . bk_nav_icon('out') . '<span>' . bk_e(bk_t('BotQuit')) . "</span></button>\n"
+        . '    <div class="bk-bn-pop" id="bk-bn-pop" hidden>' . "\n"
+        . '      <a href="' . bk_e($org) . '">' . bk_nav_icon('user') . '<span>' . bk_e(aut_t('BkOrgSpaceGo'))
+        . '<small>' . bk_e(aut_t('BkOrgSpacePhone')) . "</small></span></a>\n"
+        . '      <a href="' . $out . '">' . bk_nav_icon('out') . '<span>' . bk_e(bk_t('NavLogout')) . "</span></a>\n"
+        . "    </div>\n"
+        . '    <script>(function () { var b = document.getElementById("bk-bn-quit"), p = document.getElementById("bk-bn-pop");'
+        . ' function set(o) { p.hidden = !o; b.setAttribute("aria-expanded", o ? "true" : "false"); }'
+        . ' b.addEventListener("click", function (e) { e.stopPropagation(); set(p.hidden); });'
+        . ' document.addEventListener("click", function (e) { if (!p.hidden && !p.contains(e.target)) set(false); });'
+        . ' document.addEventListener("keydown", function (e) { if (e.key === "Escape") set(false); }); })();</script>' . "\n";
+}
+
 function bk_head($title, $layout = 'page')
 {
     $archer = function_exists('bk_current_archer') ? bk_current_archer() : null;
@@ -169,6 +228,7 @@ function bk_head($title, $layout = 'page')
                 . (bk_is_manager() ? $link('club.php', 'club', bk_t('NavClub'), bk_t('NavClub')) : '')
                 // Archer without an FFTA licence: their identity and club are theirs to keep up.
                 . (($archer->BaKind ?? 'FFTA') === 'OTHER' ? $link('profile.php', 'user', bk_t('OtProfileTitle'), bk_t('OtProfileNav')) : '')
+                . bk_org_space_link($archer)
                 . $link('tickets.php', 'flag', bk_t('NavReportTitle'), bk_t('NavReport'))
                 . '        <span class="bk-who">' . bk_e($archer->BaName . ' ' . $archer->BaFamilyName) . "</span>\n"
                 . $link('logout.php', 'out', bk_t('NavLogout'), bk_t('NavLogout'), 'bk-out')
@@ -188,8 +248,7 @@ function bk_head($title, $layout = 'page')
                 . '<span class="bk-bn-ic">' . bk_nav_icon('cal') . '</span><span>' . bk_e(bk_t('NavCalendar')) . "</span></a>\n"
                 . '    <a class="bk-bn' . $on('tickets.php') . '" href="' . bk_e(bk_public_url('tickets.php')) . '">' . bk_nav_icon('flag')
                 . '<span>' . bk_e(bk_t('NavReport')) . "</span></a>\n"
-                . '    <a class="bk-bn" href="' . bk_e(bk_public_url('logout.php')) . '">' . bk_nav_icon('out')
-                . '<span>' . bk_e(bk_t('BotQuit')) . "</span></a>\n"
+                . bk_botnav_quit($archer)
                 . "  </nav>\n";
         }
     }

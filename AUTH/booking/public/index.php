@@ -26,6 +26,26 @@ bk_head(bk_t('NavHome'));
 echo '<link rel="stylesheet" href="' . bk_e(bk_public_url('assets/stats.css')) . '?v=' . bk_e(bk_version()) . '">'
     . '<h1>' . bk_t('HomeHello', bk_e(bk_name_title($archer->BaName))) . '</h1>';
 
+// Also signed in as an organiser in this browser (AUTH space-lib.php): link the two accounts, so
+// that the organiser space opens this one without a sign-in. Silent when the officers' space
+// identifier is this very licence; offered otherwise.
+if (is_file(dirname(__DIR__, 2) . '/space-lib.php')) {
+    require_once dirname(__DIR__, 2) . '/space-lib.php';
+    if (!empty($_GET['linked'])) echo bk_msg('ok', aut_t('LinkDone'));
+    if ($orgS = aut_space_link_offer($archer)) {
+        if (strcasecmp(trim((string) $orgS->AuUsername), trim((string) $archer->BaLicence)) === 0) {
+            aut_space_link($orgS->AuId, $archer->BaId);
+            bk_log('ARCHER_LINK', $archer->BaLicence);
+        } else {
+            echo '<div class="bk-sv-banner"><span class="bk-sv-banner-txt">'
+                . aut_t('LinkOffer', '<b>' . bk_e(trim((string) $orgS->AuName) !== '' ? $orgS->AuName : $orgS->AuUsername) . '</b>') . '</span>'
+                . '<form method="post" action="' . bk_e(bk_public_url('link-org.php')) . '" style="display:flex;gap:8px;margin:0">' . bk_csrf_field()
+                . '<button class="bk-btn bk-btn-primary" style="width:auto" name="act" value="link">' . bk_e(aut_t('LinkYes')) . '</button>'
+                . '<button class="bk-btn" style="width:auto" name="act" value="no">' . bk_e(aut_t('LinkNo')) . '</button></form></div>';
+        }
+    }
+}
+
 // Volunteer of a team with a post open now: the way in, kept here once the banner is closed.
 $vol = bk_vol_competitions($archer);
 if ($vol) {
@@ -240,6 +260,19 @@ if (!$hist) {
 $blkHistory .= (bk_is_manager() ? '<p class="bk-actions"><a class="bk-btn" href="' . bk_e(bk_public_url('club.php')) . '">' . bk_e(bk_t('ClubBtn')) . '</a></p>' : '')
     . '</section>';
 
+// What's new on the site (AUTH news-lib.php): the items this archer neither opened nor
+// understood, unless they hid the box. Not during an administrator's observation.
+require_once dirname(__DIR__, 2) . '/news-lib.php';
+aut_news_schema();
+$newsOpts = array(
+    't'    => 'aut_t',
+    'go'   => function ($id) { return bk_public_url('whatsnew.php?go=' . $id); },
+    'post' => bk_public_url('whatsnew.php'),
+    'csrf' => array('bk_csrf', bk_csrf_token()),
+    'all'  => bk_public_url('whatsnew.php'),
+);
+if (empty($archer->BK_IMP)) echo aut_news_box_html(aut_news_box_items('archer', 'A' . intval($archer->BaId)), $newsOpts);
+
 // A slot between the blocks on a phone, above them on a wider screen (bk.css).
 echo '<div class="bk-home-grid">' . $blkLicence . $blkHistory . bk_slot('home') . $blkRegs . $blkComps . '</div>';
 
@@ -249,6 +282,21 @@ echo '<section class="bk-block bk-home-news" id="bk-news" style="display:none"><
     . '<h2>' . bk_e(bk_t('News')) . '</h2><p class="bk-hint">' . bk_e(bk_t('NewsHint')) . '</p></div>'
     . '<a class="bk-btn bk-btn-sm" href="https://www.ffta.fr/actualites" target="_blank" rel="noopener">' . bk_e(bk_t('NewsAll')) . '</a></div>'
     . '<ul class="bk-news-list" id="bk-news-list"></ul></section>';
+
+// What's new on this site: always there, even once the box above is hidden or emptied.
+$latest = array_slice(aut_news_list('archer'), 0, 3);
+if ($latest) {
+    echo '<section class="bk-block bk-home-news" id="bk-whatsnew"><div class="bk-block-h"><div>'
+        . '<h2>' . bk_e(aut_t('NewsPageTitle')) . '</h2><p class="bk-hint">' . bk_e(aut_t('NewsCardHint')) . '</p></div>'
+        . '<a class="bk-btn bk-btn-sm" href="' . bk_e(bk_public_url('whatsnew.php')) . '">' . bk_e(aut_t('NewsAllLink')) . '</a></div>'
+        . '<ul class="bk-news-list">';
+    foreach ($latest as $r) {
+        list($title) = aut_news_text($r);
+        echo '<li><a href="' . bk_e(bk_public_url('whatsnew.php')) . '">' . bk_e($title) . '</a>'
+            . '<span class="bk-news-date">' . bk_e(bk_date_fr($r->NwDate)) . '</span></li>';
+    }
+    echo '</ul></section>';
+}
 ?>
 <script>
 /* Federation news, loaded asynchronously (no network call while the page is built). Titles

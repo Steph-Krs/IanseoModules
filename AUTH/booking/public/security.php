@@ -126,6 +126,17 @@ if ($readonly) {
     } elseif (!$done) {
         $out .= $renderEnroll();
     }
+    // Organiser account linked to this archer account (AUTH space-lib.php): shown, removable.
+    if (is_file(dirname(__DIR__, 2) . '/space-lib.php')) {
+        require_once dirname(__DIR__, 2) . '/space-lib.php';
+        if (!empty($_GET['unlinked'])) $out .= bk_msg('ok', aut_t('LinkRemoved'));
+        if ($org = aut_space_org_of_archer(intval($archer->BaId))) {
+            $out .= '<h2>' . bk_e(aut_t('LinkSecTitle')) . '</h2><p>'
+                . aut_t('LinkSecState', '<b>' . bk_e(trim((string) $org->AuName) !== '' ? $org->AuName : $org->AuUsername) . '</b>') . '</p>'
+                . '<form method="post" action="' . bk_e(bk_public_url('link-org.php')) . '">' . bk_csrf_field()
+                . '<button type="submit" name="act" value="unlink" class="bk-btn bk-btn-danger">' . bk_e(aut_t('LinkUnlink')) . '</button></form>';
+        }
+    }
 }
 echo $out . '<p style="margin-top:18px"><a class="bk-btn" href="' . bk_e(bk_public_url()) . '">' . bk_e(bk_t('BackMySpace')) . '</a></p></div>';
 bk_foot();

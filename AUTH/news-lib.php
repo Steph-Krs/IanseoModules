@@ -1,0 +1,377 @@
+<?php
+/**
+ * AUTH module — "what's new": announcements of the module's features, for the archers (archer
+ * space home) and for the organisers (ianseo home, in place of the core's presentation block).
+ *
+ * Kept for good (the history of the module as its users see it); the administrator writes them
+ * on admin/news.php, in the five languages. A person sees an item in the box of their home page
+ * until they open it (click: "discovered") or press "Understood"; the whole box can be hidden
+ * too, and comes back only for items published after that. Every item stays readable on the
+ * "What's new" page. "Featured" items stay in the box whatever their age (useful to new
+ * accounts); the others leave it AUT_NEWS_RECENT_DAYS after their date.
+ *
+ * Loaded by the organiser pages (lib.php is there) AND by the archer space ($SKIP_AUTH): it
+ * depends on nothing but the core's SQL helpers and lang-lib.php.
+ */
+
+if (defined('AUT_NEWS_LOADED')) return;
+define('AUT_NEWS_LOADED', true);
+
+require_once __DIR__ . '/lang-lib.php';
+
+if (!defined('AUT_NEWS_RECENT_DAYS')) define('AUT_NEWS_RECENT_DAYS', 60);
+define('AUT_NEWS_BOX_MAX', 4);
+define('AUT_NEWS_IMG_MAX', 1048576);
+define('AUT_NEWS_LANGS', 'fr,en,es,de,it');
+
+/** States of AuthNewsSeen.NsState. Row NsNews = 0 = the person hid the whole box. */
+define('AUT_NEWS_OPENED', 1);
+define('AUT_NEWS_GOT', 2);
+define('AUT_NEWS_BOX_HIDDEN', 3);
+
+/** Creates the two tables (and the first items when the table is new). Once per session. */
+function aut_news_schema()
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    if (!empty($_SESSION['_aut_news_schema_v1'])) return;
+
+    $q = safe_r_sql("SELECT 1 AS x FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'AuthNews'");
+    $isNew = !safe_fetch($q);
+    safe_w_sql("CREATE TABLE IF NOT EXISTS AuthNews (
+        NwId        INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        NwAudience  VARCHAR(8)   NOT NULL DEFAULT 'archer',
+        NwDate      DATE         NOT NULL,
+        NwPinned    TINYINT      NOT NULL DEFAULT 0,
+        NwActive    TINYINT      NOT NULL DEFAULT 1,
+        NwTexts     TEXT         NULL,
+        NwLink      VARCHAR(255) NOT NULL DEFAULT '',
+        NwImageFile VARCHAR(80)  NOT NULL DEFAULT '',
+        NwImage     MEDIUMBLOB   NULL,
+        NwImageType VARCHAR(16)  NOT NULL DEFAULT '',
+        NwImageHash CHAR(32)     NOT NULL DEFAULT '',
+        NwCreated   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        NwUpdated   DATETIME     NULL,
+        KEY NwAudienceIdx (NwAudience, NwActive, NwDate)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    // NsWho = 'A<BaId>' (archer account) or 'U<AuId>' (organiser account).
+    safe_w_sql("CREATE TABLE IF NOT EXISTS AuthNewsSeen (
+        NsNews  INT UNSIGNED NOT NULL,
+        NsWho   VARCHAR(16)  NOT NULL,
+        NsState TINYINT      NOT NULL DEFAULT 1,
+        NsWhen  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (NsNews, NsWho),
+        KEY NsWhoIdx (NsWho)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    if ($isNew) aut_news_seed();
+
+    $_SESSION['_aut_news_schema_v1'] = true;
+}
+
+/** Do the tables exist? Never fails (catalogue query): for menu.php, which must not write. */
+function aut_news_ready()
+{
+    static $ok = null;
+    if ($ok === null) {
+        $q = safe_r_sql("SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()
+            AND TABLE_NAME IN ('AuthNews', 'AuthNewsSeen')", false, true);
+        $r = $q ? safe_fetch($q) : null;
+        $ok = $r && intval($r->n) === 2;
+    }
+    return $ok;
+}
+
+/** First items, written once, when the table is created. The administrator edits them afterwards. */
+function aut_news_seed()
+{
+    // The texts are data (news-seed.json): the administrator rewrites them in admin/news.php.
+    $raw = @file_get_contents(__DIR__ . '/news-seed.json');
+    $items = $raw ? json_decode($raw, true) : null;
+    if (!is_array($items)) return;
+    foreach ($items as $it) {
+        if (!isset($it['audience'], $it['date'], $it['texts']) || !in_array($it['audience'], aut_news_audiences(), true)) continue;
+        $texts = $it['texts'];
+        $it = array($it['audience'], $it['date'], intval($it['pinned'] ?? 0), (string) ($it['link'] ?? ''), (string) ($it['image'] ?? ''));
+        safe_w_sql("INSERT INTO AuthNews (NwAudience, NwDate, NwPinned, NwActive, NwTexts, NwLink, NwImageFile, NwCreated)
+            VALUES (" . StrSafe_DB($it[0]) . ", " . StrSafe_DB($it[1]) . ", " . intval($it[2]) . ", 1, "
+            . StrSafe_DB(json_encode($texts, JSON_UNESCAPED_UNICODE)) . ", " . StrSafe_DB($it[3]) . ", "
+            . StrSafe_DB($it[4]) . ", " . StrSafe_DB($it[1] . ' 00:00:00') . ")");
+    }
+}
+
+function aut_news_audiences()
+{
+    return array('archer', 'org');
+}
+
+/** Items of an audience, newest first (inactive ones too when $all). No image bytes. */
+function aut_news_list($aud, $all = false)
+{
+    if (!aut_news_ready()) return array();
+    $q = safe_r_sql("SELECT NwId, NwAudience, NwDate, NwPinned, NwActive, NwTexts, NwLink, NwImageFile, NwImageType, NwImageHash, NwCreated
+        FROM AuthNews WHERE " . ($aud !== '' ? "NwAudience = " . StrSafe_DB($aud) : '1=1') . ($all ? '' : ' AND NwActive = 1')
+        . " ORDER BY NwDate DESC, NwId DESC", false, true);
+    $out = array();
+    while ($q && ($r = safe_fetch($q))) $out[] = $r;
+    return $out;
+}
+
+function aut_news_get($id)
+{
+    if (!aut_news_ready()) return null;
+    $q = safe_r_sql("SELECT NwId, NwAudience, NwDate, NwPinned, NwActive, NwTexts, NwLink, NwImageFile, NwImageType, NwImageHash
+        FROM AuthNews WHERE NwId = " . intval($id), false, true);
+    return $q ? (safe_fetch($q) ?: null) : null;
+}
+
+/** All the texts of an item: [lang => ['t' => title, 'd' => description]]. */
+function aut_news_texts($row)
+{
+    $a = json_decode((string) ($row->NwTexts ?? ''), true);
+    return is_array($a) ? $a : array();
+}
+
+/** [title, description] in the visitor's language, French then the first one filled otherwise. */
+function aut_news_text($row)
+{
+    $all = aut_news_texts($row);
+    $code = mb_substr(aut_lang_code(), 0, 2);
+    foreach (array($code, 'fr', 'en') as $l) {
+        if (!empty($all[$l]['t'])) return array((string) $all[$l]['t'], (string) ($all[$l]['d'] ?? ''));
+    }
+    foreach ($all as $td) {
+        if (!empty($td['t'])) return array((string) $td['t'], (string) ($td['d'] ?? ''));
+    }
+    return array('', '');
+}
+
+/** Address of the item's link ('' = none): absolute, or relative to the root of the site. */
+function aut_news_link_url($row)
+{
+    global $CFG;
+    $l = (string) ($row->NwLink ?? '');
+    if ($l === '') return '';
+    if (preg_match('#^https?://#i', $l)) return $l;
+    return $CFG->ROOT_DIR . $l;
+}
+
+/** Is a link typed by the administrator acceptable? An http(s) address, or a path of the site. */
+function aut_news_link_ok($l)
+{
+    if ($l === '') return true;
+    if (preg_match('#^https?://[^\s"<>]+$#i', $l)) return true;
+    return (bool) preg_match('#^[A-Za-z0-9_][A-Za-z0-9_./?=&%-]*$#', $l) && strpos($l, '..') === false;
+}
+
+/** Address of the item's image ('' = none). */
+function aut_news_img_url($row)
+{
+    global $CFG;
+    if (($row->NwImageHash ?? '') !== '') {
+        return $CFG->ROOT_DIR . 'Modules/Custom/AUTH/news-img.php?id=' . intval($row->NwId) . '&v=' . $row->NwImageHash;
+    }
+    $f = (string) ($row->NwImageFile ?? '');
+    if ($f !== '' && preg_match('/^[a-z0-9-]+\.svg$/', $f) && is_file(__DIR__ . '/assets/news/' . $f)) {
+        return $CFG->ROOT_DIR . 'Modules/Custom/AUTH/assets/news/' . $f;
+    }
+    return '';
+}
+
+/** What a person did with the items: [NwId => state], plus [0 => time the box was hidden]. */
+function aut_news_seen($who)
+{
+    if ($who === '' || !aut_news_ready()) return array();
+    $q = safe_r_sql("SELECT NsNews, NsState, UNIX_TIMESTAMP(NsWhen) AS t FROM AuthNewsSeen WHERE NsWho = " . StrSafe_DB($who), false, true);
+    $out = array();
+    while ($q && ($r = safe_fetch($q))) $out[intval($r->NsNews)] = intval($r->NsNews) === 0 ? intval($r->t) : intval($r->NsState);
+    return $out;
+}
+
+/**
+ * Items of the box of a person's home page: active, neither opened nor understood, featured or
+ * recent, and published after the box was hidden if it was. Featured first, then newest.
+ */
+function aut_news_box_items($aud, $who)
+{
+    $seen = aut_news_seen($who);
+    $hiddenAt = $seen[0] ?? 0;
+    $limit = date('Y-m-d', time() - AUT_NEWS_RECENT_DAYS * 86400);
+    $out = array();
+    foreach (aut_news_list($aud) as $r) {
+        if (isset($seen[intval($r->NwId)])) continue;
+        if (!$r->NwPinned && $r->NwDate < $limit) continue;
+        if ($hiddenAt && strtotime((string) $r->NwCreated) <= $hiddenAt) continue;
+        $out[] = $r;
+    }
+    usort($out, function ($a, $b) {
+        if ($a->NwPinned != $b->NwPinned) return $b->NwPinned - $a->NwPinned;
+        return strcmp($b->NwDate, $a->NwDate) ?: ($b->NwId - $a->NwId);
+    });
+    return array_slice($out, 0, AUT_NEWS_BOX_MAX);
+}
+
+/** Records what a person did: opened (click) or understood an item, or hid the box (id 0). */
+function aut_news_mark($id, $who, $state)
+{
+    if ($who === '' || !preg_match('/^[AU][0-9]{1,12}$/', $who)) return;
+    aut_news_schema();
+    $id = intval($id);
+    $state = intval($state);
+    if ($id > 0 && !aut_news_get($id)) return;
+    // Opening never downgrades "understood"; hiding the box again moves its date.
+    safe_w_sql("INSERT INTO AuthNewsSeen (NsNews, NsWho, NsState, NsWhen) VALUES ($id, " . StrSafe_DB($who) . ", $state, NOW())
+        ON DUPLICATE KEY UPDATE NsState = GREATEST(NsState, VALUES(NsState)), NsWhen = IF(NsNews = 0, NOW(), NsWhen)");
+}
+
+/** Counts per item, for the administrator: [NwId => ['opened' => n, 'got' => n]]. */
+function aut_news_counts()
+{
+    if (!aut_news_ready()) return array();
+    $q = safe_r_sql("SELECT NsNews, SUM(NsState = 1) AS o, SUM(NsState = 2) AS g FROM AuthNewsSeen WHERE NsNews > 0 GROUP BY NsNews", false, true);
+    $out = array();
+    while ($q && ($r = safe_fetch($q))) $out[intval($r->NsNews)] = array('opened' => intval($r->o), 'got' => intval($r->g));
+    return $out;
+}
+
+/**
+ * Box of the home page, shared by both spaces. $o: 'go' = function (NwId) → address that records
+ * the click then follows the link; 'post' = address of the "Understood" / hide forms; 'csrf' =
+ * [field name, token]; 'all' = address of the What's new page; 't' = function (key) → text
+ * (aut_t on the organiser side, aut_text(…, 'booking') on the archer side).
+ */
+function aut_news_box_html($items, $o)
+{
+    if (!$items) return '';
+    $e = function ($s) { return htmlspecialchars((string) $s, ENT_QUOTES); };
+    $t = $o['t'];
+    $hidden = '<input type="hidden" name="' . $e($o['csrf'][0]) . '" value="' . $e($o['csrf'][1]) . '">';
+    $h = '<section class="aut-news" data-aut-news>'
+        . '<div class="aut-news-h"><h2>' . $e($t('NewsBoxTitle')) . '</h2>'
+        . '<form method="post" action="' . $e($o['post']) . '" class="aut-news-hide" data-aut-news-form>' . $hidden
+        . '<input type="hidden" name="act" value="hide"><button type="submit" class="aut-news-link">' . $e($t('NewsHideBox')) . '</button></form>'
+        . '</div><ul class="aut-news-list">';
+    foreach ($items as $r) {
+        list($title, $desc) = aut_news_text($r);
+        $img = aut_news_img_url($r);
+        $go = aut_news_link_url($r) !== '' ? $o['go'](intval($r->NwId)) : '';
+        $wrap = function ($inner, $cls) use ($go, $e) {
+            return $go !== '' ? '<a class="' . $cls . '" href="' . $e($go) . '">' . $inner . '</a>' : '<span class="' . $cls . '">' . $inner . '</span>';
+        };
+        $h .= '<li class="aut-news-item">'
+            . ($img !== '' ? $wrap('<img src="' . $e($img) . '" alt="" loading="lazy">', 'aut-news-img') : '')
+            . '<div class="aut-news-body">'
+            . '<h3>' . $wrap($e($title), 'aut-news-title') . '</h3>'
+            . ($desc !== '' ? '<p>' . $e($desc) . '</p>' : '')
+            . '<div class="aut-news-act">'
+            . ($go !== '' ? '<a class="aut-news-btn aut-news-go" href="' . $e($go) . '">' . $e($t('NewsDiscover')) . '</a>' : '')
+            . '<form method="post" action="' . $e($o['post']) . '" data-aut-news-form>' . $hidden
+            . '<input type="hidden" name="act" value="got"><input type="hidden" name="id" value="' . intval($r->NwId) . '">'
+            . '<button type="submit" class="aut-news-btn">' . $e($t('NewsGotIt')) . '</button></form>'
+            . '</div></div></li>';
+    }
+    $h .= '</ul><p class="aut-news-all"><a href="' . $e($o['all']) . '">' . $e($t('NewsAllLink')) . ' →</a></p></section>';
+    return $h . aut_news_assets();
+}
+
+/** List of every item of the What's new page (dates, featured mark). */
+function aut_news_page_html($rows, $o)
+{
+    $e = function ($s) { return htmlspecialchars((string) $s, ENT_QUOTES); };
+    $t = $o['t'];
+    if (!$rows) return '<p>' . $e($t('NewsNone')) . '</p>';
+    $h = '<ul class="aut-news-list aut-news-page">';
+    foreach ($rows as $r) {
+        list($title, $desc) = aut_news_text($r);
+        $img = aut_news_img_url($r);
+        $go = aut_news_link_url($r) !== '' ? $o['go'](intval($r->NwId)) : '';
+        $h .= '<li class="aut-news-item">'
+            . ($img !== '' ? '<span class="aut-news-img"><img src="' . $e($img) . '" alt="" loading="lazy"></span>' : '')
+            . '<div class="aut-news-body"><div class="aut-news-date">' . $e($o['date']($r->NwDate)) . '</div>'
+            . '<h3>' . $e($title) . '</h3>'
+            . ($desc !== '' ? '<p>' . $e($desc) . '</p>' : '')
+            . ($go !== '' ? '<div class="aut-news-act"><a class="aut-news-btn aut-news-go" href="' . $e($go) . '">' . $e($t('NewsDiscover')) . '</a></div>' : '')
+            . '</div></li>';
+    }
+    return $h . '</ul>' . aut_news_assets();
+}
+
+/** Style and script of the box and of the page, written once per page. */
+function aut_news_assets()
+{
+    static $done = false;
+    if ($done) return '';
+    $done = true;
+    return '<style>
+.aut-news, #bk .aut-news { border:1px solid #d2d4d6; border-radius:8px; padding:12px 14px; margin:0 0 14px; background:#fff; color:#20263d; }
+.aut-news-h, #bk .aut-news-h { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:0 0 8px; }
+.aut-news-h h2, #bk .aut-news-h h2 { margin:0; font-size:16px; color:#01367c; }
+.aut-news-list, #bk .aut-news-list { list-style:none; margin:0; padding:0; display:grid; gap:12px; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); }
+.aut-news-page, #bk .aut-news-page { grid-template-columns:1fr; max-width:900px; }
+.aut-news-item, #bk .aut-news-item { display:flex; gap:12px; align-items:flex-start; border:1px solid #e6e8ea; border-radius:8px; padding:10px; background:#f7f9ff; }
+.aut-news-img, #bk .aut-news-img { flex:0 0 112px; display:block; }
+.aut-news-img img, #bk .aut-news-img img { width:112px; height:63px; object-fit:cover; border-radius:6px; display:block; background:#f0f4ff; }
+.aut-news-body, #bk .aut-news-body { flex:1; min-width:0; }
+.aut-news-body h3, #bk .aut-news-body h3 { margin:0 0 4px; font-size:14px; }
+.aut-news-body h3 a, #bk .aut-news-body h3 a { color:#0254a8; text-decoration:none; }
+.aut-news-body h3 a:hover, #bk .aut-news-body h3 a:hover { text-decoration:underline; }
+.aut-news-body p, #bk .aut-news-body p { margin:0 0 8px; font-size:13px; line-height:1.4; color:#4c4e50; }
+.aut-news-date, #bk .aut-news-date { font-size:12px; color:#7d8183; margin:0 0 2px; }
+.aut-news-act, #bk .aut-news-act { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.aut-news-act form, #bk .aut-news-act form, .aut-news-hide, #bk .aut-news-hide { margin:0; }
+.aut-news-btn, #bk .aut-news-btn { display:inline-block; padding:4px 10px; border:1px solid #0254a8; border-radius:5px; background:#fff; color:#0254a8; font-size:12px; cursor:pointer; text-decoration:none; line-height:1.4; }
+.aut-news-go, #bk .aut-news-go { background:#0254a8; color:#fff; }
+.aut-news-btn:hover, #bk .aut-news-btn:hover { background:#01367c; border-color:#01367c; color:#fff; }
+.aut-news-link, #bk .aut-news-link { border:0; background:none; color:#7d8183; font-size:12px; cursor:pointer; text-decoration:underline; padding:0; }
+.aut-news-all, #bk .aut-news-all { margin:8px 0 0; font-size:13px; }
+.aut-news-all a, #bk .aut-news-all a { color:#0254a8; }
+@media (max-width:640px) { .aut-news-img { flex-basis:72px; } .aut-news-img img { width:72px; height:54px; } }
+</style>
+<script>
+(function () {
+  document.addEventListener("submit", function (ev) {
+    var f = ev.target;
+    if (!f.hasAttribute || !f.hasAttribute("data-aut-news-form") || !window.fetch) return;
+    ev.preventDefault();
+    var box = f.closest("[data-aut-news]");
+    var item = f.closest(".aut-news-item");
+    fetch(f.action, { method: "POST", body: new FormData(f), credentials: "same-origin", headers: { "X-Aut-News": "1" } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || j.error !== 0) { f.submit(); return; }
+        if (item && f.querySelector("[name=act]").value === "got") item.remove();
+        if (!item || !box.querySelector(".aut-news-item")) box.remove();
+      })
+      .catch(function () { f.submit(); });
+  });
+})();
+</script>';
+}
+
+/**
+ * Handles a POST of the box ("Understood" or hide) for $who: JSON for the page script (header
+ * X-Aut-News), else a redirection to $back. The caller has checked the CSRF token.
+ */
+function aut_news_handle_post($who, $back)
+{
+    $act = (string) ($_POST['act'] ?? '');
+    if ($act === 'got') aut_news_mark(intval($_POST['id'] ?? 0), $who, AUT_NEWS_GOT);
+    elseif ($act === 'hide') aut_news_mark(0, $who, AUT_NEWS_BOX_HIDDEN);
+    if (!empty($_SERVER['HTTP_X_AUT_NEWS'])) JsonOut(array('error' => 0, 'msg' => ''));
+    header('Location: ' . $back);
+    exit;
+}
+
+/**
+ * Follows the link of an item after recording the click ("discovered"). Unknown or linkless
+ * item: back to $fallback.
+ */
+function aut_news_follow($id, $who, $fallback)
+{
+    $r = aut_news_get($id);
+    $url = $r && $r->NwActive ? aut_news_link_url($r) : '';
+    if ($url === '') { header('Location: ' . $fallback); exit; }
+    aut_news_mark($id, $who, AUT_NEWS_OPENED);
+    header('Location: ' . $url);
+    exit;
+}

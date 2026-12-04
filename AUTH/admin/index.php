@@ -27,6 +27,7 @@ $hasArchers = (bool) safe_fetch(safe_r_sql("SELECT 1 FROM information_schema.TAB
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'BookingArchers'"));
 // Active tab (the archer forms carry tab=archers → the page stays there after an action).
 $activeTab = (($_REQUEST['tab'] ?? '') === 'archers' && $hasArchers) ? 'archers' : 'org';
+if ($hasArchers && is_file(dirname(__DIR__) . '/booking/lib/ffta.php')) require_once(dirname(__DIR__) . '/booking/lib/ffta.php');
 
 $msgOk = '';
 $msgErr = '';
@@ -36,6 +37,12 @@ function aut_admin_count() {
     $q = safe_r_sql("SELECT COUNT(*) AS n FROM AuthUsers WHERE AuRole='ADMIN' AND AuActive=1");
     $r = safe_fetch($q);
     return $r ? intval($r->n) : 0;
+}
+
+/** Meaning of an event code of a log ('org' = AuthLog, 'archers' = BookingLog), '' when unknown. */
+function aut_journal_explain($tab, $ev) {
+    $all = aut_lang_all('events');
+    return (string) ($all[($tab === 'org' ? 'O_' : 'A_') . $ev] ?? '');
 }
 
 /** Renders a log (filter by event + user search + "load more" paging). */
@@ -55,7 +62,7 @@ function aut_journal_block($root, $title, $rows, $more, $events, $curEv, $curU, 
         . '<select name="' . $e($pEv) . '" onchange="this.form.submit()">'
         . '<option value="">' . $e(aut_t('UsLogAll')) . '</option>';
     foreach ($events as $ev) {
-        $out .= '<option value="' . $e($ev) . '"' . ($curEv === $ev ? ' selected' : '') . '>' . $e($ev) . '</option>';
+        $out .= '<option value="' . $e($ev) . '"' . ($curEv === $ev ? ' selected' : '') . ' title="' . $e(aut_journal_explain($tab, $ev)) . '">' . $e($ev) . '</option>';
     }
     $out .= '</select></label>'
         . '<label style="font-size:12px; color:#4c4e50;">' . $e(aut_t('UsLogUser')) . '<br>'
@@ -68,10 +75,19 @@ function aut_journal_block($root, $title, $rows, $more, $events, $curEv, $curU, 
         . '<tr><th class="Title w-20">' . $e(aut_t('UsLogDate')) . '</th><th class="Title w-20">' . $e(aut_t('UsLogUser'))
         . '</th><th class="Title w-20">IP</th><th class="Title w-40">' . $e(aut_t('UsLogEvent')) . "</th></tr>\n";
     foreach ($rows as $l) {
-        $out .= '<tr><td>' . $e($l->w) . '</td><td>' . $e($l->u) . '</td><td>' . $e($l->ip) . '</td><td>' . $e($l->ev) . "</td></tr>\n";
+        $x = aut_journal_explain($tab, (string) $l->ev);
+        $out .= '<tr><td>' . $e($l->w) . '</td><td>' . $e($l->u) . '</td><td>' . $e($l->ip) . '</td><td>'
+            . ($x !== '' ? '<span class="aut-ev" title="' . $e($x) . '">' . $e($l->ev) . '</span>' : $e($l->ev)) . "</td></tr>\n";
     }
     if (!count($rows)) $out .= '<tr><td colspan="4" class="Center">' . $e(aut_t('UsLogNone')) . "</td></tr>\n";
+    // Meaning of every event of this log, folded away under the table.
+    $legend = '';
+    foreach ($events as $ev) {
+        $x = aut_journal_explain($tab, $ev);
+        if ($x !== '') $legend .= '<tr><td style="white-space:nowrap; vertical-align:top;"><b>' . $e($ev) . '</b></td><td>' . $e($x) . "</td></tr>\n";
+    }
     $out .= "</table>\n"
+        . ($legend !== '' ? '<details class="aut-ev-legend"><summary>' . $e(aut_t('UsLogLegend')) . '</summary><table class="Tabella">' . $legend . '</table></details>' : '')
         . '<div style="display:flex; gap:16px; align-items:center; margin:8px 0 0; font-size:13px;">'
         . ($off > 0 ? '<a href="' . $e($url($curEv, $curU, max(0, $off - $lim))) . '">← ' . $e(aut_t('UsLogNewer')) . '</a>' : '')
         . '<span style="color:#7d8183;">' . (count($rows) ? ($off + 1) . '–' . ($off + count($rows)) : '0') . '</span>'
@@ -306,6 +322,10 @@ echo aut_adm_open_plain('admin/index.php');
 #aut-tabs button.on { background:#0254a8; color:#fff; border-color:#0254a8; }
 .aut-pane { display:none; }
 .aut-pane.on { display:block; }
+.aut-ev { border-bottom:1px dotted currentColor; cursor:help; }
+.aut-ev-legend { margin:8px 0 0; }
+.aut-ev-legend > summary { cursor:pointer; color:var(--header-dark, #01367c); }
+.aut-ev-legend table { margin-top:6px; }
 .aut-banner { padding:10px 14px; border-radius:6px; margin:0 0 14px; font-size:14px; }
 .aut-banner.ok  { background:#e8f4e8; color:#1a5c1a; border:1px solid #9ccf9c; }
 .aut-banner.err { background:#fde8e8; color:#8b1a1a; border:1px solid #e0a0a0; }
@@ -470,6 +490,23 @@ if ($hasArchers) {
     if ($hasBkLog) {
         echo aut_journal_block($CFG->ROOT_DIR . 'Modules/Custom/AUTH/admin/', aut_t('UsLogArc'),
             $arcLogs, $arcMore, $arcEvents, $aEv, $aU, $aOff, $LOG_LIM, 'aev', 'au', 'aoff', 'archers');
+    }
+    // Pages of the licensee space where no licence could be read (READ_NO_LICENCE,
+    // READ_ACTION_NEEDED): metadata only, so that a change of the federation's pages shows here.
+    $unexpected = function_exists('bk_ffta_unexpected_all') ? bk_ffta_unexpected_all() : array();
+    if ($unexpected) {
+        echo '<details class="aut-ev-legend"><summary>' . $e(aut_t('UsFftaPages', count($unexpected))) . '</summary>'
+            . '<p style="font-size:11px; margin:6px 0;">' . $e(aut_t('UsFftaPagesHint')) . '</p>'
+            . '<table class="Tabella"><tr><th class="Title">' . $e(aut_t('UsLogDate')) . '</th><th class="Title">' . $e(aut_t('UsLogEvent'))
+            . '</th><th class="Title">' . $e(aut_t('UsFftaPath')) . '</th><th class="Title">' . $e(aut_t('UsFftaTitle'))
+            . '</th><th class="Title">' . $e(aut_t('UsFftaForm')) . "</th></tr>\n";
+        foreach ($unexpected as $p) {
+            echo '<tr><td style="white-space:nowrap;">' . $e(date('Y-m-d H:i', intval($p['at'] ?? 0))) . '</td>'
+                . '<td>' . $e(($p['stage'] ?? '') === 'action' ? 'READ_ACTION_NEEDED' : 'READ_NO_LICENCE') . '</td>'
+                . '<td>' . $e($p['path'] ?? '') . '</td><td>' . $e($p['title'] ?? '') . '</td>'
+                . '<td>' . $e(($p['action'] ?? '') . ' [' . implode(', ', (array) ($p['fields'] ?? array())) . ']') . "</td></tr>\n";
+        }
+        echo "</table></details>\n";
     }
     echo "</div>\n";
 }

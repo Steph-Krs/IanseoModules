@@ -1,0 +1,234 @@
+[
+    {
+        "audience": "archer",
+        "date": "2026-10-17",
+        "pinned": 1,
+        "link": "Modules/Custom/AUTH/booking/public/calendar.php",
+        "image": "calendar.svg",
+        "texts": {
+            "fr": {
+                "t": "Le calendrier des compétitions",
+                "d": "Toutes les compétitions ouvertes aux inscriptions, mois par mois, filtrées par discipline et par région. Un clic sur une compétition pour voir ses départs et s'inscrire."
+            },
+            "en": {
+                "t": "The competition calendar",
+                "d": "Every competition open for entries, month by month, filtered by discipline and region. Click a competition to see its sessions and register."
+            },
+            "es": {
+                "t": "El calendario de competiciones",
+                "d": "Todas las competiciones abiertas a inscripción, mes a mes, filtradas por disciplina y región. Un clic en una competición para ver sus turnos e inscribirse."
+            },
+            "de": {
+                "t": "Der Wettkampfkalender",
+                "d": "Alle zur Anmeldung offenen Wettkämpfe, Monat für Monat, nach Disziplin und Region gefiltert. Ein Klick auf einen Wettkampf zeigt seine Durchgänge und die Anmeldung."
+            },
+            "it": {
+                "t": "Il calendario delle gare",
+                "d": "Tutte le gare aperte alle iscrizioni, mese per mese, filtrate per disciplina e regione. Un clic su una gara per vederne i turni e iscriversi."
+            }
+        }
+    },
+    {
+        "audience": "archer",
+        "date": "2026-10-17",
+        "pinned": 1,
+        "link": "Modules/Custom/AUTH/booking/public/map.php",
+        "image": "map.svg",
+        "texts": {
+            "fr": {
+                "t": "La carte des compétitions",
+                "d": "Les compétitions sur une carte de l'IGN, en plan ou en photo aérienne : repérez celles près de chez vous et ouvrez l'itinéraire en un clic."
+            },
+            "en": {
+                "t": "The competition map",
+                "d": "The competitions on an IGN map, as a plan or an aerial photo: spot those near you and open the route in one click."
+            },
+            "es": {
+                "t": "El mapa de competiciones",
+                "d": "Las competiciones en un mapa del IGN, en plano o en foto aérea: localice las cercanas y abra el itinerario con un clic."
+            },
+            "de": {
+                "t": "Die Wettkampfkarte",
+                "d": "Die Wettkämpfe auf einer IGN-Karte, als Plan oder Luftbild: Finden Sie die in Ihrer Nähe und öffnen Sie die Route mit einem Klick."
+            },
+            "it": {
+                "t": "La mappa delle gare",
+                "d": "Le gare su una mappa dell'IGN, in pianta o in foto aerea: trovi quelle vicino a lei e apra il percorso con un clic."
+            }
+        }
+    },
+    {
+        "audience": "archer",
+        "date": "2026-10-17",
+        "pinned": 1,
+        "link": "Modules/Custom/AUTH/booking/public/registrations.php",
+        "image": "registrations.svg",
+        "texts": {
+            "fr": {
+                "t": "Toutes vos inscriptions au même endroit",
+                "d": "Vos inscriptions à venir et passées, celles faites par votre club comprises : modifier, annuler, documents, feuille de marque et statistiques de chaque compétition."
+            },
+            "en": {
+                "t": "All your entries in one place",
+                "d": "Your upcoming and past entries, those made by your club included: change, cancel, documents, scoresheet and statistics of each competition."
+            },
+            "es": {
+                "t": "Todas sus inscripciones en un mismo lugar",
+                "d": "Sus inscripciones futuras y pasadas, incluidas las hechas por su club: modificar, anular, documentos, hoja de puntuación y estadísticas de cada competición."
+            },
+            "de": {
+                "t": "Alle Ihre Anmeldungen an einem Ort",
+                "d": "Ihre künftigen und vergangenen Anmeldungen, auch die Ihres Vereins: ändern, stornieren, Dokumente, Trefferliste und Statistiken jedes Wettkampfs."
+            },
+            "it": {
+                "t": "Tutte le sue iscrizioni in un unico posto",
+                "d": "Le sue iscrizioni future e passate, comprese quelle fatte dalla sua società: modificare, annullare, documenti, foglio di punteggio e statistiche di ogni gara."
+            }
+        }
+    },
+    {
+        "audience": "archer",
+        "date": "2026-10-18",
+        "pinned": 1,
+        "link": "Modules/Custom/AUTH/booking/public/stats.php",
+        "image": "stats.svg",
+        "texts": {
+            "fr": {
+                "t": "Vos statistiques",
+                "d": "Vos scores par discipline, arme, distance et blason : évolution, record, prochaine distinction à viser. Importez aussi votre palmarès fédéral et vos résultats World Archery."
+            },
+            "en": {
+                "t": "Your statistics",
+                "d": "Your scores by discipline, bow, distance and target face: progress, record, next distinction to aim for. Import your federal record and your World Archery results too."
+            },
+            "es": {
+                "t": "Sus estadísticas",
+                "d": "Sus puntuaciones por disciplina, arco, distancia y blasón: evolución, récord, próxima distinción a conseguir. Importe también su historial federal y sus resultados de World Archery."
+            },
+            "de": {
+                "t": "Ihre Statistiken",
+                "d": "Ihre Ergebnisse nach Disziplin, Bogen, Distanz und Scheibenauflage: Entwicklung, Rekord, nächstes Abzeichen. Importieren Sie auch Ihre Verbandsergebnisse und Ihre World-Archery-Resultate."
+            },
+            "it": {
+                "t": "Le sue statistiche",
+                "d": "I suoi punteggi per disciplina, arco, distanza e bersaglio: evoluzione, record, prossimo distintivo da raggiungere. Importi anche il suo palmarès federale e i suoi risultati World Archery."
+            }
+        }
+    },
+    {
+        "audience": "archer",
+        "date": "2026-12-03",
+        "pinned": 0,
+        "link": "Modules/Custom/AUTH/booking/public/stats.php",
+        "image": "distinctions.svg",
+        "texts": {
+            "fr": {
+                "t": "Distinctions nationales et World Archery",
+                "d": "Les distinctions que vous avez obtenues et la prochaine à viser, nationales comme internationales (Target, Star, Arrowhead), dans les statistiques de chaque discipline."
+            },
+            "en": {
+                "t": "National and World Archery distinctions",
+                "d": "The distinctions you obtained and the next one to aim for, national and international alike (Target, Star, Arrowhead), in the statistics of each discipline."
+            },
+            "es": {
+                "t": "Distinciones nacionales y World Archery",
+                "d": "Las distinciones obtenidas y la próxima a conseguir, nacionales e internacionales (Target, Star, Arrowhead), en las estadísticas de cada disciplina."
+            },
+            "de": {
+                "t": "Nationale und World-Archery-Abzeichen",
+                "d": "Ihre erreichten Abzeichen und das nächste Ziel, national wie international (Target, Star, Arrowhead), in den Statistiken jeder Disziplin."
+            },
+            "it": {
+                "t": "Distintivi nazionali e World Archery",
+                "d": "I distintivi ottenuti e il prossimo da raggiungere, nazionali e internazionali (Target, Star, Arrowhead), nelle statistiche di ogni disciplina."
+            }
+        }
+    },
+    {
+        "audience": "org",
+        "date": "2026-11-18",
+        "pinned": 0,
+        "link": "",
+        "image": "targets.svg",
+        "texts": {
+            "fr": {
+                "t": "Composition finale des cibles",
+                "d": "Dans « Attribution des cibles », composez chaque départ en une fois : aperçu avant d'appliquer, contraintes du terrain réécrites d'après les archers, et retour arrière possible."
+            },
+            "en": {
+                "t": "Final composition of the targets",
+                "d": "In \"Target assignment\", compose each session at once: preview before applying, field constraints rewritten from the archers, and undo."
+            },
+            "es": {
+                "t": "Composición final de las dianas",
+                "d": "En «Asignación de dianas», componga cada turno de una vez: vista previa antes de aplicar, restricciones del campo reescritas según los arqueros, y deshacer."
+            },
+            "de": {
+                "t": "Endgültige Scheibenbelegung",
+                "d": "Unter „Scheibenzuteilung“ stellen Sie jeden Durchgang auf einmal zusammen: Vorschau vor dem Anwenden, Platzvorgaben aus den Schützen neu geschrieben, und Rückgängig."
+            },
+            "it": {
+                "t": "Composizione finale delle piazzole",
+                "d": "In «Assegnazione piazzole», componga ogni turno in una volta: anteprima prima di applicare, vincoli del campo riscritti in base agli arcieri, e annullamento."
+            }
+        }
+    },
+    {
+        "audience": "org",
+        "date": "2026-11-28",
+        "pinned": 0,
+        "link": "",
+        "image": "invitation.svg",
+        "texts": {
+            "fr": {
+                "t": "Places restantes et QR code dans l'invitation",
+                "d": "L'invitation affiche les places restantes de chaque départ et un QR code vers l'inscription en ligne, avec une adresse courte facile à diffuser."
+            },
+            "en": {
+                "t": "Places left and QR code in the invitation",
+                "d": "The invitation shows the places left in each session and a QR code to the online entry, with a short address easy to share."
+            },
+            "es": {
+                "t": "Plazas restantes y código QR en la invitación",
+                "d": "La invitación muestra las plazas restantes de cada turno y un código QR hacia la inscripción en línea, con una dirección corta fácil de difundir."
+            },
+            "de": {
+                "t": "Freie Plätze und QR-Code in der Einladung",
+                "d": "Die Einladung zeigt die freien Plätze jedes Durchgangs und einen QR-Code zur Online-Anmeldung, mit einer kurzen, leicht teilbaren Adresse."
+            },
+            "it": {
+                "t": "Posti rimasti e codice QR nell'invito",
+                "d": "L'invito mostra i posti rimasti di ogni turno e un codice QR verso l'iscrizione online, con un indirizzo breve facile da diffondere."
+            }
+        }
+    },
+    {
+        "audience": "org",
+        "date": "2026-12-04",
+        "pinned": 0,
+        "link": "",
+        "image": "switch.svg",
+        "texts": {
+            "fr": {
+                "t": "Organisateur et archer sans vous reconnecter",
+                "d": "Vous êtes aussi archer ? Passez de l'espace organisateur à votre espace archer depuis la barre du haut, et revenez sans ressaisir vos identifiants."
+            },
+            "en": {
+                "t": "Organiser and archer without signing in again",
+                "d": "Are you an archer too? Switch from the organiser space to your archer space from the top bar, and come back without typing your credentials again."
+            },
+            "es": {
+                "t": "Organizador y arquero sin volver a conectarse",
+                "d": "¿También es arquero? Pase del espacio de organizador a su espacio de arquero desde la barra superior, y vuelva sin escribir de nuevo sus credenciales."
+            },
+            "de": {
+                "t": "Veranstalter und Schütze ohne erneute Anmeldung",
+                "d": "Sie sind auch Schütze? Wechseln Sie über die obere Leiste vom Veranstalterbereich in Ihren Schützenbereich und zurück, ohne Ihre Zugangsdaten erneut einzugeben."
+            },
+            "it": {
+                "t": "Organizzatore e arciere senza riconnettersi",
+                "d": "È anche arciere? Passi dall'area organizzatore alla sua area arciere dalla barra in alto, e torni senza digitare di nuovo le credenziali."
+            }
+        }
+    }
+]

@@ -540,6 +540,15 @@ function bk_ffta_login($identifier, $password, $otp = '')
     // Exalto id (for the licence certificate) — only on the success path (licence resolved).
     // First on the signed-in page; when missing (charter already accepted), a request on the
     // "Mes licences" tab where the certificate link is always present.
+    // Nothing readable: tell an intermediate page asked by the federation (only the archer can
+    // answer it, on their side) from a signed-in page that does not show the licence any more.
+    $askAction = false;
+    if (!$found) {
+        $lastUrl = (string) curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
+        $askAction = bk_ffta_is_interstitial($page, $lastUrl) || bk_ffta_is_interstitial($landing, $effUrl);
+        bk_ffta_unexpected_note($askAction ? 'action' : 'no-licence', $lastUrl, $page);
+    }
+
     $exalto = '';
     $cookies = '';
     if (count($found) === 1) {
@@ -561,6 +570,11 @@ function bk_ffta_login($identifier, $password, $otp = '')
 
     curl_close($ch);
 
+    if (!$found && $askAction) {
+        bk_ffta_debug('=> intermediate page of the federation: the archer must answer it first');
+        return array('ok' => false, 'err' => 'ACTION_NEEDED',
+            'msg' => bk_t('FfActionNeeded', $base));
+    }
     if (!$found) {
         bk_ffta_debug('=> NO readable licence: refused');
         return array('ok' => false, 'err' => 'NO_LICENCE',
@@ -631,7 +645,62 @@ function bk_ffta_is_mfa($html, $url = '')
     $html = (string) $html;
     if (bk_ffta_is_connected($html)) return false;
     if (strpos((string) $url, 'two-factor') !== false) return true;
-    return (bool) preg_match('#(two[-_]?factor[-_]?challenge|deux.?[ée]tapes|code.?de.?v[ée]rification)#i', $html);
+    if (preg_match('#(two[-_]?factor[-_]?challenge|deux.?[ée]tapes|code.?de.?v[ée]rification)#i', $html)) return true;
+    // A reworded challenge page still asks for a one-time code: a form field the browsers fill
+    // from an authenticator, or a field named like Fortify's. Never on a sign-in form.
+    if (bk_ffta_is_login_page($html)) return false;
+    return (bool) preg_match('#<input\b[^>]*(autocomplete=["\']one-time-code["\']|name=["\'](code|otp|one_time_password|two_factor_code|authenticator_code)["\'])#i', $html);
+}
+
+/**
+ * Page reached after the federation accepted the credentials, but neither signed in nor a code
+ * challenge nor the sign-in form: the licensee space asks the archer something first (activate
+ * the double authentication, accept a charter, check an e-mail…). Only the archer can answer it,
+ * on the federation's own site.
+ */
+function bk_ffta_is_interstitial($html, $url = '')
+{
+    $html = (string) $html;
+    if (trim($html) === '' || bk_ffta_is_connected($html) || bk_ffta_is_login_page($html)) return false;
+    return !bk_ffta_is_mfa($html, $url);
+}
+
+/**
+ * Keeps the METADATA of an unexpected page of the licensee space (address path, title, form
+ * action, field names — never its text, never a value), so that the administrator can see what
+ * the federation changed without turning the debug trace on. The last 20, in the system
+ * temporary folder (never in the module: it would be served by the web server).
+ */
+function bk_ffta_unexpected_file()
+{
+    return rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'ianseo-ffta-pages.json';
+}
+
+function bk_ffta_unexpected_note($stage, $url, $html)
+{
+    $html = (string) $html;
+    $path = (string) parse_url((string) $url, PHP_URL_PATH);
+    $title = preg_match('#<title[^>]*>([^<]{0,120})#i', $html, $m) ? trim(html_entity_decode($m[1], ENT_QUOTES, 'UTF-8')) : '';
+    $action = preg_match('#<form[^>]*action=["\']([^"\']+)["\']#i', $html, $m) ? (string) parse_url($m[1], PHP_URL_PATH) : '';
+    $names = array();
+    if (preg_match_all('#<input\b[^>]*name=["\']([^"\'\[]+)#i', $html, $mm)) {
+        foreach (array_unique($mm[1]) as $n) if (preg_match('/^[A-Za-z0-9_.-]{1,40}$/', $n)) $names[] = $n;
+    }
+    $raw = @file_get_contents(bk_ffta_unexpected_file());
+    $all = $raw ? json_decode($raw, true) : null;
+    if (!is_array($all)) $all = array();
+    array_unshift($all, array('at' => time(), 'stage' => (string) $stage, 'path' => mb_substr($path, 0, 120),
+        'title' => mb_substr($title, 0, 120), 'action' => mb_substr($action, 0, 120),
+        'fields' => array_slice($names, 0, 12)));
+    @file_put_contents(bk_ffta_unexpected_file(), json_encode(array_slice($all, 0, 20), JSON_UNESCAPED_UNICODE), LOCK_EX);
+}
+
+/** The pages kept by bk_ffta_unexpected_note(), newest first. */
+function bk_ffta_unexpected_all()
+{
+    $raw = @file_get_contents(bk_ffta_unexpected_file());
+    $all = $raw ? json_decode($raw, true) : null;
+    return is_array($all) ? $all : array();
 }
 
 /**

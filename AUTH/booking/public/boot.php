@@ -22,6 +22,13 @@ require_once dirname(__DIR__) . '/lib/ui.php';
 
 bk_schema();
 
+// The same person is also signed in as an organiser in this browser: their archer session,
+// lost when the core emptied the PHP session (a competition was opened), is put back.
+if (empty($_SESSION['BK_Token']) && !empty($_SESSION['AUTH_Pwd']) && is_file(dirname(__DIR__, 2) . '/space-lib.php')) {
+    require_once dirname(__DIR__, 2) . '/space-lib.php';
+    aut_space_restore_for_archer();
+}
+
 // "Seen from another account" (server administrator, READ ONLY): the single guard of the
 // whole archer space. Any POST (so any write, the module's rule being "CSRF on every POST")
 // is refused while the administrator looks at someone else's space.

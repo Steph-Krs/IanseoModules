@@ -151,7 +151,7 @@ function aut_ensure_schema() {
     if ($done) return;
     $done = true;
     aut_table_names();   // before any CREATE: see names-lib.php
-    if (!empty($_SESSION['_aut_schema_v11'])) return;
+    if (!empty($_SESSION['_aut_schema_v12'])) return;
 
     $q = safe_r_sql("SHOW TABLES LIKE 'AuthUsers'");
     if (!safe_fetch($q)) {
@@ -284,6 +284,17 @@ function aut_ensure_schema() {
     if (!safe_fetch($q)) {
         safe_w_sql("ALTER TABLE AuthSessions ADD COLUMN AsnImp TEXT NULL DEFAULT NULL AFTER AsnScope");
     }
+    // v12: one person, two spaces (space-lib.php) — the archer session of the same browser,
+    // put back when the core empties the PHP session; and the archer account linked to an
+    // organiser account (same type as BookingSessions.BkId / BookingArchers.BaId).
+    $q = safe_r_sql("SHOW COLUMNS FROM AuthSessions LIKE 'AsnBkSession'");
+    if (!safe_fetch($q)) {
+        safe_w_sql("ALTER TABLE AuthSessions ADD COLUMN AsnBkSession INT NULL DEFAULT NULL AFTER AsnImp");
+    }
+    $q = safe_r_sql("SHOW COLUMNS FROM AuthUsers LIKE 'AuArcher'");
+    if (!safe_fetch($q)) {
+        safe_w_sql("ALTER TABLE AuthUsers ADD COLUMN AuArcher INT NULL DEFAULT NULL, ADD KEY AuArcherIdx (AuArcher)");
+    }
 
     // v6: tickets (bugs / improvement requests) filed by the organisers, sorted by the server
     // administrator. TkScore = precision score computed when filed (favours well-described
@@ -380,7 +391,11 @@ function aut_ensure_schema() {
         KEY AjJobIdx (AjJob)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-    $_SESSION['_aut_schema_v11'] = true;
+    // v12: "what's new" items and what each person did with them (news-lib.php, own flag).
+    require_once __DIR__ . '/news-lib.php';
+    aut_news_schema();
+
+    $_SESSION['_aut_schema_v12'] = true;
 }
 
 /* ------------------------------------------------------------------ */
@@ -2015,6 +2030,11 @@ function aut_request_bootstrap() {
             }
             aut_session_apply($u, $role, $scope);
             aut_imp_apply_org($u);               // "from another account" view (admin, read only)
+            // The archer session of the same browser survives the opening of a competition.
+            if (!aut_imp_get()) {
+                require_once __DIR__ . '/space-lib.php';
+                aut_space_bind($s->AsnId, $s->AsnBkSession ?? 0);
+            }
             aut_sfa_guard();                     // option: competitions created only through SYNCHRO_FFTA
             aut_guard_tournament_save($role);    // anti-overwrite barrier (the core's one can be bypassed)
             // server pages (update / repair): administrator only

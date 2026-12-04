@@ -36,8 +36,12 @@ online spaces (the module is ready to switch the day it comes).
 - 👤 One account per organiser; each account only sees its own competitions
 - 🤝 Controlled sharing of a competition (help with data entry, visibility for the parent structure)
 - 🔑 Central sign-in, with local accounts as a fallback
-- 🛠️ Account administration and activity log; accounts signed in through the officers' space are
-  named by themselves ("Kraus S. (SSO)")
+- 🛠️ Account administration and activity log, every event explained; accounts signed in through
+  the officers' space are named by themselves ("Kraus S. (SSO)")
+- 🔁 One person, two spaces: switch between the organiser space and your archer space from the top
+  bar without signing in again (accounts linked once, automatically when the officers' space
+  identifier is the licence number)
+- 📰 **What's new** on the ianseo home page, and a page keeping every announcement
 - 🧭 Menus in the order they are used (online registration, check-in, judges, food & shop,
   volunteers, multi-account); the organiser pages share one layout, a navigation bar per section
   and a Save button fixed at the bottom right (the multi-account pages keep the compact look of
@@ -45,6 +49,8 @@ online spaces (the module is ready to switch the day it comes).
 
 ### Competitor side (online registration — `booking/` sub-module)
 - 🎯 Licensee space: calendar of the open competitions, registration in a few clicks
+- 📰 **What's new** box on the home page ("Got it" per item, the whole box can be hidden) and a
+  page keeping every announcement
 - 🧩 Automatic session/target allocation following the federation rules (including the sharing
   of target faces)
 - 🎟️ **Categories allowed**: the organiser picks, in a division × class grid per session, the
@@ -219,6 +225,8 @@ competition — without being able to change its essential settings.
   registrations to come deleted (the organiser is told of a refund to make when a payment was
   recorded); elsewhere, licence replaced by "ANON", surname, first name, date of birth and photo
   removed, sports results kept; online account deleted
+- 📰 **What's new** page: announcements for the archers and the organisers in five languages
+  (title, short description, image, link), featured or recent, with how many people opened them
 - ⚙️ **Server configuration** page: settings that can be changed without the command line
   (passwords never shown; commands and paths reserved to the command line)
 
@@ -273,7 +281,7 @@ nothing else changes. Later versions will no longer need it for the access rules
 | Statement | Table | Location | Notes |
 |---|---|---|---|
 | `DELETE FROM` | `LookUpEntries` | `admin/config.php:42` | review scope by hand |
-| `DELETE FROM` | `LookUpEntries` | `admin/index.php:233` | review scope by hand |
+| `DELETE FROM` | `LookUpEntries` | `admin/index.php:249` | review scope by hand |
 | `DELETE FROM` | `TournamentInvolved` | `anonymise-lib.php:250` | — |
 | `UPDATE` | `Entries` | `anonymise-lib.php:385` | review scope by hand |
 | `DELETE FROM` | `Photos` | `anonymise-lib.php:390` | — |
@@ -328,23 +336,27 @@ nothing else changes. Later versions will no longer need it for the access rules
 
 | Statement | Table | Location | Notes |
 |---|---|---|---|
-| `INSERT INTO` | `AuthUsers` | `admin/index.php:106` | — |
-| `UPDATE` | `AuthUsers` | `admin/index.php:129` | — |
-| `UPDATE` | `AuthUsers` | `admin/index.php:146` | — |
-| `UPDATE` | `AuthUsers` | `admin/index.php:157` | — |
-| `DELETE FROM` | `AuthUsers` | `admin/index.php:181` | — |
-| `UPDATE` | `BookingArchers` | `admin/index.php:197` | — |
-| `DELETE FROM` | `BookingSessions` | `admin/index.php:198` | — |
-| `DELETE FROM` | `BookingSessions` | `admin/index.php:202` | — |
-| `UPDATE` | `BookingArchers` | `admin/index.php:206` | — |
-| `UPDATE` | `BookingArchers` | `admin/index.php:212` | — |
-| `DELETE FROM` | `BookingSessions` | `admin/index.php:213` | — |
-| `UPDATE` | `BookingArchers` | `admin/index.php:220` | — |
-| `DELETE FROM` | `BookingSessions` | `admin/index.php:221` | — |
-| `DELETE FROM` | `BookingSessions` | `admin/index.php:225` | — |
-| `DELETE FROM` | `BookingPalmares` | `admin/index.php:228` | — |
-| `DELETE FROM` | `BookingWaAthletes` | `admin/index.php:230` | — |
-| `DELETE FROM` | `BookingArchers` | `admin/index.php:236` | — |
+| `INSERT INTO` | `AuthUsers` | `admin/index.php:122` | — |
+| `UPDATE` | `AuthUsers` | `admin/index.php:145` | — |
+| `UPDATE` | `AuthUsers` | `admin/index.php:162` | — |
+| `UPDATE` | `AuthUsers` | `admin/index.php:173` | — |
+| `DELETE FROM` | `AuthUsers` | `admin/index.php:197` | — |
+| `UPDATE` | `BookingArchers` | `admin/index.php:213` | — |
+| `DELETE FROM` | `BookingSessions` | `admin/index.php:214` | — |
+| `DELETE FROM` | `BookingSessions` | `admin/index.php:218` | — |
+| `UPDATE` | `BookingArchers` | `admin/index.php:222` | — |
+| `UPDATE` | `BookingArchers` | `admin/index.php:228` | — |
+| `DELETE FROM` | `BookingSessions` | `admin/index.php:229` | — |
+| `UPDATE` | `BookingArchers` | `admin/index.php:236` | — |
+| `DELETE FROM` | `BookingSessions` | `admin/index.php:237` | — |
+| `DELETE FROM` | `BookingSessions` | `admin/index.php:241` | — |
+| `DELETE FROM` | `BookingPalmares` | `admin/index.php:244` | — |
+| `DELETE FROM` | `BookingWaAthletes` | `admin/index.php:246` | — |
+| `DELETE FROM` | `BookingArchers` | `admin/index.php:252` | — |
+| `DELETE FROM` | `AuthNewsSeen` | `admin/news.php:32` | — |
+| `DELETE FROM` | `AuthNews` | `admin/news.php:33` | — |
+| `UPDATE` | `AuthNews` | `admin/news.php:77` | — |
+| `INSERT INTO` | `AuthNews` | `admin/news.php:79` | — |
 | `DELETE FROM` | `BookingShopOrders` | `anonymise-lib.php:251` | — |
 | `DELETE FROM` | `BookingPayments` | `anonymise-lib.php:252` | — |
 | `UPDATE` | `BookingRegistrations` | `anonymise-lib.php:288` | — |
@@ -548,42 +560,46 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `ALTER TABLE` | `AuthClaim` | `lib.php:245` | — |
 | `ALTER TABLE` | `AuthSessions` | `lib.php:276` | — |
 | `ALTER TABLE` | `AuthSessions` | `lib.php:285` | — |
-| `ALTER TABLE` | `AuthTickets` | `lib.php:316` | — |
-| `ALTER TABLE` | `AuthTickets` | `lib.php:326` | — |
-| `INSERT INTO` | `AuthJobs` | `lib.php:400` | — |
-| `INSERT INTO` | `AuthLog` | `lib.php:457` | — |
-| `DELETE FROM` | `AuthLog` | `lib.php:490` | — |
-| `DELETE FROM` | `AuthJobs` | `lib.php:491` | — |
-| `DELETE FROM` | `BookingLog` | `lib.php:494` | — |
-| `INSERT INTO` | `AuthTickets` | `lib.php:579` | — |
-| `UPDATE` | `AuthTickets` | `lib.php:620` | — |
-| `UPDATE` | `AuthTickets` | `lib.php:642` | — |
+| `ALTER TABLE` | `AuthSessions` | `lib.php:292` | — |
+| `ALTER TABLE` | `AuthUsers` | `lib.php:296` | — |
+| `ALTER TABLE` | `AuthTickets` | `lib.php:327` | — |
+| `ALTER TABLE` | `AuthTickets` | `lib.php:337` | — |
+| `INSERT INTO` | `AuthJobs` | `lib.php:415` | — |
+| `INSERT INTO` | `AuthLog` | `lib.php:472` | — |
+| `DELETE FROM` | `AuthLog` | `lib.php:505` | — |
+| `DELETE FROM` | `AuthJobs` | `lib.php:506` | — |
+| `DELETE FROM` | `BookingLog` | `lib.php:509` | — |
+| `INSERT INTO` | `AuthTickets` | `lib.php:594` | — |
+| `UPDATE` | `AuthTickets` | `lib.php:635` | — |
 | `UPDATE` | `AuthTickets` | `lib.php:657` | — |
-| `DELETE FROM` | `AuthTickets` | `lib.php:663` | — |
-| `INSERT INTO` | `AuthSessions` | `lib.php:898` | — |
-| `DELETE FROM` | `AuthSessions` | `lib.php:903` | — |
-| `DELETE FROM` | `AuthSessions` | `lib.php:929` | — |
-| `UPDATE` | `AuthSessions` | `lib.php:933` | — |
-| `DELETE FROM` | `AuthSessions` | `lib.php:942` | — |
-| `DELETE FROM` | `AuthShare` | `lib.php:1026` | — |
-| `DELETE FROM` | `AuthShareClub` | `lib.php:1027` | — |
-| `INSERT INTO` | `AuthClaim` | `lib.php:1072` | — |
-| `INSERT INTO` | `AuthShare` | `lib.php:1238` | — |
-| `INSERT INTO` | `AuthShare` | `lib.php:1378` | — |
-| `DELETE FROM` | `AuthClaim` | `lib.php:1384` | — |
-| `DELETE FROM` | `AuthClaim` | `lib.php:1388` | — |
-| `UPDATE` | `AuthSessions` | `lib.php:1449` | — |
-| `UPDATE` | `AuthSessions` | `lib.php:1458` | — |
-| `UPDATE` | `AuthUsers` | `lib.php:1664` | — |
-| `UPDATE` | `AuthUsers` | `lib.php:1780` | — |
-| `UPDATE` | `AuthUsers` | `lib.php:2711` | — |
-| `UPDATE` | `AuthUsers` | `lib.php:2752` | — |
-| `INSERT INTO` | `AuthUsers` | `lib.php:2758` | — |
-| `UPDATE` | `BookingArchers` | `login.php:92` | — |
+| `UPDATE` | `AuthTickets` | `lib.php:672` | — |
+| `DELETE FROM` | `AuthTickets` | `lib.php:678` | — |
+| `INSERT INTO` | `AuthSessions` | `lib.php:913` | — |
+| `DELETE FROM` | `AuthSessions` | `lib.php:918` | — |
+| `DELETE FROM` | `AuthSessions` | `lib.php:944` | — |
+| `UPDATE` | `AuthSessions` | `lib.php:948` | — |
+| `DELETE FROM` | `AuthSessions` | `lib.php:957` | — |
+| `DELETE FROM` | `AuthShare` | `lib.php:1041` | — |
+| `DELETE FROM` | `AuthShareClub` | `lib.php:1042` | — |
+| `INSERT INTO` | `AuthClaim` | `lib.php:1087` | — |
+| `INSERT INTO` | `AuthShare` | `lib.php:1253` | — |
+| `INSERT INTO` | `AuthShare` | `lib.php:1393` | — |
+| `DELETE FROM` | `AuthClaim` | `lib.php:1399` | — |
+| `DELETE FROM` | `AuthClaim` | `lib.php:1403` | — |
+| `UPDATE` | `AuthSessions` | `lib.php:1464` | — |
+| `UPDATE` | `AuthSessions` | `lib.php:1473` | — |
+| `UPDATE` | `AuthUsers` | `lib.php:1679` | — |
+| `UPDATE` | `AuthUsers` | `lib.php:1795` | — |
+| `UPDATE` | `AuthUsers` | `lib.php:2731` | — |
+| `UPDATE` | `AuthUsers` | `lib.php:2772` | — |
+| `INSERT INTO` | `AuthUsers` | `lib.php:2778` | — |
+| `UPDATE` | `BookingArchers` | `login.php:95` | — |
 | `INSERT INTO` | `AuthClubLogos` | `logos-lib.php:158` | — |
 | `UPDATE` | `AuthClubLogos` | `logos-lib.php:166` | — |
 | `UPDATE` | `AuthClubLogos` | `logos-lib.php:177` | — |
 | `DELETE FROM` | `AuthClubLogos` | `logos-lib.php:349` | — |
+| `INSERT INTO` | `AuthNews` | `news-lib.php:96` | — |
+| `INSERT INTO` | `AuthNewsSeen` | `news-lib.php:223` | — |
 | `UPDATE` | `ShopStands` | `shop/lib/catalog-admin.php:169` | — |
 | `INSERT INTO` | `ShopStands` | `shop/lib/catalog-admin.php:171` | — |
 | `DELETE FROM` | `ShopStaffStands` | `shop/lib/catalog-admin.php:187` | — |
@@ -723,6 +739,13 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `UPDATE` | `ShopStaff` | `shop/staff/login.php:113` | — |
 | `UPDATE` | `ShopStaff` | `shop/staff/login.php:122` | — |
 | `UPDATE` | `ShopStaff` | `shop/staff/login.php:123` | — |
+| `UPDATE` | `BookingSessions` | `space-lib.php:76` | — |
+| `UPDATE` | `AuthSessions` | `space-lib.php:98` | — |
+| `UPDATE` | `AuthSessions` | `space-lib.php:103` | — |
+| `UPDATE` | `AuthSessions` | `space-lib.php:113` | — |
+| `UPDATE` | `AuthUsers` | `space-lib.php:156` | — |
+| `UPDATE` | `AuthUsers` | `space-lib.php:157` | — |
+| `UPDATE` | `AuthUsers` | `space-lib.php:162` | — |
 | `ALTER TABLE` | `AuthUsage` | `stats-usage.php:128` | — |
 | `ALTER TABLE` | `AuthUsageSeen` | `stats-usage.php:132` | — |
 | `INSERT INTO` | `AuthUsage` | `stats-usage.php:241` | — |
