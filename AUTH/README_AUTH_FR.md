@@ -604,17 +604,17 @@ les règles d'accès.
 | `DELETE FROM` | `AuthShare` | `lib.php:1094` | — |
 | `DELETE FROM` | `AuthShareClub` | `lib.php:1095` | — |
 | `INSERT INTO` | `AuthClaim` | `lib.php:1140` | — |
-| `INSERT INTO` | `AuthShare` | `lib.php:1306` | — |
-| `INSERT INTO` | `AuthShare` | `lib.php:1446` | — |
-| `DELETE FROM` | `AuthClaim` | `lib.php:1452` | — |
-| `DELETE FROM` | `AuthClaim` | `lib.php:1456` | — |
-| `UPDATE` | `AuthSessions` | `lib.php:1517` | — |
-| `UPDATE` | `AuthSessions` | `lib.php:1526` | — |
-| `UPDATE` | `AuthUsers` | `lib.php:1732` | — |
-| `UPDATE` | `AuthUsers` | `lib.php:1864` | — |
-| `UPDATE` | `AuthUsers` | `lib.php:2800` | — |
-| `UPDATE` | `AuthUsers` | `lib.php:2841` | — |
-| `INSERT INTO` | `AuthUsers` | `lib.php:2847` | — |
+| `INSERT INTO` | `AuthShare` | `lib.php:1313` | — |
+| `INSERT INTO` | `AuthShare` | `lib.php:1453` | — |
+| `DELETE FROM` | `AuthClaim` | `lib.php:1459` | — |
+| `DELETE FROM` | `AuthClaim` | `lib.php:1463` | — |
+| `UPDATE` | `AuthSessions` | `lib.php:1524` | — |
+| `UPDATE` | `AuthSessions` | `lib.php:1533` | — |
+| `UPDATE` | `AuthUsers` | `lib.php:1739` | — |
+| `UPDATE` | `AuthUsers` | `lib.php:1871` | — |
+| `UPDATE` | `AuthUsers` | `lib.php:2807` | — |
+| `UPDATE` | `AuthUsers` | `lib.php:2848` | — |
+| `INSERT INTO` | `AuthUsers` | `lib.php:2854` | — |
 | `UPDATE` | `BookingArchers` | `login.php:96` | — |
 | `INSERT INTO` | `AuthClubLogos` | `logos-lib.php:158` | — |
 | `UPDATE` | `AuthClubLogos` | `logos-lib.php:166` | — |
@@ -771,9 +771,9 @@ les règles d'accès.
 | `ALTER TABLE` | `AuthUsage` | `stats-usage.php:128` | — |
 | `ALTER TABLE` | `AuthUsageSeen` | `stats-usage.php:132` | — |
 | `INSERT INTO` | `AuthUsage` | `stats-usage.php:241` | — |
-| `INSERT IGNORE INTO` | `AuthUsageSeen` | `stats-usage.php:247` | — |
-| `DELETE FROM` | `AuthUsageSeen` | `stats-usage.php:271` | — |
-| `DELETE FROM` | `AuthUsage` | `stats-usage.php:272` | — |
+| `INSERT IGNORE INTO` | `AuthUsageSeen` | `stats-usage.php:253` | — |
+| `DELETE FROM` | `AuthUsageSeen` | `stats-usage.php:279` | — |
+| `DELETE FROM` | `AuthUsage` | `stats-usage.php:280` | — |
 | `UPDATE` | `AuthSessions` | `switch-view.php:25` | — |
 | `UPDATE` | `AuthUsers` | `switch-view.php:28` | — |
 | `INSERT INTO` | `AuthTrust` | `trust-lib.php:299` | — |

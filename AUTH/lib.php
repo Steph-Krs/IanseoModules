@@ -1296,11 +1296,18 @@ function aut_isk_enforce($tourId = 0) {
 function aut_adopt_current($u, $role, $scope) {
     $tid = intval($_SESSION['TourId'] ?? 0);
     if ($tid <= 0 || $role === '') return;
+    // Already seen with an owner during this PHP session: nothing to adopt, no query. The core
+    // empties the session at every opening of a competition, so a new one is always checked.
+    $memo = $tid . '|' . (string) ($_SESSION['TourCode'] ?? '');
+    if (($_SESSION['AUT_AdoptSeen'] ?? '') === $memo) return;
     $q = safe_r_sql("SELECT ToCode FROM Tournament WHERE ToId=$tid");
     if (!($t = safe_fetch($q))) return;
     $q = safe_r_sql("SELECT AsOwnerRole FROM AuthShare WHERE AsToCode=" . StrSafe_DB($t->ToCode));
     $own = safe_fetch($q);
-    if ($own && $own->AsOwnerRole !== '') return;
+    if ($own && $own->AsOwnerRole !== '') {
+        $_SESSION['AUT_AdoptSeen'] = $memo;
+        return;
+    }
     // NB: the assignments of an ON DUPLICATE run left to right → scope/user (depending on the
     // old AsOwnerRole) BEFORE AsOwnerRole
     safe_w_sql("INSERT INTO AuthShare (AsToCode, AsOwnerRole, AsOwnerScope, AsOwnerUser) VALUES ("

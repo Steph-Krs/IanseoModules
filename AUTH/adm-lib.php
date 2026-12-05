@@ -148,9 +148,10 @@ function aut_adm_submenu($s)
  * sub-menus (check-in, judges, food & shop, ianseo's screens, volunteers). [] when none of them is
  * open to this person (no competition open: only the accounts of the server, under Modules).
  */
-function aut_adm_tab($can, $tour, $admin, $logged)
+function aut_adm_tab($can, $tour, $admin, $logged, $sections = null)
 {
-    $sections = aut_adm_sections($can, $tour, $admin, $logged);
+    // $sections: already computed by the caller for the same arguments (menu.php reads them once).
+    if ($sections === null) $sections = aut_adm_sections($can, $tour, $admin, $logged);
     $out = array();
     if (!empty($sections['booking'])) {
         foreach ($sections['booking']['pages'] as $pg) $out[] = $pg[1] . '|' . aut_adm_url($pg[0]);
@@ -169,9 +170,9 @@ function aut_adm_tab($can, $tour, $admin, $logged)
  * clickable title (its first page) and its pages, separated from the other modules
  * (MENU_DIVIDER: the core draws an <hr>). The competition's sections have their own tab.
  */
-function aut_adm_menu($can, $tour, $admin, $logged, $othersFollow)
+function aut_adm_menu($can, $tour, $admin, $logged, $othersFollow, $sections = null)
 {
-    $sections = aut_adm_sections($can, $tour, $admin, $logged);
+    if ($sections === null) $sections = aut_adm_sections($can, $tour, $admin, $logged);
     $groups = array(array('auth'));
     $out = array();
     $sep = defined('MENU_DIVIDER') ? MENU_DIVIDER : '---';

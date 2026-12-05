@@ -33,10 +33,12 @@ if ($_aut_vol) {
     };
     $_aut_others = count(glob(dirname(__DIR__) . '/*/menu.php') ?: array()) > 1;
     $_aut_tour = !empty($on) ? intval($_SESSION['TourId'] ?? 0) : 0;
-    foreach (aut_adm_menu($_aut_can, $_aut_tour, $_aut_admin, $_aut_logged, $_aut_others) as $_aut_k => $_aut_v) {
+    // Read once for both menus (two guarded reads of the competition's settings each time otherwise).
+    $_aut_secs = aut_adm_sections($_aut_can, $_aut_tour, $_aut_admin, $_aut_logged);
+    foreach (aut_adm_menu($_aut_can, $_aut_tour, $_aut_admin, $_aut_logged, $_aut_others, $_aut_secs) as $_aut_k => $_aut_v) {
         if (is_int($_aut_k)) $ret['MODS'][] = $_aut_v; else $ret['MODS'][$_aut_k] = $_aut_v;
     }
-    $_aut_tab = aut_adm_tab($_aut_can, $_aut_tour, $_aut_admin, $_aut_logged);
+    $_aut_tab = aut_adm_tab($_aut_can, $_aut_tour, $_aut_admin, $_aut_logged, $_aut_secs);
     if ($_aut_tab) {
         // Same level as the core's tabs, right before Modules.
         $_aut_menus = array();
@@ -47,7 +49,7 @@ if ($_aut_vol) {
         if (!isset($_aut_menus['AUT_COMP'])) $_aut_menus['AUT_COMP'] = $_aut_tab;
         $ret = $_aut_menus;
     }
-    unset($_aut_can, $_aut_others, $_aut_k, $_aut_v, $_aut_tour, $_aut_tab, $_aut_menus);
+    unset($_aut_can, $_aut_others, $_aut_k, $_aut_v, $_aut_tour, $_aut_tab, $_aut_menus, $_aut_secs);
 }
 
 /* ---- Competitions created only through SYNCHRO_FFTA (option, lib.php): the core's "New" is

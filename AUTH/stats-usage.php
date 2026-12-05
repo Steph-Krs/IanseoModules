@@ -243,9 +243,17 @@ function aut_track($space, $uid = null) {
             ON DUPLICATE KEY UPDATE UsViews = UsViews + 1", false, $soft);
 
         $ref = ($uid !== null && $uid !== '') ? ('u:' . $uid) : ('a:' . aut_stats_audience_id());
-        // $ref is ASCII (u:<id> or a:<32 hex>): cutting at 64 bytes is safe.
-        safe_w_sql("INSERT IGNORE INTO AuthUsageSeen (UzDay, UzSpace, UzRef, UzDevice)
-            VALUES (" . StrSafe_DB($day) . ", $sp, " . StrSafe_DB(substr($ref, 0, 64)) . ", $dev)", false, $soft);
+        // "Visitor seen today": one row a day, so written once per PHP session and day instead of
+        // at every page (INSERT IGNORE: the later writes changed nothing). Remembered only once the
+        // write went through; the core empties the session at each opening of a competition,
+        // which only means one more (harmless) write.
+        $seen = $day . '|' . $ref . '|' . $device;
+        if (!isset($_SESSION) || !is_array($_SESSION) || ($_SESSION['_aut_seen_' . $space] ?? '') !== $seen) {
+            // $ref is ASCII (u:<id> or a:<32 hex>): cutting at 64 bytes is safe.
+            $ok = safe_w_sql("INSERT IGNORE INTO AuthUsageSeen (UzDay, UzSpace, UzRef, UzDevice)
+                VALUES (" . StrSafe_DB($day) . ", $sp, " . StrSafe_DB(substr($ref, 0, 64)) . ", $dev)", false, $soft);
+            if ($ok && isset($_SESSION) && is_array($_SESSION)) $_SESSION['_aut_seen_' . $space] = $seen;
+        }
     } catch (\Throwable $e) {
         // PHP errors only (date, cookie…): the SQL errors are neutralised by $soft —
         // safe_error() raises nothing, it leaves.

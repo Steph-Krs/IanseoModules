@@ -2,6 +2,10 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.20.1 — 2026-12-05
+- **Performances, sans aucun changement à l'écran.** Pages organisateur : quatre lectures et une écriture de moins en base à chaque page — le menu ne lit plus deux fois les réglages de la compétition, le propriétaire de la compétition ouverte n'est vérifié qu'une fois par session, le visiteur du jour n'est compté qu'une fois par session (le nombre de pages vues reste compté à chaque page). Pages archer et administrateur : une écriture de moins par page.
+- **Carte des compétitions** : le géocodage des lieux s'arrête dès que le service d'adresses ne répond pas, ou après 5 secondes ; les lieux restants sont placés aux affichages suivants (message « en cours de localisation » déjà existant). Une panne de ce service faisait attendre plus d'une minute à chaque affichage de la carte, un service lent environ 25 secondes au premier affichage.
+
 ## 1.20.0 — 2026-12-05
 - **Mon suivi : objectifs de saison.** Un objectif par saison et par catégorie (discipline, arme, distance, blason), choisie dans quatre listes qui proposent ce que le règlement fédéral prévoit pour la classe d'âge de l'archer, même sans aucun résultat dans cette catégorie.
 - Critères au choix, un seul ou plusieurs : niveau de compétition (concours, championnat départemental, régional, de France ; reconnu d'après le nom de la compétition, ou coché par l'archer), nombre de compétitions dans la catégorie, score à atteindre (en beursault : honneurs et points), moyenne des 3 meilleurs scores de la saison (décimales avec virgule ou point, jamais au-dessus du score visé), et en duels moyenne par flèche (plafonnée au maximum d'une flèche de la discipline) et pourcentage de matchs gagnés. Pas de duels en nature ni en beursault.

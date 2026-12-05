@@ -44,13 +44,22 @@ while ($r = safe_fetch($rs)) $comps[] = $r;
 
 // Geocoding on demand, capped per page load (two or three network calls per new address).
 $cap = 15; $pending = 0;
+// Also stopped once the geocoding service did not answer (nothing is remembered then, every
+// display would try again with a 6 s timeout per call) or after 5 s for this page: the rest is
+// shown as pending and geocoded by the next displays.
+$geoStart = microtime(true); $geoStop = false;
 foreach ($comps as $c) {
     // The venue itself, read on the FFTA extranet, while it is still the competition's.
     if ($p = bk_ffta_point($c)) { $c->BcLat = $p['lat']; $c->BcLng = $p['lng']; continue; }
     $venue = trim((string) $c->ToVenue);
     if ($venue === '') continue;
     if ((string) $c->BcGeoSrc === bk_geo_key($c->ToWhere, $venue)) continue;   // done (found or not)
-    if ($cap > 0) { $cap--; $g = bk_comp_geocode(intval($c->ToId)); if ($g) { $c->BcLat = $g['lat']; $c->BcLng = $g['lng']; } }
+    if ($cap > 0 && !$geoStop) {
+        $cap--;
+        $g = bk_comp_geocode(intval($c->ToId));
+        if ($g) { $c->BcLat = $g['lat']; $c->BcLng = $g['lng']; }
+        if (!empty($GLOBALS['_bk_geo_unreachable']) || microtime(true) - $geoStart > 5) $geoStop = true;
+    }
     else $pending++;
 }
 
