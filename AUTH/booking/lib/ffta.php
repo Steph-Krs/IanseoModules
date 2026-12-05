@@ -661,8 +661,19 @@ function bk_ffta_is_mfa($html, $url = '')
 function bk_ffta_is_interstitial($html, $url = '')
 {
     $html = (string) $html;
-    if (trim($html) === '' || bk_ffta_is_connected($html) || bk_ffta_is_login_page($html)) return false;
+    if (trim($html) === '' || bk_ffta_is_login_page($html)) return false;
+    // Mandatory 2FA set-up ("Sécurisation du compte", seen on 2026-12-05): shown INSIDE the
+    // signed-in layout, sign-out link included, so it must be told apart before that test.
+    if (bk_ffta_is_security_setup($html, $url)) return true;
+    if (bk_ffta_is_connected($html)) return false;
     return !bk_ffta_is_mfa($html, $url);
+}
+
+/** Page where the federation makes the archer set up the double authentication. */
+function bk_ffta_is_security_setup($html, $url = '')
+{
+    if (preg_match('#/auth/configuration(/|$)#i', (string) parse_url((string) $url, PHP_URL_PATH))) return true;
+    return (bool) preg_match('#<(input|select)\b[^>]*name=["\'](2fa_methode|code_2fa)["\']#i', (string) $html);
 }
 
 /**

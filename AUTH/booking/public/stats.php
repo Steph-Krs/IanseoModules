@@ -12,6 +12,7 @@
  */
 require_once __DIR__ . '/boot.php';
 require_once dirname(__DIR__) . '/lib/stats.php';
+require_once dirname(__DIR__) . '/lib/goals.php';
 
 $archer = bk_require_archer();
 $rounds = bk_stats_rounds($archer->BaLicence);
@@ -77,6 +78,10 @@ $out .= '<div class="bk-stat-sum">'
     . $card(bk_e(substr($rounds[0]['date'], 0, 4)), bk_t($pal ? 'StatSinceAll' : 'StatSince'))   // bytes: ASCII date
     . '</div>';
 
+// Season goals (goals.php): those of the current season, or the invitation to set one.
+$out .= bk_goal_block_html($archer->BaLicence, bk_goal_history($byDisc), '<h2 class="bk-stat-h">'
+    . bk_e(bk_t('GoalMine', bk_goal_season_label(bk_goal_season_now()))) . '</h2>');
+
 $caret = '<svg class="bk-sd-caret" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
     . ' stroke-width="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 $first = true;
@@ -109,9 +114,12 @@ foreach ($byDisc as $disc => $combos) {
         $lv = $b ? bk_stats_top($b) : null;
         $from = substr($c['rounds'][0]['date'], 0, 4); $to = substr($last['date'], 0, 4);   // bytes: ASCII dates
         $where = bk_stats_combo_where($c);
+        // The bow's picture (lib/goals.php), when there is one for it.
+        $bowPic = bk_goal_bow_icon($c['disc'], $c['bow'], 30);
         $out .= '<a class="bk-sd-combo" href="' . bk_e(bk_public_url('stats-detail.php?k=' . rawurlencode($c['key']))) . '">'
-            . '<span class="bk-sd-main"><b>' . bk_e($c['bowName']) . '</b>' . ($where !== '' ? ' <span class="w">' . bk_e($where) . '</span>' : '')
-            . '<small>' . bk_e($n(count($c['rounds']), 'StatRoundN1', 'StatRoundN') . ' · ' . ($from === $to ? $from : $from . ' – ' . $to)) . '</small></span>'
+            . '<span class="bk-sd-main">' . ($bowPic !== '' ? '<span class="bk-sd-bow">' . $bowPic . '</span>' : '')
+            . '<span class="bk-sd-txt"><b>' . bk_e($c['bowName']) . '</b>' . ($where !== '' ? ' <span class="w">' . bk_e($where) . '</span>' : '')
+            . '<small>' . bk_e($n(count($c['rounds']), 'StatRoundN1', 'StatRoundN') . ' · ' . ($from === $to ? $from : $from . ' – ' . $to)) . '</small></span></span>'
             . '<span class="bk-sd-num"><span class="v">' . ($best ? intval($best['score']) : '—') . '</span><span class="l">' . bk_e(bk_t('StatRecord')) . '</span></span>'
             . '<span class="bk-sd-num bk-sd-last"><span class="v">' . intval($last['score']) . '</span><span class="l">' . bk_e(bk_t('StatLast')) . '</span></span>'
             . '<span class="bk-sd-badge">' . ($lv ? bk_dist_visual($b['ctx'], $lv['id'], bk_t('DistLvl' . $lv['id']), $base, 40)

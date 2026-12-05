@@ -277,6 +277,11 @@ if (empty($archer->BK_IMP)) echo aut_news_box_html(aut_news_box_items('archer', 
 // A slot between the blocks on a phone, above them on a wider screen (bk.css).
 echo '<div class="bk-home-grid">' . $blkLicence . $blkHistory . bk_slot('home') . $blkComps . $blkRegs . '</div>';
 
+// Season goals (lib/goals.php), the whole width above the news: as many side by side as fit.
+require_once dirname(__DIR__) . '/lib/goals.php';
+echo '<section class="bk-block bk-home-goals">' . bk_goal_block_html($archer->BaLicence, bk_goal_history(bk_stats_combos($hist)),
+    '<h2>' . bk_e(bk_t('GoalMine', bk_goal_season_label(bk_goal_season_now()))) . '</h2>', 'detail') . '</section>';
+
 // Federation news, loaded by the script below: title and hint, the button beside them, then
 // the news on the columns of the blocks above.
 echo '<section class="bk-block bk-home-news" id="bk-news" style="display:none"><div class="bk-block-h"><div>'

@@ -409,6 +409,8 @@ function bk_other_self_delete($archer)
     require_once __DIR__ . '/palmares.php';
     bk_pal_forget($lic);
     safe_w_sql("DELETE FROM BookingWaAthletes WHERE BxLicence = " . StrSafe_DB($lic), false, array(1146));
+    require_once __DIR__ . '/goals.php';
+    bk_goal_forget($lic);
     safe_w_sql("DELETE FROM BookingArchers WHERE BaId = $id");
     bk_log('ACCOUNT_SELF_DELETE', $lic);
     return $out;
@@ -429,6 +431,7 @@ function bk_other_validate($d, $needPassword)
 function bk_other_purge()
 {
     bk_schema();
+    require_once __DIR__ . '/goals.php';
     $days = intval(BK_OTHER_KEEP_DAYS);
     $rs = safe_r_sql("SELECT BaId, BaLicence, BaCountry FROM BookingArchers
         WHERE BaKind = 'OTHER'
@@ -442,6 +445,7 @@ function bk_other_purge()
         safe_w_sql("DELETE FROM BookingWaitlist WHERE BwLicence = " . StrSafe_DB($a->BaLicence) . " AND BwStatus = 0");
         safe_w_sql("DELETE FROM BookingPalmares WHERE BpLicence = " . StrSafe_DB($a->BaLicence), false, array(1146));
         safe_w_sql("DELETE FROM BookingWaAthletes WHERE BxLicence = " . StrSafe_DB($a->BaLicence), false, array(1146));
+        bk_goal_forget($a->BaLicence);
         safe_w_sql("DELETE FROM LookUpEntries WHERE LueCode = " . StrSafe_DB($a->BaLicence)
             . " AND LueIocCode = " . StrSafe_DB($a->BaCountry) . " AND LueIocCode <> 'FRA'");
         safe_w_sql("DELETE FROM BookingArchers WHERE BaId = $id AND BaKind = 'OTHER'");

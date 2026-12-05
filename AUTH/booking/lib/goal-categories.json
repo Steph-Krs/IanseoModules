@@ -1,0 +1,1472 @@
+{
+    "_source": {
+        "indoor": "FR set: type 6 SetFrSelectif",
+        "outdoor": "FR set: type 3 SetFRTAE-Valides",
+        "field": "FR set: type 9 SetFRDominical",
+        "3d": "FR set: type 11 SetFRDominical",
+        "beursault": "FR set: type 50 SetFrBeursault",
+        "nature": "competition 751 of the development database"
+    },
+    "disciplines": {
+        "indoor": {
+            "CL": {
+                "name": "Arc Classique",
+                "ages": {
+                    "U11": [
+                        {
+                            "dist": 10,
+                            "face": "60",
+                            "label": "60 cm"
+                        }
+                    ],
+                    "U13": [
+                        {
+                            "dist": 18,
+                            "face": "60",
+                            "label": "60 cm"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 18,
+                            "face": "60",
+                            "label": "60 cm"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 18,
+                            "face": "40",
+                            "label": "40 cm"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 18,
+                            "face": "40",
+                            "label": "40 cm"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 18,
+                            "face": "40",
+                            "label": "40 cm"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 18,
+                            "face": "40",
+                            "label": "40 cm"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 18,
+                            "face": "40",
+                            "label": "40 cm"
+                        }
+                    ]
+                }
+            },
+            "CO": {
+                "name": "Arc à Poulies",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 18,
+                            "face": "40",
+                            "label": "40 cm"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 18,
+                            "face": "40",
+                            "label": "40 cm"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 18,
+                            "face": "40",
+                            "label": "40 cm"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 18,
+                            "face": "40",
+                            "label": "40 cm"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 18,
+                            "face": "40",
+                            "label": "40 cm"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 18,
+                            "face": "40",
+                            "label": "40 cm"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 18,
+                            "face": "40",
+                            "label": "40 cm"
+                        }
+                    ]
+                }
+            },
+            "BB": {
+                "name": "Arc Nu",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 18,
+                            "face": "60",
+                            "label": "60 cm"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 18,
+                            "face": "60",
+                            "label": "60 cm"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 18,
+                            "face": "40",
+                            "label": "40 cm"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 18,
+                            "face": "40",
+                            "label": "40 cm"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 18,
+                            "face": "40",
+                            "label": "40 cm"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 18,
+                            "face": "40",
+                            "label": "40 cm"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 18,
+                            "face": "40",
+                            "label": "40 cm"
+                        }
+                    ]
+                }
+            }
+        },
+        "outdoor_int": {
+            "CL": {
+                "name": "Arc Classique",
+                "ages": {
+                    "U11": [
+                        {
+                            "dist": 20,
+                            "face": "80",
+                            "label": "80 cm"
+                        }
+                    ],
+                    "U13": [
+                        {
+                            "dist": 30,
+                            "face": "80",
+                            "label": "80 cm"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 40,
+                            "face": "80",
+                            "label": "80 cm"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 60,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 70,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 70,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 70,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 60,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ]
+                }
+            },
+            "CO": {
+                "name": "Arc à Poulies",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 40,
+                            "face": "80",
+                            "label": "80 cm"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 40,
+                            "face": "80",
+                            "label": "80 cm"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 50,
+                            "face": "80",
+                            "label": "80 cm"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 50,
+                            "face": "80",
+                            "label": "80 cm"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 50,
+                            "face": "80",
+                            "label": "80 cm"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 50,
+                            "face": "80",
+                            "label": "80 cm"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 50,
+                            "face": "80",
+                            "label": "80 cm"
+                        }
+                    ]
+                }
+            }
+        },
+        "outdoor_nat": {
+            "CL": {
+                "name": "Arc Classique",
+                "ages": {
+                    "U11": [
+                        {
+                            "dist": 15,
+                            "face": "80",
+                            "label": "80 cm"
+                        }
+                    ],
+                    "U13": [
+                        {
+                            "dist": 20,
+                            "face": "80",
+                            "label": "80 cm"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 30,
+                            "face": "80",
+                            "label": "80 cm"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 50,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 50,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 50,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 50,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 50,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ]
+                }
+            },
+            "CO": {
+                "name": "Arc à Poulies",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 30,
+                            "face": "80",
+                            "label": "80 cm"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 30,
+                            "face": "80",
+                            "label": "80 cm"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 50,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 50,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 50,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 50,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 50,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ]
+                }
+            },
+            "BB": {
+                "name": "Arc Nu",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 30,
+                            "face": "80",
+                            "label": "80 cm"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 30,
+                            "face": "80",
+                            "label": "80 cm"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 50,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 50,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 50,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 50,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 50,
+                            "face": "122",
+                            "label": "122 cm"
+                        }
+                    ]
+                }
+            }
+        },
+        "field": {
+            "CL": {
+                "name": "Arc Classique",
+                "ages": {
+                    "U11": [
+                        {
+                            "dist": 0,
+                            "face": "pde5bbb",
+                            "label": "Piquet Rose"
+                        }
+                    ],
+                    "U13": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ]
+                }
+            },
+            "CO": {
+                "name": "Arc à Poulies",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ]
+                }
+            },
+            "BB": {
+                "name": "Arc Nu",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ]
+                }
+            },
+            "AD": {
+                "name": "Arc Droit",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ]
+                }
+            }
+        },
+        "3d": {
+            "CL": {
+                "name": "Arc Nu",
+                "ages": {
+                    "U11": [
+                        {
+                            "dist": 0,
+                            "face": "pde5bbb",
+                            "label": "Piquet Rose"
+                        }
+                    ],
+                    "U13": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ]
+                }
+            },
+            "CO": {
+                "name": "Arc à Poulies Nu",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ]
+                }
+            },
+            "AD": {
+                "name": "Arc Droit",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ]
+                }
+            },
+            "TL": {
+                "name": "Arc Libre",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ]
+                }
+            },
+            "AC": {
+                "name": "Arc Chasse",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 0,
+                            "face": "pf4870a",
+                            "label": "Piquet Bleu"
+                        }
+                    ]
+                }
+            }
+        },
+        "beursault": {
+            "CL": {
+                "name": "Arc Classique",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 30,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 30,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 50,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 50,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 50,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 50,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 50,
+                            "face": "",
+                            "label": ""
+                        }
+                    ]
+                }
+            },
+            "CO": {
+                "name": "Arc à Poulies",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 30,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 30,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 50,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 50,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 50,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 50,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 50,
+                            "face": "",
+                            "label": ""
+                        }
+                    ]
+                }
+            },
+            "BB": {
+                "name": "Arc Nu",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 30,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 30,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 30,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 30,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 50,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 50,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 50,
+                            "face": "",
+                            "label": ""
+                        }
+                    ]
+                }
+            },
+            "AD": {
+                "name": "Arc Droit",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 30,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 30,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 30,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 30,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 50,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 50,
+                            "face": "",
+                            "label": ""
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 50,
+                            "face": "",
+                            "label": ""
+                        }
+                    ]
+                }
+            }
+        },
+        "nature": {
+            "CL": {
+                "name": "Arc Nu",
+                "ages": {
+                    "U11": [
+                        {
+                            "dist": 0,
+                            "face": "pde5bbb",
+                            "label": "Piquet Rose"
+                        }
+                    ],
+                    "U13": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ]
+                }
+            },
+            "CO": {
+                "name": "Arc à Poulies Nu",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ]
+                }
+            },
+            "AD": {
+                "name": "Arc Droit",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ]
+                }
+            },
+            "TL": {
+                "name": "Arc Libre",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ]
+                }
+            },
+            "AC": {
+                "name": "Arc Chasse",
+                "ages": {
+                    "U13": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U15": [
+                        {
+                            "dist": 0,
+                            "face": "p7a6481",
+                            "label": "Piquet Blanc"
+                        }
+                    ],
+                    "U18": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "U21": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S1": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S2": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ],
+                    "S3": [
+                        {
+                            "dist": 0,
+                            "face": "pe79d79",
+                            "label": "Piquet Rouge"
+                        }
+                    ]
+                }
+            }
+        }
+    }
+}

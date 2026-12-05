@@ -62,6 +62,13 @@ in a few clicks. Designed for ianseo servers reachable online.
   earned and the next one with how far it is (worked out from the federation rules, as a guide),
   the season's figures, every shoot end by end with the success zones of the shoots shown, and
   the history. The badges are drawn from editable templates (`booking/distinctions/`).
+- 🎯 **Season goals** (My progress, home page): one goal per season and category (discipline, bow,
+  distance, face given by the federation's rules for the age class), made of any criteria — level of
+  competition (recognised from the competition's name), number of competitions, score (honours and
+  points in Beursault), mean of the 3 best scores, and in duels average per arrow and matches won.
+  Where the archer stands is read from the competitions of the server, the imported federation record
+  and World Archery. Table `BookingSeasonGoals`; categories of the rules in
+  `booking/lib/goal-categories.json`.
 - 🌍 **World Archery results**: the archer links their account to their World Archery athlete
   profile (search by name in every country) and their international results are added, with the
   arrows when World Archery publishes them. World Archery gives neither the distance nor the

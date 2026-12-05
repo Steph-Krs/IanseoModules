@@ -383,3 +383,53 @@
         render();
     });
 })();
+
+// A grid of two columns of cards (stats-detail.php): no empty space under the shorter column. Small
+// differences: the last card of each column stretches (stats.css). Larger ones: the last cards of the
+// taller column move below the grid, at full width, while that brings the columns closer. Done again
+// on resize (back to the columns first) and once the pictures are in; nothing moves on one column.
+(function () {
+    var grid = document.querySelector('.bk-sx-grid[data-balance]');
+    if (!grid) return;
+    var cols = [grid.querySelector('.bk-sx-main'), grid.querySelector('.bk-sx-side')];
+    if (!cols[0] || !cols[1]) return;
+    var below = document.createElement('div');
+    below.className = 'bk-sx-below';
+    below.hidden = true;
+    grid.parentNode.insertBefore(below, grid.nextSibling);
+    var moved = [], GAP = 14, MIN = 120;
+    function height(col) {
+        var h = 0;
+        for (var i = 0; i < col.children.length; i++) h += col.children[i].offsetHeight + (i ? GAP : 0);
+        return h;
+    }
+    function balance() {
+        while (moved.length) { var m = moved.pop(); m.col.appendChild(m.card); }
+        below.hidden = true;
+        if (getComputedStyle(grid).gridTemplateColumns.split(' ').length < 2) return;
+        grid.classList.add('bk-measuring');
+        for (var guard = 0; guard < 8; guard++) {
+            var h0 = height(cols[0]), h1 = height(cols[1]), diff = Math.abs(h0 - h1);
+            var col = cols[h0 > h1 ? 0 : 1];
+            if (diff < MIN || col.children.length < 2) break;
+            var last = col.lastElementChild;
+            if (Math.abs(diff - last.offsetHeight - GAP) >= diff) break;
+            below.insertBefore(last, below.firstChild);
+            moved.push({ card: last, col: col });
+        }
+        grid.classList.remove('bk-measuring');
+        // Below, the page's order: the main column's cards first, then the side's, each from the top.
+        [cols[0], cols[1]].forEach(function (c) {
+            for (var i = moved.length - 1; i >= 0; i--) if (moved[i].col === c) below.appendChild(moved[i].card);
+        });
+        below.hidden = !moved.length;
+    }
+    var pending = false;
+    window.addEventListener('resize', function () {
+        if (pending) return;
+        pending = true;
+        window.requestAnimationFrame(function () { pending = false; balance(); });
+    });
+    window.addEventListener('load', balance);
+    balance();
+})();

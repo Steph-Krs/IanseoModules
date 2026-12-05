@@ -230,5 +230,35 @@
                 "d": "È anche arciere? Passi dall'area organizzatore alla sua area arciere dalla barra in alto, e torni senza digitare di nuovo le credenziali."
             }
         }
+    },
+    {
+        "key": "goals",
+        "audience": "archer",
+        "date": "2026-12-05",
+        "pinned": 0,
+        "link": "Modules/Custom/AUTH/booking/public/goals.php",
+        "image": "goals.svg",
+        "texts": {
+            "fr": {
+                "t": "Vos objectifs de la saison",
+                "d": "Fixez-vous un objectif par catégorie : niveau de championnat, nombre de compétitions, score, moyenne de vos 3 meilleurs scores, et en duels moyenne par flèche et matchs gagnés. Vous voyez où vous en êtes au fil de vos compétitions, sur votre page d'accueil et dans Mon suivi."
+            },
+            "en": {
+                "t": "Your season goals",
+                "d": "Set yourself a goal per category: championship level, number of competitions, score, mean of your 3 best scores, and in duels average per arrow and matches won. See where you stand as your competitions come in, on your home page and in My progress."
+            },
+            "es": {
+                "t": "Sus objetivos de la temporada",
+                "d": "Fíjese un objetivo por categoría: nivel de campeonato, número de competiciones, puntuación, media de sus 3 mejores puntuaciones, y en duelos media por flecha y enfrentamientos ganados. Vea dónde está a medida que llegan sus competiciones, en su página de inicio y en Mi seguimiento."
+            },
+            "de": {
+                "t": "Ihre Saisonziele",
+                "d": "Setzen Sie sich ein Ziel pro Kategorie: Meisterschaftsniveau, Zahl der Wettkämpfe, Ergebnis, Durchschnitt Ihrer 3 besten Ergebnisse und im Duell Durchschnitt pro Pfeil und gewonnene Matches. Sie sehen mit jedem Wettkampf, wo Sie stehen, auf Ihrer Startseite und in Mein Verlauf."
+            },
+            "it": {
+                "t": "I suoi obiettivi della stagione",
+                "d": "Si fissi un obiettivo per categoria: livello di campionato, numero di gare, punteggio, media dei suoi 3 migliori punteggi, e negli scontri media per freccia e incontri vinti. Vede a che punto è man mano che arrivano le sue gare, nella sua pagina iniziale e in I miei progressi."
+            }
+        }
     }
 ]

@@ -11,7 +11,7 @@
  * already" — otherwise the ALTER fails on a new installation and stops the whole function.
  */
 
-if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 45);
+if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 46);
 
 // Every library of the module loads this file: the right "now" and the texts come with it.
 require_once __DIR__ . '/clock.php';
@@ -821,6 +821,31 @@ function bk_schema()
         BxNoc      VARCHAR(5)   NOT NULL DEFAULT '',
         BxData     MEDIUMTEXT   NOT NULL,
         BxUpdated  DATETIME     NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+    // v46 — season goals of "Mon suivi" (lib/goals.php): one per season and combination of the
+    // statistics (BgCombo = its key, lib/stats.php), each criterion optional (0 / '' = not set):
+    // level of competition (BgLevel: S club competition, D departmental, R regional, F national
+    // championship; BgLevelDone = ticked by the archer when no competition name tells it), number
+    // of competitions, best score, mean of the 3 best rounds, average per arrow and share of
+    // matches won (%) in duels. BgScore in Beursault = honours × 1000 + points, the single number of
+    // the federation's export (Modules/Sets/FR/exports). BgMax = maximum score when saved.
+    safe_w_sql("CREATE TABLE IF NOT EXISTS BookingSeasonGoals (
+        BgId        INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        BgLicence   VARCHAR(25)  NOT NULL,
+        BgSeason    SMALLINT UNSIGNED NOT NULL,
+        BgCombo     VARCHAR(80)  NOT NULL,
+        BgLevel     CHAR(1)      NOT NULL DEFAULT '',
+        BgLevelDone TINYINT      NOT NULL DEFAULT 0,
+        BgComps     TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        BgScore     INT UNSIGNED NOT NULL DEFAULT 0,
+        BgMean      DECIMAL(6,2) NOT NULL DEFAULT 0,
+        BgArrow     DECIMAL(4,2) NOT NULL DEFAULT 0,
+        BgWinPct    TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        BgMax       SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+        BgCreated   DATETIME     NOT NULL,
+        BgUpdated   DATETIME     NOT NULL,
+        UNIQUE KEY BgGoalIdx (BgLicence, BgSeason, BgCombo)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
     $_SESSION[$flag] = true;

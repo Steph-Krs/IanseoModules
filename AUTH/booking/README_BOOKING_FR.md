@@ -68,6 +68,13 @@ quelques clics. Pensé pour les serveurs ianseo accessibles en ligne.
   (calculées d'après le règlement fédéral, à titre indicatif), chiffres de la saison, tous les tirs
   volée par volée avec les zones de réussite des tirs affichés, et historique. Les badges sont
   dessinés à partir de gabarits modifiables (`booking/distinctions/`).
+- 🎯 **Objectifs de saison** (Mon suivi, page d'accueil) : un objectif par saison et par catégorie
+  (discipline, arme, distance, blason prévus par le règlement fédéral pour la classe d'âge), fait de
+  critères au choix — niveau de compétition (reconnu d'après le nom de la compétition), nombre de
+  compétitions, score (honneurs et points en beursault), moyenne des 3 meilleurs scores, et en duels
+  moyenne par flèche et matchs gagnés. Où en est l'archer se lit dans les compétitions du serveur, le
+  palmarès fédéral importé et World Archery. Table `BookingSeasonGoals` ; catégories du règlement dans
+  `booking/lib/goal-categories.json`.
 - 🌍 **Résultats World Archery** : l'archer relie son compte à sa fiche d'athlète World Archery
   (recherche par nom dans tous les pays) et ses résultats internationaux s'ajoutent, avec le détail
   des flèches quand World Archery le publie. World Archery ne donne ni la distance ni le blason : un

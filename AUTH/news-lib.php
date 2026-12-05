@@ -29,13 +29,16 @@ define('AUT_NEWS_OPENED', 1);
 define('AUT_NEWS_GOT', 2);
 define('AUT_NEWS_BOX_HIDDEN', 3);
 
-/** Creates the two tables (and the first items when the table is new). Once per session. */
+/**
+ * Creates the two tables (and the first items when the table is new), then adds the items of
+ * news-seed.json published since (aut_news_seed). Once per session.
+ */
 function aut_news_schema()
 {
     static $done = false;
     if ($done) return;
     $done = true;
-    if (!empty($_SESSION['_aut_news_schema_v1'])) return;
+    if (!empty($_SESSION['_aut_news_schema_v2'])) return;
 
     $q = safe_r_sql("SELECT 1 AS x FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'AuthNews'");
     $isNew = !safe_fetch($q);
@@ -64,9 +67,9 @@ function aut_news_schema()
         PRIMARY KEY (NsNews, NsWho),
         KEY NsWhoIdx (NsWho)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-    if ($isNew) aut_news_seed();
+    aut_news_seed($isNew);
 
-    $_SESSION['_aut_news_schema_v1'] = true;
+    $_SESSION['_aut_news_schema_v2'] = true;
 }
 
 /** Do the tables exist? Never fails (catalogue query): for menu.php, which must not write. */
@@ -82,15 +85,26 @@ function aut_news_ready()
     return $ok;
 }
 
-/** First items, written once, when the table is created. The administrator edits them afterwards. */
-function aut_news_seed()
+/**
+ * Items of news-seed.json written into the table. When the table is created ($all): every item.
+ * Afterwards: the items with a "key" not written yet on this installation — a feature announced by
+ * a later version reaches the installations already running. The keys written are kept in the
+ * core's Parameters table (AutNewsSeedKeys, comma separated), so that an item the administrator
+ * deleted never comes back. The administrator edits the texts afterwards (admin/news.php).
+ */
+function aut_news_seed($all)
 {
-    // The texts are data (news-seed.json): the administrator rewrites them in admin/news.php.
     $raw = @file_get_contents(__DIR__ . '/news-seed.json');
     $items = $raw ? json_decode($raw, true) : null;
     if (!is_array($items)) return;
+    $p = safe_fetch(safe_r_sql("SELECT ParValue FROM Parameters WHERE ParId = 'AutNewsSeedKeys'"));
+    $done = $p ? array_filter(explode(',', (string) $p->ParValue)) : array();
+    $keys = $done;
     foreach ($items as $it) {
         if (!isset($it['audience'], $it['date'], $it['texts']) || !in_array($it['audience'], aut_news_audiences(), true)) continue;
+        $key = preg_replace('/[^a-z0-9-]/', '', strtolower((string) ($it['key'] ?? '')));
+        if (!$all && ($key === '' || in_array($key, $done, true))) continue;
+        if ($key !== '') $keys[] = $key;
         $texts = $it['texts'];
         $it = array($it['audience'], $it['date'], intval($it['pinned'] ?? 0), (string) ($it['link'] ?? ''), (string) ($it['image'] ?? ''));
         safe_w_sql("INSERT INTO AuthNews (NwAudience, NwDate, NwPinned, NwActive, NwTexts, NwLink, NwImageFile, NwCreated)
@@ -98,8 +112,12 @@ function aut_news_seed()
             . StrSafe_DB(json_encode($texts, JSON_UNESCAPED_UNICODE)) . ", " . StrSafe_DB($it[3]) . ", "
             . StrSafe_DB($it[4]) . ", " . StrSafe_DB($it[1] . ' 00:00:00') . ")");
     }
+    $keys = array_values(array_unique($keys));
+    if ($keys !== $done) {
+        safe_w_sql("INSERT INTO Parameters SET ParId = 'AutNewsSeedKeys', ParValue = " . StrSafe_DB(implode(',', $keys))
+            . " ON DUPLICATE KEY UPDATE ParValue = VALUES(ParValue)");
+    }
 }
-
 function aut_news_audiences()
 {
     return array('archer', 'org');

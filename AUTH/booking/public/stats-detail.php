@@ -11,6 +11,7 @@
 require_once __DIR__ . '/boot.php';
 require_once dirname(__DIR__) . '/lib/stats.php';
 require_once dirname(__DIR__) . '/lib/endstats.php';
+require_once dirname(__DIR__) . '/lib/goals.php';
 
 $archer = bk_require_archer();
 $rounds = bk_stats_rounds($archer->BaLicence);
@@ -40,7 +41,9 @@ $where = bk_stats_combo_where($combo);
 $sex = $last['sex'] !== '' ? bk_t('StatSex' . $last['sex']) . ' - ' : '';
 $out .= '<div class="bk-sx-head"><h1>' . bk_e($discName) . '</h1>'
     . '<div class="bk-sx-sub">' . bk_e($sex . $combo['bowName']) . ($where !== '' ? ' · <span>' . bk_e($where) . '</span>' : '') . '</div>'
-    . '<div class="bk-sx-cat">' . bk_e(bk_t('StatLatestCat', $last['clsName'])) . '</div></div>'
+    . '<div class="bk-sx-cat">' . bk_e(bk_t('StatLatestCat', $last['clsName'])) . '</div>'
+    . (in_array($combo['disc'], bk_goal_discs(), true) ? '<a class="bk-btn bk-btn-sm bk-goal-set" href="' . bk_e(bk_public_url('goals.php?k=' . rawurlencode($combo['key']) . '&s=' . bk_goal_season_now() . '#bk-goal-form')) . '">'
+        . bk_e(bk_t('GoalSet')) . '</a>' : '') . '</div>'
     . bk_slot('stats', array('disc' => (string) $combo['disc']));
 
 // World Archery award set of the combination (lib/wadist.php), when its rounds can earn one.
@@ -62,7 +65,7 @@ $earned = $tiles !== '' ? '<div class="bk-sx-card"><h2>' . bk_e(bk_t('StatEarned
 
 // ---- Chart and the distinctions earned; the record, the next distinction and the figures beside ----
 $chart = bk_stats_chart($done, $b);
-$out .= '<div class="bk-sx-grid"><div class="bk-sx-main"><div class="bk-sx-card"><h2>' . bk_e(bk_t('StatChartTitle')) . '</h2>'
+$out .= '<div class="bk-sx-grid" data-balance><div class="bk-sx-main"><div class="bk-sx-card"><h2>' . bk_e(bk_t('StatChartTitle')) . '</h2>'
     . ($chart !== '' ? $chart : '<p class="bk-sx-msg">' . bk_e(bk_t('StatChartNone')) . '</p>') . '</div>' . $earned
     . '</div><div class="bk-sx-side">';
 
@@ -74,6 +77,14 @@ if ($best) {
     foreach ($done as $r) $series = max($series, $r['best1']);
     if ($series > 0) $out .= '<div class="s">' . bk_e(bk_t('StatBestSeries', $series)) . '</div>';
     $out .= '</div>';
+}
+
+// Goals of the current season on this combination (goals.php).
+$sg = array_values(array_filter(bk_goal_list($archer->BaLicence, bk_goal_season_now()), function ($g) use ($key) { return $g->BgCombo === $key; }));
+if ($sg) {
+    $out .= '<div class="bk-sx-card"><h2>' . bk_e(bk_t('GoalMine', bk_goal_season_label(bk_goal_season_now()))) . '</h2><div class="bk-goal-list bk-goal-side">';
+    foreach ($sg as $g) $out .= bk_goal_row_html($g, array($key => $combo));
+    $out .= '</div>' . bk_goal_rows_script() . '</div>';
 }
 
 $out .= '<div class="bk-sx-card"><h2>' . bk_e(bk_t('StatNextPl')) . '</h2>'
