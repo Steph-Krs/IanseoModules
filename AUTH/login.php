@@ -39,6 +39,7 @@ if ($hasCompetitor) {
 }
 
 $errO = $errC = '';
+$failsO = $failsC = 0;      // failures so far when the federation refused the credentials
 $stage = 'password';        // organiser: 'password' or 'totp'
 $stageC = 'password';       // competitor: 'password' or 'totp' (licensee's local 2FA)
 $needOtpC = false;          // competitor: MFA code asked
@@ -64,7 +65,7 @@ if ($method === 'POST' && ($_POST['role'] ?? '') === 'org' && $hasOrganiser) {
         $stage = 'totp';
         aut_handle_org_totp($errO, $stage);      // success → redirects and ends
     } else {
-        aut_handle_org_login($errO, $stage);     // success → redirects and ends
+        aut_handle_org_login($errO, $stage, $failsO);   // success → redirects and ends
     }
 }
 
@@ -123,6 +124,11 @@ if ($method === 'POST' && ($_POST['role'] ?? '') === 'comp' && $hasCompetitor
         $errC = aut_t('LoginCompOff');
     } elseif ($ident === '' || $pwd === '') {
         $errC = aut_t('LoginCompRequired');
+    } elseif (($ident = aut_ident_check($ident, $why, $fix)) === '') {
+        // Cannot be a federation identifier: nothing is sent, nothing is counted. The field
+        // keeps what was typed ($_POST), for the person to correct it.
+        bk_log('IDENT_FORMAT', $why);            // the reason, never what was typed
+        $errC = aut_ident_message($why, $fix);
     } elseif (bk_too_many(array('LOGIN_FAIL'), BK_MAX_LOGIN_FAIL, $ident)) {
         bk_log('LOGIN_BLOCK', $ident);
         $errC = aut_t('LoginCompTooMany');
@@ -181,6 +187,9 @@ if ($method === 'POST' && ($_POST['role'] ?? '') === 'comp' && $hasCompetitor
             // network / FFTA page / licence reading: not a fraudulent attempt → not counted
             if (!in_array($res['err'] ?? '', array('NETWORK', 'UNAVAILABLE', 'NO_CSRF', 'NO_LICENCE', 'AMBIGUOUS_LICENCE', 'ACTION_NEEDED'), true)) {
                 bk_log('LOGIN_FAIL', $ident);
+                if (($res['err'] ?? '') === 'BAD_CREDENTIALS') {
+                    $failsC = bk_fail_count(array('LOGIN_FAIL'), $ident);
+                }
             } else {
                 bk_log('READ_' . ($res['err'] ?? 'ERR'), $ident);
             }
@@ -220,14 +229,33 @@ $totpForm = function ($role, $sub, $msg) use ($e, $err, $csrf) {
         . '<div class="foot"><a href="login.php">' . $e(aut_t('LoginCancel')) . "</a></div>\n";
 };
 
-/* Sign-in form of one space. */
+/* Advice after a password refused by the federation: which password is expected, the tries left
+   from the third failure on, and where to recover the credentials. */
+$tipBox = function ($host, $fails, $max) use ($e) {
+    if ($fails < 1) return '';
+    $out = '<div class="tip"><p>' . $e(aut_t('LoginPwdTip', $host)) . '</p>';
+    if ($fails >= AUT_TRIES_SHOWN_FROM) {
+        $left = max(0, $max - $fails);
+        $out .= '<p><b>' . $e($left > 0 ? aut_t('LoginTriesLeft', $left) : aut_t('LoginTriesNone')) . '</b></p>';
+    }
+    return $out . '<p><a href="https://' . $host . '/retrouver-mes-identifiants" target="_blank" rel="noopener noreferrer">'
+        . $e(aut_t('LoginForgotten')) . "</a></p></div>\n";
+};
+
+/* Sign-in form of one space. The identifier carries its help line, which the script turns into
+   advice when the typed value cannot be a federation identifier: "block" stops the sending (no
+   local account on the licensee side), "warn" only shows it (an organiser's local account names
+   itself freely: the server decides). */
 $signForm = function ($role, $userField, $userLabel, $host, $value, $otpFocus) use ($e, $csrf) {
     $p = $role === 'org' ? 'o' : 'c';
     return '<form method="post" action="login.php">' . $csrf
         . '<input type="hidden" name="role" value="' . $role . '">'
         . ($role === 'org' ? '<input type="hidden" name="stage" value="password">' : '')
         . '<label for="' . $p . '-user">' . $e($userLabel) . '</label>'
-        . '<input type="text" id="' . $p . '-user" name="' . $userField . '" autocomplete="username" value="' . $e($value) . '">'
+        . '<input type="text" id="' . $p . '-user" name="' . $userField . '" autocomplete="username"'
+        . ' autocapitalize="none" spellcheck="false" aria-describedby="' . $p . '-hint"'
+        . ' data-idcheck="' . ($role === 'org' ? 'warn' : 'block') . '" value="' . $e($value) . '">'
+        . '<div class="idhint" id="' . $p . '-hint" aria-live="polite">' . $e(aut_t('LoginUserHelp')) . '</div>'
         . '<label for="' . $p . '-pwd">' . $e(aut_t('LoginPassword')) . '</label>'
         . '<input type="password" id="' . $p . '-pwd" name="password" autocomplete="current-password">'
         . '<label for="' . $p . '-otp">' . $e(aut_t('LoginOtp'))
@@ -236,7 +264,7 @@ $signForm = function ($role, $userField, $userLabel, $host, $value, $otpFocus) u
         . ($role === 'org' ? ' maxlength="8"' : '') . ' autocomplete="one-time-code"' . ($otpFocus ? ' autofocus' : '') . '>'
         . '<button type="submit">' . $e(aut_t('LoginSubmit')) . "</button>\n"
         . "</form>\n"
-        . '<div class="foot">' . $e(aut_t('LoginCheckedBy', $host)) . '<br>'
+        . '<div class="foot">' . $e(aut_t('LoginCheckedBy', $host)) . ' '
         . '<a href="https://' . $host . '/retrouver-mes-identifiants" target="_blank" rel="noopener noreferrer">'
         . $e(aut_t('LoginForgotten')) . "</a></div>\n";
 };
@@ -296,6 +324,13 @@ button[disabled] { opacity:.9; cursor:progress; }
 .warn { background:#fdf4e3; border:1px solid #e8cf9a; color:#7a5b12; padding:8px;
         border-radius:4px; font-size:12px; margin-bottom:8px; line-height:1.45; }
 .warn .when { color:#9a8154; }
+.tip  { background:#eef4fb; border:1px solid #c3d5ea; color:#24405f; padding:8px;
+        border-radius:4px; font-size:12px; margin-bottom:8px; line-height:1.45; }
+.tip p { margin:0 0 5px; } .tip p:last-child { margin:0; }
+.tip a { color:#1a4f8b; font-weight:bold; }
+.idhint { font-size:11px; color:#667; margin-top:4px; line-height:1.4; }
+.idhint.bad { color:#8b1a1a; }
+input[aria-invalid=true] { border-color:#c0392b; }
 .foot { margin-top:14px; font-size:11px; text-align:center; color:#667; }
 .foot a { color:#1a4f8b; }
 .pane { display:none; } .pane.active { display:block; }
@@ -340,6 +375,22 @@ button[disabled] { opacity:.9; cursor:progress; }
     .pitch-col { width:100%; max-width:440px; flex-basis:auto; }
     .pitch h2 { font-size:20px; }
 }
+/* Phone: the "other federation" button must be visible at opening, without scrolling
+   (measured on 360 x 640 and 390 x 664 screens, in French and German). */
+@media (max-width:640px){
+    .page { padding:10px 10px 20px; }
+    .card { padding:16px 18px 14px; }
+    h1 { font-size:18px; }
+    .sub { margin-bottom:8px; }
+    .relay-note { margin-bottom:10px; padding:5px 8px; }
+    .tabs { margin-bottom:10px; }
+    .tab { padding:7px 6px; }
+    .tab .ic { display:inline; font-size:16px; margin:0 5px 0 0; vertical-align:-1px; }
+    label { margin:8px 0 3px; }
+    button { margin-top:12px; }
+    .foot { margin-top:10px; }
+    .other-q { margin:10px 0 6px; }
+}
 </style>
 <?php
 echo "</head>\n<body>\n"
@@ -358,8 +409,8 @@ if ($stage === 'totp') {
 
     if ($hasOrganiser && $hasCompetitor) {
         echo '<div class="tabs">'
-            . '<a class="tab' . ($active === 'org' ? ' active' : '') . '" data-pane="org" href="?p=org"><span class="ic">🏹</span>' . $e(aut_t('LoginTabOrg')) . '</a>'
-            . '<a class="tab' . ($active === 'comp' ? ' active' : '') . '" data-pane="comp" href="?p=comp"><span class="ic">🎯</span>' . $e(aut_t('LoginTabComp')) . '</a>'
+            . '<a class="tab' . ($active === 'org' ? ' active' : '') . '" data-pane="org" href="?p=org"><span class="ic">🎯</span>' . $e(aut_t('LoginTabOrg')) . '</a>'
+            . '<a class="tab' . ($active === 'comp' ? ' active' : '') . '" data-pane="comp" href="?p=comp"><span class="ic">🏹</span>' . $e(aut_t('LoginTabComp')) . '</a>'
             . "</div>\n";
     }
 
@@ -367,7 +418,7 @@ if ($stage === 'totp') {
         $o = $errO === '' ? aut_ffta_outage_recent('dirigeant') : null;
         echo '<div class="pane' . ($active === 'org' ? ' active' : '') . '" id="pane-org">'
             . '<div class="sub">' . aut_t('LoginOrgSub') . "</div>\n"
-            . ($errO !== '' ? $err($errO) : ($o ? $warnBox($o) : ''))
+            . ($errO !== '' ? $err($errO) . $tipBox('dirigeant.ffta.fr', $failsO, AUT_MAX_LOGIN_FAIL) : ($o ? $warnBox($o) : ''))
             . $signForm('org', 'username', aut_t('LoginOrgUser'), 'dirigeant.ffta.fr',
                         $active === 'org' ? (string) ($_POST['username'] ?? ($_GET['u'] ?? '')) : '', false)
             . "</div>\n";
@@ -380,7 +431,7 @@ if ($stage === 'totp') {
             echo $err(aut_t('LoginCompOff'));
         } else {
             $o = $errC === '' ? aut_ffta_outage_recent('licencie') : null;
-            echo ($errC !== '' ? $err($errC) : ($o ? $warnBox($o) : ''))
+            echo ($errC !== '' ? $err($errC) . $tipBox('monespace.ffta.fr', $failsC, BK_MAX_LOGIN_FAIL) : ($o ? $warnBox($o) : ''))
                 . $signForm('comp', 'identifiant', aut_t('LoginCompUser'), 'monespace.ffta.fr',
                             $active === 'comp' ? ($_POST['identifiant'] ?? '') : '', $needOtpC);
         }
@@ -418,9 +469,51 @@ echo '<footer class="site-foot"><div class="legal">'
     . "</div>\n"
     . '<div class="credits">' . aut_t('LoginCredits') . "</div>\n"
     . "</footer>\n"
-    . '<script>var AUT_LOGIN_BUSY = ' . json_encode(aut_t('LoginBusy')) . ";</script>\n";
+    . '<script>var AUT_LOGIN_BUSY = ' . json_encode(aut_t('LoginBusy')) . ";\n"
+    . 'var AUT_ID = ' . json_encode(array(
+        'help'   => aut_t('LoginUserHelp'),
+        'email'  => aut_t('LoginIdEmail'),
+        'space'  => aut_t('LoginIdSpace'),
+        'digits' => aut_t('LoginIdDigits'),
+        'lic6'   => aut_t('LoginIdLic6', '{fix}'),
+        'length' => aut_t('LoginIdLength'),
+    ), JSON_HEX_TAG | JSON_HEX_AMP) . ";</script>\n";
 ?>
 <script>
+/* Same rule as aut_ident_check() (lib.php), which stays the judge. A licence number being typed
+   is only judged once the field is left or the form sent. */
+function autIdAdvice(v, final) {
+    v = v.trim();
+    if (v === '') return '';
+    if (v.indexOf('@') >= 0) return AUT_ID.email;
+    var m = /^([0-9]+)([A-Za-z]?)$/.exec(v.replace(/[\s.\-\/]+/g, ''));
+    if (m) {
+        if (!final) return '';
+        if (m[2] === '') return AUT_ID.digits;
+        if (m[1].length === 7) return '';
+        if (m[1].length === 6) return AUT_ID.lic6.replace('{fix}', '0' + m[1] + m[2].toUpperCase());
+        return AUT_ID.length;
+    }
+    return /\s/.test(v) ? AUT_ID.space : '';
+}
+document.querySelectorAll('input[data-idcheck]').forEach(function (inp) {
+    var hint = document.getElementById(inp.getAttribute('aria-describedby'));
+    var show = function (final) {
+        var msg = autIdAdvice(inp.value, final);
+        hint.textContent = msg || AUT_ID.help;
+        hint.classList.toggle('bad', msg !== '');
+        if (msg) inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid');
+        return msg;
+    };
+    inp.addEventListener('input', function () { show(false); });
+    inp.addEventListener('blur', function () { show(true); });
+    inp.form.addEventListener('submit', function (ev) {
+        if (show(true) && inp.getAttribute('data-idcheck') === 'block') {
+            ev.preventDefault();
+            inp.focus();
+        }
+    });
+});
 document.querySelectorAll('.tab').forEach(function (t) {
     t.addEventListener('click', function (ev) {
         ev.preventDefault();
@@ -433,7 +526,8 @@ document.querySelectorAll('.tab').forEach(function (t) {
     });
 });
 document.querySelectorAll('.pane form, form[action="login.php"]').forEach(function (f) {
-    f.addEventListener('submit', function () {
+    f.addEventListener('submit', function (ev) {
+        if (ev.defaultPrevented) return;     // stopped by the identifier advice
         var b = f.querySelector('button[type=submit]');
         if (b) {
             b.disabled = true;

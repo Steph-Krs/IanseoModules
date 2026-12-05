@@ -101,8 +101,8 @@ if ($owed) {
     echo '</ul></div>';
 }
 
-// The four blocks are built first, then shown in this order: licence, history, registrations,
-// competitions — four side by side when there is room, two otherwise, one on a phone; the news
+// The four blocks are built first, then shown in this order: licence, history, competitions,
+// registrations — four side by side when there is room, two otherwise, one on a phone; the news
 // below, on the same columns.
 
 // Licence: three lines without labels — licence and age class, civility and name, club. An
@@ -180,12 +180,13 @@ $blkRegs .= '</section>';
 
 // Competitions: the three most likely to interest the archer (lib/suggest.php), on three lines —
 // place and dates; discipline and form with or without duels; departures and how full they are
-// (the gauge only where the organiser shows them). On a computer only: on a phone the calendar
-// is one tap away in the bottom bar.
+// (the gauge only where the organiser shows them). Phones too: the map has no place in their
+// bottom bar, its button here is a way to it.
 require_once dirname(__DIR__) . '/lib/suggest.php';
 $labels = bk_disc_labels();
-$blkComps = '<section class="bk-block bk-hide-phone"><div class="bk-block-h"><h2>' . bk_e(bk_t('HomeCompsTitle')) . '</h2>'
-    . '<a class="bk-btn bk-btn-sm" href="' . bk_e(bk_public_url('calendar.php')) . '">' . bk_e(bk_t('NavCalendar')) . '</a></div>';
+$blkComps = '<section class="bk-block"><div class="bk-block-h"><h2>' . bk_e(bk_t('HomeCompsTitle')) . '</h2><div class="bk-block-btns">'
+    . '<a class="bk-btn bk-btn-sm" href="' . bk_e(bk_public_url('map.php')) . '">' . bk_e(bk_t('NavMap')) . '</a>'
+    . '<a class="bk-btn bk-btn-sm" href="' . bk_e(bk_public_url('calendar.php')) . '">' . bk_e(bk_t('NavCalendar')) . '</a></div></div>';
 $sugg = bk_comp_suggest($archer, $lue, 3);
 if ($sugg) {
     $blkComps .= '<ul class="bk-mini">';
@@ -274,7 +275,7 @@ $newsOpts = array(
 if (empty($archer->BK_IMP)) echo aut_news_box_html(aut_news_box_items('archer', 'A' . intval($archer->BaId)), $newsOpts);
 
 // A slot between the blocks on a phone, above them on a wider screen (bk.css).
-echo '<div class="bk-home-grid">' . $blkLicence . $blkHistory . bk_slot('home') . $blkRegs . $blkComps . '</div>';
+echo '<div class="bk-home-grid">' . $blkLicence . $blkHistory . bk_slot('home') . $blkComps . $blkRegs . '</div>';
 
 // Federation news, loaded by the script below: title and hint, the button beside them, then
 // the news on the columns of the blocks above.

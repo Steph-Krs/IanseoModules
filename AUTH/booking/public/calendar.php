@@ -23,9 +23,8 @@ $archerRegion = strtoupper(substr((string) $club, 0, 2));   // bytes: ASCII agre
 $facets = bk_comp_facets();
 $labels = bk_disc_labels();
 
-// Active filters
-$disc = (string) ($_GET['disc'] ?? '');
-if ($disc !== '' && $disc !== 'para' && !isset($facets['disc'][$disc])) $disc = '';
+// Active filters: discipline (remembered, shared with the map) and region (below).
+$disc = bk_disc_filter($facets);
 
 // Region: the choice is remembered for the next visit (cookie). Default = the licensee's
 // region AS LONG AS no choice was made here. Sentinel 'ALL' = "All" (different from "not
@@ -106,6 +105,7 @@ function bk_cal_url($over = array())
     global $disc, $regionParam, $ym;
     $p = array('disc' => $disc, 'month' => $ym);
     foreach ($over as $k => $v) if ($k !== 'region') $p[$k] = $v;
+    $p['disc'] = bk_disc_param((string) $p['disc']);   // always passed, so that "All" is remembered
     $p = array_filter($p, function ($v) { return $v !== '' && $v !== null; });
     // The region is ALWAYS passed (sentinel 'ALL' = All) so that it can be remembered.
     $reg = array_key_exists('region', $over) ? (string) $over['region'] : $regionParam;
@@ -143,6 +143,13 @@ foreach ($facets['regions'] as $code => $n) {
 }
 echo '</select></label>' . bk_disc_fold_btn($disc, 'bk-cal-disc') . '</div>';
 
+// The map of the competitions to come, same discipline (the phone bottom bar has no room for it):
+// in the month navigation on a computer, on the line of the hint under it on a phone (bk.css).
+$mapBtn = function ($cls) use ($disc) {
+    return '<a class="bk-btn bk-cal-mapbtn ' . $cls . '" href="' . bk_e(bk_public_url('map.php') . '?disc=' . rawurlencode(bk_disc_param($disc)))
+        . '" title="' . bk_e(bk_t('CalMapTitle')) . '">' . bk_nav_icon('map') . '<span>' . bk_e(bk_t('NavMap')) . '</span></a>';
+};
+
 // Month navigation. The month shown opens a month / year picker for quick moves (script below);
 // its links are real ones, rebuilt by the script when the year changes.
 $pickYear = substr($ym, 0, 4);   // bytes: a Y-m date is ASCII
@@ -162,19 +169,27 @@ for ($mo = 1; $mo <= 12; $mo++) {
 }
 $pick .= '</div></div>';
 echo bk_slot('calendar', array('disc' => (string) ($disc ?? ''), 'region' => (string) ($region ?? '')));
+// Three columns, the outer two of equal width: the month stays in the middle of the page whatever
+// stands on its right (map button and next month).
 echo '<div class="bk-cal-nav">'
-    . '<a class="bk-btn" href="' . bk_e(bk_cal_url(array('month' => $prevYm))) . '">← ' . bk_e($monthName(strtotime($prevYm . '-01'))) . '</a>'
+    . '<div class="bk-cal-nav-l"><a class="bk-btn" href="' . bk_e(bk_cal_url(array('month' => $prevYm))) . '">← ' . bk_e($monthName(strtotime($prevYm . '-01'))) . '</a></div>'
     . '<div class="bk-cal-titlebox"><button type="button" class="bk-cal-title" id="bk-cal-pick-btn" aria-haspopup="dialog"'
     . ' aria-expanded="false" aria-controls="bk-cal-pick" title="' . bk_e(bk_t('CalPickMonth')) . '">'
     . '<span class="bk-cal-year">' . bk_e($pickYear) . '</span>' . bk_e($monthName($firstTs))
     . ' <span class="bk-caret" aria-hidden="true">▾</span></button>' . $pick . '</div>'
-    . '<a class="bk-btn" href="' . bk_e(bk_cal_url(array('month' => $nextYm))) . '">' . bk_e($monthName(strtotime($nextYm . '-01'))) . ' →</a>'
+    . '<div class="bk-cal-nav-r">' . $mapBtn('bk-cal-map-pc')
+    . '<a class="bk-btn" href="' . bk_e(bk_cal_url(array('month' => $nextYm))) . '">' . bk_e($monthName(strtotime($nextYm . '-01'))) . ' →</a></div>'
     . '</div>';
 
+// Hint line: its message on the left, the map button on the right on a phone.
+$hintRow = function ($msg) use ($mapBtn) {
+    return '<div class="bk-cal-hintrow' . ($msg === '' ? ' bk-cal-hintrow-empty' : '') . '">'
+        . ($msg !== '' ? '<p class="bk-hint">' . bk_e($msg) . '</p>' : '<span></span>') . $mapBtn('bk-cal-map-ph') . '</div>';
+};
 if (!$comps) {
-    echo '<p class="bk-empty">' . bk_e(bk_t('CalNone')) . '</p>';
+    echo $hintRow('') . '<p class="bk-empty">' . bk_e(bk_t('CalNone')) . '</p>';
 } else {
-    if (!$shownThisMonth) echo '<p class="bk-hint">' . bk_e(bk_t('CalNothingMonth')) . '</p>';
+    echo $hintRow($shownThisMonth ? '' : bk_t('CalNothingMonth'));
     echo '<div class="bk-cal-month"><div class="bk-cal-dows">';
     for ($j = 1; $j <= 7; $j++) echo '<div class="bk-cal-dow">' . bk_e(bk_t('Dow' . $j)) . '</div>';
     echo '</div>';

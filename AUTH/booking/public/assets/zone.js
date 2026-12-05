@@ -24,7 +24,7 @@
 
   // The face, what lies outside the zone faded. The kind comes from the core's target type
   // (lib/compstats.php, bk_cs_face_kind): full 10-ring face, reduced 5-X or 6-X face, triple spot,
-  // field face, a 3D animal, or the beursault card.
+  // field face, a 3D animal, or the beursault card; suffix 'co' = indoor compound (small 10).
   var WA = { 1: '#ffffff', 2: '#ffffff', 3: '#20263d', 4: '#20263d', 5: '#2f8fd8', 6: '#2f8fd8', 7: '#e2332d', 8: '#e2332d', 9: '#f5c400', 10: '#f5c400' };
   var FIELD = { 1: '#20263d', 2: '#20263d', 3: '#20263d', 4: '#20263d', 5: '#f5c400', 6: '#f5c400' };
   function zoneLimit(z, top) {
@@ -33,16 +33,19 @@
     return parseInt(z.v, 10) || 0;
   }
   // Rings first to top of a face of centre (cx, cy) and outer radius R; X = half the last ring.
-  function rings(svg, cx, cy, R, first, top, colors, limit) {
+  // co (indoor compound face, kind suffix 'co'): the 10 is that inner half, the rest of the recurve
+  // 10 belongs to the 9 and its line is only drawn (the core's TarDummyLine).
+  function rings(svg, cx, cy, R, first, top, colors, limit, co) {
     var n = top - first + 1, w = R / n;
     for (var k = first; k <= top; k++) {
       var inZone = k >= limit, dark = colors[k] === '#20263d';
-      el('circle', { cx: cx, cy: cy, r: w * (top + 1 - k), fill: colors[k], 'fill-opacity': inZone ? 1 : 0.22,
+      el('circle', { cx: cx, cy: cy, r: co && k === top ? w / 2 : w * (top + 1 - k), fill: colors[k], 'fill-opacity': inZone ? 1 : 0.22,
         stroke: dark ? '#ffffff' : '#20263d', 'stroke-width': 0.6, 'stroke-opacity': inZone ? 0.8 : 0.3 }, svg);
     }
-    el('circle', { cx: cx, cy: cy, r: w / 2, fill: 'none', stroke: '#20263d', 'stroke-width': 0.6 }, svg);
+    el('circle', { cx: cx, cy: cy, r: co ? w : w / 2, fill: 'none', stroke: '#20263d', 'stroke-width': 0.6,
+      'stroke-opacity': co ? (top - 1 >= limit ? 0.8 : 0.3) : 1 }, svg);
     if (limit > 0) {
-      var rz = limit > top ? w / 2 : w * (top + 1 - Math.max(limit, first));
+      var rz = limit > top || (co && limit === top) ? w / 2 : w * (top + 1 - Math.max(limit, first));
       el('circle', { cx: cx, cy: cy, r: rz, class: 'bk-cs-zline' }, svg);
     }
   }
@@ -167,17 +170,18 @@
     function drawFace(z) {
       faceBox.innerHTML = '';
       if (!o.face || !z) return;
-      if (o.face === '3d') deer(faceBox, zoneLimit(z, 11), o.deerImg);
-      else if (o.face === 'beursault') beursault(faceBox, zoneLimit(z, 4), o.bslImg);
-      else if (o.face === 'tri') {
+      var co = /co$/.test(o.face), face = o.face.replace(/co$/, '');
+      if (face === '3d') deer(faceBox, zoneLimit(z, 11), o.deerImg);
+      else if (face === 'beursault') beursault(faceBox, zoneLimit(z, 4), o.bslImg);
+      else if (face === 'tri') {
         // Three faces of rings 6 to 10, one above the other, on their card.
         var svg3 = el('svg', { width: 92, height: 240, viewBox: '0 0 92 240', role: 'img', class: 'bk-cs-target' }, faceBox);
         el('rect', { x: 1, y: 1, width: 90, height: 238, rx: 3, fill: '#ffffff', stroke: '#c8cdd6' }, svg3);
-        [41, 120, 199].forEach(function (cy) { rings(svg3, 46, cy, 38, 6, 10, WA, zoneLimit(z, 10)); });
+        [41, 120, 199].forEach(function (cy) { rings(svg3, 46, cy, 38, 6, 10, WA, zoneLimit(z, 10), co); });
       } else {
         var svg = el('svg', { width: 200, height: 200, viewBox: '0 0 200 200', role: 'img', class: 'bk-cs-target' }, faceBox);
-        if (o.face === 'field') rings(svg, 100, 100, 92, 1, 6, FIELD, zoneLimit(z, 6));
-        else rings(svg, 100, 100, 92, o.face === 'wa5' ? 5 : (o.face === 'wa6' ? 6 : 1), 10, WA, zoneLimit(z, 10));
+        if (face === 'field') rings(svg, 100, 100, 92, 1, 6, FIELD, zoneLimit(z, 6));
+        else rings(svg, 100, 100, 92, face === 'wa5' ? 5 : (face === 'wa6' ? 6 : 1), 10, WA, zoneLimit(z, 10), co);
       }
       if (z.v === 'M') missZone(faceBox);
     }

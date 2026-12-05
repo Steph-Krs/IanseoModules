@@ -117,6 +117,10 @@ function bk_nav_icon($name)
         'stat' => '<path d="M4 20V4M4 20h16"/><path d="M8 20v-5M13 20v-9M18 20v-3"/>',
         'user' => '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/>',
         'map'  => '<path d="M12 21s-6-5.3-6-10a6 6 0 1112 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/>',
+        'card' => '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.5-1.6 1.6-2.4 3-2.4s2.5.8 3 2.4M14 10h4M14 13.5h4"/>',
+        'lock' => '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 018 0v3"/>',
+        'vol'  => '<path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/>',
+        'brief'=> '<rect x="3" y="7.5" width="18" height="12" rx="2"/><path d="M9 7.5V5.5h6v2M3 12.5h18"/>',
     );
     $inner = $p[$name] ?? '';
     return '<svg class="bk-nav-ic" width="17" height="17" viewBox="0 0 24 24" fill="none"'
@@ -125,12 +129,7 @@ function bk_nav_icon($name)
 }
 
 /**
- * Page head. $layout:
- *  - 'card' : centred card (sign-in, errors);
- *  - 'page' : full width with the navigation bar (signed-in space).
- */
-/**
- * Link of the top bar to the organiser space of the same person (AUTH space-lib.php): the ianseo
+ * Organiser space of the same person, in the account menu (AUTH space-lib.php): the ianseo
  * home when their organiser session of this browser is still valid, else the organiser sign-in
  * with the identifier filled in when an organiser account is linked to this archer. Nothing
  * otherwise, nor during an administrator's observation.
@@ -153,41 +152,61 @@ function bk_org_space_url($archer)
     return $cache[$id] = $url;
 }
 
-function bk_org_space_link($archer)
+/**
+ * Items of the archer's account menu, top to bottom: report, licence (profile for an archer
+ * without an FFTA licence), volunteer space (only while one of their posts is open), organiser
+ * space (bk_org_space_url), security, sign out. The same list feeds the menu under the name in
+ * the top bar and the "Account" item of the phone bottom bar.
+ */
+function bk_account_items($archer)
 {
-    $url = bk_org_space_url($archer);
-    if ($url === '') return '';
-    return '        <a href="' . bk_e($url) . '" title="' . bk_e(aut_t('BkOrgSpaceTitle')) . '">' . bk_nav_icon('user')
-        . '<span class="bk-nav-lab">' . bk_e(aut_t('BkOrgSpace')) . "</span></a>\n";
+    $items = array(array('url' => bk_public_url('tickets.php'), 'icon' => 'flag', 'label' => bk_t('NavReport'), 'title' => bk_t('NavReportTitle')));
+    if (($archer->BaKind ?? 'FFTA') === 'OTHER') {
+        $items[] = array('url' => bk_public_url('profile.php'), 'icon' => 'card', 'label' => bk_t('OtProfileTitle'));
+    } else {
+        $items[] = array('url' => bk_public_url('licence.php'), 'icon' => 'card', 'label' => bk_t('NavLicence'), 'blank' => true);
+    }
+    if (empty($archer->BK_IMP) && ($vol = bk_vol_competitions($archer))) {
+        $items[] = array('url' => bk_vol_url($vol), 'icon' => 'vol', 'label' => bk_t('NavVolOpen'));
+    }
+    if (($org = bk_org_space_url($archer)) !== '') {
+        $items[] = array('url' => $org, 'icon' => 'brief', 'label' => bk_t('NavOrgOpen'), 'title' => aut_t('BkOrgSpaceTitle'),
+            'phone' => aut_t('BkOrgSpacePhone'));
+    }
+    $items[] = array('url' => bk_public_url('security.php'), 'icon' => 'lock', 'label' => bk_t('NavSecurity'));
+    $items[] = array('url' => bk_public_url('logout.php'), 'icon' => 'out', 'label' => bk_t('NavLogout'));
+    return $items;
+}
+
+/** Links of the account menu; $phone adds the phone-only line under a label. */
+function bk_account_links(array $items, $phone)
+{
+    $html = '';
+    foreach ($items as $it) {
+        $html .= '<a href="' . bk_e($it['url']) . '"' . (isset($it['title']) ? ' title="' . bk_e($it['title']) . '"' : '')
+            . (!empty($it['blank']) ? ' target="_blank" rel="noopener"' : '') . '>' . bk_nav_icon($it['icon'])
+            . '<span>' . bk_e($it['label']) . ($phone && !empty($it['phone']) ? '<small>' . bk_e($it['phone']) . '</small>' : '')
+            . "</span></a>\n";
+    }
+    return $html;
+}
+
+/** Opens and closes the account menus (top bar and phone bar): click, a touch beside, Escape. */
+function bk_account_script()
+{
+    return '  <script>(function () { [].forEach.call(document.querySelectorAll("[data-bk-menu]"), function (b) {'
+        . ' var p = document.getElementById(b.getAttribute("aria-controls"));'
+        . ' function set(o) { p.classList.toggle("open", o); b.setAttribute("aria-expanded", o ? "true" : "false"); }'
+        . ' b.addEventListener("click", function (e) { e.stopPropagation(); set(!p.classList.contains("open")); });'
+        . ' document.addEventListener("click", function (e) { if (p.classList.contains("open") && !p.contains(e.target)) set(false); });'
+        . ' document.addEventListener("keydown", function (e) { if (e.key === "Escape") set(false); }); }); })();</script>' . "\n";
 }
 
 /**
- * "Sign out" item of the phone bottom bar. When an organiser space is reachable (same rule as
- * the top bar, which phones hide), the item opens a small menu: sign out, or go to the organiser
- * space — otherwise a phone user had no way there but signing out and in again.
+ * Page head. $layout:
+ *  - 'card' : centred card (sign-in, errors);
+ *  - 'page' : full width with the navigation bar (signed-in space).
  */
-function bk_botnav_quit($archer)
-{
-    $out = bk_e(bk_public_url('logout.php'));
-    $org = bk_org_space_url($archer);
-    if ($org === '') {
-        return '    <a class="bk-bn" href="' . $out . '">' . bk_nav_icon('out')
-            . '<span>' . bk_e(bk_t('BotQuit')) . "</span></a>\n";
-    }
-    return '    <button type="button" class="bk-bn bk-bn-quit" id="bk-bn-quit" aria-haspopup="true" aria-expanded="false"'
-        . ' aria-controls="bk-bn-pop">' . bk_nav_icon('out') . '<span>' . bk_e(bk_t('BotQuit')) . "</span></button>\n"
-        . '    <div class="bk-bn-pop" id="bk-bn-pop" hidden>' . "\n"
-        . '      <a href="' . bk_e($org) . '">' . bk_nav_icon('user') . '<span>' . bk_e(aut_t('BkOrgSpaceGo'))
-        . '<small>' . bk_e(aut_t('BkOrgSpacePhone')) . "</small></span></a>\n"
-        . '      <a href="' . $out . '">' . bk_nav_icon('out') . '<span>' . bk_e(bk_t('NavLogout')) . "</span></a>\n"
-        . "    </div>\n"
-        . '    <script>(function () { var b = document.getElementById("bk-bn-quit"), p = document.getElementById("bk-bn-pop");'
-        . ' function set(o) { p.hidden = !o; b.setAttribute("aria-expanded", o ? "true" : "false"); }'
-        . ' b.addEventListener("click", function (e) { e.stopPropagation(); set(p.hidden); });'
-        . ' document.addEventListener("click", function (e) { if (!p.hidden && !p.contains(e.target)) set(false); });'
-        . ' document.addEventListener("keydown", function (e) { if (e.key === "Escape") set(false); }); })();</script>' . "\n";
-}
-
 function bk_head($title, $layout = 'page')
 {
     $archer = function_exists('bk_current_archer') ? bk_current_archer() : null;
@@ -215,6 +234,7 @@ function bk_head($title, $layout = 'page')
         echo '  <header class="bk-top">' . "\n" . '    <a class="bk-brand" href="' . bk_e(bk_public_url()) . '">'
             . bk_e(bk_t('Brand')) . "</a>\n";
         if ($archer) {
+            $acct = bk_account_items($archer);
             $link = function ($page, $icon, $title, $label, $class = '') {
                 return '        <a' . ($class !== '' ? ' class="' . $class . '"' : '') . ' href="' . bk_e(bk_public_url($page))
                     . '" title="' . bk_e($title) . '">' . bk_nav_icon($icon) . '<span class="bk-nav-lab">' . bk_e($label) . "</span></a>\n";
@@ -226,12 +246,12 @@ function bk_head($title, $layout = 'page')
                 . $link('registrations.php', 'list', bk_t('NavMyRegs'), bk_t('NavMyRegs'))
                 . $link('stats.php', 'stat', bk_t('NavStatsTitle'), bk_t('NavStats'))
                 . (bk_is_manager() ? $link('club.php', 'club', bk_t('NavClub'), bk_t('NavClub')) : '')
-                // Archer without an FFTA licence: their identity and club are theirs to keep up.
-                . (($archer->BaKind ?? 'FFTA') === 'OTHER' ? $link('profile.php', 'user', bk_t('OtProfileTitle'), bk_t('OtProfileNav')) : '')
-                . bk_org_space_link($archer)
-                . $link('tickets.php', 'flag', bk_t('NavReportTitle'), bk_t('NavReport'))
-                . '        <span class="bk-who">' . bk_e($archer->BaName . ' ' . $archer->BaFamilyName) . "</span>\n"
-                . $link('logout.php', 'out', bk_t('NavLogout'), bk_t('NavLogout'), 'bk-out')
+                // The name opens the account menu: on hover (bk.css) or on a click (bk_account_script).
+                . '        <div class="bk-acct"><button type="button" class="bk-who" data-bk-menu aria-haspopup="true" aria-expanded="false"'
+                . ' aria-controls="bk-acct-pop">' . bk_nav_icon('user') . '<span>' . bk_e($archer->BaName . ' ' . $archer->BaFamilyName)
+                . '</span><span class="bk-caret" aria-hidden="true">▾</span></button>' . "\n"
+                . '          <div class="bk-acct-pop" id="bk-acct-pop"><div class="bk-acct-list">' . "\n"
+                . bk_account_links($acct, false) . "          </div></div>\n        </div>\n"
                 . "      </nav>\n";
         }
         echo "  </header>\n";
@@ -242,14 +262,16 @@ function bk_head($title, $layout = 'page')
             echo '  <nav class="bk-botnav" aria-label="' . bk_e(bk_t('NavAria')) . '">' . "\n"
                 . '    <a class="bk-bn' . $on('index.php') . '" href="' . bk_e(bk_public_url()) . '">' . bk_nav_icon('home')
                 . '<span>' . bk_e(bk_t('BotHome')) . "</span></a>\n"
-                . '    <a class="bk-bn' . $on('map.php') . '" href="' . bk_e(bk_public_url('map.php')) . '">' . bk_nav_icon('map')
-                . '<span>' . bk_e(bk_t('NavMap')) . "</span></a>\n"
+                . '    <a class="bk-bn' . $on('registrations.php') . '" href="' . bk_e(bk_public_url('registrations.php')) . '">' . bk_nav_icon('list')
+                . '<span>' . bk_e(bk_t('BotRegs')) . "</span></a>\n"
                 . '    <a class="bk-bn bk-bn-center' . $on('calendar.php') . '" href="' . bk_e(bk_public_url('calendar.php')) . '">'
                 . '<span class="bk-bn-ic">' . bk_nav_icon('cal') . '</span><span>' . bk_e(bk_t('NavCalendar')) . "</span></a>\n"
-                . '    <a class="bk-bn' . $on('tickets.php') . '" href="' . bk_e(bk_public_url('tickets.php')) . '">' . bk_nav_icon('flag')
-                . '<span>' . bk_e(bk_t('NavReport')) . "</span></a>\n"
-                . bk_botnav_quit($archer)
-                . "  </nav>\n";
+                . '    <a class="bk-bn' . (strpos($cur, 'stats') === 0 ? ' on' : '') . '" href="' . bk_e(bk_public_url('stats.php')) . '">' . bk_nav_icon('stat')
+                . '<span>' . bk_e(bk_t('BotStats')) . "</span></a>\n"
+                . '    <button type="button" class="bk-bn bk-bn-acct" data-bk-menu aria-haspopup="true" aria-expanded="false"'
+                . ' aria-controls="bk-bn-pop">' . bk_nav_icon('user') . '<span>' . bk_e(bk_t('BotAccount')) . "</span></button>\n"
+                . '    <div class="bk-bn-pop" id="bk-bn-pop">' . "\n" . bk_account_links($acct, true) . "    </div>\n"
+                . "  </nav>\n" . bk_account_script();
         }
     }
     echo '  <main class="bk-main">' . "\n";
@@ -396,6 +418,20 @@ function bk_foot()
             . ' b.addEventListener("click", function () { var open = b.closest(".bk-fold").classList.toggle("open");'
             . ' b.setAttribute("aria-expanded", open ? "true" : "false"); }); });</script>' . "\n";
     }
+    // A label that wraps keeps its box as wide as the room it had, not as its longest line: the
+    // buttons of the block titles are set to their widest line (measured line by line) — narrower,
+    // or wider when a long word overflowed the squeezed box — and kept at that width.
+    echo '<script>(function () { var bs = document.querySelectorAll(".bk-block-h .bk-btn"); if (!bs.length) return;'
+        . ' function fit() { [].forEach.call(bs, function (b) { b.style.width = ""; b.style.flexShrink = ""; }); [].forEach.call(bs, function (b) {'
+        . ' var r = document.createRange(); r.selectNodeContents(b); var ls = {};'
+        . ' [].forEach.call(r.getClientRects(), function (c) { if (!c.width) return; var k = Math.round(c.top);'
+        . ' ls[k] = ls[k] ? [Math.min(ls[k][0], c.left), Math.max(ls[k][1], c.right)] : [c.left, c.right]; });'
+        . ' var k = Object.keys(ls); if (k.length < 2) return; var w = 0; k.forEach(function (t) { w = Math.max(w, ls[t][1] - ls[t][0]); });'
+        . ' var cs = getComputedStyle(b); w += parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)'
+        . ' + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth) + 1;'
+        . ' if (Math.abs(w - b.getBoundingClientRect().width) > 1) { b.style.width = Math.ceil(w) + "px"; b.style.flexShrink = "0"; } }); }'
+        . ' var q = 0; fit(); addEventListener("resize", function () { cancelAnimationFrame(q); q = requestAnimationFrame(fit); });'
+        . ' if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit); })();</script>' . "\n";
     echo "  </main>\n</div>\n</body>\n</html>\n";
 }
 

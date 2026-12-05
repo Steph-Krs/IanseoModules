@@ -1112,6 +1112,35 @@ function bk_disc_icon_para($size = 16)
 }
 
 /**
+ * Discipline filter of the calendar and the map, remembered for the next visit (cookie shared by
+ * the two pages: the one chosen on either is found on the other). In the address, 'ALL' = "All",
+ * so that "All" is remembered too (an absent parameter = keep the last choice). A remembered
+ * discipline that no open competition has any more falls back on "All". Returns '' for "All".
+ */
+function bk_disc_filter(array $facets)
+{
+    $name = 'bk_disc';
+    $ok = function ($d) use ($facets) { return $d === '' || $d === 'para' || isset($facets['disc'][$d]); };
+    if (isset($_GET['disc'])) {
+        // bytes: reduced to ASCII letters first
+        $d = substr(preg_replace('/[^a-z_]/', '', strtolower((string) $_GET['disc'])), 0, 20);
+        if ($d === 'all') $d = '';
+        if (!$ok($d)) $d = '';
+        @setcookie($name, $d === '' ? 'ALL' : $d, time() + 31536000, bk_public_url());
+        return $d;
+    }
+    // bytes: our own ASCII value
+    $d = substr(preg_replace('/[^a-z_]/', '', strtolower((string) ($_COOKIE[$name] ?? ''))), 0, 20);
+    return ($d === 'all' || !$ok($d)) ? '' : $d;
+}
+
+/** Value of the discipline filter in an address: 'ALL' for "All" (bk_disc_filter). */
+function bk_disc_param($disc)
+{
+    return $disc === '' ? 'ALL' : $disc;
+}
+
+/**
  * Button that unfolds the discipline filter on a phone (map.php, calendar.php). The page puts
  * it in the same container as the chips (.bk-cal-disc, id $chipsId) and gives that container
  * the class bk-fold; style in assets/bk.css, script added by bk_foot(). It carries the picture

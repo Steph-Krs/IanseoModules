@@ -227,6 +227,9 @@ function bk_cs_dist_labels($row)
  *  'wa6'   reduced face, rings 6 to 10 (10, 29, 31)
  *  'tri'   triple spot, three faces of rings 6 to 10 (2, 4: the core's indoor small faces, used for
  *          the trispots — the face's name decides when it says otherwise)
+ *  suffix 'co' (3, 4: the core's indoor compound faces): the 10 is the inner ring of the recurve
+ *          face, the rest of the recurve 10 scores 9 (Targets: L_size 5 instead of 10, TarDummyLine
+ *          10) — 'waco', 'wa6co', 'trico'
  *  'field' field face, 6 rings (6)
  *  '3d'    an animal with its zones 11, 10, 8, 5 (8, 18, 23; any 3D course)
  *  'beursault' the beursault card, zones 4 to 1 (27; any beursault, ToType 50)
@@ -244,12 +247,13 @@ function bk_cs_face_kind($row)
     }
     if (!$type) return $cat === 4 ? 'field' : 'wa';
     $name = mb_strtolower((string) ($row->TfName ?? ''));
+    $co = in_array($type, array(3, 4), true) ? 'co' : '';
     if (in_array($type, array(2, 4), true)) {
-        return (strpos($name, 'tri') !== false || strpos($name, 'spot') !== false || $name === '') ? 'tri' : 'wa6';
+        return ((strpos($name, 'tri') !== false || strpos($name, 'spot') !== false || $name === '') ? 'tri' : 'wa6') . $co;
     }
     if (in_array($type, array(9, 30, 32), true)) return 'wa5';
     if (in_array($type, array(10, 29, 31), true)) return 'wa6';
-    if (in_array($type, array(1, 3, 5, 24, 25), true)) return 'wa';
+    if (in_array($type, array(1, 3, 5, 24, 25), true)) return 'wa' . $co;
     if ($type === 6) return 'field';
     if (in_array($type, array(8, 18, 23), true)) return '3d';
     if ($type === 27) return 'beursault';
@@ -264,7 +268,7 @@ function bk_cs_face_kind($row)
 function bk_cs_arrow_top($face)
 {
     $m = array('wa' => 10, 'wa5' => 10, 'wa6' => 10, 'tri' => 10, 'field' => 6, '3d' => 11, 'beursault' => 4);
-    return $m[$face] ?? null;
+    return $m[preg_replace('/co$/', '', (string) $face)] ?? null;
 }
 
 /** Most points of one end: arrows per end × bk_cs_arrow_top(), null when either is unknown. */

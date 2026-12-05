@@ -419,15 +419,15 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `UPDATE` | `BookingRegistrations` | `booking/lib/adopt.php:532` | — |
 | `INSERT INTO` | `BookingRegistrations` | `booking/lib/adopt.php:584` | — |
 | `INSERT INTO` | `BookingLog` | `booking/lib/archer.php:36` | — |
-| `UPDATE` | `BookingArchers` | `booking/lib/archer.php:198` | — |
-| `INSERT INTO` | `BookingArchers` | `booking/lib/archer.php:202` | — |
-| `INSERT INTO` | `BookingSessions` | `booking/lib/archer.php:215` | — |
-| `DELETE FROM` | `BookingSessions` | `booking/lib/archer.php:219` | — |
-| `UPDATE` | `BookingArchers` | `booking/lib/archer.php:221` | — |
-| `DELETE FROM` | `BookingSessions` | `booking/lib/archer.php:235` | — |
-| `DELETE FROM` | `BookingSessions` | `booking/lib/archer.php:295` | — |
-| `UPDATE` | `BookingSessions` | `booking/lib/archer.php:300` | — |
-| `DELETE FROM` | `BookingSessions` | `booking/lib/archer.php:312` | — |
+| `UPDATE` | `BookingArchers` | `booking/lib/archer.php:204` | — |
+| `INSERT INTO` | `BookingArchers` | `booking/lib/archer.php:208` | — |
+| `INSERT INTO` | `BookingSessions` | `booking/lib/archer.php:221` | — |
+| `DELETE FROM` | `BookingSessions` | `booking/lib/archer.php:225` | — |
+| `UPDATE` | `BookingArchers` | `booking/lib/archer.php:227` | — |
+| `DELETE FROM` | `BookingSessions` | `booking/lib/archer.php:241` | — |
+| `DELETE FROM` | `BookingSessions` | `booking/lib/archer.php:301` | — |
+| `UPDATE` | `BookingSessions` | `booking/lib/archer.php:306` | — |
+| `DELETE FROM` | `BookingSessions` | `booking/lib/archer.php:318` | — |
 | `INSERT IGNORE INTO` | `BookingCompetitions` | `booking/lib/caps.php:192` | — |
 | `UPDATE` | `BookingCompetitions` | `booking/lib/caps.php:201` | — |
 | `INSERT IGNORE INTO` | `BookingCompetitions` | `booking/lib/caps.php:209` | — |
@@ -574,26 +574,26 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `UPDATE` | `AuthTickets` | `lib.php:657` | — |
 | `UPDATE` | `AuthTickets` | `lib.php:672` | — |
 | `DELETE FROM` | `AuthTickets` | `lib.php:678` | — |
-| `INSERT INTO` | `AuthSessions` | `lib.php:913` | — |
-| `DELETE FROM` | `AuthSessions` | `lib.php:918` | — |
-| `DELETE FROM` | `AuthSessions` | `lib.php:944` | — |
-| `UPDATE` | `AuthSessions` | `lib.php:948` | — |
-| `DELETE FROM` | `AuthSessions` | `lib.php:957` | — |
-| `DELETE FROM` | `AuthShare` | `lib.php:1041` | — |
-| `DELETE FROM` | `AuthShareClub` | `lib.php:1042` | — |
-| `INSERT INTO` | `AuthClaim` | `lib.php:1087` | — |
-| `INSERT INTO` | `AuthShare` | `lib.php:1253` | — |
-| `INSERT INTO` | `AuthShare` | `lib.php:1393` | — |
-| `DELETE FROM` | `AuthClaim` | `lib.php:1399` | — |
-| `DELETE FROM` | `AuthClaim` | `lib.php:1403` | — |
-| `UPDATE` | `AuthSessions` | `lib.php:1464` | — |
-| `UPDATE` | `AuthSessions` | `lib.php:1473` | — |
-| `UPDATE` | `AuthUsers` | `lib.php:1679` | — |
-| `UPDATE` | `AuthUsers` | `lib.php:1795` | — |
-| `UPDATE` | `AuthUsers` | `lib.php:2731` | — |
-| `UPDATE` | `AuthUsers` | `lib.php:2772` | — |
-| `INSERT INTO` | `AuthUsers` | `lib.php:2778` | — |
-| `UPDATE` | `BookingArchers` | `login.php:95` | — |
+| `INSERT INTO` | `AuthSessions` | `lib.php:966` | — |
+| `DELETE FROM` | `AuthSessions` | `lib.php:971` | — |
+| `DELETE FROM` | `AuthSessions` | `lib.php:997` | — |
+| `UPDATE` | `AuthSessions` | `lib.php:1001` | — |
+| `DELETE FROM` | `AuthSessions` | `lib.php:1010` | — |
+| `DELETE FROM` | `AuthShare` | `lib.php:1094` | — |
+| `DELETE FROM` | `AuthShareClub` | `lib.php:1095` | — |
+| `INSERT INTO` | `AuthClaim` | `lib.php:1140` | — |
+| `INSERT INTO` | `AuthShare` | `lib.php:1306` | — |
+| `INSERT INTO` | `AuthShare` | `lib.php:1446` | — |
+| `DELETE FROM` | `AuthClaim` | `lib.php:1452` | — |
+| `DELETE FROM` | `AuthClaim` | `lib.php:1456` | — |
+| `UPDATE` | `AuthSessions` | `lib.php:1517` | — |
+| `UPDATE` | `AuthSessions` | `lib.php:1526` | — |
+| `UPDATE` | `AuthUsers` | `lib.php:1732` | — |
+| `UPDATE` | `AuthUsers` | `lib.php:1864` | — |
+| `UPDATE` | `AuthUsers` | `lib.php:2800` | — |
+| `UPDATE` | `AuthUsers` | `lib.php:2841` | — |
+| `INSERT INTO` | `AuthUsers` | `lib.php:2847` | — |
+| `UPDATE` | `BookingArchers` | `login.php:96` | — |
 | `INSERT INTO` | `AuthClubLogos` | `logos-lib.php:158` | — |
 | `UPDATE` | `AuthClubLogos` | `logos-lib.php:166` | — |
 | `UPDATE` | `AuthClubLogos` | `logos-lib.php:177` | — |

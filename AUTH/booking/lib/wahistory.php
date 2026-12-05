@@ -299,7 +299,8 @@ function bk_wh_rules()
 /** Face of a placed result for the success zone (assets/zone.js). */
 function bk_wh_face(array $ffta)
 {
-    if (($ffta['disc'] ?? '') === 'indoor') return 'tri';
+    // Indoors a compound scores 10 only in the inner ring (bk_cs_face_kind, suffix 'co').
+    if (($ffta['disc'] ?? '') === 'indoor') return ($ffta['bow'] ?? '') === 'CO' ? 'trico' : 'tri';
     return ($ffta['bow'] ?? '') === 'CO' ? 'wa5' : 'wa';
 }
 
@@ -480,11 +481,12 @@ function bk_wh_merge(array $rounds, $licence)
 function bk_wh_face_of(array $res)
 {
     $disc = intval($res['disc'] ?? 0);
-    if ($disc === 2) return 'tri';
+    // bytes: a World Archery category code is ASCII
+    $co = strtoupper(substr((string) ($res['cat'] ?? ''), 0, 1)) === 'C';
+    if ($disc === 2) return $co ? 'trico' : 'tri';
     if ($disc === 3) return 'field';
     if ($disc === 4) return '3d';
-    // bytes: a World Archery category code is ASCII
-    return strtoupper(substr((string) ($res['cat'] ?? ''), 0, 1)) === 'C' ? 'wa5' : 'wa';
+    return $co ? 'wa5' : 'wa';
 }
 
 /**

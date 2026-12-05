@@ -88,7 +88,8 @@ body {
 #bk .bk-live { display: flex; align-items: stretch; background: #04ac0b; color: #fff; }
 #bk .bk-live-a { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
     gap: 4px 8px; color: #fff; font-size: 14px; padding: 9px 14px; text-decoration: none; line-height: 1.35; }
-#bk .bk-live-a:hover, #bk .bk-live-a:focus { background: #038a09; }
+/* color: #bk a:hover (dark blue) would otherwise win over the white text, unreadable on the dark hover background. */
+#bk .bk-live-a:hover, #bk .bk-live-a:focus { background: #038a09; color: #fff; }
 #bk .bk-live-x { flex: 0 0 44px; border: 0; background: transparent; color: #fff; font-size: 22px; line-height: 1;
     cursor: pointer; }
 #bk .bk-live-x:hover, #bk .bk-live-x:focus { background: #038a09; }
@@ -142,7 +143,21 @@ body {
 #bk .bk-nav a { color: #a7d6ff; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
 #bk .bk-nav a:hover { color: #fff; }
 #bk .bk-nav-ic { display: block; flex: 0 0 auto; }
-#bk .bk-who { color: #fff; opacity: .85; }
+/* Archer's name: opens the account menu, on hover (pointer devices) or on a click (bk_account_script).
+   The menu hangs from the name; its top padding bridges the gap so that the pointer can reach it. */
+#bk .bk-acct { position: relative; }
+#bk .bk-who { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; border: 0; background: none;
+    font: inherit; color: #fff; cursor: pointer; }
+#bk .bk-who .bk-caret { font-size: 10px; opacity: .8; }
+#bk .bk-who:hover, #bk .bk-who[aria-expanded="true"] { color: #a7d6ff; }
+#bk .bk-acct-pop { display: none; position: absolute; right: 0; top: 100%; padding-top: 6px; z-index: 100000; min-width: 250px; }
+#bk .bk-acct-pop.open { display: block; }
+@media (hover: hover) { #bk .bk-acct:hover .bk-acct-pop { display: block; } }
+#bk .bk-acct-list { background: #fff; border: 1px solid rgba(2,84,168,.18); border-radius: 8px;
+    box-shadow: 0 6px 22px rgba(20,60,120,.22); padding: 4px 0; }
+#bk .bk-nav .bk-acct-list a { display: flex; align-items: center; gap: 10px; padding: 9px 14px; color: #353a41; white-space: nowrap; }
+#bk .bk-nav .bk-acct-list a + a { border-top: 1px solid #e6ebf1; }
+#bk .bk-nav .bk-acct-list a:hover, #bk .bk-nav .bk-acct-list a:focus { background: #f2f6fb; color: #0254a8; }
 
 /* BOTTOM navigation bar (phones only) — "app" style, translucent to hint at the content
    below; central item (Calendar) bigger and raised. */
@@ -175,14 +190,15 @@ body {
   #bk .bk-botnav .bk-bn-center .bk-bn-ic .bk-nav-ic { width: 27px; height: 27px; }
   #bk .bk-botnav .bk-bn-center.on .bk-bn-ic { background: #01367c; }
   #bk .bk-botnav button.bk-bn { background: none; border: 0; font: inherit; font-size: 10px; cursor: pointer; }
-  #bk .bk-botnav .bk-bn-quit[aria-expanded="true"] { color: #0254a8; }
-  /* Menu of the "Sign out" item: organiser space or sign out, above the bar on the right. */
+  #bk .bk-botnav .bk-bn-acct[aria-expanded="true"] { color: #0254a8; }
+  /* Menu of the "Account" item (bk_account_items), above the bar on the right. */
   #bk .bk-bn-pop {
     position: absolute; right: 6px; bottom: calc(100% + 8px); min-width: 210px; max-width: calc(100vw - 12px);
     background: #fff; border: 1px solid rgba(2,84,168,.18); border-radius: 10px;
     box-shadow: 0 6px 22px rgba(20,60,120,.22); padding: 4px 0;
   }
-  #bk .bk-bn-pop[hidden] { display: none; }
+  #bk .bk-bn-pop { display: none; }
+  #bk .bk-bn-pop.open { display: block; }
   #bk .bk-bn-pop a {
     display: flex; align-items: center; gap: 10px; padding: 11px 14px;
     color: #353a41; text-decoration: none; font-size: 14px;
@@ -313,6 +329,8 @@ body {
 #bk .bk-block-h h2 { margin: 0; flex: 0 0 auto; }
 /* A long label (German on a narrow phone) wraps inside its button, never below the title. */
 #bk .bk-block-h .bk-btn { flex: 0 1 auto; min-width: 0; text-align: center; }
+/* Several buttons after a title: side by side on the right, each wrapping inside itself. */
+#bk .bk-block-btns { display: flex; justify-content: flex-end; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; }
 #bk .bk-btn-sm { margin-top: 0; padding: 6px 12px; font-size: 13px; }
 #bk .bk-btn-xs { margin-top: 0; padding: 3px 10px; font-size: 12px; flex: 0 0 auto; }
 /* An item of a short list: its title and a small button on its first line. */
@@ -456,10 +474,25 @@ body {
   #bk .bk-disc-btn { padding:5px 7px; }
   #bk .bk-disc-btn.on .bk-disc-lb { display:none; }
 }
-#bk .bk-cal-nav { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0; }
+#bk .bk-cal-nav { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:10px; margin:0; }
 #bk .bk-cal-nav .bk-btn { margin-top:10px; }
+#bk .bk-cal-nav-l { justify-self:start; }
+#bk .bk-cal-nav-r { justify-self:end; display:flex; align-items:center; gap:8px; }
+/* Map button (calendar.php): "Map" and its picture; in the month navigation on a computer, on the
+   hint line on a phone. */
+#bk a.bk-btn.bk-cal-mapbtn { display:inline-flex; align-items:center; gap:6px; }
+#bk .bk-cal-mapbtn .bk-nav-ic { width:16px; height:16px; }
+#bk .bk-cal-hintrow { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+#bk .bk-cal-hintrow .bk-hint { margin:6px 0; }
+#bk a.bk-btn.bk-cal-map-ph { display:none; }
+#bk .bk-cal-hintrow-empty { display:none; }
+@media (max-width:640px){
+  #bk a.bk-btn.bk-cal-map-pc { display:none; }
+  #bk a.bk-btn.bk-cal-map-ph { display:inline-flex; flex:0 0 auto; margin:6px 0; padding:6px 10px; font-size:13px; }
+  #bk .bk-cal-hintrow-empty { display:flex; justify-content:flex-end; }
+}
 /* The month shown is a button: it opens the month / year picker (.bk-cal-pick) below it. */
-#bk .bk-cal-titlebox { position:relative; flex:1; text-align:center; }
+#bk .bk-cal-titlebox { position:relative; text-align:center; }
 #bk .bk-cal-title { font:inherit; font-size:18px; font-weight:700; color:#01367c; line-height:1.05;
     background:none; border:0; border-radius:6px; padding:3px 10px; cursor:pointer; }
 #bk .bk-cal-title:hover, #bk .bk-cal-title[aria-expanded="true"] { background:#eaf2ff; }

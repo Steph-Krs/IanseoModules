@@ -6,8 +6,9 @@
  * discipline listing its combinations (bow, distance, target face or peg): scores shot at another
  * distance or on another face do not compare, each combination has its own page
  * (stats-detail.php). Competitions with "No publication" (level 1, private to the organiser) and
- * those not started are left out (lib/stats.php). Unofficial data: warning at the top, with the
- * button that adds the archer's federation record (stats-import.php).
+ * those not started are left out (lib/stats.php). Unofficial data, federation record
+ * (stats-import.php) and World Archery (stats-wa.php): notes at the top until dealt with, then at
+ * the foot of the page.
  */
 require_once __DIR__ . '/boot.php';
 require_once dirname(__DIR__) . '/lib/stats.php';
@@ -18,25 +19,44 @@ $byDisc = bk_stats_combos($rounds);
 $badges = bk_stats_badges($rounds);
 $base = bk_public_url();
 
-bk_head(bk_t('NavStatsTitle'));
-// The note says where the figures come from, and offers to add the federation record.
+// Three notes: unofficial data, federation record, World Archery results. Each one stays at the top
+// while it asks for something, and goes to the foot of the page once dealt with — the record
+// imported, World Archery linked, the warning closed by its cross (cookie per archer, read here,
+// so that it does not jump at the top first) — leaving the top to the figures.
 $pal = bk_pal_status($archer->BaLicence);
+$wa = bk_wh_link_get($archer->BaLicence);
+$noteCookie = 'bk_stat_note_' . intval($archer->BaId);
+$noteHidden = !empty($_COOKIE[$noteCookie]);
 $done = intval($_GET['pal'] ?? -1);
-$out = '<link rel="stylesheet" href="' . bk_e(bk_public_url('assets/stats.css')) . '?v=' . bk_e(bk_version()) . '">'
-    . ($done >= 0 ? bk_msg('ok', bk_t('PalDone', $done)) : '')
-    . '<div class="bk-stat-note"><div>' . bk_t('StatNote') . '</div>'
-    . '<div class="bk-stat-note-pal"><span>' . bk_e($pal ? bk_t('PalStatusShort', array('n' => $pal['n'], 'first' => $pal['first'], 'last' => $pal['last']))
+$noteTxt = '<div class="bk-stat-note-txt">' . bk_t('StatNote')
+    . ($noteHidden ? '' : '<button type="button" class="bk-stat-note-x" title="' . bk_e(bk_t('StatNoteHide')) . '" aria-label="'
+        . bk_e(bk_t('StatNoteHide')) . '">×</button>') . '</div>';
+$palTxt = '<div class="bk-stat-note-pal"><span>' . bk_e($pal ? bk_t('PalStatusShort', array('n' => $pal['n'], 'first' => $pal['first'], 'last' => $pal['last']))
         : bk_t('PalInvite')) . '</span>'
     . '<a class="bk-btn bk-btn-sm" href="' . bk_e(bk_public_url('stats-import.php')) . '">'
-    . bk_e(bk_t($pal ? 'PalUpdateBtn' : 'PalImportBtn')) . '</a></div>'
-    // World Archery results (lib/wahistory.php): the athlete linked, or the invitation to link one.
-    . '<div class="bk-stat-note-pal"><span>' . bk_e(($wa = bk_wh_link_get($archer->BaLicence))
+    . bk_e(bk_t($pal ? 'PalUpdateBtn' : 'PalImportBtn')) . '</a></div>';
+// World Archery results (lib/wahistory.php): the athlete linked, or the invitation to link one.
+$waTxt = '<div class="bk-stat-note-pal"><span>' . bk_e($wa
         ? bk_t('WhStatusShort', array('name' => $wa['name'], 'n' => count($wa['results']))) : bk_t('WhInvite')) . '</span>'
-    . '<a class="bk-btn bk-btn-sm" href="' . bk_e(bk_public_url('stats-wa.php')) . '">' . bk_e(bk_t($wa ? 'WhSeeBtn' : 'WhLinkBtn')) . '</a></div></div>'
+    . '<a class="bk-btn bk-btn-sm" href="' . bk_e(bk_public_url('stats-wa.php')) . '">' . bk_e(bk_t($wa ? 'WhSeeBtn' : 'WhLinkBtn')) . '</a></div>';
+$top = ($noteHidden ? '' : $noteTxt) . ($pal ? '' : $palTxt) . ($wa ? '' : $waTxt);
+$end = ($noteHidden ? $noteTxt : '') . ($pal ? $palTxt : '') . ($wa ? $waTxt : '');
+$endBox = '<div class="bk-stat-note bk-stat-end" id="bk-stat-end"' . ($end === '' ? ' hidden' : '') . '>' . $end . '</div>'
+    . ($noteHidden ? '' : '<script>(function () { var x = document.querySelector(".bk-stat-note-x"); if (!x) return;'
+        . ' x.addEventListener("click", function () {'
+        . ' document.cookie = ' . json_encode($noteCookie . '=1; max-age=31536000; path=' . bk_public_url() . '; SameSite=Lax') . ';'
+        . ' var t = x.parentNode, top = t.parentNode, end = document.getElementById("bk-stat-end");'
+        . ' x.parentNode.removeChild(x); end.insertBefore(t, end.firstChild); end.hidden = false;'
+        . ' if (!top.children.length) top.parentNode.removeChild(top); }); })();</script>');
+
+bk_head(bk_t('NavStatsTitle'));
+$out = '<link rel="stylesheet" href="' . bk_e(bk_public_url('assets/stats.css')) . '?v=' . bk_e(bk_version()) . '">'
+    . ($done >= 0 ? bk_msg('ok', bk_t('PalDone', $done)) : '')
+    . ($top !== '' ? '<div class="bk-stat-note">' . $top . '</div>' : '')
     . bk_slot('stats', array('disc' => isset($rounds) && $rounds ? (string) end($rounds)['disc'] : ''));
 if (!$rounds) {
     echo $out . '<p class="bk-empty">' . bk_e(bk_t('StatNone')) . ' <a href="' . bk_e(bk_public_url('calendar.php')) . '">'
-        . bk_e(bk_t('SeeOpenComps')) . '</a>.</p>';
+        . bk_e(bk_t('SeeOpenComps')) . '</a>.</p>' . $endBox;
     bk_foot();
     exit;
 }
@@ -131,5 +151,5 @@ foreach (array_slice(array_reverse($rounds), 0, 5) as $r) {
         . '<div class="bk-stat-rank">' . ($r['complete'] ? ($rk > 0 ? bk_t('StatRanked', $rk) : bk_e(bk_t('StatUnranked'))) : bk_e(bk_t('StatIncomplete')))
         . '</div></div></a>';
 }
-echo $out . '</div><p class="bk-hint" style="margin-top:12px">' . bk_e(bk_t('StatHint')) . '</p>';
+echo $out . '</div><p class="bk-hint" style="margin-top:12px">' . bk_e(bk_t('StatHint')) . '</p>' . $endBox;
 bk_foot();

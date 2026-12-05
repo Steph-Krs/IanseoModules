@@ -2,7 +2,7 @@
 /**
  * public/map.php — map of the competitions: IGN base map loaded by the archer's browser straight
  * from IGN (lib/geo.php, assets/map.js), markers at the venues geocoded by the server.
- * Discipline / date filters (default: today → D+14). One colour per discipline (dot in the
+ * Discipline / date filters (default: from today, no end: every competition to come). One colour per discipline (dot in the
  * filter), para as an outline, past competitions paler, unofficial ones in charcoal.
  */
 require_once __DIR__ . '/boot.php';
@@ -22,15 +22,16 @@ $facets = bk_comp_facets();
 $labels = bk_disc_labels();
 $today  = bk_today();   // server-zone date (date() alone is UTC on these pages)
 
-// Filters (URL). Default dates: today → D+14. (No region filter: the map shows it.)
-$disc = (string) ($_GET['disc'] ?? '');
-if ($disc !== '' && $disc !== 'para' && !isset($facets['disc'][$disc])) $disc = '';
+// Filters (URL). Default dates: from today, no end. (No region filter: the map shows it.)
+$disc = bk_disc_filter($facets);   // remembered, shared with the calendar; the dates are not
 $dchk = function ($v, $def) { return (isset($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $v)) ? (string) $v : $def; };
 $from = $dchk($_GET['from'] ?? null, $today);
-$to   = $dchk($_GET['to'] ?? null, date('Y-m-d', strtotime($today . ' +14 days')));
+$to   = $dchk($_GET['to'] ?? null, '');
+if ($to !== '' && $to < $from) $to = $from;
 
 // Published competitions matching the filters (period overlap).
-$w = array("BcOpen = 1", "ToWhenTo >= " . StrSafe_DB($from), "ToWhenFrom <= " . StrSafe_DB($to));
+$w = array("BcOpen = 1", "ToWhenTo >= " . StrSafe_DB($from));
+if ($to !== '') $w[] = "ToWhenFrom <= " . StrSafe_DB($to);
 if ($disc === 'para') $w[] = "ToTypeSubRule LIKE '%Para%'";
 elseif ($disc !== '') { $types = bk_disc_types($disc); $w[] = $types ? "ToType IN (" . implode(',', array_map('intval', $types)) . ")" : "1=0"; }
 
@@ -101,6 +102,7 @@ function bk_map_url($over = array())
     global $disc, $from, $to;
     $p = array('disc' => $disc, 'from' => $from, 'to' => $to);
     foreach ($over as $k => $v) $p[$k] = $v;
+    $p['disc'] = bk_disc_param((string) $p['disc']);   // always passed, so that "All" is remembered
     $p = array_filter($p, function ($v) { return $v !== '' && $v !== null; });
     return bk_public_url('map.php') . '?' . http_build_query($p);
 }
@@ -187,15 +189,16 @@ if (!empty($facets['para'])) {
     $out .= $chip($disc === 'para', bk_map_url(array('disc' => 'para')), bk_disc_icon_para(18) . '<span>Para</span>'
         . '<i class="bk-dc-dot para" style="background:#6b7480"></i>');
 }
-// Date field: the real one, plus its short text (MapDateFmt, 2-digit year) for a phone.
+// Date field: the real one, plus its short text (MapDateFmt, 2-digit year) for a phone. An empty
+// end date = no end: its short text is a dash.
 $dateField = function ($name, $label, $value) {
-    $d = DateTime::createFromFormat('!Y-m-d', $value);
+    $d = $value !== '' ? DateTime::createFromFormat('!Y-m-d', $value) : false;
     return '<label>' . bk_e($label) . ' <span class="bk-date"><span class="bk-date-txt" aria-hidden="true">'
-        . bk_e($d ? $d->format(bk_t('MapDateFmt')) : $value) . '</span>'
+        . bk_e($d ? $d->format(bk_t('MapDateFmt')) : ($value !== '' ? $value : '—')) . '</span>'
         . '<input type="date" name="' . bk_e($name) . '" value="' . bk_e($value) . '" onchange="this.form.submit()"></span></label>';
 };
 $out .= '</div><form class="bk-map-dates" method="get" action="' . bk_e(bk_public_url('map.php')) . '">'
-    . '<input type="hidden" name="disc" value="' . bk_e($disc) . '">'
+    . '<input type="hidden" name="disc" value="' . bk_e(bk_disc_param($disc)) . '">'
     . $dateField('from', bk_t('MapFrom'), $from) . $dateField('to', bk_t('MapTo'), $to)
     . bk_disc_fold_btn($disc, 'bk-map-disc') . '</form></div>';
 

@@ -687,8 +687,11 @@ function aut_ticket_counts() {
     return $c;
 }
 
-/** Counts the password AND TOTP failures of the last 15 minutes. */
-function aut_too_many_failures($username) {
+define('AUT_MAX_LOGIN_FAIL', 8);    // password + TOTP failures / 15 min
+define('AUT_TRIES_SHOWN_FROM', 3);  // failures after which the remaining tries are shown
+
+/** Password AND TOTP failures of the last 15 minutes, by IP or identifier. */
+function aut_failure_count($username) {
     aut_ensure_schema();
     $ip = StrSafe_DB($_SERVER['REMOTE_ADDR'] ?? '');
     $un = StrSafe_DB($username);
@@ -696,7 +699,57 @@ function aut_too_many_failures($username) {
         WHERE AlEvent IN ('LOGIN_FAIL','TOTP_FAIL') AND AlWhen > DATE_SUB(NOW(), INTERVAL 15 MINUTE)
         AND (AlIP=$ip OR AlUser=$un)");
     $r = safe_fetch($q);
-    return $r && $r->n >= 8;
+    return $r ? intval($r->n) : 0;
+}
+
+function aut_too_many_failures($username) {
+    return aut_failure_count($username) >= AUT_MAX_LOGIN_FAIL;
+}
+
+/**
+ * Shape check of a federation identifier, for both FFTA spaces. Rule given by the federation's
+ * users: a licence number (7 digits + 1 letter) or, for some people, the initial of the given name
+ * followed by the family name — never an e-mail address, never a space. A shape that cannot be an
+ * identifier is refused BEFORE anything is sent to the federation: the person gets advice instead
+ * of a refusal that counts towards the lock-out. The same rule runs in the browser (login.php).
+ *
+ * Returns the identifier to send (a licence without its separators, letter in capitals), or ''
+ * with $reason = email | space | digits | lic6 | length; $fix = the completed licence for lic6.
+ */
+function aut_ident_check($ident, &$reason, &$fix = null) {
+    $reason = '';
+    $fix = '';
+    $ident = trim((string) $ident);
+    if (strpos($ident, '@') !== false) {
+        $reason = 'email';
+        return '';
+    }
+    $compact = preg_replace('/[\s.\-\/]+/u', '', $ident);
+    if (preg_match('/^([0-9]+)([A-Za-z]?)$/', $compact, $m)) {
+        if ($m[2] === '') {
+            $reason = 'digits';
+            return '';
+        }
+        // bytes: ASCII digits and one ASCII letter, guaranteed by the pattern above
+        $lic = $m[1] . strtoupper($m[2]);
+        $n = strlen($m[1]);
+        if ($n === 7) return $lic;
+        $reason = $n === 6 ? 'lic6' : 'length';
+        if ($n === 6) $fix = '0' . $lic;
+        return '';
+    }
+    if (preg_match('/\s/u', $ident)) {
+        $reason = 'space';
+        return '';
+    }
+    return $ident;
+}
+
+/** Advice shown for a reason of aut_ident_check(). */
+function aut_ident_message($reason, $fix = '') {
+    $keys = array('email' => 'LoginIdEmail', 'space' => 'LoginIdSpace', 'digits' => 'LoginIdDigits',
+                  'lic6' => 'LoginIdLic6', 'length' => 'LoginIdLength');
+    return aut_t($keys[$reason] ?? 'LoginIdLength', $fix);
 }
 
 function aut_password_ok($pwd) {
@@ -1690,9 +1743,11 @@ function aut_finish_login($u, $event = 'LOGIN_OK') {
  * LOCAL account: password + TOTP if any. SSO account: relay to the officers' space (+ officers'
  * cookie captured, extranet opened as a silent fallback), structures synchronised. On success:
  * redirects and ends (aut_finish_login); otherwise fills $err, and $stage='totp' when a server
- * TOTP code is expected.
+ * TOTP code is expected. $fails = failures counted so far when the federation refused the
+ * credentials (0 otherwise): the page then gives its advice and the remaining tries.
  */
-function aut_handle_org_login(&$err, &$stage) {
+function aut_handle_org_login(&$err, &$stage, &$fails = null) {
+    $fails = 0;
     // bytes: identifiers have always been folded this way; mb_strtolower could make an existing account stop matching
     $username = strtolower(trim($_POST['username'] ?? ''));
     $password = $_POST['password'] ?? '';
@@ -1703,6 +1758,19 @@ function aut_handle_org_login(&$err, &$stage) {
     if ($username === '' || $password === '') {
         $err = aut_t('LoginRequired');
         return;
+    }
+    // Local accounts (the break-glass one…) choose their name freely: only federation
+    // identifiers have a shape to check.
+    $local = aut_get_user($username);
+    if (!$local || $local->AuPassword === '') {
+        $sent = aut_ident_check($username, $why, $fix);
+        if ($sent === '') {
+            aut_log('IDENT_FORMAT', $why);   // the reason, never what was typed
+            $err = aut_ident_message($why, $fix);
+            return;
+        }
+        // bytes: same folding as above
+        $username = strtolower($sent);
     }
     if (aut_too_many_failures($username)) {
         aut_log('LOGIN_BLOCK', $username);
@@ -1764,6 +1832,7 @@ function aut_handle_org_login(&$err, &$stage) {
                 if ($ssoCode !== 'MFA_NEEDED') aut_ffta_outage_note('dirigeant', $ssoErr);
             } else {
                 aut_log('LOGIN_FAIL', $username);
+                if ($ssoCode === 'BAD_CREDENTIALS') $fails = aut_failure_count($username);
             }
             $err = $ssoErr;
         }

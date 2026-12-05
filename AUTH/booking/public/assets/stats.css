@@ -3,6 +3,15 @@
 
 #bk .bk-stat-note { margin: 0 0 16px; padding: 11px 14px; font-size: 13px; border-radius: 8px;
     background: #fdf0e6; border: 1px solid #cb8137; color: #8a5a26; }
+/* Notes dealt with, at the foot of the page (stats.php): first one without its separator. */
+#bk .bk-stat-end { margin: 24px 0 0; }
+#bk .bk-stat-end[hidden] { display: none; }
+#bk .bk-stat-note > .bk-stat-note-pal:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+#bk .bk-stat-note-txt { position: relative; padding-right: 30px; }
+#bk .bk-stat-end .bk-stat-note-txt { padding-right: 0; }
+#bk .bk-stat-note-x { position: absolute; top: -6px; right: -8px; width: 32px; height: 32px; border: 0; border-radius: 6px;
+    background: none; color: #8a5a26; font-size: 20px; line-height: 1; cursor: pointer; }
+#bk .bk-stat-note-x:hover, #bk .bk-stat-note-x:focus { background: #f6dcc4; }
 #bk .bk-stat-sum { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 18px; }
 #bk .bk-stat-card { flex: 1 1 130px; background: #fff; border: 1px solid #d2d4d6; border-radius: 8px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, .08); padding: 12px 14px; text-align: center; }

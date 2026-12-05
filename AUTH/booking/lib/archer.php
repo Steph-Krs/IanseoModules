@@ -46,6 +46,12 @@ function bk_log($event, $user = '')
  */
 function bk_too_many($events, $max, $user = '')
 {
+    return bk_fail_count($events, $user) >= $max;
+}
+
+/** Number of recent failures counted by bk_too_many(). */
+function bk_fail_count($events, $user = '')
+{
     bk_schema();
     $in = implode(',', array_map('StrSafe_DB', (array) $events));
     $q = safe_r_sql("SELECT COUNT(*) AS n FROM BookingLog
@@ -53,7 +59,7 @@ function bk_too_many($events, $max, $user = '')
           AND BlWhen > DATE_SUB(NOW(), INTERVAL 15 MINUTE)
           AND (BlIP = " . StrSafe_DB(bk_ip()) . " OR BlUser = " . StrSafe_DB($user) . ")");
     $r = safe_fetch($q);
-    return $r && intval($r->n) >= $max;
+    return $r ? intval($r->n) : 0;
 }
 
 /* ------------------------------------------------------------------ */
