@@ -181,15 +181,66 @@ function bk_ianseo_url($tourId)
     return $id > 0 ? 'https://www.ianseo.net/Details.php?toId=' . $id : '';
 }
 
+/**
+ * Read cache of a page's DISPLAY. A page that lists several competitions asks the same things
+ * again and again (setup, departures, first day) — up to four times per competition. Once every
+ * write of the request is done (POST handled, waiting list served), the page calls
+ * bk_rcache_scope(true): from then on the functions below answer each question once.
+ *
+ * Off by default, and only switched on by a page, never by a library: the departures carry the
+ * places taken, and a registration written after a cached read would see a place still free.
+ * Switching it on or off empties it. Each caller gets its own copy (objects cloned): a caller
+ * that changes a field of its row changes nothing for the next one.
+ */
+function bk_rcache_scope($on = null)
+{
+    static $scope = false;
+    if ($on !== null) {
+        $scope = (bool) $on;
+        bk_rcache(null);
+    }
+    return $scope;
+}
+
+/** $fn() once per $key while the display scope is on; $fn() every time otherwise. */
+function bk_rcache($key, $fn = null)
+{
+    static $cache = array();
+    if ($key === null) { $cache = array(); return null; }
+    if (!bk_rcache_scope()) return $fn();
+    if (!array_key_exists($key, $cache)) $cache[$key] = $fn();
+    return bk_rcache_copy($cache[$key]);
+}
+
+/** Copy of a cached value: objects cloned, arrays copied element by element (keys kept). */
+function bk_rcache_copy($v)
+{
+    if (is_object($v)) return clone $v;
+    if (is_array($v)) return array_map('bk_rcache_copy', $v);
+    return $v;
+}
+
 /** Setup of a competition (defaults if never saved). */
 function bk_comp_config($tourId)
 {
     bk_schema();
     $tourId = intval($tourId);
-    $q = safe_r_sql("SELECT *, " . bk_comp_calc_sql() . "
-        FROM BookingCompetitions WHERE BcTournament = $tourId");
-    $r = safe_fetch($q);
-    return $r ?: bk_comp_defaults($tourId);
+    return bk_rcache('config|' . $tourId, function () use ($tourId) {
+        $q = safe_r_sql("SELECT *, " . bk_comp_calc_sql() . "
+            FROM BookingCompetitions WHERE BcTournament = $tourId");
+        $r = safe_fetch($q);
+        return $r ?: bk_comp_defaults($tourId);
+    });
+}
+
+/** First day of a competition, 'YYYY-MM-DD…' as stored ('' when the competition is gone). */
+function bk_tour_when_from($tourId)
+{
+    $tourId = intval($tourId);
+    return bk_rcache('whenfrom|' . $tourId, function () use ($tourId) {
+        $t = safe_fetch(safe_r_sql("SELECT ToWhenFrom FROM Tournament WHERE ToId = $tourId"));
+        return $t ? (string) $t->ToWhenFrom : null;
+    });
 }
 
 /* ------------------------------------------------------------------ */
@@ -1174,6 +1225,13 @@ if (!defined('BK_BIG_SESSION_PLACES')) define('BK_BIG_SESSION_PLACES', 5000);
  * (EnTournament), otherwise it adds up the archers of every competition of the database.
  */
 function bk_comp_sessions($tourId)
+{
+    $tourId = intval($tourId);
+    return bk_rcache('sessions|' . $tourId, function () use ($tourId) { return bk_comp_sessions_read($tourId); });
+}
+
+/** bk_comp_sessions() itself, always from the database. */
+function bk_comp_sessions_read($tourId)
 {
     $tourId = intval($tourId);
     $rs = safe_r_sql("SELECT SesOrder, SesName, SesTar4Session, SesAth4Target,

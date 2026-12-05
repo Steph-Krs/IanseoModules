@@ -263,6 +263,10 @@ $svOpen = bk_survey_open_for($archer->BaLicence);
 // Registrations the archer made FOR clubmates (group).
 $authored = bk_authored_registrations($archer->BaId, $archer->BaLicence);
 
+// Every write of this request is done (cancellation, waiting list): the display may read each
+// competition's setup and departures once (lib/competition.php, bk_rcache).
+bk_rcache_scope(true);
+
 bk_head(bk_t('NavMyRegs'));
 
 if ($ok && $okDue && $okDue['remaining'] > 0.005) {

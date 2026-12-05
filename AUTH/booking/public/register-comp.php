@@ -136,19 +136,39 @@ $request = trim((string) ($_POST['request'] ?? ''));
 
 // Faces really possible for this category, from the competition setup — never a free list.
 // Their sizes (cm) are kept too, to show them under the category.
+// SPECIFIC gauge too (below): places left PER DEPARTURE for this PROFILE (bow type + category +
+// face chosen), on top of the overall gauge. 0 ⇒ the departure is full for this profile and the
+// registration is refused there (admission check, face sharing). Both in ONE opening of the
+// competition: CreateTourSession costs and writes (options of the competition, flags) each time.
 $facesDispo = array();
 $faceSizes  = array();
+$curFace = 0;
+$profileLeft = array();
 if ($division !== '' && $class !== '') {
-    $fi = bk_with_tournament($tourId, function () use ($tourId, $division, $class) {
+    $fi = bk_with_tournament($tourId, function () use ($tourId, $division, $class, $sessions, $editId) {
         $raw = bk_caps_faces_for($tourId, $division, $class);
         $sizes = array();
         foreach ($raw as $f) if (intval($f['cm']) > 0) $sizes[intval($f['cm'])] = true;
         krsort($sizes);
-        return array('choices' => bk_caps_face_choices($tourId, $division, $class, $raw ?: null),
-                     'sizes' => array_keys($sizes));
+        $choices = bk_caps_face_choices($tourId, $division, $class, $raw ?: null);
+        $cur = 0;
+        if ($choices) {
+            $want = intval($_POST['face'] ?? 0);
+            $cur = ($want && isset($choices[$want])) ? $want : intval(array_key_first($choices));
+        }
+        $left = array();
+        if ($cur > 0 && function_exists('bk_profile_remaining')) {
+            foreach ($sessions as $s) {
+                $r = bk_profile_remaining($tourId, intval($s->SesOrder), $division, $class, $cur, false, $editId);
+                $left[intval($s->SesOrder)] = ($r === null) ? null : intval($r);
+            }
+        }
+        return array('choices' => $choices, 'sizes' => array_keys($sizes), 'cur' => $cur, 'left' => $left);
     });
-    $facesDispo = $fi['choices'];
-    $faceSizes  = $fi['sizes'];
+    $facesDispo  = $fi['choices'];
+    $faceSizes   = $fi['sizes'];
+    $curFace     = $fi['cur'];
+    $profileLeft = $fi['left'];
 }
 
 // Distances of the category (lets the archer check outdoor I / outdoor N). Only DISTINCT
@@ -159,26 +179,6 @@ $catMetres = array();
 foreach ($catDists as $d) if (intval($d['metres']) > 0) $catMetres[intval($d['metres'])] = true;
 krsort($catMetres);
 $catMetres = array_keys($catMetres);
-
-// SPECIFIC gauge: places left PER DEPARTURE for this PROFILE (bow type + category + face
-// chosen), on top of the overall gauge. 0 ⇒ the departure is full for this profile and the
-// registration is refused there (admission check, face sharing).
-$curFace = 0;
-if ($facesDispo) {
-    $want = intval($_POST['face'] ?? 0);
-    $curFace = ($want && isset($facesDispo[$want])) ? $want : intval(array_key_first($facesDispo));
-}
-$profileLeft = array();
-if ($division !== '' && $class !== '' && $curFace > 0 && function_exists('bk_profile_remaining')) {
-    $profileLeft = bk_with_tournament($tourId, function () use ($tourId, $sessions, $division, $class, $curFace, $editId) {
-        $out = array();
-        foreach ($sessions as $s) {
-            $r = bk_profile_remaining($tourId, intval($s->SesOrder), $division, $class, $curFace, false, $editId);
-            $out[intval($s->SesOrder)] = ($r === null) ? null : intval($r);
-        }
-        return $out;
-    });
-}
 
 // Registrations this archer already has on this competition: to offer another departure and
 // announce the effect on the events.

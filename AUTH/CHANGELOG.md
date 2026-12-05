@@ -2,6 +2,11 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.20.2 — 2026-12-06
+- **Performances de l'espace archer, sans aucun changement à l'écran.** Formulaire d'inscription environ trois fois plus rapide : il ne revérifie plus toutes les tables du module à chaque affichage et n'ouvre plus la compétition qu'une fois (90 requêtes et 5 écritures en base au lieu de 267 et 42).
+- « Mes inscriptions » et page d'accueil : les réglages et les départs de chaque compétition ne sont plus relus plusieurs fois (jusqu'à 50 requêtes de moins).
+- Les inscriptions d'un archer sont retrouvées par un index sur la licence, créé de lui-même à la mise à jour : sans lui, chaque page de l'espace archer parcourait toutes les inscriptions du serveur (108 ms par lecture avec 60 000 inscriptions, 16 ms avec l'index).
+
 ## 1.20.1 — 2026-12-05
 - **Performances, sans aucun changement à l'écran.** Pages organisateur : quatre lectures et une écriture de moins en base à chaque page — le menu ne lit plus deux fois les réglages de la compétition, le propriétaire de la compétition ouverte n'est vérifié qu'une fois par session, le visiteur du jour n'est compté qu'une fois par session (le nombre de pages vues reste compté à chaque page). Pages archer et administrateur : une écriture de moins par page.
 - **Carte des compétitions** : le géocodage des lieux s'arrête dès que le service d'adresses ne répond pas, ou après 5 secondes ; les lieux restants sont placés aux affichages suivants (message « en cours de localisation » déjà existant). Une panne de ce service faisait attendre plus d'une minute à chaque affichage de la carte, un service lent environ 25 secondes au premier affichage.

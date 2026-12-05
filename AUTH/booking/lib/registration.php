@@ -53,6 +53,13 @@ function bk_with_tournament($tourId, $fn)
 
     try {
         CreateTourSession(intval($tourId));
+        // The core emptied the session, with the "schema already checked" markers of the modules
+        // (_bk_schema_v47, _aut_names_v1, _shp_schema_v12…): without them every schema function
+        // called by $fn ran its whole body again — 28 CREATE TABLE and a hundred catalogue reads
+        // on each display of the registration form. The tables did not change meanwhile.
+        foreach ($saved as $k => $v) {
+            if (is_string($k) && preg_match('/^_[a-z]+_(?:[a-z]+_)?(?:schema|names)_v\d+$/', $k)) $_SESSION[$k] = $v;
+        }
         return $fn();
     } finally {
         $_SESSION = $saved;
@@ -846,6 +853,13 @@ function bk_reg_org_row($enId, $licence)
 function bk_my_registrations($licence)
 {
     bk_schema();
+    $clean = bk_clean_licence($licence);
+    return bk_rcache('myregs|' . $clean, function () use ($clean) { return bk_my_registrations_read($clean); });
+}
+
+/** bk_my_registrations() itself, always from the database. */
+function bk_my_registrations_read($licence)
+{
     $lic = StrSafe_DB(bk_clean_licence($licence));
     // BkHasArrows tests each arrow string on its own: the core declares QuD5-8Arrowstring with their
     // own collation, so a CONCAT of all eight has none and comparing it fails (MySQL error 1267).

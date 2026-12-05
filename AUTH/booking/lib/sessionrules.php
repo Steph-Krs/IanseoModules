@@ -101,6 +101,22 @@ function bk_session_states($tourId, $cfg, $sessions = null)
     return $out;
 }
 
+/**
+ * The competition's row with its first day only (->ToWhenFrom), or null when it is gone — what
+ * the callers read straight from Tournament before; through the display cache of
+ * lib/competition.php when it is loaded.
+ */
+function bk_tour_row_when_from($tourId)
+{
+    $tourId = intval($tourId);
+    if (function_exists('bk_tour_when_from')) {
+        $w = bk_tour_when_from($tourId);
+        return $w === null ? null : (object) array('ToWhenFrom' => $w);
+    }
+    $t = safe_fetch(safe_r_sql("SELECT ToWhenFrom FROM Tournament WHERE ToId = $tourId"));
+    return $t ?: null;
+}
+
 /** "Now" in the competition's local time, 'Y-m-d H:i:s' (lib/clock.php). */
 function bk_comp_now($tourId)
 {
@@ -168,7 +184,7 @@ function bk_change_window($tourId, $cfg, $order)
     $tourId = intval($tourId);
     $now = bk_comp_now($tourId);
     $start = bk_session_limit_at($tourId, $order);
-    $t = safe_fetch(safe_r_sql("SELECT ToWhenFrom FROM Tournament WHERE ToId = $tourId"));
+    $t = bk_tour_row_when_from($tourId);
     $firstDay = $t ? substr((string) $t->ToWhenFrom, 0, 10) . ' 00:00:00' : '';   // bytes: ASCII date
     $published = intval($cfg->BcOpen ?? 0) === 1;
 
@@ -204,7 +220,7 @@ function bk_session_open_for_change($tourId, $cfg, $st)
  */
 function bk_change_note($tourId, $cfg)
 {
-    $t = safe_fetch(safe_r_sql("SELECT ToWhenFrom FROM Tournament WHERE ToId = " . intval($tourId)));
+    $t = bk_tour_row_when_from($tourId);
     $eve = $t ? bk_date_fr(date('Y-m-d', strtotime(substr((string) $t->ToWhenFrom, 0, 10) . ' -1 day'))) : '';   // bytes: ASCII date
     $close = trim((string) ($cfg->BcOpenTo ?? ''));
     if (!empty($cfg->BcModUntilStart)) {

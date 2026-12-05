@@ -69,6 +69,9 @@ foreach (array_slice($svWaiting, 0, 2) as $sv) {
 // archer is told on the site only), then announce what happened since their last visit.
 require_once dirname(__DIR__) . '/lib/waitlist.php';
 bk_waitlist_process_for($archer->BaId, $archer->BaLicence);
+// The waiting list may have registered someone just above; from here on the page only shows, and
+// may read each competition's setup and departures once (lib/competition.php, bk_rcache).
+bk_rcache_scope(true);
 foreach (bk_waitlist_for_archer($archer->BaId, $archer->BaLicence) as $w) {
     if (intval($w->BwStatus) === 0 || intval($w->BwSeen)) continue;
     $self = bk_clean_licence($w->BwLicence) === bk_clean_licence($archer->BaLicence);

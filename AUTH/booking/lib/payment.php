@@ -639,7 +639,10 @@ function bk_ledger_add($tourId, $account, $kind, $amount, $method, $date, $label
     // Re-import anchor (lib/adopt.php): a competition handled in ianseo only has no row yet,
     // and its payments would be left behind when a newer version of it is imported.
     safe_w_sql("INSERT IGNORE INTO BookingCompetitions (BcTournament, BcCode) SELECT ToId, ToCode FROM Tournament WHERE ToId = $tourId");
-    $when = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string) $date, $dm) && checkdate((int) $dm[2], (int) $dm[3], (int) $dm[1])
+    // Reached while a page displays accounts (bk_ledger_migrate): the row may be new, so the
+    // display cache (lib/competition.php) reads the setup again.
+    if (function_exists('bk_rcache')) bk_rcache(null);
+    $when =preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string) $date, $dm) && checkdate((int) $dm[2], (int) $dm[3], (int) $dm[1])
         ? StrSafe_DB($date . ' 12:00:00')
         : bk_local_now_sql("(SELECT ToTimeZone FROM Tournament WHERE ToId = $tourId)");
     $ok = safe_w_sql("INSERT INTO BookingLedger SET BlgTournament = $tourId,
