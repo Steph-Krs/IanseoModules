@@ -578,7 +578,7 @@ function bk_ffta_login($identifier, $password, $otp = '')
     if (!$found) {
         bk_ffta_debug('=> NO readable licence: refused');
         return array('ok' => false, 'err' => 'NO_LICENCE',
-            'msg' => bk_t('FfNoLicence'));
+            'msg' => bk_t('FfNoLicence', $base));
     }
     if (count($found) > 1) {
         // Several distinct licences: impossible to decide without risking linking the account
@@ -661,11 +661,12 @@ function bk_ffta_is_mfa($html, $url = '')
 function bk_ffta_is_interstitial($html, $url = '')
 {
     $html = (string) $html;
-    if (trim($html) === '' || bk_ffta_is_login_page($html)) return false;
+    if (trim($html) === '') return false;
     // Mandatory 2FA set-up ("Sécurisation du compte", seen on 2026-12-05): shown INSIDE the
-    // signed-in layout, sign-out link included, so it must be told apart before that test.
+    // signed-in layout, sign-out link included, and its e-mail variant carries a masked code field
+    // that the sign-in form test takes for a password: it must be told apart before both tests.
     if (bk_ffta_is_security_setup($html, $url)) return true;
-    if (bk_ffta_is_connected($html)) return false;
+    if (bk_ffta_is_login_page($html) || bk_ffta_is_connected($html)) return false;
     return !bk_ffta_is_mfa($html, $url);
 }
 

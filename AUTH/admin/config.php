@@ -117,10 +117,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $cfg !== null) {
         $d = json_decode($rawPosted, true);
         if (!is_array($d)) $msgErr = aut_t('CfBadJson', json_last_error_msg());
         else $new = $d;
-    } elseif ($acfFed && $action === 'fed_sync') {
-        // The nightly step, at once (about a minute: downloads of several megabytes).
+    } elseif ($action === 'fed_sync') {
+        // The nightly steps of the licensee files at once, following the same boxes and in the
+        // same order: the FFTA file, then the foreign ones (about two minutes of downloads).
         @set_time_limit(600);
-        $r = bk_fed_sync_all();
+        @ini_set('memory_limit', '512M');   // as the command line: the FFTA file is decoded in memory
+        $states = array();
+        require_once(dirname(__DIR__) . '/licsync-lib.php');
+        if (aut_licsync_enabled()) {
+            $lr = aut_licsync_run(false, function ($m) {}, $_SESSION['AUTH_User'] ?? 'local', $_SERVER['REMOTE_ADDR'] ?? '');
+            $states['FFTA'] = $lr['status'];
+        }
+        $r = $acfFed ? bk_fed_sync_all() : array('states' => array(), 'accounts' => 0);
+        $r['states'] = $states + $r['states'];
         $okN = count(array_filter($r['states'], function ($x) { return $x === 'ok'; }));
         $acfA = array('ok' => $okN, 'all' => count($r['states']), 'acc' => $r['accounts']);
         if (!$r['states']) $msgOk = aut_t('JbFedAllOff', $acfA);
@@ -356,11 +365,11 @@ if ($acfFed) {
         }
         echo $auto('lf_fed[' . acf_h($src) . ']', $on) . '</td></tr>';
     }
-    // Disabled after the click is sent, not before: a disabled button sends no "action".
-    echo '<tr><td colspan="2" class="Center"><button type="submit" name="action" value="fed_sync"'
-        . ' onclick="var b=this;setTimeout(function(){b.disabled=true;},0);">'
-        . acf_h(aut_t('CfFedSyncNow')) . '</button><div class="hint">' . acf_h(aut_t('CfFedSyncHint')) . '</div></td></tr>';
 }
+// Disabled after the click is sent, not before: a disabled button sends no "action".
+echo '<tr><td colspan="2" class="Center"><button type="submit" name="action" value="fed_sync"'
+    . ' onclick="var b=this;setTimeout(function(){b.disabled=true;},0);">'
+    . acf_h(aut_t('CfFedSyncNow')) . '</button><div class="hint">' . acf_h(aut_t('CfFedSyncHint')) . '</div></td></tr>';
 echo '</table>';
 
 /* ---------------- Backup ---------------- */

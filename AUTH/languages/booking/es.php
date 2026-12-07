@@ -962,8 +962,8 @@ $lang['FfInterrupted']     = 'Se ha interrumpido la conexión con el espacio del
 $lang['FfMfaNeeded']       = 'Su cuenta de la FFTA pide un código de autenticación de dos factores.';
 $lang['FfMfaBad']          = 'Código de autenticación de dos factores rechazado o caducado.';
 $lang['FfBadCredentials']  = 'Identificador o contraseña incorrectos.';
-$lang['FfNoLicence']       = 'Conexión correcta, pero no se ha podido leer su número de licencia en el espacio del licenciado. Avise al organizador.';
-$lang['FfActionNeeded'] = 'La FFTA ha aceptado sus credenciales, pero su espacio del licenciado le pide antes algo (por ejemplo activar la doble autenticación o aceptar una condición). Conéctese una vez en {$a}, haga lo que se le pide y vuelva aquí.';
+$lang['FfNoLicence']       = 'La FFTA ha aceptado sus credenciales, pero su licencia no aparece. La FFTA está implantando la doble autenticación: conéctese antes una vez en {$a} y siga lo que se le pide; después vuelva a conectarse aquí. Si el problema continúa, avise al organizador.';
+$lang['FfActionNeeded'] = 'La FFTA está implantando la doble autenticación: su espacio del licenciado le pide antes configurarla (o aceptar una condición). Conéctese una vez en {$a}, siga lo que se le pide y vuelva a conectarse aquí.';
 $lang['FfAmbiguous']       = 'Conexión correcta, pero en la página figuran varios números de licencia. Avise al organizador.';
 
 /* Organiser menu (adm-lib.php) */

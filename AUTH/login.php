@@ -43,6 +43,7 @@ $failsO = $failsC = 0;      // failures so far when the federation refused the c
 $stage = 'password';        // organiser: 'password' or 'totp'
 $stageC = 'password';       // competitor: 'password' or 'totp' (licensee's local 2FA)
 $needOtpC = false;          // competitor: MFA code asked
+$visitC = false;            // competitor: the federation's licensee space must be visited first
 // COMPETITOR tab by default (the vast majority of visitors are licensees). The organiser
 // stays reachable through ?p=org or the tab.
 $active = ($_GET['p'] ?? '') === 'org' ? 'org' : 'comp';
@@ -194,6 +195,7 @@ if ($method === 'POST' && ($_POST['role'] ?? '') === 'comp' && $hasCompetitor
                 bk_log('READ_' . ($res['err'] ?? 'ERR'), $ident);
             }
             $errC = $res['msg'];
+            $visitC = in_array($res['err'] ?? '', array('ACTION_NEEDED', 'NO_LICENCE'), true);
         }
     }
 }
@@ -240,6 +242,14 @@ $tipBox = function ($host, $fails, $max) use ($e) {
     }
     return $out . '<p><a href="https://' . $host . '/retrouver-mes-identifiants" target="_blank" rel="noopener noreferrer">'
         . $e(aut_t('LoginForgotten')) . "</a></p></div>\n";
+};
+
+/* The federation accepted the credentials but shows its own page first (double authentication
+   being rolled out): a direct way to its licensee space, since the archer has to go there. */
+$visitBox = function ($show) use ($e) {
+    if (!$show) return '';
+    return '<div class="tip"><p><a href="' . $e(rtrim(bk_ffta_base(), '/') . '/') . '" target="_blank" rel="noopener noreferrer">'
+        . $e(aut_t('LoginOpenLicSpace')) . "</a></p></div>\n";
 };
 
 /* Sign-in form of one space. The identifier carries its help line, which the script turns into
@@ -431,7 +441,7 @@ if ($stage === 'totp') {
             echo $err(aut_t('LoginCompOff'));
         } else {
             $o = $errC === '' ? aut_ffta_outage_recent('licencie') : null;
-            echo ($errC !== '' ? $err($errC) . $tipBox('monespace.ffta.fr', $failsC, BK_MAX_LOGIN_FAIL) : ($o ? $warnBox($o) : ''))
+            echo ($errC !== '' ? $err($errC) . $visitBox($visitC) . $tipBox('monespace.ffta.fr', $failsC, BK_MAX_LOGIN_FAIL) : ($o ? $warnBox($o) : ''))
                 . $signForm('comp', 'identifiant', aut_t('LoginCompUser'), 'monespace.ffta.fr',
                             $active === 'comp' ? ($_POST['identifiant'] ?? '') : '', $needOtpC);
         }

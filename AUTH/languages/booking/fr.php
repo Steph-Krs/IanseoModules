@@ -961,8 +961,8 @@ $lang['FfInterrupted']     = 'La connexion à l\'espace licencié FFTA a été i
 $lang['FfMfaNeeded']       = 'Votre compte FFTA demande un code de double authentification.';
 $lang['FfMfaBad']          = 'Code de double authentification refusé ou expiré.';
 $lang['FfBadCredentials']  = 'Identifiant ou mot de passe incorrect.';
-$lang['FfNoLicence']       = 'Connexion réussie, mais votre numéro de licence n\'a pas pu être lu sur l\'espace licencié. Signalez-le à l\'organisateur.';
-$lang['FfActionNeeded'] = 'La FFTA a accepté vos identifiants, mais son espace licencié vous demande d\'abord quelque chose (par exemple activer la double authentification ou accepter une condition). Connectez-vous une fois sur {$a}, faites ce qui est demandé, puis revenez ici.';
+$lang['FfNoLicence']       = 'La FFTA a accepté vos identifiants, mais votre licence n\'apparaît pas. La FFTA met en place la double authentification : connectez-vous d\'abord une fois sur {$a} et suivez ce qui est demandé, puis revenez vous connecter ici. Si le problème persiste, signalez-le à l\'organisateur.';
+$lang['FfActionNeeded'] = 'La FFTA met en place la double authentification : son espace licencié vous demande d\'abord de la configurer (ou d\'accepter une condition). Connectez-vous une fois sur {$a}, suivez ce qui est demandé, puis revenez vous connecter ici.';
 $lang['FfAmbiguous']       = 'Connexion réussie, mais plusieurs numéros de licence figurent sur la page. Signalez-le à l\'organisateur.';
 
 /* Organiser menu (adm-lib.php) */

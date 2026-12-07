@@ -2,6 +2,11 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.20.3 — 2026-12-08
+- **Configuration du serveur, « Mettre à jour maintenant » : charge aussi les licences FFTA.** Le bouton ne chargeait que les fichiers des fédérations étrangères ; il suit désormais les cases cochées du tableau « Fichiers des licenciés », comme la nuit : licences FFTA d'abord (même connexion à l'espace dirigeant, même contrôle des 90 %, mêmes statuts des inscriptions), puis les fichiers des autres pays. Compter environ deux minutes. Les logos des clubs restent chargés la nuit seulement (plusieurs minutes de téléchargement).
+- **Connexion archer pendant la mise en place de la double authentification par la FFTA.** Quand l'espace licencié accepte les identifiants sans montrer la licence (page de configuration de la double authentification, ou toute autre page sans licence), le message dit désormais que la FFTA met en place la double authentification et qu'il faut d'abord se connecter une fois sur son espace licencié, puis revenir ; un lien ouvre cet espace. Avant, le message « numéro de licence illisible » ne disait pas quoi faire.
+- La variante de la page de configuration de la double authentification avec code reçu par e-mail est maintenant reconnue : son champ de code masqué la faisait prendre pour un formulaire de connexion, et l'archer recevait le message « licence illisible » (journal `READ_NO_LICENCE` au lieu de `READ_ACTION_NEEDED`).
+
 ## 1.20.2 — 2026-12-06
 - **Performances de l'espace archer, sans aucun changement à l'écran.** Formulaire d'inscription environ trois fois plus rapide : il ne revérifie plus toutes les tables du module à chaque affichage et n'ouvre plus la compétition qu'une fois (90 requêtes et 5 écritures en base au lieu de 267 et 42).
 - « Mes inscriptions » et page d'accueil : les réglages et les départs de chaque compétition ne sont plus relus plusieurs fois (jusqu'à 50 requêtes de moins).

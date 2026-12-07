@@ -962,8 +962,8 @@ $lang['FfInterrupted']     = 'La connessione all\'area tesserati della FFTA è s
 $lang['FfMfaNeeded']       = 'Il suo account FFTA richiede un codice di autenticazione a due fattori.';
 $lang['FfMfaBad']          = 'Codice di autenticazione a due fattori rifiutato o scaduto.';
 $lang['FfBadCredentials']  = 'Identificativo o password errati.';
-$lang['FfNoLicence']       = 'Accesso riuscito, ma non è stato possibile leggere il suo numero di licenza nell\'area tesserati. Lo segnali all\'organizzatore.';
-$lang['FfActionNeeded'] = 'La FFTA ha accettato le sue credenziali, ma la sua area tesserati le chiede prima qualcosa (per esempio attivare la doppia autenticazione o accettare una condizione). Acceda una volta su {$a}, faccia ciò che viene chiesto, poi torni qui.';
+$lang['FfNoLicence']       = 'La FFTA ha accettato le sue credenziali, ma la sua licenza non compare. La FFTA sta introducendo la doppia autenticazione: acceda prima una volta su {$a} e segua ciò che viene chiesto, poi torni ad accedere qui. Se il problema persiste, lo segnali all\'organizzatore.';
+$lang['FfActionNeeded'] = 'La FFTA sta introducendo la doppia autenticazione: la sua area tesserati le chiede prima di configurarla (o di accettare una condizione). Acceda una volta su {$a}, segua ciò che viene chiesto, poi torni ad accedere qui.';
 $lang['FfAmbiguous']       = 'Accesso riuscito, ma sulla pagina compaiono più numeri di licenza. Lo segnali all\'organizzatore.';
 
 /* Organiser menu (adm-lib.php) */

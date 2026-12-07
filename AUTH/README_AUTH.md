@@ -315,15 +315,15 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `UPDATE` | `Qualifications` | `booking/lib/targets.php:211` | — |
 | `UPDATE` | `Qualifications` | `booking/lib/targets.php:557` | — |
 | `UPDATE` | `Qualifications` | `booking/lib/targets.php:648` | — |
-| `DELETE FROM` | `LookUpEntries` | `cron/sync-licences.php:241` | review scope by hand |
-| `INSERT INTO` | `LookUpEntries` | `cron/sync-licences.php:257` | — |
-| `UPDATE` | `LookUpPaths` | `cron/sync-licences.php:261` | review scope by hand |
-| `DELETE FROM` | `LookUpEntries` | `cron/sync-licences.php:291` | review scope by hand |
-| `INSERT IGNORE INTO` | `LookUpEntries` | `cron/sync-licences.php:302` | — |
-| `INSERT INTO` | `LookUpPaths` | `cron/sync-licences.php:338` | — |
-| `UPDATE` | `Entries` | `cron/sync-licences.php:355` | — |
-| `UPDATE` | `Entries` | `cron/sync-licences.php:368` | — |
-| `UPDATE` | `Entries` | `cron/sync-licences.php:378` | — |
+| `DELETE FROM` | `LookUpEntries` | `licsync-lib.php:241` | review scope by hand |
+| `INSERT INTO` | `LookUpEntries` | `licsync-lib.php:257` | — |
+| `UPDATE` | `LookUpPaths` | `licsync-lib.php:261` | review scope by hand |
+| `DELETE FROM` | `LookUpEntries` | `licsync-lib.php:297` | review scope by hand |
+| `INSERT IGNORE INTO` | `LookUpEntries` | `licsync-lib.php:308` | — |
+| `INSERT INTO` | `LookUpPaths` | `licsync-lib.php:344` | — |
+| `UPDATE` | `Entries` | `licsync-lib.php:362` | — |
+| `UPDATE` | `Entries` | `licsync-lib.php:375` | — |
+| `UPDATE` | `Entries` | `licsync-lib.php:385` | — |
 | `INSERT INTO` | `Flags` | `logos-lib.php:267` | — |
 | `INSERT INTO` | `Flags` | `logos-lib.php:326` | — |
 | `INSERT INTO` | `Parameters` | `news-lib.php:117` | — |
@@ -599,7 +599,7 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `UPDATE` | `AuthUsers` | `lib.php:2807` | — |
 | `UPDATE` | `AuthUsers` | `lib.php:2848` | — |
 | `INSERT INTO` | `AuthUsers` | `lib.php:2854` | — |
-| `UPDATE` | `BookingArchers` | `login.php:96` | — |
+| `UPDATE` | `BookingArchers` | `login.php:97` | — |
 | `INSERT INTO` | `AuthClubLogos` | `logos-lib.php:158` | — |
 | `UPDATE` | `AuthClubLogos` | `logos-lib.php:166` | — |
 | `UPDATE` | `AuthClubLogos` | `logos-lib.php:177` | — |
