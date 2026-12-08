@@ -60,6 +60,11 @@ Modules pour le projet I@nseo :
   planifiée du serveur, changements d'heure gérés, mêmes listes que la page d'envoi du cœur, mode
   simulation, historique, et surveillance extérieure (healthchecks.io) qui prévient quand les
   envois s'arrêtent.
+- [Lite Monitor](LITE_MONITOR/README_LITE_MONITOR_FR.md) — Les écrans « Résultats » et « Contrôle du
+  terrain » d'ISK Pro / Live, à l'identique, pour les compétitions marquées avec ISK Lite : un bloc
+  par cible ou par duel, une lettre par place, volée choisie à la main, appareils de saisie,
+  correction d'une volée de qualification par la saisie d'ianseo, verrouillage des feuilles et des
+  départs par les fonctions du cœur.
 - [Thème](THEME/README_THEME_FR.md) — Mode sombre (automatique, clair ou sombre) et huit couleurs
   pour distinguer ses installations d'un coup d'œil, chaque couleur en version claire et sombre.
   Réglage propre à chaque navigateur, impressions inchangées, aucune modification du cœur. Aucune

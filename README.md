@@ -56,6 +56,10 @@ Modules for the I@nseo project:
   sending of the results to ianseo.net at set times, with no browser open: scheduled task of the
   server, daylight saving handled, the same lists as the core's sending page, simulation mode,
   history, and outside monitoring (healthchecks.io) that warns when sending stops.
+- [Lite Monitor](LITE_MONITOR/README_LITE_MONITOR.md) — The "Results" and "Field Monitor" screens of
+  ISK Pro / Live, alike, for competitions scored with ISK Lite: one block per target or match,
+  one letter per place, end chosen by hand, scoring devices, correction of a qualification end
+  through ianseo's own scoring, scorecard and session locks through the core's functions.
 - [Theme](THEME/README_THEME.md) — Dark mode (automatic, light or dark) and eight colours to tell
   your installations apart at a glance, each colour in a light and a dark version. Set per browser,
   printouts unchanged, no change to the core. No table.

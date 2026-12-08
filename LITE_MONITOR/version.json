@@ -1,0 +1,33 @@
+{
+    "version": "0.1.0",
+    "date": "2026-12-08",
+    "notes": "0.1.0 : première version. Les écrans « Résultats » et « Contrôle du terrain » d'ISK Pro / Live, à l'identique (mêmes noms dans le menu, feuille de style, libellés, couleurs, tailles et légende du cœur), pour les compétitions marquées avec ISK Lite. Qualifications, duels individuels et par équipes, poules. Contrôleur : une ligne par départ, tels que le cœur les liste, à cocher, chacun avec sa distance, sa volée et son nombre de scores reçus pour cette volée, recalculé dès qu'on change de volée ; un bouton « Volée en cours » ramène à la volée la moins avancée qui attend encore un résultat. Un bloc par cible ou par duel, une lettre par place (bleu toutes les flèches de la volée, cyan une partie, blanc rien, noir personne à cette place) ; seules les cibles où tirent des archers sont affichées ; fond orange pour une saisie sur une volée suivante, gris pour un duel fini ; sous chaque bloc, sur une ligne qui ne change pas sa taille, les volées précédentes incomplètes ou modifiées après coup, les corrections remplacées par l'appareil, les feuilles et départs verrouillés (phrase complète au survol et dans le détail). Option pour masquer les cibles complètes (le contrôle du terrain les masque toujours). Un clic sur un bloc ouvre le détail comme dans ISK Pro : appareils, archers et flèches de la volée, chaque flèche colorée selon son état, sans jamais dépasser de l'écran ; la fenêtre suit les flèches qui arrivent pendant qu'elle est ouverte (en jaune, déjà enregistrées, sans jamais écraser une valeur saisie à la main) ; l'avertissement sur l'appareil n'apparaît qu'après une modification ; les noms n'apparaissent que là ; un clic à côté ferme, après confirmation si des flèches ont été modifiées sans être enregistrées. Qualifications : correction des flèches par la saisie flèche par flèche d'ianseo (bouton Enregistrer seulement après une modification), et verrouillage de la feuille par archer ou pour toute la cible, après une confirmation qui explique qu'il la valide comme son code-barres ; pas de verrou pour les duels, qui les validerait sans vérification. Verrouillage de la saisie d'un départ ou d'un créneau de duels par la fonction du cœur « Gérer les sessions verrouillées ». Appareils de saisie (code, appli, version, cible, batterie, dernier contact, réglages du QR code, alertes), signal sonore facultatif. Code QR de la cible (qualifications, ISK Lite) affiché à l'écran depuis le bloc ou le détail, pour le départ et la distance affichés : le code que le cœur imprime. Les deux écrans sont dans le menu ISK, au-dessus de l'impression des codes QR, seulement en ISK Lite (Pro et Live gardent ceux du cœur) ; hors ISK Lite les pages renvoient à l'accueil, et les droits sont ceux des écrans du cœur (utilisateur ISK) ; le menu Modules garde le nom du module et sa page de mise à jour. Rien n'est envoyé aux appareils.",
+    "files": [
+        "credits.php",
+        "menu.php",
+        "Results.php",
+        "FieldMonitor.php",
+        "action.php",
+        "lib/boot.php",
+        "lib/data.php",
+        "lib/lang.php",
+        "lib/qr.php",
+        "lib/qr-recorder.php",
+        "lib/schema.php",
+        "assets/monitor.css",
+        "assets/monitor.js",
+        "languages/en.php",
+        "languages/fr.php",
+        "languages/de.php",
+        "languages/es.php",
+        "languages/it.php",
+        "admin/update.php",
+        "README_LITE_MONITOR.md",
+        "README_LITE_MONITOR_FR.md",
+        "version.json"
+    ],
+    "tables": [
+        "LmEndLog",
+        "LmEdit"
+    ]
+}

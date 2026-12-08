@@ -1,0 +1,62 @@
+/*
+ * Results and field monitor: blocks, colours, controller and detail window come
+ * from the core's Api/ISK-NG/isk.css, loaded by the pages as the core's own do.
+ * Only the module's additions are styled here.
+ */
+
+.lmo-desk .lmo-settings > div { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 6px 0; }
+.lmo-desk .lmo-settings input[type=number] { width: 4em; }
+.lmo-desk .lmo-options { margin: 6px 0 2px; }
+.lmo-desk .lmo-table { width: 100%; }
+.lmo-desk .lmo-table td { vertical-align: middle; }
+.lmo-desk .lmo-tgt { font-weight: bold; text-align: center; white-space: nowrap; }
+.lmo-desk .lmo-h3 { margin: 16px 0 6px; }
+.lmo-desk .lmo-note { margin-top: 14px; font-size: 90%; color: #555; }
+.lmo-desk tr.lmo-st-late td { background-color: #fdf1e3; }
+.lmo-empty { padding: 10px; font-style: italic; }
+.lmo-err { color: #c0392b; font-weight: bold; }
+.lmo-hint { font-size: 90%; color: #555; margin: 4px 0; }
+#lmo-groups [data-act="zoom"] { cursor: pointer; }
+.lmo-field { font-size: 85%; font-weight: bold; margin-top: 2px; }
+.lmo-next { margin-top: 4px; }
+
+/* Additions to the blocks of the core */
+.lmo-target { cursor: pointer; }
+/* One line that never widens the block: its size stays the core's, whatever the notes say. */
+.resTarget .notice { width: 0; min-width: 100%; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.resTarget .notice .fa { margin-right: 1px; }
+.targetInfoImg [data-act="qr"] { cursor: pointer; }
+.lmo-n-later { color: #8a5a00; font-weight: bold; }
+.lmo-n-miss { color: #1d4f91; }
+.lmo-n-mod { color: #6a1b9a; font-weight: bold; }
+.lmo-n-lock { color: #c0392b; font-weight: bold; }
+.lmo-n-valid { color: #0E9700; font-weight: bold; }
+.lmo-owtxt { color: #c0392b; font-weight: bold; }
+
+/* Detail window: never larger than the screen, its content scrolls. */
+.jconfirm .detailbox { max-width: calc(100vw - 20px); }
+#lmo-detail { max-height: calc(100vh - 90px); max-width: calc(100vw - 50px); overflow: auto; }
+.lmo-notes { margin: 4px 0; }
+.lmo-notes .fa { width: 1.2em; }
+/* QR code of a target, sized to be scanned from the screen. */
+.jconfirm .lmo-qrbox { margin: auto; width: fit-content; max-width: calc(100vw - 20px); }
+.lmo-qr { background: #fff; padding: 12px; text-align: center; }
+.lmo-qr svg { width: min(70vmin, 420px); height: auto; display: block; margin: auto; }
+.lmo-qr-title { font-weight: bold; text-align: center; margin-bottom: 6px; }
+.lmo-detail-sub { font-size: 70%; font-weight: normal; }
+.detailLetter select { width: 100%; font-weight: bold; background: transparent; color: inherit; border: none; text-align-last: center; }
+.detailLetter select option { color: #000; }
+.lmo-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 70%; font-weight: normal; margin-top: 6px; }
+.lmo-swatch { display: inline-block; width: 1.6em; height: 0.9em; margin-right: 4px; vertical-align: middle; box-sizing: border-box; }
+.lmo-total { font-weight: bold; }
+.lmo-valid { margin-left: 0.5em; cursor: pointer; white-space: nowrap; }
+.lmo-valid-on { background-color: #0E9700; color: #fff; }
+.devFooter .Button { cursor: pointer; }
+.lmo-irmrow { opacity: 0.6; }
+.lmo-warn { background: #fdecea; border-left: 4px solid #c0392b; padding: 6px 8px; margin: 6px 0; text-align: left; font-size: 80%; font-weight: normal; }
+.lmo-info { background: #eaf2fb; border-left: 4px solid #1d4f91; padding: 6px 8px; margin: 6px 0; text-align: left; font-size: 80%; font-weight: normal; }
+/* Without jQuery: a plain overlay in place of the core's dialog. */
+.lmo-modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: flex; align-items: flex-start;
+    justify-content: center; z-index: 1000; padding-top: 8vh; }
+.lmo-modal-box { background: #fff; padding: 12px 16px; border-radius: 6px; max-height: 84vh; overflow: auto;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3); }
