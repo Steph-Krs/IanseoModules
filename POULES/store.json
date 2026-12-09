@@ -1,0 +1,51 @@
+{
+    "schema": 1,
+    "id": "POULES",
+    "owners": [
+        "Steph-Krs"
+    ],
+    "name": {
+        "en": "Pools — commentator view",
+        "fr": "Poules — vue commentateur"
+    },
+    "summary": {
+        "en": "Live view of what is at stake in a team round-robin pool phase, for the commentator.",
+        "fr": "Affichage en direct des enjeux d'une phase de poules par équipes, pour le commentateur."
+    },
+    "description": {
+        "en": "Live view of what is at stake in a team round-robin pool phase, designed for the commentator who runs the competition live: rankings, what each team needs, team sheets and scorecards. Read only.",
+        "fr": "Affichage en direct des enjeux d'une phase de poules Round Robin par équipes, pensé pour le commentateur qui fait vivre la compétition : classements, ce qu'il faut à chaque équipe, fiches d'équipe et feuilles de marque. Lecture seule."
+    },
+    "category": "results",
+    "tags": [
+        "round-robin",
+        "pools",
+        "commentator",
+        "live"
+    ],
+    "license": {
+        "spdx": "LicenseRef-Custom",
+        "file": "/LICENSE"
+    },
+    "data": "none",
+    "links": {
+        "issues": "https://github.com/Steph-Krs/IanseoModules/issues",
+        "readme": "README_POULES.md"
+    },
+    "channel": {
+        "type": "branch",
+        "branch": "main"
+    },
+    "tests": {
+        "tour_pages": [
+            "index.php"
+        ],
+        "languages": [
+            "en",
+            "fr",
+            "it",
+            "de",
+            "es"
+        ]
+    }
+}

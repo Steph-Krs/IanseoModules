@@ -1,0 +1,47 @@
+{
+    "schema": 1,
+    "id": "EXPORT_LISTE",
+    "owners": [
+        "Steph-Krs"
+    ],
+    "name": {
+        "en": "Participant list export",
+        "fr": "Export de la liste des participants"
+    },
+    "summary": {
+        "en": "Exports the participants of the open competition as a CSV in the format of the ianseo import.",
+        "fr": "Exporte les participants de la compétition ouverte dans un CSV au format de l'import de ianseo."
+    },
+    "description": {
+        "en": "Exports the participant list of the open competition as a CSV whose first columns follow the format of ianseo's own import, so the list can be loaded into another competition.",
+        "fr": "Exporte la liste des participants de la compétition ouverte dans un CSV dont les premières colonnes suivent le format de l'import de ianseo, pour la recharger dans une autre compétition."
+    },
+    "category": "tools",
+    "tags": [
+        "export",
+        "csv",
+        "participants"
+    ],
+    "license": {
+        "spdx": "LicenseRef-Custom",
+        "file": "/LICENSE"
+    },
+    "data": "none",
+    "links": {
+        "issues": "https://github.com/Steph-Krs/IanseoModules/issues",
+        "readme": "README_EXPORT_LISTE.md"
+    },
+    "channel": {
+        "type": "branch",
+        "branch": "main"
+    },
+    "tests": {
+        "tour_pages": [
+            "index.php"
+        ],
+        "languages": [
+            "en",
+            "fr"
+        ]
+    }
+}

@@ -1,0 +1,50 @@
+{
+    "schema": 1,
+    "id": "THEME",
+    "owners": [
+        "Steph-Krs"
+    ],
+    "name": {
+        "en": "Theme",
+        "fr": "Thème"
+    },
+    "summary": {
+        "en": "A dark mode for ianseo, and eight colours to tell at a glance which installation you are working on.",
+        "fr": "Un mode sombre pour ianseo, et huit couleurs pour reconnaître d'un coup d'œil sur quelle installation on travaille."
+    },
+    "description": {
+        "en": "A dark mode for ianseo, and eight colours to tell at a glance which installation you are working on: the club's server, a laptop, an online server.\n\nThe choice is kept per browser and per installation. An option of the administrator extends it to the pages without menu by adding a few lines to Common/DebugOverrides.php, removed when the option is turned off.",
+        "fr": "Un mode sombre pour ianseo, et huit couleurs pour reconnaître d'un coup d'œil sur quelle installation on travaille : le serveur du club, un portable, un serveur en ligne.\n\nLe choix est gardé par navigateur et par installation. Une option de l'administrateur l'étend aux pages sans menu en ajoutant quelques lignes à Common/DebugOverrides.php, retirées quand l'option est désactivée."
+    },
+    "category": "appearance",
+    "tags": [
+        "dark-mode",
+        "colours",
+        "theme"
+    ],
+    "license": {
+        "spdx": "LicenseRef-Custom",
+        "file": "/LICENSE"
+    },
+    "data": "own",
+    "links": {
+        "issues": "https://github.com/Steph-Krs/IanseoModules/issues",
+        "readme": "README_THEME.md"
+    },
+    "channel": {
+        "type": "branch",
+        "branch": "main"
+    },
+    "tests": {
+        "pages": [
+            "index.php"
+        ],
+        "languages": [
+            "en",
+            "fr",
+            "it",
+            "de",
+            "es"
+        ]
+    }
+}

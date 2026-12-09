@@ -1,0 +1,57 @@
+{
+    "schema": 1,
+    "id": "LITE_MONITOR",
+    "owners": [
+        "Steph-Krs"
+    ],
+    "name": {
+        "en": "Lite Monitor",
+        "fr": "Lite Monitor"
+    },
+    "summary": {
+        "en": "The Results and Field Monitor screens of ISK Pro, for competitions scored with ISK Lite.",
+        "fr": "Les écrans Résultats et Contrôle du terrain d'ISK Pro, pour les compétitions marquées avec ISK Lite."
+    },
+    "description": {
+        "en": "The \"Results\" and \"Field Monitor\" screens of ISK Pro / Live, alike, for competitions scored with ISK Lite.\n\nEnd by end, which targets have sent their scores and how the scoring devices are doing. Qualification scorecards can be corrected and locked, the session lock is shown, and the QR code of a target can be displayed on screen.",
+        "fr": "Les écrans « Résultats » et « Contrôle du terrain » d'ISK Pro / Live, à l'identique, pour les compétitions marquées avec ISK Lite.\n\nVolée par volée, quelles cibles ont envoyé leurs scores et dans quel état sont les appareils de saisie. Les feuilles de qualification peuvent être corrigées et verrouillées, le verrou de départ est affiché, et le code QR d'une cible peut être montré à l'écran."
+    },
+    "category": "field",
+    "tags": [
+        "isk",
+        "scoring",
+        "monitor",
+        "live"
+    ],
+    "license": {
+        "spdx": "LicenseRef-Custom",
+        "file": "/LICENSE"
+    },
+    "data": "core",
+    "links": {
+        "issues": "https://github.com/Steph-Krs/IanseoModules/issues",
+        "readme": "README_LITE_MONITOR.md"
+    },
+    "channel": {
+        "type": "branch",
+        "branch": "main"
+    },
+    "tests": {
+        "schema": {
+            "file": "lib/schema.php",
+            "function": "lmo_schema"
+        },
+        "tour_pages": [
+            "Results.php",
+            "FieldMonitor.php",
+            "action.php?what=locks"
+        ],
+        "languages": [
+            "en",
+            "fr",
+            "it",
+            "de",
+            "es"
+        ]
+    }
+}

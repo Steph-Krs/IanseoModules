@@ -1,0 +1,51 @@
+{
+    "schema": 1,
+    "id": "SCORECARD_SPLITTER",
+    "owners": [
+        "Steph-Krs"
+    ],
+    "name": {
+        "en": "Scorecards by club or archer",
+        "fr": "Feuilles de marque par club ou archer"
+    },
+    "summary": {
+        "en": "Prints the scorecards of the open competition split into one PDF per club or per archer, in a ZIP.",
+        "fr": "Imprime les feuilles de marque de la compétition ouverte en un PDF par club ou par archer, dans un ZIP."
+    },
+    "description": {
+        "en": "Prints the scorecards of the open competition split into files: one PDF per club, holding all its archers, or one PDF per archer, downloaded together as a ZIP archive. The scorecards are those of ianseo.",
+        "fr": "Imprime les feuilles de marque de la compétition ouverte découpées en fichiers : un PDF par club, avec tous ses archers, ou un PDF par archer, téléchargés ensemble dans une archive ZIP. Les feuilles sont celles de ianseo."
+    },
+    "category": "printing",
+    "tags": [
+        "scorecards",
+        "pdf",
+        "zip",
+        "clubs"
+    ],
+    "license": {
+        "spdx": "LicenseRef-Custom",
+        "file": "/LICENSE"
+    },
+    "data": "own",
+    "links": {
+        "issues": "https://github.com/Steph-Krs/IanseoModules/issues",
+        "readme": "README_SCORECARD_SPLITTER.md"
+    },
+    "channel": {
+        "type": "branch",
+        "branch": "main"
+    },
+    "tests": {
+        "pages": [
+            "index.php"
+        ],
+        "languages": [
+            "en",
+            "fr",
+            "it",
+            "de",
+            "es"
+        ]
+    }
+}

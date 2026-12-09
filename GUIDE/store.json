@@ -1,0 +1,60 @@
+{
+    "schema": 1,
+    "id": "GUIDE",
+    "owners": [
+        "Steph-Krs"
+    ],
+    "name": {
+        "en": "Interactive guide",
+        "fr": "Guide interactif"
+    },
+    "summary": {
+        "en": "A side panel on every page that walks users through ianseo step by step, with quizzes and challenges.",
+        "fr": "Un panneau latéral sur chaque page qui accompagne pas à pas dans ianseo, avec quiz et défis."
+    },
+    "description": {
+        "en": "Puts a persistent side panel on every ianseo page and walks users through the software step by step: the element to act on is highlighted, and the guide waits until the action has really been done.\n\nTrainings are written in a built-in editor, in several languages, with quizzes and timed challenges. Progress is kept per user.",
+        "fr": "Affiche un panneau latéral persistant sur toutes les pages de ianseo et accompagne pas à pas : l'élément sur lequel agir est mis en évidence, et le guide attend que l'action ait vraiment été faite.\n\nLes formations s'écrivent dans un éditeur intégré, en plusieurs langues, avec des quiz et des défis chronométrés. La progression est gardée pour chaque utilisateur."
+    },
+    "category": "training",
+    "tags": [
+        "tutorial",
+        "help",
+        "quiz",
+        "onboarding"
+    ],
+    "license": {
+        "spdx": "LicenseRef-Custom",
+        "file": "/LICENSE"
+    },
+    "data": "own",
+    "links": {
+        "issues": "https://github.com/Steph-Krs/IanseoModules/issues",
+        "readme": "README_GUIDE.md"
+    },
+    "channel": {
+        "type": "branch",
+        "branch": "main"
+    },
+    "tests": {
+        "schema": {
+            "file": "lib/guide-lib.inc.php",
+            "function": "guide_ensure_schema"
+        },
+        "pages": [
+            "index.php",
+            "admin/index.php",
+            "admin/edit.php",
+            "admin/edit-json.php",
+            "admin/conditions.php",
+            "admin/help.php"
+        ],
+        "languages": [
+            "en",
+            "fr",
+            "it",
+            "de",
+            "es"
+        ]
+    }
+}

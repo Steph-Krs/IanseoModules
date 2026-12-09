@@ -1,0 +1,54 @@
+{
+    "schema": 1,
+    "id": "TNM",
+    "owners": [
+        "Steph-Krs"
+    ],
+    "name": {
+        "en": "Mixed team national trophy",
+        "fr": "Trophée National des Mixtes"
+    },
+    "summary": {
+        "en": "Runs a mixed team competition: qualifications, two rounds of pools, then finals with shoot-off ends.",
+        "fr": "Gère une compétition par équipes mixtes : qualifications, deux tours de poules, puis finales avec volées de barrage."
+    },
+    "category": "rankings",
+    "tags": [
+        "mixed-teams",
+        "pools",
+        "round-robin"
+    ],
+    "license": {
+        "spdx": "LicenseRef-Custom",
+        "file": "/LICENSE"
+    },
+    "data": "core",
+    "links": {
+        "issues": "https://github.com/Steph-Krs/IanseoModules/issues",
+        "readme": "README_TNM.md"
+    },
+    "channel": {
+        "type": "branch",
+        "branch": "main"
+    },
+    "tests": {
+        "schema": {
+            "file": "tnm-schema.php",
+            "function": "tnm_schema"
+        },
+        "tour_pages": [
+            "index.php",
+            "config.php",
+            "BsoSaisie.php",
+            "BsoCommentateur.php",
+            "PoolsAssist.php",
+            "PoolRankingEdit.php",
+            "PrintScore.php",
+            "ImportQualScores.php"
+        ],
+        "languages": [
+            "en",
+            "fr"
+        ]
+    }
+}

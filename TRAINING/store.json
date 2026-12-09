@@ -1,0 +1,68 @@
+{
+    "schema": 1,
+    "id": "TRAINING",
+    "owners": [
+        "Steph-Krs"
+    ],
+    "name": {
+        "en": "Training",
+        "fr": "Entraînement"
+    },
+    "summary": {
+        "en": "Trainings in real competition conditions in a few clicks, from reference formats prepared once.",
+        "fr": "Des entraînements en conditions de compétition en quelques clics, depuis des formats de référence préparés une fois."
+    },
+    "description": {
+        "en": "For clubs and training centres that often put the same archers in real competition conditions. A person who knows ianseo prepares a few reference formats once; then anyone creates a training from them in a few clicks.\n\nMade-up opponents with realistic scores, a live page, shoot-offs and the next round handled automatically, teams, and a follow-up of each archer.",
+        "fr": "Pour les clubs et les centres d'entraînement qui mettent souvent les mêmes archers en situation de compétition. Une personne qui connaît ianseo prépare une fois quelques formats de référence ; ensuite, n'importe qui en tire un entraînement en quelques clics.\n\nAdversaires fictifs aux scores réalistes, page en direct, barrages et tour suivant automatiques, équipes, et suivi de chaque archer."
+    },
+    "category": "training",
+    "tags": [
+        "training",
+        "practice",
+        "duels",
+        "follow-up"
+    ],
+    "license": {
+        "spdx": "LicenseRef-Custom",
+        "file": "/LICENSE"
+    },
+    "data": "core",
+    "links": {
+        "issues": "https://github.com/Steph-Krs/IanseoModules/issues",
+        "readme": "README_TRAINING.md"
+    },
+    "channel": {
+        "type": "branch",
+        "branch": "main"
+    },
+    "tests": {
+        "schema": {
+            "file": "lib/schema.php",
+            "function": "trn_schema"
+        },
+        "pages": [
+            "index.php",
+            "templates.php",
+            "archers.php",
+            "create.php",
+            "transfer.php",
+            "followup.php"
+        ],
+        "tour_pages": [
+            "dashboard.php",
+            "live.php",
+            "shootoffs.php",
+            "participants.php",
+            "teams.php",
+            "ranking.php"
+        ],
+        "languages": [
+            "en",
+            "fr",
+            "it",
+            "de",
+            "es"
+        ]
+    }
+}

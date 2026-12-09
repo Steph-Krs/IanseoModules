@@ -1,0 +1,57 @@
+{
+    "schema": 1,
+    "id": "SYNCHRO_FFTA",
+    "owners": [
+        "Steph-Krs"
+    ],
+    "name": {
+        "en": "FFTA extranet gateway",
+        "fr": "Passerelle extranet FFTA"
+    },
+    "summary": {
+        "en": "Uploads results to the FFTA extranet and creates a competition from an event of the federal calendar.",
+        "fr": "Dépose les résultats sur l'extranet FFTA et crée une compétition depuis une épreuve du calendrier fédéral."
+    },
+    "description": {
+        "en": "Bridges ianseo and the FFTA extranet, the online system of the French archery federation.\n\nThe results file is built by ianseo's own export and uploaded in one click. A new competition can be created from an event of the federal calendar: venue, dates, type and rules are filled in from the extranet. The licence file can be refreshed from the federation as well.",
+        "fr": "Fait le pont entre ianseo et l'extranet FFTA.\n\nLe fichier de résultats est produit par l'export de ianseo et déposé en un clic. Une nouvelle compétition peut être créée depuis une épreuve du calendrier fédéral : lieu, dates, type et règlement sont repris de l'extranet. Le fichier des licences peut aussi être mis à jour depuis la fédération."
+    },
+    "category": "federation",
+    "tags": [
+        "ffta",
+        "extranet",
+        "results",
+        "calendar",
+        "licences"
+    ],
+    "license": {
+        "spdx": "LicenseRef-Custom",
+        "file": "/LICENSE"
+    },
+    "data": "core",
+    "links": {
+        "issues": "https://github.com/Steph-Krs/IanseoModules/issues",
+        "readme": "README_SYNCHRO_FFTA.md"
+    },
+    "channel": {
+        "type": "branch",
+        "branch": "main"
+    },
+    "tests": {
+        "schema": {
+            "file": "lib/schema.php",
+            "function": "sfa_schema"
+        },
+        "pages": [
+            "create.php",
+            "index.php"
+        ],
+        "languages": [
+            "en",
+            "fr",
+            "it",
+            "de",
+            "es"
+        ]
+    }
+}

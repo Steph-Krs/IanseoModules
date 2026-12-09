@@ -1,0 +1,54 @@
+{
+    "schema": 1,
+    "id": "OCR",
+    "owners": [
+        "Steph-Krs"
+    ],
+    "name": {
+        "en": "Scorecard reader",
+        "fr": "Lecture des feuilles de marque"
+    },
+    "summary": {
+        "en": "Photograph a scorecard printed by ianseo to compare it with ianseo, or enter it.",
+        "fr": "Photographier une feuille de marque imprimée par ianseo pour la comparer à ianseo, ou la saisir."
+    },
+    "description": {
+        "en": "Photograph a scorecard printed by ianseo, with the computer's camera or a phone, to compare it with what ianseo holds, or to enter it when no scoring devices were used. Qualification and match scorecards.\n\nThe reading runs in the browser only: no picture leaves the computer.",
+        "fr": "Photographier une feuille de marque imprimée par ianseo, avec la caméra de l'ordinateur ou un téléphone, pour la comparer à ce que contient ianseo, ou la saisir quand il n'y avait pas de tablettes. Feuilles de qualification et de duels.\n\nLa lecture se fait dans le navigateur seulement : aucune photo ne quitte l'ordinateur."
+    },
+    "category": "field",
+    "tags": [
+        "ocr",
+        "scorecards",
+        "camera",
+        "scoring"
+    ],
+    "license": {
+        "spdx": "LicenseRef-Custom",
+        "file": "/LICENSE"
+    },
+    "data": "core",
+    "links": {
+        "issues": "https://github.com/Steph-Krs/IanseoModules/issues",
+        "readme": "README_OCR.md"
+    },
+    "channel": {
+        "type": "branch",
+        "branch": "main"
+    },
+    "tests": {
+        "pages": [
+            "qualification.php",
+            "duels.php",
+            "capture.php",
+            "verify.php"
+        ],
+        "languages": [
+            "en",
+            "fr",
+            "it",
+            "de",
+            "es"
+        ]
+    }
+}

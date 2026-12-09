@@ -1,0 +1,56 @@
+{
+    "schema": 1,
+    "id": "AUTO_SEND",
+    "owners": [
+        "Steph-Krs"
+    ],
+    "name": {
+        "en": "Scheduled upload",
+        "fr": "Envoi automatique"
+    },
+    "summary": {
+        "en": "Opens and closes the scoring and uploads the results to ianseo.net on its own, at set times.",
+        "fr": "Ouvre et ferme la saisie et envoie les résultats sur ianseo.net tout seul, à heures fixes."
+    },
+    "description": {
+        "en": "Opens and closes the scoring and uploads the results to ianseo.net on its own, at set times, with no computer left on the upload page.\n\nMade for competitions whose scores are entered online. The plan is run by the server's scheduler; every run is logged.",
+        "fr": "Ouvre et ferme la saisie des scores et envoie les résultats sur ianseo.net tout seul, à heures fixes, sans ordinateur laissé sur la page d'envoi.\n\nPensé pour les compétitions dont les scores sont saisis en ligne. Le programme est exécuté par le planificateur du serveur ; chaque exécution est journalisée."
+    },
+    "category": "results",
+    "tags": [
+        "upload",
+        "schedule",
+        "ianseo-net",
+        "isk"
+    ],
+    "license": {
+        "spdx": "LicenseRef-Custom",
+        "file": "/LICENSE"
+    },
+    "data": "own",
+    "links": {
+        "issues": "https://github.com/Steph-Krs/IanseoModules/issues",
+        "readme": "README_AUTO_SEND.md"
+    },
+    "channel": {
+        "type": "branch",
+        "branch": "main"
+    },
+    "tests": {
+        "schema": {
+            "file": "lib/schema.php",
+            "function": "aus_schema"
+        },
+        "pages": [
+            "index.php",
+            "api/state.php"
+        ],
+        "languages": [
+            "en",
+            "fr",
+            "it",
+            "de",
+            "es"
+        ]
+    }
+}
