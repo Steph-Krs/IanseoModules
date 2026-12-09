@@ -42,8 +42,6 @@
             "function": "lmo_schema"
         },
         "tour_pages": [
-            "Results.php",
-            "FieldMonitor.php",
             "action.php?what=locks"
         ],
         "languages": [
