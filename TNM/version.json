@@ -1,7 +1,7 @@
 {
-  "version": "1.0.20",
-  "date": "2026-09-07",
-  "notes": "BcTournament et BvTournament passent de SMALLINT à INT UNSIGNED : au-delà de 32 767, l'identifiant de compétition était tronqué en silence et plusieurs compétitions partageaient la même configuration BSO. Migration automatique à l'ouverture de la page de configuration.",
+  "version": "1.0.21",
+  "date": "2026-12-09",
+  "notes": "1.0.21 : création des tables regroupée dans une fonction de schéma (tnm-schema.php), jouée une fois par session par la page de configuration ; aucun changement visible. 1.0.20 : BcTournament et BvTournament passent de SMALLINT à INT UNSIGNED : au-delà de 32 767, l'identifiant de compétition était tronqué en silence et plusieurs compétitions partageaient la même configuration BSO. Migration automatique à l'ouverture de la page de configuration.",
   "files": [
     "admin/update.php",
     "bso-action.php",
@@ -26,6 +26,7 @@
     "PrintScore.js",
     "QualValidate-action.php",
     "tnm-scheduler.inc.php",
+    "tnm-schema.php",
     "version.json"
   ],
   "tables": [

@@ -207,7 +207,7 @@
     "TNM|docs|QualValidate-action.php": 1,
     "TNM|docs|admin/update.php": 3,
     "TNM|docs|bso-action.php": 63,
-    "TNM|docs|config.php": 21,
+    "TNM|docs|config.php": 19,
     "TNM|docs|index.php": 8,
     "TNM|docs|menu.php": 8,
     "TNM|docs|tnm-scheduler.inc.php": 47,
@@ -236,6 +236,6 @@
     "TNM|mbstring|PdfTargetAssign.php": 3,
     "TNM|mbstring|bso-action.php": 2,
     "TNM|mbstring|tnm-scheduler.inc.php": 7,
-    "TNM|naming|config.php": 4,
+    "TNM|naming|tnm-schema.php": 4,
     "TNM|writes|ImportQualScores.php": 1
 }

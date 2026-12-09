@@ -47,7 +47,7 @@ if (!empty($on) && (subFeatureAcl($acl, AclQualification, '') > AclReadOnly)) {
 // Seulement si les tables existent ET qu'une compétition TNM est configurée.
 if ($_tnm_ok && empty($GLOBALS['_tnm_nav_done']) && !empty($_SESSION['TourId'])) {
     $_tnm_tid = intval($_SESSION['TourId']);
-    $_tnm_rs  = safe_r_sql("SELECT 1 FROM TNM_BsoConfig WHERE BcTournament=$_tnm_tid LIMIT 1");
+    $_tnm_rs  = safe_r_sql("SELECT 1 FROM TNM_BsoConfig WHERE BcTournament=$_tnm_tid LIMIT 1", false, true);
     if ($_tnm_rs && safe_fetch($_tnm_rs)) {
         $GLOBALS['_tnm_nav_done'] = true;
         $_tnm_r = $CFG->ROOT_DIR;
