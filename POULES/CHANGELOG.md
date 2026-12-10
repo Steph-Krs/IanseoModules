@@ -1,5 +1,12 @@
 # Journal des versions — POULES
 
+## 1.1.1 — 2026-12-10
+
+L'entrée « Mise à jour module » du menu Modules n'apparaît que si cette page peut fonctionner :
+elle s'efface quand un catalogue de modules installé tient le module à jour (et revient dès qu'il
+ne s'en occupe plus), ou quand la bibliothèque commune de mise à jour est absente ; la page
+renvoie alors vers ce catalogue, ou vers l'accueil du module.
+
 ## 1.1.0 — 2026-11-29
 
 Fiche équipe pour le commentateur : un clic sur une équipe (classement, cartes de match) ouvre
