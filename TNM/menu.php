@@ -12,6 +12,18 @@ if (!array_key_exists('_tnm_tables_ok', $GLOBALS)) {
 }
 $_tnm_ok = $GLOBALS['_tnm_tables_ok'];
 
+// Update entry: none when the module catalog keeps this module up to date (STORE/cache/handled.json,
+// trusted for 7 days), the shared update page otherwise, nothing when neither is installed.
+if (!isset($GLOBALS['_store_handled'])) {
+    $_tnm_f = dirname(__DIR__) . '/STORE/cache/handled.json';
+    $_tnm_h = is_file($_tnm_f) ? json_decode((string)@file_get_contents($_tnm_f), true) : null;
+    $_tnm_age = is_array($_tnm_h) ? time() - (int)($_tnm_h['t'] ?? 0) : PHP_INT_MAX;
+    $GLOBALS['_store_handled'] = $_tnm_age > -86400 && $_tnm_age < 604800 && is_array($_tnm_h['ids'] ?? null) ? $_tnm_h['ids'] : [];
+    unset($_tnm_f, $_tnm_h, $_tnm_age);
+}
+$_tnm_upd = !in_array(basename(__DIR__), $GLOBALS['_store_handled'], true)
+    && is_file(dirname(__DIR__) . '/_shared/update-ui.php');
+
 // ── Menu ianseo ───────────────────────────────────────────────────────────────
 // Si les tables n'existent pas : seule la Configuration est accessible.
 if (!empty($on) && (subFeatureAcl($acl, AclQualification, '') > AclReadOnly)) {
@@ -23,7 +35,7 @@ if (!empty($on) && (subFeatureAcl($acl, AclQualification, '') > AclReadOnly)) {
     // Réservé à l'administrateur. Avec AUTH actif, authCheckACL accorde AclRoot à tout
     // organisateur connecté hors compétition → exiger en plus la vue Administrateur serveur
     // (AUTH_ROOT). Sans AUTH ($_SESSION['AUTH_User'] absent), comportement ianseo classique.
-    if (subFeatureAcl($acl, AclRoot, '') >= AclReadWrite
+    if ($_tnm_upd && subFeatureAcl($acl, AclRoot, '') >= AclReadWrite
         && (empty($_SESSION['AUTH_User']) || !empty($_SESSION['AUTH_ROOT']))) {
         $ret['MODS']['TNM'][] = 'Mise à jour module' . '|' . $CFG->ROOT_DIR . 'Modules/Custom/TNM/admin/update.php';
     }
@@ -87,5 +99,5 @@ document.addEventListener("DOMContentLoaded",function(){
     }
     unset($_tnm_tid, $_tnm_rs);
 }
-unset($_tnm_ok);
+unset($_tnm_ok, $_tnm_upd);
 ?>
