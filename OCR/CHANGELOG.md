@@ -1,5 +1,12 @@
 # Changelog — Scorecard reader (OCR)
 
+## 0.3.1 — 2026-12-10
+
+The "Update" entry of the Modules menu shows only when that page can work: it gives way when an
+installed module catalog keeps the module up to date (and comes back as soon as it no longer does),
+or when the shared update library is missing; the page then sends to that catalog, or to the
+module's home page.
+
 ## 0.3.0 — 2026-11-23
 
 The sheet formats worked out from how the core prints them, and checked against the core itself: a
