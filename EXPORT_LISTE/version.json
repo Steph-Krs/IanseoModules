@@ -1,7 +1,7 @@
 {
-    "version":  "1.0.1",
-    "date":  "2026-09-08",
-    "notes":  "Regle ianseo appliquee : Qualifications est en relation 1:1 avec Entries, donc INNER JOIN et non LEFT JOIN ; Countries reste en LEFT JOIN, un participant pouvant n avoir aucun club. Les alias de tables sont retires : tous les noms de champs de ianseo sont uniques, un alias n apporte rien. Meme resultat mesure sur une competition reelle : 848 lignes avant comme apres.",
+    "version":  "1.0.2",
+    "date":  "2026-12-10",
+    "notes":  "1.0.2 : L'entrée « Mise à jour module » du menu Modules n'apparaît que si cette page peut fonctionner : elle s'efface quand un catalogue de modules installé tient le module à jour (et revient dès qu'il ne s'en occupe plus), ou quand la bibliothèque commune de mise à jour est absente ; la page renvoie alors vers ce catalogue, ou vers l'accueil du module.\n\n1.0.1 : Regle ianseo appliquee : Qualifications est en relation 1:1 avec Entries, donc INNER JOIN et non LEFT JOIN ; Countries reste en LEFT JOIN, un participant pouvant n avoir aucun club. Les alias de tables sont retires : tous les noms de champs de ianseo sont uniques, un alias n apporte rien. Meme resultat mesure sur une competition reelle : 848 lignes avant comme apres.",
     "files":  [
                   "menu.php",
                   "index.php",
