@@ -18,6 +18,18 @@
 // Guarded: an update that brought this menu but not yet its library must not stop ianseo.
 if (is_file(__DIR__ . '/lib/lang.php')) require_once __DIR__ . '/lib/lang.php';
 
+// Update entry: none when the module catalog keeps this module up to date (STORE/cache/handled.json,
+// trusted for 7 days), the shared update page otherwise, nothing when neither is installed.
+if (!isset($GLOBALS['_store_handled'])) {
+    $_lmo_f = dirname(__DIR__) . '/STORE/cache/handled.json';
+    $_lmo_h = is_file($_lmo_f) ? json_decode((string)@file_get_contents($_lmo_f), true) : null;
+    $_lmo_age = is_array($_lmo_h) ? time() - (int)($_lmo_h['t'] ?? 0) : PHP_INT_MAX;
+    $GLOBALS['_store_handled'] = $_lmo_age > -86400 && $_lmo_age < 604800 && is_array($_lmo_h['ids'] ?? null) ? $_lmo_h['ids'] : [];
+    unset($_lmo_f, $_lmo_h, $_lmo_age);
+}
+$_lmo_upd = !in_array(basename(__DIR__), $GLOBALS['_store_handled'], true)
+    && is_file(dirname(__DIR__) . '/_shared/update-ui.php');
+
 if (!empty($on) && function_exists('lmo_text') && intval($_SESSION['TourId'] ?? 0) > 0) {
     // Same names, same rights as the core's entries of ISK Pro / Live.
     $lmo_entries = [];
@@ -49,9 +61,10 @@ if (!empty($on) && function_exists('lmo_text') && intval($_SESSION['TourId'] ?? 
     // Server administrator only. With an account module, authCheckACL grants
     // AclRoot to every signed-in organiser outside a competition, hence the
     // additional AUTH_ROOT test; without one, the classic ianseo rule.
-    if (subFeatureAcl($acl, AclRoot, '') >= AclReadWrite
+    if ($_lmo_upd && subFeatureAcl($acl, AclRoot, '') >= AclReadWrite
         && (empty($_SESSION['AUTH_User']) || !empty($_SESSION['AUTH_ROOT']))) {
         if (!isset($ret['MODS']['LITE_MONITOR'])) $ret['MODS']['LITE_MONITOR'][] = lmo_text('MenuTitle');
         $ret['MODS']['LITE_MONITOR'][] = lmo_text('MenuUpdate') . '|' . $CFG->ROOT_DIR . 'Modules/Custom/LITE_MONITOR/admin/update.php';
     }
 }
+unset($_lmo_upd);
