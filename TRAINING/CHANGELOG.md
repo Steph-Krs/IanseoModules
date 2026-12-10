@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1 — 2026-12-10
+
+The "Update" entry of the Modules menu shows only when that page can work: it gives way when an
+installed module catalog keeps the module up to date (and comes back as soon as it no longer does),
+or when the shared update library is missing; the page then sends to that catalog, or to the
+module's home page. A Modules menu left with the module name only is no longer shown.
+
 ## 0.5.0 — 2026-12-02
 
 World Archery athletes can be taken out of a training, from a folded table of the participants page.

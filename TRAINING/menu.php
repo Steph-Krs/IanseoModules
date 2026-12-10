@@ -24,6 +24,18 @@ $_trn_can = !isset($acl) || !function_exists('subFeatureAcl') || subFeatureAcl($
     || (function_exists('possibleFeature') && possibleFeature(AclRoot, AclReadWrite));
 $_trn_create = trn_esc(trn_text('MenuCreate')) . '|' . $_trn_url . 'create.php';
 
+// Update entry: none when the module catalog keeps this module up to date (STORE/cache/handled.json,
+// trusted for 7 days), the shared update page otherwise, nothing when neither is installed.
+if (!isset($GLOBALS['_store_handled'])) {
+    $_trn_f = dirname(__DIR__) . '/STORE/cache/handled.json';
+    $_trn_h = is_file($_trn_f) ? json_decode((string)@file_get_contents($_trn_f), true) : null;
+    $_trn_age = is_array($_trn_h) ? time() - (int)($_trn_h['t'] ?? 0) : PHP_INT_MAX;
+    $GLOBALS['_store_handled'] = $_trn_age > -86400 && $_trn_age < 604800 && is_array($_trn_h['ids'] ?? null) ? $_trn_h['ids'] : [];
+    unset($_trn_f, $_trn_h, $_trn_age);
+}
+$_trn_upd = !in_array(basename(__DIR__), $GLOBALS['_store_handled'], true)
+    && is_file(dirname(__DIR__) . '/_shared/update-ui.php');
+
 // "Create a training" in the Competition menu, keys of the menu kept.
 if ($_trn_can && isset($ret['COMP']) && is_array($ret['COMP'])) {
     $_trn_after = !empty($on) ? 'Common/TourOff.php' : 'Tournament/index.php?New=';
@@ -115,10 +127,12 @@ if ($_trn_run && intval($_trn_run->RnSimple) && !$_trn_full) {
     // account module, AclRoot is granted to every signed-in organiser outside a
     // competition, hence the additional AUTH_ROOT test read straight from the
     // session, which keeps this module independent of any account module.
-    if (isset($acl) && function_exists('subFeatureAcl') && subFeatureAcl($acl, AclRoot, '') >= AclReadWrite
+    if ($_trn_upd && isset($acl) && function_exists('subFeatureAcl') && subFeatureAcl($acl, AclRoot, '') >= AclReadWrite
         && (empty($_SESSION['AUTH_User']) || !empty($_SESSION['AUTH_ROOT']))) {
         $ret['MODS']['TRAINING'][] = trn_esc(trn_text('MenuUpdate')) . '|' . $_trn_url . 'admin/update.php';
     }
+    // A menu left with its title only is not shown.
+    if (count($ret['MODS']['TRAINING']) === 1) unset($ret['MODS']['TRAINING']);
 }
 unset($_trn_url, $_trn_can, $_trn_create, $_trn_after, $_trn_new, $_trn_done, $_trn_k, $_trn_v,
-      $_trn_run, $_trn_rs, $_trn_row, $_trn_full, $_trn_duels, $_trn_menu);
+      $_trn_run, $_trn_rs, $_trn_row, $_trn_full, $_trn_duels, $_trn_menu, $_trn_upd);
