@@ -1,5 +1,12 @@
 # Changelog — SCORECARD_SPLITTER
 
+## 0.2.2 — 2026-12-10
+
+The "Update" entry of the Modules menu shows only when that page can work: it gives way when an
+installed module catalog keeps the module up to date (and comes back as soon as it no longer does),
+or when the shared update library is missing; the page then sends to that catalog, or to the
+module's home page.
+
 ## 0.2.1 — 2026-11-16
 
 Contact address of the module updated (credits page).
