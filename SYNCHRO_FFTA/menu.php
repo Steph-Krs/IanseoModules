@@ -88,6 +88,18 @@ if (empty($on)) {
     }
 }
 
+// Update entry: none when the module catalog keeps this module up to date (STORE/cache/handled.json,
+// trusted for 7 days), the shared update page otherwise, nothing when neither is installed.
+if (!isset($GLOBALS['_store_handled'])) {
+    $_sfa_f = dirname(__DIR__) . '/STORE/cache/handled.json';
+    $_sfa_h = is_file($_sfa_f) ? json_decode((string)@file_get_contents($_sfa_f), true) : null;
+    $_sfa_age = is_array($_sfa_h) ? time() - (int)($_sfa_h['t'] ?? 0) : PHP_INT_MAX;
+    $GLOBALS['_store_handled'] = $_sfa_age > -86400 && $_sfa_age < 604800 && is_array($_sfa_h['ids'] ?? null) ? $_sfa_h['ids'] : [];
+    unset($_sfa_f, $_sfa_h, $_sfa_age);
+}
+$_sfa_upd = !in_array(basename(__DIR__), $GLOBALS['_store_handled'], true)
+    && is_file(dirname(__DIR__) . '/_shared/update-ui.php');
+
 // Administration of the module: « Modules » entry, for the administrator only. Without it the
 // update page is reachable by its address only.
 $sfaAuthOn  = !empty($CFG->USERAUTH) && !empty($_SESSION['AUTH_ENABLE']);
@@ -96,13 +108,13 @@ $sfaIsAdmin = (isset($acl) && subFeatureAcl($acl, AclRoot, '') >= AclReadWrite)
 if ($sfaAuthOn) {
     $sfaIsAdmin = $sfaIsAdmin && !empty($_SESSION['AUTH_ROOT']);
 }
-if ($sfaIsAdmin) {
+if ($sfaIsAdmin && $_sfa_upd) {
     if (!isset($ret['MODS']['SFA'])) {
         $ret['MODS']['SFA'][] = sfa_text('MenuModule');
     }
     $ret['MODS']['SFA'][] = sfa_text('MenuUpdate') . '|' . $CFG->ROOT_DIR . 'Modules/Custom/SYNCHRO_FFTA/admin/update.php';
 }
-unset($sfaAuthOn, $sfaIsAdmin);
+unset($sfaAuthOn, $sfaIsAdmin, $_sfa_upd);
 
 // Licence holders sync from the Espace Dirigeant: injected into LookupTableLoad.php. The included
 // file guards itself (does nothing outside that page).

@@ -2,6 +2,14 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 0.11.1 — 2026-12-10
+
+L'entrée « Mise à jour module » du menu Modules n'apparaît que si cette page peut fonctionner :
+elle s'efface quand un catalogue de modules installé tient le module à jour (et revient dès qu'il
+ne s'en occupe plus), ou quand la bibliothèque commune de mise à jour est absente ; la page
+renvoie alors vers ce catalogue, ou vers l'accueil du module. Sans cette entrée, le module n'a plus
+de menu dans Modules (ses entrées du menu Compétition ne changent pas).
+
 ## 0.11.0 — 2026-12-04
 
 - La connexion à l’extranet est conservée entre deux créations de compétition. Ouvrir une compétition — ce que fait la fin d’une création — vidait la session ianseo (le cœur ne garde que l’identité du compte) et obligeait à se reconnecter à chaque création. Le cookie de connexion porte désormais le nom de la session, qui ne change pas : il est retrouvé après l’ouverture d’une compétition et republié pour les autres modules.
