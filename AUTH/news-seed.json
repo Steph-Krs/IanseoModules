@@ -260,5 +260,35 @@
                 "d": "Si fissi un obiettivo per categoria: livello di campionato, numero di gare, punteggio, media dei suoi 3 migliori punteggi, e negli scontri media per freccia e incontri vinti. Vede a che punto è man mano che arrivano le sue gare, nella sua pagina iniziale e in I miei progressi."
             }
         }
+    },
+    {
+        "key": "invitation-order",
+        "audience": "org",
+        "date": "2026-12-11",
+        "pinned": 0,
+        "link": "",
+        "image": "invitation.svg",
+        "texts": {
+            "fr": {
+                "t": "Une invitation mieux ordonnée, emoji compris",
+                "d": "Les blocs de l'invitation suivent maintenant l'ordre d'une invitation de club : présentation, forme du concours avec ses départs et horaires, programme, récompenses, équipe de terrain, restauration et buvette, tarifs, paiement… jusqu'aux épreuves. La page de l'organisateur présente les blocs dans le même ordre. Les emoji sont enregistrés ; le PDF imprime les symboles simples (☎ ✉ ✓ ★)."
+            },
+            "en": {
+                "t": "A better ordered invitation, emoji included",
+                "d": "The invitation blocks now follow the order of a club invitation: presentation, competition format with its sessions and times, programme, awards, field team, food and refreshments, fees, payment… down to the events. The organiser page shows the blocks in the same order. Emoji are saved; the PDF prints simple symbols (☎ ✉ ✓ ★)."
+            },
+            "es": {
+                "t": "Una invitación mejor ordenada, emoji incluidos",
+                "d": "Los bloques de la invitación siguen ahora el orden de una invitación de club: presentación, formato de la competición con sus turnos y horarios, programa, premios, equipo de campo, comida y cafetería, tarifas, pago… hasta las pruebas. La página del organizador muestra los bloques en el mismo orden. Los emoji se guardan; el PDF imprime los símbolos sencillos (☎ ✉ ✓ ★)."
+            },
+            "de": {
+                "t": "Eine besser geordnete Einladung, Emojis inbegriffen",
+                "d": "Die Blöcke der Einladung folgen jetzt der Reihenfolge einer Vereinseinladung: Vorstellung, Wettkampfform mit Durchgängen und Zeiten, Programm, Preise, Platzteam, Verpflegung und Imbiss, Gebühren, Zahlung… bis zu den Wettbewerben. Die Seite des Veranstalters zeigt die Blöcke in derselben Reihenfolge. Emojis werden gespeichert; das PDF druckt einfache Symbole (☎ ✉ ✓ ★)."
+            },
+            "it": {
+                "t": "Un invito meglio ordinato, emoji compresi",
+                "d": "I blocchi dell'invito seguono ora l'ordine di un invito di società: presentazione, formula della gara con turni e orari, programma, premi, squadra di campo, ristorazione e bar, quote, pagamento… fino alle gare. La pagina dell'organizzatore mostra i blocchi nello stesso ordine. Gli emoji vengono salvati; il PDF stampa i simboli semplici (☎ ✉ ✓ ★)."
+            }
+        }
     }
 ]

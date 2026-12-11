@@ -2,6 +2,13 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.21.0 — 2026-12-11
+- **Invitation réorganisée.** Les blocs suivent l'ordre d'une invitation de club : présentation / mot du club, forme du concours (les départs et horaires y sont intégrés), programme, récompenses, équipe de terrain, restauration / buvette (avec les produits à commander en ligne), tarifs des inscriptions (ex-« Tarifs »), moyens de paiement, inscription en ligne, accès et parking, hébergement, informations complémentaires, contact, épreuves de la compétition. Même ordre à l'écran et dans le PDF.
+- **Page Invitation de l'organisateur dans le même ordre** : un bloc numéroté par section, avec son texte libre et ses cases d'affichage ; les logos ont leur propre bloc. Les épreuves de la compétition ont maintenant leur propre case (elles suivaient celle de la forme du concours) ; une invitation déjà enregistrée garde son choix.
+- **Emoji acceptés dans les textes de l'invitation.** Ils étaient enregistrés en « ???? » ; ils sont maintenant gardés et affichés à l'écran. Le PDF imprime les symboles simples (☎ ✉ ✓ ★ ☕…) et omet les emoji en couleur, sans laisser de point d'interrogation.
+- **Programme** : les liens « Vue des résultats individuels » / « Vue des résultats par équipes », ajoutés par ianseo sous les départs en cours, n'apparaissent plus dans l'invitation.
+- Un texte mal encodé (copié depuis certains logiciels) n'efface plus l'invitation entière à l'enregistrement.
+
 ## 1.20.3 — 2026-12-08
 - **Configuration du serveur, « Mettre à jour maintenant » : charge aussi les licences FFTA.** Le bouton ne chargeait que les fichiers des fédérations étrangères ; il suit désormais les cases cochées du tableau « Fichiers des licenciés », comme la nuit : licences FFTA d'abord (même connexion à l'espace dirigeant, même contrôle des 90 %, mêmes statuts des inscriptions), puis les fichiers des autres pays. Compter environ deux minutes. Les logos des clubs restent chargés la nuit seulement (plusieurs minutes de téléchargement).
 - **Connexion archer pendant la mise en place de la double authentification par la FFTA.** Quand l'espace licencié accepte les identifiants sans montrer la licence (page de configuration de la double authentification, ou toute autre page sans licence), le message dit désormais que la FFTA met en place la double authentification et qu'il faut d'abord se connecter une fois sur son espace licencié, puis revenir ; un lien ouvre cet espace. Avant, le message « numéro de licence illisible » ne disait pas quoi faire.

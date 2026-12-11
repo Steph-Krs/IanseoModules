@@ -110,7 +110,12 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
     display:inline-block; }
 #bkadm .bk-btn-primary { background:#0254a8; border-color:#0254a8; color:#fff; font-weight:600; }
 #bkadm .bk-cols { display:flex; flex-wrap:wrap; gap:2px 24px; }
-#bkadm .bk-cols-sep { margin-top:6px; padding-top:6px; border-top:1px solid #eef1f7; }
+#bkadm .bk-item { padding:6px 0; }
+#bkadm .bk-item + .bk-item { border-top:1px solid #eef1f7; }
+#bkadm .bk-item-h { font-size:13px; font-weight:600; color:#01367c; margin:0 0 3px; }
+#bkadm .bk-item-n { display:inline-block; min-width:18px; margin-right:6px; padding:0 4px; border-radius:9px;
+    background:#eef1f7; color:#4c4e50; font-size:11px; text-align:center; }
+#bkadm .bk-item textarea { margin-top:3px; }
 #bkadm .bk-two { display:flex; flex-wrap:wrap; gap:2px 28px; }
 #bkadm .bk-two > div { flex:1 1 240px; min-width:0; }
 #bkadm .bk-color-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
@@ -194,9 +199,9 @@ echo $out;
   })();
   </script>
 <?php
-// What the invitation shows (user's choice: logos and automatic sections in one block), then the
-// free blocks.
-$out = '</div><div class="bk-sec">' . aut_adm_title('h2', bk_t('AmShowTitle'), bk_t('AmLogosHint', bk_e($CFG->ROOT_DIR . 'Tournament/ManLogo.php')))
+// Logos, then the content in the order of the invitation (bk_mandate_layout): each section with its
+// box when it is filled in automatically, its text when the organiser writes it, or both.
+$out = '</div><div class="bk-sec">' . aut_adm_title('h2', bk_t('AmLogosTitle'), bk_t('AmLogosHint', bk_e($CFG->ROOT_DIR . 'Tournament/ManLogo.php')))
     . '<div class="bk-cols">';
 $has = $data
     ? array('L' => intval($data['tour']->HasL), 'R' => intval($data['tour']->HasR), 'B' => intval($data['tour']->HasB))
@@ -206,12 +211,20 @@ foreach (array('L' => 'AmLogoL', 'R' => 'AmLogoR', 'B' => 'AmLogoB') as $k => $k
     $out .= $check('logo_' . $k, !empty($m['logos'][$k]) && $present, bk_t($key) . ($present ? '' : ' — ' . bk_t('AmNoImage')),
         $present ? '' : ' disabled', $present ? '' : ' bk-disabled');
 }
-$out .= '</div><div class="bk-cols bk-cols-sep">';
-foreach (bk_mandate_auto_sections() as $k => $lab) $out .= $check('show_' . $k, !empty($m['show'][$k]), $lab);
-$out .= '</div></div><div class="bk-sec">' . aut_adm_title('h2', bk_t('AmBlocksTitle'), bk_e(bk_t('AmBlocksHint')));
-foreach (bk_mandate_sections() as $k => $lab) {
-    $out .= '<label for="block_' . bk_e($k) . '">' . bk_e($lab) . '</label>'
-        . '<textarea id="block_' . bk_e($k) . '" name="block_' . bk_e($k) . '" maxlength="4000">' . bk_e($m['blocks'][$k] ?? '') . '</textarea>';
+$out .= '</div></div><div class="bk-sec">' . aut_adm_title('h2', bk_t('AmContentTitle'), bk_e(bk_t('AmContentHint')));
+$boxLabel = array('categories' => 'AmShowFormat', 'sessions' => 'AmShowSessions', 'shop' => 'AmShowShop');
+$n = 0;
+foreach (bk_mandate_layout() as $item => $it) {
+    $out .= '<div class="bk-item"><div class="bk-item-h"><span class="bk-item-n">' . (++$n) . '</span>'
+        . bk_e(bk_mandate_item_title($item)) . '</div>';
+    // Text first, as in the invitation (the food, then the products to order).
+    if ($it['free'] !== '') {
+        $k = $it['free'];
+        $out .= '<textarea id="block_' . bk_e($k) . '" name="block_' . bk_e($k) . '" maxlength="4000" aria-label="'
+            . bk_e(bk_mandate_item_title($item)) . '">' . bk_e($m['blocks'][$k] ?? '') . '</textarea>';
+    }
+    foreach ($it['auto'] as $k) $out .= $check('show_' . $k, !empty($m['show'][$k]), bk_t($boxLabel[$k] ?? 'AmShowAuto'));
+    $out .= '</div>';
 }
 $out .= '</div></form>' . aut_adm_save('bk-mandate') . '</div>' . aut_adm_close();
 echo $out;

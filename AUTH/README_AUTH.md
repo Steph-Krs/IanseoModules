@@ -298,7 +298,7 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `UPDATE` | `Entries` | `booking/lib/licences.php:105` | review scope by hand |
 | `UPDATE` | `Qualifications` | `booking/lib/licences.php:142` | — |
 | `UPDATE` | `Entries` | `booking/lib/licences.php:145` | review scope by hand |
-| `UPDATE` | `IdCards` | `booking/lib/mandate.php:1082` | review scope by hand |
+| `UPDATE` | `IdCards` | `booking/lib/mandate.php:1137` | review scope by hand |
 | `UPDATE` | `Entries` | `booking/lib/modify.php:111` | review scope by hand |
 | `UPDATE` | `Qualifications` | `booking/lib/modify.php:122` | — |
 | `DELETE FROM` | `LookUpEntries` | `booking/lib/other.php:215` | review scope by hand |
@@ -482,7 +482,7 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `INSERT INTO` | `BookingWaitlist` | `booking/lib/licences.php:124` | — |
 | `UPDATE` | `BookingRegistrations` | `booking/lib/licences.php:149` | — |
 | `UPDATE` | `BookingClubMoves` | `booking/lib/licences.php:150` | — |
-| `INSERT INTO` | `BookingCompetitions` | `booking/lib/mandate.php:171` | — |
+| `INSERT INTO` | `BookingCompetitions` | `booking/lib/mandate.php:221` | — |
 | `UPDATE` | `BookingRegistrations` | `booking/lib/modify.php:154` | — |
 | `INSERT INTO` | `BookingArchers` | `booking/lib/other.php:267` | — |
 | `UPDATE` | `BookingArchers` | `booking/lib/other.php:307` | — |

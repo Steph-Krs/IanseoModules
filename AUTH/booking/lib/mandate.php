@@ -76,11 +76,57 @@ function bk_mandate_auto_sections()
         'staff'      => bk_t('MnStaff'),
         // Key kept from when the section listed bows and classes: the organisers' choice stays.
         'categories' => bk_t('MnFormat'),
-        'fees'       => bk_t('MnFees'),
+        'fees'       => bk_t('MnFeesTitle'),
         'payment'    => bk_t('PayMeansTitle'),
         'shop'       => bk_t('Shop'),
         'register'   => bk_t('Brand'),
+        'events'     => bk_t('MnEventsTitle'),
     );
+}
+
+/**
+ * Order of the invitation, the same on screen, on paper and on the organiser's page (user's choice,
+ * 2026-12-11): item => ['free' => free text block, 'auto' => automatic sections it holds]. The
+ * departures are lines of the competition format; the shop's products go with the food.
+ */
+function bk_mandate_layout()
+{
+    return array(
+        'intro'    => array('free' => 'intro', 'auto' => array()),
+        'format'   => array('free' => '', 'auto' => array('categories', 'sessions')),
+        'program'  => array('free' => '', 'auto' => array('program')),
+        'awards'   => array('free' => 'awards', 'auto' => array()),
+        'staff'    => array('free' => '', 'auto' => array('staff')),
+        'catering' => array('free' => 'catering', 'auto' => array('shop')),
+        'fees'     => array('free' => '', 'auto' => array('fees')),
+        'payment'  => array('free' => '', 'auto' => array('payment')),
+        'register' => array('free' => '', 'auto' => array('register')),
+        'access'   => array('free' => 'access', 'auto' => array()),
+        'lodging'  => array('free' => 'lodging', 'auto' => array()),
+        'misc'     => array('free' => 'misc', 'auto' => array()),
+        'contact'  => array('free' => 'contact', 'auto' => array()),
+        'events'   => array('free' => '', 'auto' => array('events')),
+    );
+}
+
+/** Heading of an item of bk_mandate_layout(): its free block's, or its first automatic section's. */
+function bk_mandate_item_title($item)
+{
+    $it = bk_mandate_layout()[$item];
+    return $it['free'] !== '' ? bk_mandate_sections()[$it['free']] : bk_mandate_auto_sections()[$it['auto'][0]];
+}
+
+/**
+ * JSON that survives ianseo's database connection: it is opened in utf8 (3 bytes per character,
+ * Common/Fun_DB.inc.php), so a 4-byte character — an emoji — would be stored as "????". Written
+ * as a \u surrogate pair, it is plain ASCII, and json_decode() gives the character back.
+ */
+function bk_json_bmp($json)
+{
+    return preg_replace_callback('/[\x{10000}-\x{10FFFF}]/u', function ($c) {
+        $cp = mb_ord($c[0], 'UTF-8') - 0x10000;
+        return sprintf('\\u%04x\\u%04x', 0xD800 | ($cp >> 10), 0xDC00 | ($cp & 0x3FF));
+    }, (string) $json);
 }
 
 /**
@@ -122,6 +168,8 @@ function bk_mandate_get($cfg)
             foreach ($d['show'] as $k => $_v) {
                 $d['show'][$k] = isset($j['show'][$k]) ? (empty($j['show'][$k]) ? 0 : 1) : 1;
             }
+            // The events had no box of their own before 1.21.0: they followed the competition format.
+            if (!isset($j['show']['events'])) $d['show']['events'] = $d['show']['categories'];
             if (!empty($j['blocks']) && is_array($j['blocks'])) {
                 foreach (bk_mandate_sections() as $sk => $_l) {
                     $t = trim((string) ($j['blocks'][$sk] ?? ''));
@@ -166,8 +214,10 @@ function bk_mandate_save($tourId, $data)
 {
     bk_schema();
     $tourId = intval($tourId);
-    $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    $set  = "BcMandate = " . StrSafe_DB($json);
+    // A byte that is not UTF-8 made json_encode() return false, and the whole invitation was erased.
+    $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    if ($json === false) return;
+    $set  = "BcMandate = " . StrSafe_DB(bk_json_bmp($json));
     safe_w_sql("INSERT INTO BookingCompetitions SET BcTournament = $tourId, $set
         ON DUPLICATE KEY UPDATE $set");
 }
@@ -681,14 +731,17 @@ function bk_mandate_program($tourId)
     require_once $CFG->DOCUMENT_PATH . 'Common/Lib/Fun_Scheduler.php';
     ob_start();
     $sch = new Scheduler(intval($tourId));
-    $html = (string) @$sch->getScheduleHTML();
+    // Not the default 'IS' (info system) layout: it adds "view individual / team results" links
+    // under the sessions being shot, which mean nothing in an invitation. Any other value but
+    // 'SET' (the scheduler editor) gives the same table without them.
+    $html = (string) @$sch->getScheduleHTML('PRN');
     ob_end_clean();
     if (strpos($html, '<td') === false) return '';
 
     $html = strip_tags($html, '<table><tr><th><td><b><i><br><span>');
     // Rows whose cells are all empty (the core leaves some after a text line): a blank gap.
     $html = preg_replace('~<tr[^>]*>(?:\s*<t[dh][^>]*>\s*</t[dh]>)+\s*</tr>~i', '', $html);
-    return preg_replace_callback('~<(/?)(table|tr|th|td|b|i|br|span)\b([^>]*)>~i', function ($m) {
+    $html = preg_replace_callback('~<(/?)(table|tr|th|td|b|i|br|span)\b([^>]*)>~i', function ($m) {
         // bytes: tag and attribute names are ASCII (matched by the patterns above)
         $tag = strtolower($m[2]);
         if ($m[1] === '/') return '</' . $tag . '>';
@@ -701,6 +754,8 @@ function bk_mandate_program($tourId)
         }
         return '<' . $tag . $keep . '>';
     }, $html);
+    // The core ends a session cell with a line break meant for the links it no longer adds.
+    return preg_replace('~(?:\s*<br>)+\s*</td>~i', '</td>', $html);
 }
 
 /**
@@ -1103,10 +1158,9 @@ function bk_mandate_document($data, $m, $ctx)
     $shopUrl = (string) ($ctx['shopUrl'] ?? '');
     $toolbar = (string) ($ctx['toolbar'] ?? '');
 
-    $block = function ($key) use ($m, $data) {
+    $text = function ($key) use ($m, $data) {
         if (empty($m['blocks'][$key])) return '';
-        return '<div class="mn-free"><h2>' . bk_e(bk_mandate_sections()[$key])
-             . '</h2><div class="mn-text">' . nl2br(bk_linkify_contact($m['blocks'][$key], $data['mailSubject'])) . '</div></div>';
+        return '<div class="mn-text">' . nl2br(bk_linkify_contact($m['blocks'][$key], $data['mailSubject'])) . '</div>';
     };
 
     header('Content-Type: text/html; charset=utf-8');
@@ -1127,7 +1181,7 @@ function bk_mandate_document($data, $m, $ctx)
 <style>
 *{ box-sizing:border-box; }
 body{ margin:0; background:#e9edf2; color:#20263d;
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji";
   font-size:14px; line-height:1.5; overflow-wrap:break-word; word-break:break-word; }
 .mn-title h1, .mn-text, ul.mn-list li, .mn-chip, .mn-meta td, .mn-reg, .mn-free { overflow-wrap:break-word; word-break:break-word; }
 .mn-reg a, .mn-free a { word-break:break-all; }
@@ -1271,127 +1325,139 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
     }
     $out .= '</div>'
         . ((!empty($m['logos']['R']) && intval($t->HasR) > 0) ? '<img src="' . bk_e($logo('R', 400)) . '" alt="">' : '')
-        . '</div>' . $block('intro');
+        . '</div>';
 
-    // Form of the competition (rules B.1.1): type, sub-rule, duels. Its events and faces are at the
-    // end, under the online registration ("Events of the competition").
-    if (!empty($m['show']['categories'])) {
-        $form = '';
-        if ($data['format'] !== '' || $data['events']) {
-            $form .= '<p class="mn-format"><b>' . bk_e($data['format']) . '</b>' . ($data['format'] !== '' ? ' — ' : '')
+    // One function per item of bk_mandate_layout(), which gives the order: each returns its HTML,
+    // heading included, or '' when there is nothing to show.
+    $h2 = function ($item) { return '<h2>' . bk_e(bk_mandate_item_title($item)) . '</h2>'; };
+    $items = array();
+
+    // Form of the competition (rules B.1.1): type, sub-rule, duels, then the departures and their times.
+    $items['format'] = function () use ($m, $data, $h2) {
+        $body = '';
+        if (!empty($m['show']['categories']) && ($data['format'] !== '' || $data['events'])) {
+            $body .= '<p class="mn-format"><b>' . bk_e($data['format']) . '</b>' . ($data['format'] !== '' ? ' — ' : '')
                 . bk_e(bk_t($data['duels'] ? 'MnWithDuels' : 'MnNoDuel')) . '</p>';
         }
-        if ($form !== '') $out .= '<h2>' . bk_e(bk_t('MnFormat')) . '</h2>' . $form;
-    }
+        if (!empty($m['show']['sessions']) && $data['sessions']) {
+            $body .= '<ul class="mn-list">';
+            // Places still free on each departure (all archers, whoever entered them): only while the
+            // registration is open and when the organiser shows the gauges to the archers.
+            $showLeft = !empty($data['cfg']->BcOpen) && !empty($data['cfg']->BcShowGauges);
+            foreach ($data['sessions'] as $s) {
+                $ss = bk_session_start($s);
+                $places = intval($s->Places);
+                $left = max(0, $places - intval($s->Pris));
+                $body .= '<li><b>' . bk_e(bk_t('DepCap', intval($s->SesOrder))) . '</b>' . ($s->SesName ? ' — ' . bk_e($s->SesName) : '')
+                    . ($ss !== '' ? ' — ' . bk_e(bk_date_time($ss)) : '')
+                    . ' — ' . bk_e(bk_t($places > 1 ? 'PlacesMany' : 'PlacesOne', $places))
+                    . ($showLeft && $places > 0 ? ' (' . bk_e($left > 0 ? bk_t($left > 1 ? 'PlacesLeftMany' : 'PlacesLeftOne', $left) : bk_t('StFull')) . ')' : '')
+                    . '</li>';
+            }
+            $body .= '</ul>';
+        }
+        return $body !== '' ? $h2('format') . $body : '';
+    };
 
     // Full programme, as the core lays it out (bk_mandate_program, already filtered).
-    if (!empty($m['show']['program']) && $data['program'] !== '') {
-        $out .= '<h2>' . bk_e(bk_t('MnProgram')) . '</h2><div class="mn-prog">' . $data['program'] . '</div>';
-    }
+    $items['program'] = function () use ($m, $data, $h2) {
+        if (empty($m['show']['program']) || $data['program'] === '') return '';
+        return $h2('program') . '<div class="mn-prog">' . $data['program'] . '</div>';
+    };
 
     // Field staff: officials and people in charge, one line per role.
-    if (!empty($m['show']['staff']) && $data['staff']) {
-        $out .= '<h2>' . bk_e(bk_t('MnStaff')) . '</h2><table class="mn-meta">';
+    $items['staff'] = function () use ($m, $data, $h2) {
+        if (empty($m['show']['staff']) || !$data['staff']) return '';
+        $o = $h2('staff') . '<table class="mn-meta">';
         foreach ($data['staff'] as $st) {
-            $out .= '<tr><th>' . bk_e($st['role']) . '</th><td>' . bk_e(implode(', ', $st['names'])) . '</td></tr>';
+            $o .= '<tr><th>' . bk_e($st['role']) . '</th><td>' . bk_e(implode(', ', $st['names'])) . '</td></tr>';
         }
-        $out .= '</table>';
-    }
+        return $o . '</table>';
+    };
 
-    if (!empty($m['show']['sessions']) && $data['sessions']) {
-        $out .= '<h2>' . bk_e(bk_t('MnSessions')) . '</h2><ul class="mn-list">';
-        // Places still free on each departure (all archers, whoever entered them): only while the
-        // registration is open and when the organiser shows the gauges to the archers.
-        $showLeft = !empty($data['cfg']->BcOpen) && !empty($data['cfg']->BcShowGauges);
-        foreach ($data['sessions'] as $s) {
-            $ss = bk_session_start($s);
-            $places = intval($s->Places);
-            $left = max(0, $places - intval($s->Pris));
-            $out .= '<li><b>' . bk_e(bk_t('DepCap', intval($s->SesOrder))) . '</b>' . ($s->SesName ? ' — ' . bk_e($s->SesName) : '')
-                . ($ss !== '' ? ' — ' . bk_e(bk_date_time($ss)) : '')
-                . ' — ' . bk_e(bk_t($places > 1 ? 'PlacesMany' : 'PlacesOne', $places))
-                . ($showLeft && $places > 0 ? ' (' . bk_e($left > 0 ? bk_t($left > 1 ? 'PlacesLeftMany' : 'PlacesLeftOne', $left) : bk_t('StFull')) . ')' : '')
-                . '</li>';
+    // Food: the organiser's text, then the products that can be ordered online.
+    $items['catering'] = function () use ($m, $data, $h2, $text, $grey, $shopUrl, $tourId) {
+        $body = $text('catering');
+        if (!empty($m['show']['shop']) && !empty($data['shop']) && $shopUrl !== '') {
+            $body .= '<ul class="mn-list">';
+            foreach ($data['shop'] as $it) {
+                $body .= '<li>' . bk_e($it['label']) . ($it['price'] > 0 ? ' — ' . bk_e(bk_eur($it['price'], false, $tourId)) : '')
+                    . ($it['description'] !== '' ? $grey($it['description']) : '');
+                $vlabels = array();
+                foreach ($it['variants'] as $v) {
+                    $vl = trim((string) $v['label']);
+                    if ($vl !== '') $vlabels[] = $vl;
+                }
+                if ($vlabels) {
+                    $body .= '<div style="color:#4c4e50; font-size:13px">'
+                        . bk_e(bk_t('LabelColon', $it['option'] !== '' ? $it['option'] : bk_t('MnOptions')))
+                        . ' ' . bk_e(implode(', ', $vlabels)) . '</div>';
+                }
+                $body .= '</li>';
+            }
+            $body .= '</ul><p class="mn-text" style="margin:4px 0 0; color:#4c4e50">' . bk_e(bk_t('MnShopOnline'))
+                . ' <a href="' . bk_e($shopUrl) . '" style="color:var(--dark)">' . bk_e($shopUrl) . '</a></p>';
         }
-        $out .= '</ul>';
-    }
+        return $body !== '' ? '<div class="mn-free">' . $h2('catering') . $body . '</div>' : '';
+    };
 
-    if (!empty($m['show']['fees'])) {
-        $out .= '<h2>' . bk_e(bk_t('MnFees')) . '</h2>';
+    $items['fees'] = function () use ($m, $data, $h2, $tourId) {
+        if (empty($m['show']['fees'])) return '';
+        $o = $h2('fees');
         if ($data['fee'] <= 0 && !$data['feeAdvanced']) {
-            $out .= '<p style="margin:0">' . bk_e(bk_t('MnFree')) . '</p>';
-        } elseif (!$data['feeAdvanced']) {
-            $out .= '<p style="margin:0"><b>' . bk_e(bk_t('MnBaseFee')) . '</b> ' . bk_e(bk_eur($data['fee'], false, $tourId)) . '</p>';
-        } else {
-            // Fixed prices by category (rows) and departure (columns), then the other adjustments.
-            $ft = $data['feeTable'];
-            $out .= '<div style="overflow-x:auto"><table class="mn-fees"><tr><th></th>';
-            foreach ($ft['cols'] as $lab) $out .= '<th>' . bk_e($lab) . '</th>';
-            $out .= '</tr>';
-            foreach ($ft['rows'] as $r) {
-                $out .= '<tr><td><b>' . bk_e($r['label']) . '</b>' . ($r['sub'] !== '' ? '<div class="mn-fee-sub">' . bk_e($r['sub']) . '</div>' : '') . '</td>';
-                foreach ($r['cells'] as $v) $out .= '<td class="mn-fee-v">' . bk_e(bk_eur($v, false, $tourId)) . '</td>';
-                $out .= '</tr>';
-            }
-            $out .= '</table></div>';
-            if ($ft['notes']) {
-                $out .= '<p style="margin:8px 0 2px"><b>' . bk_e(bk_t('MnFeeAdjustTitle')) . '</b></p><ul class="mn-list">';
-                foreach ($ft['notes'] as $n) $out .= '<li>' . bk_e($n[0]) . ($n[1] !== null ? ' ' . bk_e(bk_eur($n[1], true, $tourId)) : '') . '</li>';
-                $out .= '</ul>';
-            }
-            $out .= '<p class="mn-text" style="margin:4px 0 0; color:#4c4e50">' . bk_e(bk_t('MnFeeExact')) . '</p>';
+            return $o . '<p style="margin:0">' . bk_e(bk_t('MnFree')) . '</p>';
         }
-    }
+        if (!$data['feeAdvanced']) {
+            return $o . '<p style="margin:0"><b>' . bk_e(bk_t('MnBaseFee')) . '</b> ' . bk_e(bk_eur($data['fee'], false, $tourId)) . '</p>';
+        }
+        // Fixed prices by category (rows) and departure (columns), then the other adjustments.
+        $ft = $data['feeTable'];
+        $o .= '<div style="overflow-x:auto"><table class="mn-fees"><tr><th></th>';
+        foreach ($ft['cols'] as $lab) $o .= '<th>' . bk_e($lab) . '</th>';
+        $o .= '</tr>';
+        foreach ($ft['rows'] as $r) {
+            $o .= '<tr><td><b>' . bk_e($r['label']) . '</b>' . ($r['sub'] !== '' ? '<div class="mn-fee-sub">' . bk_e($r['sub']) . '</div>' : '') . '</td>';
+            foreach ($r['cells'] as $v) $o .= '<td class="mn-fee-v">' . bk_e(bk_eur($v, false, $tourId)) . '</td>';
+            $o .= '</tr>';
+        }
+        $o .= '</table></div>';
+        if ($ft['notes']) {
+            $o .= '<p style="margin:8px 0 2px"><b>' . bk_e(bk_t('MnFeeAdjustTitle')) . '</b></p><ul class="mn-list">';
+            foreach ($ft['notes'] as $n) $o .= '<li>' . bk_e($n[0]) . ($n[1] !== null ? ' ' . bk_e(bk_eur($n[1], true, $tourId)) : '') . '</li>';
+            $o .= '</ul>';
+        }
+        return $o . '<p class="mn-text" style="margin:4px 0 0; color:#4c4e50">' . bk_e(bk_t('MnFeeExact')) . '</p>';
+    };
 
-    if (!empty($m['show']['payment']) && $data['pay']) {
-        $out .= '<h2>' . bk_e(bk_t('PayMeansTitle')) . '</h2><ul class="mn-list">';
+    $items['payment'] = function () use ($m, $data, $h2, $grey) {
+        if (empty($m['show']['payment']) || !$data['pay']) return '';
+        $o = $h2('payment') . '<ul class="mn-list">';
         foreach ($data['pay'] as $pi) {
-            $out .= '<li>' . bk_e($pi['label']) . $grey($pi['whenLabel']) . ($pi['info'] !== '' ? ' — ' . bk_linkify($pi['info']) : '') . '</li>';
+            $o .= '<li>' . bk_e($pi['label']) . $grey($pi['whenLabel']) . ($pi['info'] !== '' ? ' — ' . bk_linkify($pi['info']) : '') . '</li>';
         }
-        $out .= '</ul>';
-    }
+        return $o . '</ul>';
+    };
 
-    if (!empty($m['show']['register']) && $regUrl !== '') {
+    $items['register'] = function () use ($m, $data, $h2, $regUrl) {
+        if (empty($m['show']['register']) || $regUrl === '') return '';
         // QR code of the same address, beside the text: the box keeps the height of the text.
         require_once __DIR__ . '/totp.php';
         $qr = bk_qr_svg($regUrl, 92, 'QR code — ' . bk_t('Brand'));
-        $out .= '<h2>' . bk_e(bk_t('Brand')) . '</h2><div class="mn-reg"><div class="mn-reg-in"><div class="mn-reg-txt">'
+        $o = $h2('register') . '<div class="mn-reg"><div class="mn-reg-in"><div class="mn-reg-txt">'
             . '<p style="margin:0 0 4px">' . bk_e(bk_t('MnRegOnline')) . '</p>'
             . '<p style="margin:0"><a href="' . bk_e($regUrl) . '">' . bk_e($regUrl) . '</a></p>';
         if (!empty($data['deadline']) && bk_date_fr($data['deadline']) !== '') {
-            $out .= '<p style="margin:6px 0 0"><b>' . bk_e(bk_t('MnDeadline')) . '</b> '
+            $o .= '<p style="margin:6px 0 0"><b>' . bk_e(bk_t('MnDeadline')) . '</b> '
                 . bk_e(bk_t('DateOn', bk_date_fr($data['deadline']))) . '</p>';
         }
-        $out .= '</div>' . ($qr !== '' ? '<div class="mn-reg-qr">' . $qr . '</div>' : '') . '</div></div>';
-    }
-
-    if (!empty($m['show']['shop']) && !empty($data['shop']) && $shopUrl !== '') {
-        $out .= '<h2>' . bk_e(bk_t('Shop')) . '</h2><ul class="mn-list">';
-        foreach ($data['shop'] as $it) {
-            $out .= '<li>' . bk_e($it['label']) . ($it['price'] > 0 ? ' — ' . bk_e(bk_eur($it['price'], false, $tourId)) : '')
-                . ($it['description'] !== '' ? $grey($it['description']) : '');
-            $vlabels = array();
-            foreach ($it['variants'] as $v) {
-                $vl = trim((string) $v['label']);
-                if ($vl !== '') $vlabels[] = $vl;
-            }
-            if ($vlabels) {
-                $out .= '<div style="color:#4c4e50; font-size:13px">'
-                    . bk_e(bk_t('LabelColon', $it['option'] !== '' ? $it['option'] : bk_t('MnOptions')))
-                    . ' ' . bk_e(implode(', ', $vlabels)) . '</div>';
-            }
-            $out .= '</li>';
-        }
-        $out .= '</ul><p class="mn-text" style="margin:4px 0 0; color:#4c4e50">' . bk_e(bk_t('MnShopOnline'))
-            . ' <a href="' . bk_e($shopUrl) . '" style="color:var(--dark)">' . bk_e($shopUrl) . '</a></p>';
-    }
-
-    foreach (array('access', 'lodging', 'catering', 'awards', 'misc', 'contact') as $k) $out .= $block($k);
+        return $o . '</div>' . ($qr !== '' ? '<div class="mn-reg-qr">' . $qr . '</div>' : '') . '</div></div>';
+    };
 
     // Events of the competition, last of the invitation (user's choice, 2026-11-15: it can be long):
     // the tables by bow and class, individual then team (bk_mandate_event_grid), with
     // the places still open to each individual event while the registration is open, then faces.
-    if (!empty($m['show']['categories'])) {
+    $items['events'] = function () use ($m, $data, $chips, $tourId) {
+        if (empty($m['show']['events'])) return '';
         $st = array('head' => 'var(--light)', 'cell' => '#fff', 'line' => '#c9ced6', 'duel' => 'var(--pri)', 'on' => 'var(--on)', 'pdf' => false);
         $ind = $data['eventGrid'];
         if ($ind && !empty($data['cfg']->BcOpen)) {
@@ -1421,7 +1487,15 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
             if ($data['classes']) $ev .= $sub('MnClasses') . $chips($data['classes']);
         }
         if ($data['faces']) $ev .= $sub('MnFaces') . $chips($data['faces']);
-        if ($ev !== '') $out .= '<h2>' . bk_e(bk_t('MnEventsTitle')) . '</h2>' . $ev;
+        return $ev !== '' ? '<h2>' . bk_e(bk_t('MnEventsTitle')) . '</h2>' . $ev : '';
+    };
+
+    foreach (bk_mandate_layout() as $item => $it) {
+        if (isset($items[$item])) {
+            $out .= $items[$item]();
+        } elseif (($body = $text($it['free'])) !== '') {
+            $out .= '<div class="mn-free">' . $h2($item) . $body . '</div>';
+        }
     }
     if (!empty($m['logos']['B']) && intval($t->HasB) > 0) {
         $out .= '<div class="mn-bottom"><img src="' . bk_e($logo('B', 1000)) . '" alt=""></div>';

@@ -64,6 +64,41 @@ function bk_mandate_pdf_text($s)
 }
 
 /**
+ * Symbols and emoji of an escaped text, for the HTML writer of the PDF. The core font (helvetica)
+ * only writes Windows-1252 and prints "?" for anything else; DejaVu Sans, shipped with TCPDF, draws
+ * the usual symbols (☎ ✉ ✓ ⚠ ★ ☀ ☕ ❤…), so they are written in it. No font shipped with ianseo
+ * draws the picture emoji (U+1F300 and up: 🏹 🍔 📍…): they are left out, as are the characters that
+ * only change how another one looks (variation selectors, joiner, skin tones, keycap, tags).
+ */
+function bk_mandate_pdf_glyphs($html)
+{
+    static $cw = null;
+    if (!preg_match('/[^\x00-\x{FF}]/u', (string) $html)) return (string) $html;
+    if ($cw === null) {
+        $cw = array();
+        $file = K_PATH_FONTS . 'dejavusans.php';
+        if (is_file($file)) {
+            $read = function () use ($file) { include $file; return isset($cw) ? $cw : array(); };
+            $cw = $read();
+        }
+    }
+    $html = preg_replace('/[\x{FE00}-\x{FE0F}\x{200D}\x{20E3}\x{1F3FB}-\x{1F3FF}\x{E0020}-\x{E007F}]/u', '', $html);
+    $out = '';
+    $run = '';
+    foreach (preg_split('//u', $html, -1, PREG_SPLIT_NO_EMPTY) as $c) {
+        $cp = mb_ord($c, 'UTF-8');
+        if ($cp < 256 || isset(TCPDF_FONT_DATA::$uni_utf8tolatin[$cp])) {
+            if ($run !== '') { $out .= '<span style="font-family:dejavusans">' . $run . '</span>'; $run = ''; }
+            $out .= $c;
+        } elseif (isset($cw[$cp])) {
+            $run .= $c;
+        }
+    }
+    if ($run !== '') $out .= '<span style="font-family:dejavusans">' . $run . '</span>';
+    return preg_replace('/ {2,}/', ' ', $out);
+}
+
+/**
  * Sends the mandate of competition $tourId as a PDF and ends the script. $data: bk_mandate_data(),
  * $m: bk_mandate_get(), $ctx: 'regUrl' and 'shopUrl' as for bk_mandate_document().
  */
@@ -115,7 +150,7 @@ function bk_mandate_pdf_draw($pdf, $data, $m, $ctx)
     $lh = $compact ? 4.4 : 5;         // line height
     $left = IanseoPdf::sideMargin;
     $W = $pdf->getPageWidth() - 2 * IanseoPdf::sideMargin;
-    $esc = function ($s) { return htmlspecialchars(bk_mandate_pdf_text($s), ENT_QUOTES, 'UTF-8'); };
+    $esc = function ($s) { return bk_mandate_pdf_glyphs(htmlspecialchars(bk_mandate_pdf_text($s), ENT_QUOTES, 'UTF-8')); };
     $hex = function ($rgb) { return sprintf('#%02x%02x%02x', $rgb[0], $rgb[1], $rgb[2]); };
 
     // Rich text line (bold parts, links) through the HTML writer of the core library.
@@ -248,11 +283,10 @@ function bk_mandate_pdf_draw($pdf, $data, $m, $ctx)
         $pdf->Ln(1);
     };
 
-    // Free text block of the organiser.
+    // Text of a free block of the organiser, under its heading.
     // Links, e-mail addresses and phone numbers clickable, as on screen.
-    $block = function ($key) use ($pdf, $m, $h2, $fs, $esc, $left, $data, $hex, $dark) {
+    $blockText = function ($key) use ($pdf, $m, $fs, $esc, $left, $data, $hex, $dark) {
         if (empty($m['blocks'][$key])) return;
-        $h2(bk_mandate_sections()[$key]);
         $pdf->SetFont($pdf->FontStd, '', $fs);
         $pdf->SetTextColor(32, 38, 61);
         $pdf->SetX($left);
@@ -297,51 +331,88 @@ function bk_mandate_pdf_draw($pdf, $data, $m, $ctx)
     }
     $pdf->SetDefaultColor();
     $pdf->Ln(1);
-    $block('intro');
 
-    // Form of the competition (rules B.1.1), as on the screen version (lib/mandate.php): its events and
-    // faces are at the end, under the online registration.
-    if (!empty($m['show']['categories']) && ($data['format'] !== '' || $data['events'])) {
-        $h2(bk_t('MnFormat'));
-        $html('<b>' . $esc($data['format']) . '</b>' . ($data['format'] !== '' ? ' — ' : '') . $esc(bk_t($data['duels'] ? 'MnWithDuels' : 'MnNoDuel')));
-    }
+    // One function per item of bk_mandate_layout(), which gives the order, as on screen.
+    $items = array();
+
+    // Form of the competition (rules B.1.1): type, sub-rule, duels, then the departures and their times.
+    $items['format'] = function () use ($pdf, $m, $data, $h2, $html, $bullet, $esc) {
+        $form = !empty($m['show']['categories']) && ($data['format'] !== '' || $data['events']);
+        $ses = !empty($m['show']['sessions']) && $data['sessions'];
+        if (!$form && !$ses) return;
+        $h2(bk_mandate_item_title('format'));
+        if ($form) {
+            $html('<b>' . $esc($data['format']) . '</b>' . ($data['format'] !== '' ? ' — ' : '') . $esc(bk_t($data['duels'] ? 'MnWithDuels' : 'MnNoDuel')));
+            if ($ses) $pdf->Ln(1);
+        }
+        if ($ses) {
+            foreach ($data['sessions'] as $s) {
+                $ss = bk_session_start($s);
+                $places = intval($s->Places);
+                $bullet('<b>' . $esc(bk_t('DepCap', intval($s->SesOrder))) . '</b>' . ($s->SesName ? ' — ' . $esc($s->SesName) : '')
+                    . ($ss !== '' ? ' — ' . $esc(bk_date_time($ss)) : '')
+                    . ' — ' . $esc(bk_t($places > 1 ? 'PlacesMany' : 'PlacesOne', $places)));
+            }
+        }
+    };
 
     // Full programme: the core's table (already filtered), flowing over the pages.
-    if (!empty($m['show']['program']) && $data['program'] !== '') {
-        $h2(bk_t('MnProgram'));
+    $items['program'] = function () use ($pdf, $m, $data, $h2, $fs, $left, $hex, $light, $dark) {
+        if (empty($m['show']['program']) || $data['program'] === '') return;
+        $h2(bk_mandate_item_title('program'));
         $prog = preg_replace('~<tr([^>]*)><td>~', '<tr$1><td width="20%">', $data['program']);
         $prog = str_replace('</td><td', '</td><td width="80%"', $prog);
         $prog = str_replace('<table', '<table cellpadding="2.5"', $prog);
+        // Text typed in ianseo: its symbols, as in the free blocks (text between the tags only).
+        $prog = preg_replace_callback('~>([^<]+)<~', function ($x) { return '>' . bk_mandate_pdf_glyphs($x[1]) . '<'; }, bk_mandate_pdf_text($prog));
         $pdf->SetFont($pdf->FontStd, '', $fs - 0.5);
         $pdf->SetTextColor(32, 38, 61);
         $pdf->SetX($left);
         $pdf->writeHTML('<style>th{background-color:' . $hex($light) . ';color:' . $hex($dark) . ';font-weight:bold;}'
             . ' td{border-bottom:0.2px solid #e3e6ea;} .SchTitle{font-weight:bold;color:' . $hex($dark) . ';} .SchSubTitle{font-weight:bold;}</style>'
-            . bk_mandate_pdf_text($prog), true, false, true, false, '');
+            . $prog, true, false, true, false, '');
         $pdf->SetDefaultColor();
-    }
+    };
 
     // Field staff, as on the screen version.
-    if (!empty($m['show']['staff']) && $data['staff']) {
-        $h2(bk_t('MnStaff'));
+    $items['staff'] = function () use ($m, $data, $h2, $bullet, $esc) {
+        if (empty($m['show']['staff']) || !$data['staff']) return;
+        $h2(bk_mandate_item_title('staff'));
         foreach ($data['staff'] as $st) {
             $bullet('<b>' . $esc($st['role']) . '</b> — ' . $esc(implode(', ', $st['names'])));
         }
-    }
+    };
 
-    if (!empty($m['show']['sessions']) && $data['sessions']) {
-        $h2(bk_t('MnSessions'));
-        foreach ($data['sessions'] as $s) {
-            $ss = bk_session_start($s);
-            $places = intval($s->Places);
-            $bullet('<b>' . $esc(bk_t('DepCap', intval($s->SesOrder))) . '</b>' . ($s->SesName ? ' — ' . $esc($s->SesName) : '')
-                . ($ss !== '' ? ' — ' . $esc(bk_date_time($ss)) : '')
-                . ' — ' . $esc(bk_t($places > 1 ? 'PlacesMany' : 'PlacesOne', $places)));
+    // Food: the organiser's text, then the products that can be ordered online.
+    $items['catering'] = function () use ($pdf, $m, $data, $h2, $blockText, $bullet, $html, $esc, $hex, $dark, $shopUrl, $tourId) {
+        $shop = !empty($m['show']['shop']) && !empty($data['shop']) && $shopUrl !== '';
+        if (empty($m['blocks']['catering']) && !$shop) return;
+        $h2(bk_mandate_item_title('catering'));
+        $blockText('catering');
+        if (!$shop) return;
+        if (!empty($m['blocks']['catering'])) $pdf->Ln(1);
+        foreach ($data['shop'] as $it) {
+            $line = $esc($it['label']) . ($it['price'] > 0 ? ' — ' . $esc(bk_eur($it['price'], false, $tourId)) : '')
+                . ($it['description'] !== '' ? ' <span style="color:#7d8183">(' . $esc($it['description']) . ')</span>' : '');
+            $vlabels = array();
+            foreach ($it['variants'] as $v) {
+                $vl = trim((string) $v['label']);
+                if ($vl !== '') $vlabels[] = $vl;
+            }
+            if ($vlabels) {
+                $line .= '<br><span style="color:#4c4e50">' . $esc(bk_t('LabelColon', $it['option'] !== '' ? $it['option'] : bk_t('MnOptions')))
+                    . ' ' . $esc(implode(', ', $vlabels)) . '</span>';
+            }
+            $bullet($line);
         }
-    }
+        $pdf->Ln(1);
+        $html('<span style="color:#4c4e50">' . $esc(bk_t('MnShopOnline')) . '</span> <a href="' . $esc($shopUrl) . '" style="color:'
+            . $hex($dark) . '">' . $esc($shopUrl) . '</a>');
+    };
 
-    if (!empty($m['show']['fees'])) {
-        $h2(bk_t('MnFees'));
+    $items['fees'] = function () use ($pdf, $m, $data, $h2, $html, $bullet, $whole, $esc, $hex, $light, $dark, $fs, $tourId) {
+        if (empty($m['show']['fees'])) return;
+        $h2(bk_mandate_item_title('fees'));
         if ($data['fee'] <= 0 && !$data['feeAdvanced']) {
             $html($esc(bk_t('MnFree')));
         } elseif (!$data['feeAdvanced']) {
@@ -371,18 +442,20 @@ function bk_mandate_pdf_draw($pdf, $data, $m, $ctx)
             }
             $html('<span style="color:#4c4e50">' . $esc(bk_t('MnFeeExact')) . '</span>');
         }
-    }
+    };
 
-    if (!empty($m['show']['payment']) && $data['pay']) {
-        $h2(bk_t('PayMeansTitle'));
+    $items['payment'] = function () use ($m, $data, $h2, $bullet, $esc) {
+        if (empty($m['show']['payment']) || !$data['pay']) return;
+        $h2(bk_mandate_item_title('payment'));
         foreach ($data['pay'] as $pi) {
             $bullet($esc($pi['label']) . ' <span style="color:#7d8183">(' . $esc($pi['whenLabel']) . ')</span>'
                 . ($pi['info'] !== '' ? ' — ' . bk_linkify($pi['info'], $esc) : ''));
         }
-    }
+    };
 
-    if (!empty($m['show']['register']) && $regUrl !== '') {
-        $h2(bk_t('Brand'), 60);
+    $items['register'] = function () use ($pdf, $m, $data, $h2, $esc, $hex, $light, $dark, $pri, $fs, $left, $W, $regUrl) {
+        if (empty($m['show']['register']) || $regUrl === '') return;
+        $h2(bk_mandate_item_title('register'), 60);
         $box = $esc(bk_t('MnRegOnline')) . '<br><b><a href="' . $esc($regUrl) . '" style="color:' . $hex($dark) . '">' . $esc($regUrl) . '</a></b>';
         if (!empty($data['deadline']) && bk_date_fr($data['deadline']) !== '') {
             $box .= '<br><b>' . $esc(bk_t('MnDeadline')) . '</b> ' . $esc(bk_t('DateOn', bk_date_fr($data['deadline'])));
@@ -408,34 +481,12 @@ function bk_mandate_pdf_draw($pdf, $data, $m, $ctx)
         }
         $pdf->SetLineWidth(0.1);
         $pdf->SetDefaultColor();
-    }
-
-    if (!empty($m['show']['shop']) && !empty($data['shop']) && $shopUrl !== '') {
-        $h2(bk_t('Shop'));
-        foreach ($data['shop'] as $it) {
-            $line = $esc($it['label']) . ($it['price'] > 0 ? ' — ' . $esc(bk_eur($it['price'], false, $tourId)) : '')
-                . ($it['description'] !== '' ? ' <span style="color:#7d8183">(' . $esc($it['description']) . ')</span>' : '');
-            $vlabels = array();
-            foreach ($it['variants'] as $v) {
-                $vl = trim((string) $v['label']);
-                if ($vl !== '') $vlabels[] = $vl;
-            }
-            if ($vlabels) {
-                $line .= '<br><span style="color:#4c4e50">' . $esc(bk_t('LabelColon', $it['option'] !== '' ? $it['option'] : bk_t('MnOptions')))
-                    . ' ' . $esc(implode(', ', $vlabels)) . '</span>';
-            }
-            $bullet($line);
-        }
-        $pdf->Ln(1);
-        $html('<span style="color:#4c4e50">' . $esc(bk_t('MnShopOnline')) . '</span> <a href="' . $esc($shopUrl) . '" style="color:'
-            . $hex($dark) . '">' . $esc($shopUrl) . '</a>');
-    }
-
-    foreach (array('access', 'lodging', 'catering', 'awards', 'misc', 'contact') as $k) $block($k);
+    };
 
     // Events of the competition, last, as on screen, without the places: a printed copy would carry
     // them out of date.
-    if (!empty($m['show']['categories'])) {
+    $items['events'] = function () use ($pdf, $m, $data, $h2, $whole, $measure, $chips, $chipsHead, $hex, $light, $pri, $on, $fs) {
+        if (empty($m['show']['events'])) return;
         $st = array('head' => $hex($light), 'cell' => '#ffffff', 'line' => '#c9ced6', 'duel' => $hex($pri), 'on' => $hex($on), 'pdf' => true);
         $grids = array(array('MnEventsInd', $data['eventGrid'], false), array('MnEventsTeam', $data['teamGrid'], true));
         $any = $data['eventGrid'] || $data['teamGrid'] || $data['events'] || $data['divisions'] || $data['classes'] || $data['faces'];
@@ -462,5 +513,14 @@ function bk_mandate_pdf_draw($pdf, $data, $m, $ctx)
             if ($data['classes']) { $chipsHead(bk_t('MnClasses')); $chips($data['classes']); }
         }
         if ($data['faces']) { $chipsHead(bk_t('MnFaces')); $chips($data['faces']); }
+    };
+
+    foreach (bk_mandate_layout() as $item => $it) {
+        if (isset($items[$item])) {
+            $items[$item]();
+        } elseif (!empty($m['blocks'][$it['free']])) {
+            $h2(bk_mandate_item_title($item));
+            $blockText($it['free']);
+        }
     }
 }
