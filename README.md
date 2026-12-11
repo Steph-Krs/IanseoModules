@@ -60,6 +60,11 @@ Modules for the I@nseo project:
   ISK Pro / Live, alike, for competitions scored with ISK Lite: one block per target or match,
   one letter per place, end chosen by hand, scoring devices, correction of a qualification end
   through ianseo's own scoring, scorecard and session locks through the core's functions.
+- [TXT check](CONTROLE_TXT/README_CONTROLE_TXT.md) — Check of the FFTA results file before its
+  deposit: the file made by ianseo's own export, read back column by column against the
+  federation's description, archers left out with the reason, each archer against the licence file
+  (foreigners as 999999, age category, promotions). For each problem, how to fix it and the ianseo
+  screen where to do it. Changes nothing. No table.
 - [Theme](THEME/README_THEME.md) — Dark mode (automatic, light or dark) and eight colours to tell
   your installations apart at a glance, each colour in a light and a dark version. Set per browser,
   printouts unchanged, no change to the core. No table.

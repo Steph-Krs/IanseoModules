@@ -1,0 +1,26 @@
+/* TXT check: core tables (Tabella), only the severity colours added. */
+#ctx table.Tabella { margin-bottom: 12px; }
+#ctx th.ctx-th { width: 220px; text-align: right; }
+#ctx .ctx-verdict { font-weight: bold; padding: 2px 8px; border-radius: 3px; }
+#ctx .ctx-good { background: #d2f4cd; color: #1e6b22; }
+#ctx .ctx-mid { background: #fff0c2; color: #7a5600; }
+#ctx .ctx-bad { background: #ffd6db; color: #a80000; }
+#ctx .ctx-counts { margin-left: 8px; color: #555; }
+#ctx .ctx-note { font-size: 90%; color: #555; }
+#ctx .ctx-badge { display: inline-block; padding: 1px 6px; margin-right: 4px; border-radius: 3px;
+    font-size: 85%; background: #fff; }
+#ctx .ctx-error .ctx-badge { color: #a80000; }
+#ctx .ctx-warning .ctx-badge { color: #7a5600; }
+#ctx .ctx-info .ctx-badge { color: #0254a8; }
+/* One folding block per problem: the title bar takes the colours of the core's th.Title. */
+#ctx details.ctx-issue { margin-bottom: 8px; }
+#ctx details.ctx-issue > summary { cursor: pointer; padding: 5px 8px; font-weight: bold;
+    background: var(--header-dark); color: var(--row-main-text); text-align: left; }
+#ctx details.ctx-issue > table.Tabella { margin-bottom: 0; }
+#ctx .ctx-error > summary { border-left: 5px solid #c0392b; }
+#ctx .ctx-warning > summary { border-left: 5px solid #e0a800; }
+#ctx .ctx-info > summary { border-left: 5px solid #6c8ebf; }
+#ctx .ctx-fix { background: #f6f8fc; }
+#ctx .ctx-line { white-space: nowrap; width: 70px; }
+#ctx .ctx-sub { font-size: 90%; color: #666; }
+#ctx .ctx-n { font-weight: normal; }

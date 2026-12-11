@@ -65,6 +65,11 @@ Modules pour le projet I@nseo :
   par cible ou par duel, une lettre par place, volée choisie à la main, appareils de saisie,
   correction d'une volée de qualification par la saisie d'ianseo, verrouillage des feuilles et des
   départs par les fonctions du cœur.
+- [Contrôle du TXT](CONTROLE_TXT/README_CONTROLE_TXT_FR.md) — Vérification du fichier de résultats
+  FFTA avant son dépôt : le fichier produit par l'export d'ianseo lui-même, relu colonne par colonne
+  selon la description de la fédération, archers écartés avec la raison, chaque archer comparé au
+  fichier des licences (étrangers en 999999, catégorie d'âge, surclassements). Pour chaque problème,
+  comment le corriger et l'écran d'ianseo où le faire. Ne modifie rien. Aucune table.
 - [Thème](THEME/README_THEME_FR.md) — Mode sombre (automatique, clair ou sombre) et huit couleurs
   pour distinguer ses installations d'un coup d'œil, chaque couleur en version claire et sombre.
   Réglage propre à chaque navigateur, impressions inchangées, aucune modification du cœur. Aucune

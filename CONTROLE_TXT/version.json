@@ -1,0 +1,27 @@
+{
+    "version": "0.3.2",
+    "date": "2026-12-11",
+    "notes": "0.3.2 : chaque problème se plie et se déplie sous son titre (les bloquants dépliés à l'ouverture, les autres repliés avec leur nombre) ; le message de refus de l'extranet est cité tel qu'il s'affiche dans toutes les langues ; un archer dans aucune épreuve individuelle est signalé comme pouvant être normal (archer étranger, non classé… dont le score doit remonter à la FFTA) ; pages en français, anglais, allemand, espagnol et italien.\n\n0.3.1 : distances de 10 et 15 m acceptées (U11 du jeu de règles français) ; archer absent du fichier : l'absence de départ est signalée avant celle du blason ; le fichier para n'est plus proposé sans archer para.\n\n0.3.0 : surclassement ponctuel signalé à vérifier (refusé par l'extranet si l'archer a un surclassement annuel, qu'ianseo ne voit pas), avec le message de refus et quoi inscrire dans chaque cas ; catégorie d'âge supérieure à l'âge à vérifier si le jeu de règles la permet, bloquante sinon ; accès JSON et codes de problème stables pour les autres modules.",
+    "files": [
+        "credits.php",
+        "menu.php",
+        "index.php",
+        "api.php",
+        "lib/boot.php",
+        "lib/lang.php",
+        "lib/spec.php",
+        "lib/catalogue.php",
+        "lib/checks.php",
+        "lib/render.php",
+        "assets/style.css",
+        "languages/en.php",
+        "languages/fr.php",
+        "languages/de.php",
+        "languages/es.php",
+        "languages/it.php",
+        "admin/update.php",
+        "README_CONTROLE_TXT.md",
+        "README_CONTROLE_TXT_FR.md",
+        "version.json"
+    ]
+}
