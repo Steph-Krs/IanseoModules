@@ -18,28 +18,13 @@
  */
 
 /* =======================================================================
- * Shared libraries
+ * Path and schema helpers
+ *
+ * The module owns its copies (see the header of guide-util.inc.php): it is
+ * installed by the module catalogue without _shared/, and must work there.
  * =====================================================================*/
 
-/**
- * Locate the _shared folder that sits beside the module.
- *
- * Walking up rather than counting directory levels keeps this working if the
- * module is installed somewhere other than Modules/Custom/ — see the note at the
- * top of _shared/paths.php.
- */
-$_guide_shared = null;
-for ($_d = __DIR__, $_i = 0; $_i < 6; $_i++) {
-    if (is_file($_d . '/_shared/schema-lib.php')) { $_guide_shared = $_d . '/_shared'; break; }
-    $_p = dirname($_d);
-    if ($_p === $_d) break;
-    $_d = $_p;
-}
-if ($_guide_shared !== null) {
-    require_once $_guide_shared . '/paths.php';
-    require_once $_guide_shared . '/schema-lib.php';
-}
-unset($_guide_shared, $_d, $_p, $_i);
+require_once __DIR__ . '/guide-util.inc.php';
 
 /* =======================================================================
  * Translations
@@ -440,14 +425,13 @@ function guide_pref_set_ctx($on) {
  * @return bool
  */
 function guide_tables_ready() {
-    if (!empty($_SESSION['_guide_schema_v6'])) return true;
+    if (!empty($_SESSION['_guide_schema_v7'])) return true;
     if (!empty($_SESSION['_guide_tables_ready'])) return true;
-    if (!function_exists('cmod_table_exists')) return false;
 
     // information_schema is a catalog: this answers "no" for a missing table
     // instead of raising error 1146, which is what makes it safe to call from
     // code that runs on every page.
-    if (!cmod_table_exists('GuideVisits') || !cmod_table_exists('GuidePrefs')) return false;
+    if (!guide_table_exists('GuideVisits') || !guide_table_exists('GuidePrefs')) return false;
 
     return $_SESSION['_guide_tables_ready'] = true;
 }
@@ -461,7 +445,7 @@ function guide_tables_ready() {
  * The session flag carries the schema version, so the body replays after a
  * module update. It therefore also replays on EVERY new session, which is why
  * any migration that rewrites existing values must be gated on the boolean
- * returned by cmod_add_column(): true only when the column was just created.
+ * returned by guide_add_column(): true only when the column was just created.
  * A migration keyed on anything else re-runs and corrupts rows it has already
  * converted.
  *
@@ -475,19 +459,17 @@ function guide_tables_ready() {
  *      they do nothing on a fresh installation.
  */
 function guide_ensure_schema() {
-    $flag = '_guide_schema_v6';
+    $flag = '_guide_schema_v7';
     if (!empty($_SESSION[$flag])) return;
 
     /* --- 1. Renames, before every CREATE --------------------------------
      * The module used to prefix its tables GUIDE_, which no core table does.
-     * Renaming brings them in line with the ianseo convention. A view under the
-     * old name is left behind so anything still referring to it keeps working
-     * during the transition; drop the views with cmod_drop_compat_view() once
-     * nothing does. */
-    if (function_exists('cmod_rename_table')) {
-        cmod_rename_table('GUIDE_Progress', 'GuideProgress');
-        cmod_rename_table('GUIDE_Visits',   'GuideVisits');
-        cmod_rename_table('GUIDE_Prefs',    'GuidePrefs');
+     * Renaming brings them in line with the ianseo convention. Versions 0.6 to
+     * 0.9 left a view under each old name for the transition; nothing reads
+     * them any more, so they go, and the old names leave version.json. */
+    foreach (['GUIDE_Progress' => 'GuideProgress', 'GUIDE_Visits' => 'GuideVisits', 'GUIDE_Prefs' => 'GuidePrefs'] as $old => $new) {
+        guide_rename_table($old, $new);
+        guide_drop_view($old);
     }
 
     /* --- 2. Progress ----------------------------------------------------- */
@@ -496,11 +478,11 @@ function guide_ensure_schema() {
     // because existing rows may violate the key that has to be added. The table
     // only holds progress through the courses, so recreating it costs a user
     // their place in a course and nothing else.
-    if (cmod_table_exists('GuideProgress')) {
-        $hasTour = cmod_column_exists('GuideProgress', 'GpTourId');
+    if (guide_table_exists('GuideProgress')) {
+        $hasTour = guide_column_exists('GuideProgress', 'GpTourId');
         $oldKey  = safe_r_sql("SHOW INDEX FROM GuideProgress WHERE Key_name='uq_form_tour'", false, true);
         if (!$hasTour || ($oldKey && safe_fetch($oldKey))) {
-            cmod_try_write("DROP TABLE GuideProgress");
+            guide_try_write("DROP TABLE GuideProgress");
         }
     }
 
@@ -521,14 +503,14 @@ function guide_ensure_schema() {
 
     // Quiz and challenge results, added when a course became a container for
     // three activities rather than a single walkthrough.
-    cmod_add_column('GuideProgress', 'GpQuiz',      'TINYINT(1) NOT NULL DEFAULT 0');
-    cmod_add_column('GuideProgress', 'GpChallenge', 'TINYINT(1) NOT NULL DEFAULT 0');
+    guide_add_column('GuideProgress', 'GpQuiz',      'TINYINT(1) NOT NULL DEFAULT 0');
+    guide_add_column('GuideProgress', 'GpChallenge', 'TINYINT(1) NOT NULL DEFAULT 0');
 
     // Per-user progress, added when account modules appeared. Existing rows
     // become the progress of user '', which is what a single-machine install
     // uses anyway, so nothing is lost. The unique key has to move with it.
-    if (cmod_add_column('GuideProgress', 'GpUser', "VARCHAR(64) NOT NULL DEFAULT ''", 'GpId')) {
-        cmod_try_write("ALTER TABLE GuideProgress
+    if (guide_add_column('GuideProgress', 'GpUser', "VARCHAR(64) NOT NULL DEFAULT ''", 'GpId')) {
+        guide_try_write("ALTER TABLE GuideProgress
             DROP INDEX uq_form,
             ADD UNIQUE KEY uq_user_form (GpUser, GpFormId)");
     }
@@ -561,7 +543,7 @@ function guide_ensure_schema() {
         'sorties-tv'             => '7xjsix6ivre9fysy36lh',
     ];
     foreach ($renamed as $old => $new) {
-        cmod_try_write("UPDATE IGNORE GuideProgress SET GpFormId = " . StrSafe_DB($new)
+        guide_try_write("UPDATE IGNORE GuideProgress SET GpFormId = " . StrSafe_DB($new)
             . " WHERE GpFormId = " . StrSafe_DB($old));
     }
 
@@ -650,7 +632,7 @@ function guide_track_visit() {
     if (!in_array($path, guide_tracked_paths())) return;
     if (!guide_tables_ready()) return;
 
-    cmod_try_write("INSERT IGNORE INTO GuideVisits (GvUser, GvTourId, GvPath, GvWhen) VALUES ("
+    guide_try_write("INSERT IGNORE INTO GuideVisits (GvUser, GvTourId, GvPath, GvWhen) VALUES ("
         . StrSafe_DB(guide_current_user()) . ", "
         . max(0, (int)($_SESSION['TourId'] ?? 0)) . ", "
         . StrSafe_DB($path) . ", "

@@ -115,9 +115,15 @@ Trois tables, créées à la première ouverture d'une page du module :
 Les formations, checklists et arbres de dépannage sont des fichiers JSON dans `content/`, pas des
 lignes en base.
 
+Les formations livrées avec le module sont dans `content-dist/` et sont copiées dans `content/` à la
+première page du module ouverte après une installation ou une mise à jour. Une formation modifiée,
+créée ou supprimée sur le serveur n'est jamais écrasée ni remise en place : l'accueil de
+l'administration liste les formations livrées en attente d'une décision, chacune avec un bouton
+pour prendre la version livrée. La même page vérifie les formations publiées en ligne, sans
+attendre la prochaine mise à jour du module.
+
 Les versions antérieures du module nommaient ces tables `GUIDE_Progress`, `GUIDE_Visits` et
-`GUIDE_Prefs`. Elles sont renommées automatiquement, données conservées, et une vue portant
-l'ancien nom est laissée en place pour que tout ce qui l'utilise encore continue de fonctionner.
+`GUIDE_Prefs`. Elles sont renommées automatiquement, données conservées.
 
 ## Accès
 
@@ -133,6 +139,9 @@ Voir le [README général](../README.md). En résumé : copier les dossiers `GUI
 dans `Modules/Custom/` (ou lancer `install.sh` / `install.ps1`). Mises à jour et désinstallation
 depuis ianseo : menu du module → **Administration** → **Mise à jour**.
 
+Le module lui-même n'a pas besoin de `_shared/` ; seule sa page de mise à jour en dépend, et le
+bouton **Mise à jour** n'apparaît pas sans lui.
+
 <!-- BEGIN DATABASE WRITES (generated — do not edit by hand) -->
 ## Database writes
 
@@ -144,16 +153,16 @@ None. This module never writes to a core ianseo table.
 
 | Statement | Table | Location | Notes |
 |---|---|---|---|
-| `UPDATE` | `GuideProgress` | `admin/update.php:226` | — |
-| `UPDATE` | `GuideProgress` | `guide-api.php:145` | — |
-| `INSERT INTO` | `GuideProgress` | `guide-api.php:154` | — |
-| `UPDATE` | `GuideProgress` | `guide-api.php:191` | — |
-| `INSERT IGNORE INTO` | `GuideProgress` | `guide-api.php:364` | — |
-| `UPDATE` | `GuideProgress` | `guide-api.php:369` | — |
-| `INSERT INTO` | `GuidePrefs` | `lib/guide-lib.inc.php:413` | — |
-| `DROP TABLE` | `GuideProgress` | `lib/guide-lib.inc.php:503` | — |
-| `ALTER TABLE` | `GuideProgress` | `lib/guide-lib.inc.php:531` | — |
-| `UPDATE IGNORE` | `GuideProgress` | `lib/guide-lib.inc.php:564` | — |
-| `INSERT IGNORE INTO` | `GuideVisits` | `lib/guide-lib.inc.php:653` | — |
+| `UPDATE` | `GuideProgress` | `guide-api.php:149` | — |
+| `INSERT INTO` | `GuideProgress` | `guide-api.php:158` | — |
+| `UPDATE` | `GuideProgress` | `guide-api.php:195` | — |
+| `INSERT IGNORE INTO` | `GuideProgress` | `guide-api.php:368` | — |
+| `UPDATE` | `GuideProgress` | `guide-api.php:373` | — |
+| `UPDATE` | `GuideProgress` | `lib/guide-courses.inc.php:210` | — |
+| `INSERT INTO` | `GuidePrefs` | `lib/guide-lib.inc.php:398` | — |
+| `DROP TABLE` | `GuideProgress` | `lib/guide-lib.inc.php:485` | — |
+| `ALTER TABLE` | `GuideProgress` | `lib/guide-lib.inc.php:513` | — |
+| `UPDATE IGNORE` | `GuideProgress` | `lib/guide-lib.inc.php:546` | — |
+| `INSERT IGNORE INTO` | `GuideVisits` | `lib/guide-lib.inc.php:635` | — |
 
 <!-- END DATABASE WRITES -->

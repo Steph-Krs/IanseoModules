@@ -11,6 +11,12 @@
  * course editor (edit.php), the JSON editor used by checklists and
  * troubleshooting trees (edit-json.php), and the condition builder
  * (conditions.php) shared by both.
+ *
+ * It is also where the courses are updated (see lib/guide-courses.inc.php):
+ * the shipped courses that wait for a decision, and the check against the
+ * courses published online. That lives here rather than on the update page
+ * because the update page does not exist on a server where the module
+ * catalogue keeps the module up to date.
  */
 
 // Walk up to the ianseo root instead of counting directory levels, so the module
@@ -24,12 +30,19 @@ unset($_guide_root);
 
 require_once(HTDOCS . '/config.php');
 require_once(dirname(__DIR__) . '/lib/guide-lib.inc.php');
+require_once(dirname(__DIR__) . '/lib/guide-courses.inc.php');
 
 // AclRoot is not enough on its own when an account module is installed — see
 // guide_check_admin(). This aborts rather than degrading the page.
 guide_check_admin();
 
-$moduleUrl = function_exists('cmod_url') ? cmod_url(dirname(__DIR__)) : $CFG->ROOT_DIR . 'Modules/Custom/GUIDE/';
+// Taking a newer version marks the progress made on the older one obsolete, so
+// the tables have to exist; the automatic pass of the shipped courses runs here
+// as on every page of the module.
+guide_ensure_schema();
+guide_courses_sync();
+
+$moduleUrl = guide_url(dirname(__DIR__));
 $adminUrl  = $moduleUrl . 'admin/';
 
 /* ---- Deletion ---- */
@@ -50,6 +63,41 @@ if (($_POST['action'] ?? '') === 'delete' && !empty($_POST['id'])) {
     header('Location: ' . $adminUrl);
     exit;
 }
+
+/* ---- Course updates ---- */
+
+$messages = [];
+$online   = null;   // id => report row, once "check online" has run
+$action   = $_POST['action'] ?? '';
+$source   = ($_POST['source'] ?? '') === 'online' ? 'online' : 'dist';
+
+if (in_array($action, ['courses-check', 'courses-take', 'courses-merge', 'courses-replace'], true)) {
+    $error   = '';
+    $sources = $source === 'online' ? guide_online_sources($error) : guide_dist_sources();
+
+    if ($sources === null) {
+        $messages[] = ['err', $error];
+    } elseif ($action !== 'courses-check') {
+        $state = guide_dist_state_load();
+        if ($action === 'courses-take') {
+            $id = (string)($_POST['id'] ?? '');
+            $ok = guide_course_take($sources, $id, $state);
+            $messages[] = $ok ? ['ok', guide_text('ShipTaken')] : ['err', guide_text('ShipWriteFailed', guide_content_dir())];
+        } else {
+            $r = guide_courses_apply($sources, $action === 'courses-replace' ? 'replace' : 'merge', $state);
+            $messages[] = ['ok', guide_text('ShipResult', $r)];
+            if ($r['failed']) $messages[] = ['err', guide_text('ShipWriteFailed', guide_content_dir())];
+        }
+        guide_dist_state_save($state);
+    }
+    if ($source === 'online' && $sources !== null) $online = guide_courses_report($sources);
+}
+
+$shipped = array_filter(guide_courses_report(guide_dist_sources()), function ($c) {
+    return in_array($c['status'], ['removed', 'modified', 'modified_update'], true);
+});
+$origins  = guide_courses_origin();
+$writable = is_dir(guide_content_dir()) ? is_writable(guide_content_dir()) : is_writable(dirname(guide_content_dir()));
 
 /* ---- Content list ---- */
 
@@ -104,6 +152,16 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 .gadm-btn-upd  { background: #1a8a4a; color: #fff; padding: 8px 20px; font-size: 14px; border-radius: 5px; border: none; cursor: pointer; }
 .gadm-btn-help { background: #f0f4ff; color: #0254a8; border: 1px solid #b0c4e8; padding: 8px 20px; font-size: 14px; border-radius: 5px; cursor: pointer; }
 .gadm-meta { color: #888; font-size: 12px; }
+.gadm-tag  { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 9px; font-size: 11px; font-weight: normal; background: #eef2f8; color: #4a5a72; }
+.gadm-tag-mod { background: #fff3d6; color: #8a5a00; }
+.gadm-tag-new { background: #e3f4ea; color: #1a6a3a; }
+.gadm-msg     { padding: 8px 12px; border-radius: 4px; margin: 8px 0; }
+.gadm-msg-ok  { background: #e3f4ea; color: #1a6a3a; }
+.gadm-msg-err { background: #fdf0ef; color: #c0392b; }
+.gadm-box     { margin-top: 24px; padding: 12px 16px; border: 1px solid #dde4f0; border-radius: 6px; }
+.gadm-box h2  { margin: 0 0 6px; font-size: 16px; }
+.gadm-btn-take { background: #1a8a4a; color: #fff; }
+.gadm-btn-danger { background: #c0392b; color: #fff; padding: 8px 20px; font-size: 14px; border-radius: 5px; border: none; cursor: pointer; }
 </style>
 
 <?php
@@ -136,14 +194,22 @@ $rowContent = function (array $c) use ($esc) {
     return $out;
 };
 
+/** Where a course comes from, when that is worth saying. */
+$originTag = function ($id) use ($esc, $origins) {
+    $o = $origins[$id] ?? 'local';
+    if ($o === 'modified') return '<span class="gadm-tag gadm-tag-mod">' . $esc(guide_text('ShipOriginModified')) . '</span>';
+    if ($o === 'local')    return '<span class="gadm-tag">' . $esc(guide_text('ShipOriginLocal')) . '</span>';
+    return '';
+};
+
 /** One row of the table: what the item is, and what can be done to it. */
-$row = function (array $c) use ($esc, $adminUrl, $typeLabels, $rowContent) {
+$row = function (array $c) use ($esc, $adminUrl, $typeLabels, $rowContent, $originTag) {
     $editor  = $c['type'] === 'formation' ? 'edit.php' : 'edit-json.php';
     $confirm = $esc(json_encode(guide_text('AdmDeleteConfirm')));
 
     return '<tr>'
          . '<td class="gadm-meta">' . ($typeLabels[$c['type']] ?? $esc($c['type'])) . '</td>'
-         . '<td><strong>' . $esc($c['title']) . '</strong><br>'
+         . '<td><strong>' . $esc($c['title']) . '</strong>' . $originTag($c['id']) . '<br>'
          . '<span class="gadm-meta">' . $esc($c['description']) . '</span></td>'
          . '<td class="gadm-meta">' . $esc($c['group']) . '</td>'
          . '<td class="gadm-meta">' . $rowContent($c) . '</td>'
@@ -164,10 +230,17 @@ $page = '<h1>' . $esc(guide_text('AdmHeading')) . '</h1><p>'
       . $toolButton($adminUrl . 'edit-json.php?new=checklist', 'gadm-btn-help', '+ ' . guide_text('AdmNewChecklist'))
       . $toolButton($adminUrl . 'edit-json.php?new=faq', 'gadm-btn-help', '+ ' . guide_text('AdmNewFaq'))
       . $toolButton($adminUrl . 'conditions.php', 'gadm-btn-help', '⚡ ' . guide_text('AdmConditions'))
-      . $toolButton($adminUrl . 'update.php', 'gadm-btn-upd', '↑ ' . guide_text('AdmUpdates'))
+      . (guide_update_page_offered() ? $toolButton($adminUrl . 'update.php', 'gadm-btn-upd', '↑ ' . guide_text('AdmUpdates')) : '')
       . $toolButton($adminUrl . 'help.php', 'gadm-btn-help', '❔ ' . guide_text('AdmHelp'))
       . '<a href="' . $esc($moduleUrl) . '">← ' . $esc(guide_text('AdmBackCatalogue')) . '</a>'
       . '</p>';
+
+foreach ($messages as [$type, $text]) {
+    $page .= '<div class="gadm-msg gadm-msg-' . ($type === 'ok' ? 'ok' : 'err') . '">' . $esc($text) . '</div>';
+}
+if (!$writable) {
+    $page .= '<div class="gadm-msg gadm-msg-err">' . $esc(guide_text('ShipWriteFailed', guide_content_dir())) . '</div>';
+}
 
 if (empty($contents)) {
     $page .= '<p><i>' . $esc(guide_text('AdmEmpty')) . '</i></p>';
@@ -179,6 +252,77 @@ if (empty($contents)) {
     foreach ($contents as $c) $page .= $row($c);
     $page .= '</tbody></table>';
 }
+
+/** One form posting an action about the courses, behind an optional confirmation. */
+$courseForm = function (array $fields, $class, $label, $confirm = '') use ($esc) {
+    $html = '<form method="post" style="display:inline"'
+          . ($confirm !== '' ? ' onsubmit="return confirm(' . $esc(json_encode($confirm)) . ')"' : '') . '>';
+    foreach ($fields as $name => $value) {
+        $html .= '<input type="hidden" name="' . $esc($name) . '" value="' . $esc($value) . '">';
+    }
+    return $html . '<button type="submit" class="' . $class . '">' . $esc($label) . '</button></form>';
+};
+
+/** Status badge of a course against a source. */
+$statusTag = function ($status) use ($esc) {
+    $map = [
+        'new'             => ['gadm-tag gadm-tag-new', 'ShipStNew'],
+        'update'          => ['gadm-tag gadm-tag-new', 'ShipStUpdate'],
+        'same'            => ['gadm-tag', 'ShipStSame'],
+        'current'         => ['gadm-tag', 'ShipStSame'],
+        'modified'        => ['gadm-tag gadm-tag-mod', 'ShipStModified'],
+        'modified_update' => ['gadm-tag gadm-tag-mod', 'ShipStModifiedUpdate'],
+        'removed'         => ['gadm-tag gadm-tag-mod', 'ShipStRemoved'],
+    ];
+    [$class, $key] = $map[$status] ?? ['gadm-tag', 'ShipStSame'];
+    return '<span class="' . $class . '" style="margin-left:0">' . $esc(guide_text($key)) . '</span>';
+};
+
+/** Table of courses from a source, each with its own way to take it. */
+$courseTable = function (array $rows, $source) use ($esc, $statusTag, $courseForm) {
+    $html = '<table class="gadm-table"><thead><tr>';
+    foreach (['AdmColTitle', 'ShipColInstalled', 'ShipColAvailable', 'ShipColState', 'AdmColActions'] as $key) {
+        $html .= '<th>' . $esc(guide_text($key)) . '</th>';
+    }
+    $html .= '</tr></thead><tbody>';
+    foreach ($rows as $id => $c) {
+        $take = '';
+        if (!in_array($c['status'], ['same', 'current'], true)) {
+            $label   = $c['status'] === 'removed' ? 'ShipReinstall' : 'ShipTake';
+            $confirm = in_array($c['status'], ['modified', 'modified_update'], true) ? guide_text('ShipTakeConfirm') : '';
+            $take    = $courseForm(['action' => 'courses-take', 'source' => $source, 'id' => $id],
+                                   'gadm-btn gadm-btn-take', guide_text($label), $confirm);
+        }
+        $html .= '<tr><td><strong>' . $esc(guide_i18n($c['title'])) . '</strong></td>'
+               . '<td class="gadm-meta">' . $esc($c['local_version'] ?? '—') . '</td>'
+               . '<td class="gadm-meta">' . $esc($c['version']) . '</td>'
+               . '<td>' . $statusTag($c['status']) . '</td>'
+               . '<td>' . $take . '</td></tr>';
+    }
+    return $html . '</tbody></table>';
+};
+
+if ($shipped) {
+    $page .= '<div class="gadm-box"><h2>' . $esc(guide_text('ShipHeading')) . '</h2>'
+           . '<p class="gadm-meta">' . $esc(guide_text('ShipIntro')) . '</p>'
+           . $courseTable($shipped, 'dist') . '</div>';
+}
+
+$page .= '<div class="gadm-box"><h2>' . $esc(guide_text('ShipOnlineHeading')) . '</h2>'
+       . '<p class="gadm-meta">' . $esc(guide_text('ShipOnlineIntro')) . '</p>'
+       . $courseForm(['action' => 'courses-check', 'source' => 'online'], 'gadm-btn-help', guide_text('ShipOnlineCheck'));
+
+if ($online !== null) {
+    $page .= '<br><br>' . ($online
+        ? $courseTable($online, 'online')
+          . '<p>' . $courseForm(['action' => 'courses-merge', 'source' => 'online'], 'gadm-btn-upd', guide_text('ShipMerge'))
+          . '&nbsp;' . $courseForm(['action' => 'courses-replace', 'source' => 'online'], 'gadm-btn-danger',
+                                   guide_text('ShipReplace'), guide_text('ShipReplaceConfirm'))
+          . '</p><p class="gadm-meta">' . $esc(guide_text('ShipMergeHint')) . '<br>'
+          . $esc(guide_text('ShipReplaceHint')) . '</p>'
+        : '<p><i>' . $esc(guide_text('ShipOnlineNone')) . '</i></p>');
+}
+$page .= '</div>';
 
 echo $page;
 

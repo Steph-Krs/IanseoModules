@@ -81,16 +81,38 @@ $lang['AdmDeleteConfirm']    = 'Diesen Inhalt endgültig löschen?';
 
 /* Administration — updates */
 $lang['UpdTitle']            = 'Interaktiver Leitfaden — Aktualisierungen';
-$lang['UpdCourses']          = 'Kurse';
-$lang['UpdEngineFiles']      = 'Modul (Programmdateien)';
-$lang['UpdNoCourseFound']    = 'Im Repository wurde kein Kurs gefunden.';
-$lang['UpdMerge']            = 'Zusammenführen (lokale Kurse behalten)';
-$lang['UpdReplace']          = 'Ersetzen (alles überschreiben)';
-$lang['UpdMergeHint']        = '<b>Zusammenführen</b> lädt die neuen oder neueren Kurse und behält lokale Kurse, die das Repository nicht enthält.';
-$lang['UpdReplaceHint']      = '<b>Ersetzen</b> macht das Repository zur einzigen Referenz: lokale Kurse, die dort fehlen, werden gelöscht.';
-$lang['UpdMergeConfirm']     = 'Die Kurse aktualisieren? Fortschritt, der auf einer früheren Version abgeschlossen wurde, wird als veraltet markiert.';
-$lang['UpdReplaceConfirm']   = 'ACHTUNG: Damit werden lokale Kurse gelöscht, die im Repository fehlen. Fortfahren?';
-$lang['UpdCoursesResult']    = 'Kurse: {$a[updated]} geändert, {$a[added]} hinzugefügt, {$a[skipped]} bereits aktuell.';
+
+/* Courses shipped with the module, and published online (administration home) */
+$lang['ShipHeading']          = 'Mitgelieferte Kurse, die auf Ihre Entscheidung warten';
+$lang['ShipIntro']            = 'Neue Kurse und neue Versionen der Kurse, die hier niemand geändert hat, werden von selbst installiert. Diese hier wurden auf diesem Server geändert oder gelöscht: Sie bleiben, wie sie sind, bis Sie die mitgelieferte Version übernehmen.';
+$lang['ShipOriginModified']   = 'hier geändert';
+$lang['ShipOriginLocal']      = 'hier erstellt';
+$lang['ShipColInstalled']     = 'Installierte Version';
+$lang['ShipColAvailable']     = 'Verfügbare Version';
+$lang['ShipColState']         = 'Status';
+$lang['ShipStNew']            = 'Neu';
+$lang['ShipStUpdate']         = 'Neue Version';
+$lang['ShipStSame']           = 'Aktuell';
+$lang['ShipStModified']       = 'Hier geändert';
+$lang['ShipStModifiedUpdate'] = 'Hier geändert, neue Version verfügbar';
+$lang['ShipStRemoved']        = 'Hier gelöscht';
+$lang['ShipTake']             = 'Diese Version übernehmen';
+$lang['ShipReinstall']        = 'Neu installieren';
+$lang['ShipTakeConfirm']      = 'Die auf diesem Server an diesem Kurs vorgenommenen Änderungen gehen verloren. Fortfahren?';
+$lang['ShipTaken']            = 'Kurs installiert.';
+$lang['ShipResult']           = 'Kurse: {$a[added]} hinzugefügt, {$a[updated]} aktualisiert, {$a[deleted]} gelöscht, {$a[skipped]} unverändert gelassen.';
+$lang['ShipWriteFailed']      = 'Der Kursordner kann nicht beschrieben werden: {$a}';
+$lang['ShipOnlineHeading']    = 'Online veröffentlichte Kurse';
+$lang['ShipOnlineIntro']      = 'Vergleicht die hier installierten Kurse mit den im Repository des Moduls veröffentlichten, ohne auf das nächste Modul-Update zu warten.';
+$lang['ShipOnlineCheck']      = 'Online prüfen';
+$lang['ShipOnlineNone']       = 'Online wurde kein Kurs gefunden.';
+$lang['ShipOnlineNoSource']   = 'module.json nennt kein Repository zum Vergleichen.';
+$lang['ShipOnlineUnreachable']= 'Das Repository ist nicht erreichbar: {$a}';
+$lang['ShipMerge']            = 'Neuheiten installieren';
+$lang['ShipReplace']          = 'Alles ersetzen';
+$lang['ShipMergeHint']        = 'Neuheiten installieren: hier geänderte oder gelöschte Kurse bleiben, wie sie sind, und hier erstellte Kurse bleiben erhalten.';
+$lang['ShipReplaceHint']      = 'Alles ersetzen: jeder veröffentlichte Kurs ersetzt den installierten, und online fehlende Kurse werden gelöscht.';
+$lang['ShipReplaceConfirm']   = 'ACHTUNG: Die hier vorgenommenen Änderungen gehen verloren und online fehlende Kurse werden gelöscht. Fortfahren?';
 
 /* Visual course editor */
 $lang['EdErrWrite']          = 'Die Datei konnte nicht geschrieben werden.';

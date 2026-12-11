@@ -33,11 +33,15 @@ unset($_guide_root);
 
 require_once(HTDOCS . '/config.php');
 require_once(__DIR__ . '/lib/guide-lib.inc.php');
+require_once(__DIR__ . '/lib/guide-courses.inc.php');
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 
 guide_ensure_schema();
+// The contextual help calls this endpoint from every ianseo page, so a server
+// whose administrator never opens the module still receives its courses.
+guide_courses_sync();
 
 $action = isset($_GET['action']) ? $_GET['action'] : '';
 

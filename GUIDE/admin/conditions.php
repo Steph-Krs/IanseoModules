@@ -82,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
 }
 
 $conditions = guide_load_conditions();
-$adminUrl   = (function_exists('cmod_url') ? cmod_url(dirname(__DIR__)) : $CFG->ROOT_DIR . 'Modules/Custom/GUIDE/') . 'admin/';
+$adminUrl   = guide_url(dirname(__DIR__)) . 'admin/';
 $PAGE_TITLE = guide_text('CndTitle');
 include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 ?>

@@ -23,9 +23,7 @@
 
 require_once(dirname(__FILE__) . '/lib/guide-lib.inc.php');
 
-$_guideUrl = function_exists('cmod_url')
-    ? cmod_url(__DIR__)
-    : $CFG->ROOT_DIR . 'Modules/Custom/GUIDE/';
+$_guideUrl = guide_url(__DIR__);
 
 /* ---- Modules menu ---- */
 
@@ -52,8 +50,8 @@ $GLOBALS['_guide_panel_done'] = true;
 guide_track_visit();
 
 $_gAssets = __DIR__ . '/assets/';
-$_gCss    = $_guideUrl . 'assets/guide.css' . cmod_asset_version($_gAssets . 'guide.css');
-$_gJs     = $_guideUrl . 'assets/guide.js'  . cmod_asset_version($_gAssets . 'guide.js');
+$_gCss    = $_guideUrl . 'assets/guide.css' . guide_asset_version($_gAssets . 'guide.css');
+$_gJs     = $_guideUrl . 'assets/guide.js'  . guide_asset_version($_gAssets . 'guide.js');
 ?>
 <script>
 /* Published for assets/guide.js: the whole course player runs in the browser, so

@@ -80,16 +80,38 @@ $lang['AdmDeleteConfirm']    = 'Supprimer définitivement ce contenu ?';
 
 /* Administration — updates */
 $lang['UpdTitle']            = 'Guide interactif — Mises à jour';
-$lang['UpdCourses']          = 'Formations';
-$lang['UpdEngineFiles']      = 'Module (fichiers du moteur)';
-$lang['UpdNoCourseFound']    = 'Aucune formation trouvée dans le dépôt.';
-$lang['UpdMerge']            = 'Fusionner (conserver les formations locales)';
-$lang['UpdReplace']          = 'Remplacer (écraser tout)';
-$lang['UpdMergeHint']        = '<b>Fusionner</b> télécharge les formations nouvelles ou plus récentes, et conserve les formations locales absentes du dépôt.';
-$lang['UpdReplaceHint']      = '<b>Remplacer</b> fait du dépôt la seule référence : les formations locales qui n\'y sont pas sont supprimées.';
-$lang['UpdMergeConfirm']     = 'Mettre à jour les formations ? Les progressions terminées sur une version antérieure seront marquées obsolètes.';
-$lang['UpdReplaceConfirm']   = 'ATTENTION : cette action supprime les formations locales absentes du dépôt. Continuer ?';
-$lang['UpdCoursesResult']    = 'Formations : {$a[updated]} modifiée(s), {$a[added]} ajoutée(s), {$a[skipped]} déjà à jour.';
+
+/* Courses shipped with the module, and published online (administration home) */
+$lang['ShipHeading']          = 'Formations livrées en attente de votre décision';
+$lang['ShipIntro']            = 'Les nouvelles formations, et les nouvelles versions des formations que personne n\'a modifiées ici, s\'installent d\'elles-mêmes. Celles-ci ont été modifiées ou supprimées sur ce serveur : elles restent telles quelles tant que vous ne prenez pas la version livrée.';
+$lang['ShipOriginModified']   = 'modifiée ici';
+$lang['ShipOriginLocal']      = 'créée ici';
+$lang['ShipColInstalled']     = 'Version installée';
+$lang['ShipColAvailable']     = 'Version disponible';
+$lang['ShipColState']         = 'État';
+$lang['ShipStNew']            = 'Nouvelle';
+$lang['ShipStUpdate']         = 'Nouvelle version';
+$lang['ShipStSame']           = 'À jour';
+$lang['ShipStModified']       = 'Modifiée ici';
+$lang['ShipStModifiedUpdate'] = 'Modifiée ici, nouvelle version disponible';
+$lang['ShipStRemoved']        = 'Supprimée ici';
+$lang['ShipTake']             = 'Prendre cette version';
+$lang['ShipReinstall']        = 'Réinstaller';
+$lang['ShipTakeConfirm']      = 'Les modifications faites sur ce serveur à cette formation seront perdues. Continuer ?';
+$lang['ShipTaken']            = 'Formation installée.';
+$lang['ShipResult']           = 'Formations : {$a[added]} ajoutée(s), {$a[updated]} mise(s) à jour, {$a[deleted]} supprimée(s), {$a[skipped]} laissée(s) telle(s) quelle(s).';
+$lang['ShipWriteFailed']      = 'Impossible d\'écrire dans le dossier des formations : {$a}';
+$lang['ShipOnlineHeading']    = 'Formations publiées en ligne';
+$lang['ShipOnlineIntro']      = 'Compare les formations installées ici à celles publiées sur le dépôt du module, sans attendre la prochaine mise à jour du module.';
+$lang['ShipOnlineCheck']      = 'Vérifier en ligne';
+$lang['ShipOnlineNone']       = 'Aucune formation trouvée en ligne.';
+$lang['ShipOnlineNoSource']   = 'module.json n\'indique aucun dépôt auquel comparer.';
+$lang['ShipOnlineUnreachable']= 'Le dépôt est injoignable : {$a}';
+$lang['ShipMerge']            = 'Installer les nouveautés';
+$lang['ShipReplace']          = 'Tout remplacer';
+$lang['ShipMergeHint']        = 'Installer les nouveautés : les formations modifiées ou supprimées ici restent telles quelles, et les formations créées ici sont conservées.';
+$lang['ShipReplaceHint']      = 'Tout remplacer : chaque formation publiée remplace celle qui est installée, et les formations absentes en ligne sont supprimées.';
+$lang['ShipReplaceConfirm']   = 'ATTENTION : les modifications faites ici seront perdues et les formations absentes en ligne seront supprimées. Continuer ?';
 
 /* Visual course editor */
 $lang['EdErrWrite']          = 'Écriture du fichier impossible.';

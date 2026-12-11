@@ -12,6 +12,10 @@
 .DS_Store
 Thumbs.db
 
+# The courses of this installation: written by the editors and by the copy of
+# the shipped courses. What the module ships is content-dist/.
+/content/
+
 # NOT ignored, deliberately:
 #   module.json  — this is what identifies a folder of Custom/ as a managed
 #                  module, and every module of the repository must carry one:
@@ -22,5 +26,4 @@ Thumbs.db
 #                  github_token MUST stay empty in the committed copy. An
 #                  administrator can set one locally without it ever coming
 #                  back, because an existing module.json is never overwritten.
-#   content/     — the courses are distributed, and have their own update
-#                  channel on the administration screen.
+#   content-dist/ — the courses shipped with the module, listed in files[].

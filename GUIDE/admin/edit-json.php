@@ -30,7 +30,7 @@ guide_check_admin();
 $contentDir = dirname(__DIR__) . '/content/';
 $editId     = isset($_GET['id']) ? preg_replace('/[^a-z0-9\-]/', '', strtolower($_GET['id'])) : '';
 $newType    = $_GET['new'] ?? '';
-$adminUrl   = (function_exists('cmod_url') ? cmod_url(dirname(__DIR__)) : $CFG->ROOT_DIR . 'Modules/Custom/GUIDE/') . 'admin/';
+$adminUrl   = guide_url(dirname(__DIR__)) . 'admin/';
 
 /* ---- Starting templates ----
  * Sample content, deliberately left in English: it is a scaffold the author

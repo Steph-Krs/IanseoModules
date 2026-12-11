@@ -1,5 +1,15 @@
 # Changelog — GUIDE
 
+## 0.10.0 — 2026-12-10
+
+The module no longer needs _shared/ to run. It used to borrow its path and database helpers from it, and a server without _shared/ lost every ianseo page, because the menu of the module is loaded on all of them. The module now carries its own copies; only the update page still needs _shared/, and its button is hidden without it (or when the module is kept up to date by other means).
+
+The courses are shipped with the module, in content-dist/, and copied into content/ on the first page of the module opened after an install or an update: a module installed without the update page receives them, and a module update brings their new versions. A course changed, created or deleted on the server is never overwritten or brought back. The module recognises them by a fingerprint of each course as it was installed, and also recognises the unchanged courses of an installation older than this version.
+
+Courses are updated from the administration home instead of the update page: the shipped courses that wait for a decision (changed here, deleted here) are listed with a button to take the shipped version, and "Check online" compares with the courses published on the module's repository, with "Install new courses and updates" (changed courses left alone) and "Replace everything". Each course shows whether it was changed or created on this server.
+
+The views left under the old table names (GUIDE_Progress, GUIDE_Visits, GUIDE_Prefs) when the tables were renamed are removed: nothing reads them any more.
+
 ## 0.9.0 — 2026-11-29
 
 A menu entry is named by the page it opens instead of its position in the menu. Positions moved with each user's rights, the modules installed and the ianseo version, so a course could point at the wrong entry; the page an entry opens does not move and does not depend on the language. Only the last entry is given: the guide points at the menu to open, then the submenu, and shows the full path in the user's language. The editor offers the entries of the menu, the recorder captures menu clicks this way, and the course "My first competition" has been converted. When the same page is in two menus (the result printouts are under both Qualification and Printout), a click in either counts, and the guide points at the one the user has opened.

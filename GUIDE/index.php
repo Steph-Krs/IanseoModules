@@ -23,16 +23,19 @@ unset($_guide_root);
 
 require_once(HTDOCS . '/config.php');
 require_once(__DIR__ . '/lib/guide-lib.inc.php');
+require_once(__DIR__ . '/lib/guide-courses.inc.php');
 
 // This is a page of the module, so it is one of the places allowed to create
 // the schema — menu.php is not. Opening the catalogue is what installs the
 // tables on a new installation and applies migrations after an update.
+// The shipped courses are copied in the same way, and for the same reason.
 guide_ensure_schema();
+guide_courses_sync();
 
 $PAGE_TITLE = guide_text('CatalogueTitle');
 include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 
-$moduleUrl = function_exists('cmod_url') ? cmod_url(__DIR__) : $CFG->ROOT_DIR . 'Modules/Custom/GUIDE/';
+$moduleUrl = guide_url(__DIR__);
 
 /* Content is already sorted by order then title (see guide_content_list). */
 $all        = guide_content_list(true);
