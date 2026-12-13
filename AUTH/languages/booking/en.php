@@ -365,8 +365,9 @@ $lang['WaitGotTextMate']  = 'A place came free on {$a[date]}: registration made 
 $lang['WaitRemovedTag']   = 'Removed from the list';
 $lang['NoRegs']           = 'You have no registration.';
 $lang['SeeOpenComps']     = 'See the open competitions';
-$lang['AddAgenda']        = '📅 Add to my calendar';
-$lang['AgendaHint']       = 'An .ics file to import into the calendar of your phone.';
+$lang['AgendaAuto']       = '📅 Automatic calendar';
+$lang['AgendaFile']       = '.ics file';
+$lang['AgendaHint']       = 'The automatic calendar updates itself; the .ics file is a copy of your competitions at this moment.';
 $lang['NoOwnRegs']        = 'You have no registration of your own. Your registrations for other licensees are in the “My club” tab.';
 $lang['Upcoming']         = 'Upcoming';
 $lang['Past']             = 'Past';
@@ -644,6 +645,32 @@ $lang['AtTime']      = 'at {$a}';
 $lang['DurationX']   = 'length {$a}';
 $lang['IcsYourDeps'] = 'Your sessions:';
 $lang['IcsPage']     = 'Page: {$a}';
+$lang['IcsTarget']   = 'target {$a}';
+
+/* Automatic calendar (public/agenda.php, lib/ics.php) */
+$lang['AgTitle']       = 'Automatic calendar';
+$lang['AgIntro']       = 'Your competitions reach the calendar of your phone or computer by themselves and follow your registrations: a new registration appears, a cancellation disappears. One event per session, at its time when the organiser gave it. Waiting-list requests are not included.';
+$lang['AgPrivacy']     = 'This address is personal to you: anyone who knows it sees the list of your competitions. Do not share it; you can change it or turn it off at any time.';
+$lang['AgOn']          = 'Turn on the automatic calendar';
+$lang['AgOnMsg']       = 'Automatic calendar turned on: now add it to your calendar.';
+$lang['AgRenewMsg']    = 'New address created: the old one no longer works. Subscribe again on each device.';
+$lang['AgOffMsg']      = 'Automatic calendar turned off.';
+$lang['AgReadOnly']    = 'Calendar address hidden while observing.';
+$lang['AgAppleH']      = 'iPhone, iPad, Mac, Outlook';
+$lang['AgSubscribe']   = '📅 Subscribe';
+$lang['AgAppleHint']   = 'Your calendar opens and offers the subscription: accept it. On Android, the free ICSx⁵ app also subscribes with a tap on this button.';
+$lang['AgGoogleH']     = 'Google Calendar (Android)';
+$lang['AgGoogle']      = 'Add to Google Calendar';
+$lang['AgGoogleHint']  = 'Opens the Google Calendar page for adding a calendar, signed in to your Google account. If it does not display well on your phone, do it once from a computer: your phone will follow by itself.';
+$lang['AgOtherH']      = 'Calendar address';
+$lang['AgOtherHint']   = 'For another application: copy the address and paste it into "Add calendar from URL".';
+$lang['AgDelay']       = 'Applications read the address again by themselves, from a few minutes to a few hours depending on the application; Google Calendar may take up to a day.';
+$lang['AgManageH']     = 'Manage the address';
+$lang['AgRenew']       = 'Change the address';
+$lang['AgRenewConfirm'] = 'Create a new address? The old one will stop working and you will have to subscribe again on each device.';
+$lang['AgOff']         = 'Turn off';
+$lang['AgOffConfirm']  = 'Turn off the automatic calendar? Your subscribed calendars will receive nothing more.';
+$lang['AgRenewHint']   = 'Change the address if you shared it by mistake: the old one stops working at once.';
 
 /* Score sheet */
 $lang['SsOff']        = 'The organiser has not turned on the printing of score sheets.';

@@ -478,6 +478,8 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `INSERT INTO` | `BookingSeasonGoals` | `booking/lib/goals.php:413` | — |
 | `DELETE FROM` | `BookingSeasonGoals` | `booking/lib/goals.php:426` | — |
 | `DELETE FROM` | `BookingSeasonGoals` | `booking/lib/goals.php:432` | — |
+| `UPDATE` | `BookingArchers` | `booking/lib/ics.php:192` | — |
+| `UPDATE` | `BookingArchers` | `booking/lib/ics.php:199` | — |
 | `UPDATE` | `BookingRegistrations` | `booking/lib/licences.php:106` | — |
 | `INSERT INTO` | `BookingWaitlist` | `booking/lib/licences.php:124` | — |
 | `UPDATE` | `BookingRegistrations` | `booking/lib/licences.php:149` | — |
@@ -555,9 +557,9 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `DELETE FROM` | `AuthShareClub` | `index.php:53` | — |
 | `INSERT IGNORE INTO` | `AuthShareClub` | `index.php:55` | — |
 | `UPDATE` | `AuthShare` | `index.php:64` | — |
-| `ALTER TABLE` | `AuthUsers` | `legal-lib.php:317` | — |
-| `UPDATE` | `AuthUsers` | `legal-lib.php:335` | — |
-| `UPDATE` | `BookingArchers` | `legal-lib.php:351` | — |
+| `ALTER TABLE` | `AuthUsers` | `legal-lib.php:319` | — |
+| `UPDATE` | `AuthUsers` | `legal-lib.php:337` | — |
+| `UPDATE` | `BookingArchers` | `legal-lib.php:353` | — |
 | `ALTER TABLE` | `AuthUsers` | `lib.php:182` | — |
 | `ALTER TABLE` | `AuthUsers` | `lib.php:190` | — |
 | `ALTER TABLE` | `AuthShare` | `lib.php:211` | — |

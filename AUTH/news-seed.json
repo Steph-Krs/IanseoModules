@@ -290,5 +290,35 @@
                 "d": "I blocchi dell'invito seguono ora l'ordine di un invito di società: presentazione, formula della gara con turni e orari, programma, premi, squadra di campo, ristorazione e bar, quote, pagamento… fino alle gare. La pagina dell'organizzatore mostra i blocchi nello stesso ordine. Gli emoji vengono salvati; il PDF stampa i simboli semplici (☎ ✉ ✓ ★)."
             }
         }
+    },
+    {
+        "key": "agenda",
+        "audience": "archer",
+        "date": "2026-12-13",
+        "pinned": 0,
+        "link": "Modules/Custom/AUTH/booking/public/agenda.php",
+        "image": "calendar.svg",
+        "texts": {
+            "fr": {
+                "t": "Vos compétitions dans l'agenda de votre téléphone",
+                "d": "Activez l'agenda automatique depuis Mes inscriptions : chaque départ où vous êtes inscrit apparaît dans l'agenda de votre téléphone, à son heure, et se met à jour tout seul quand vous vous inscrivez ou annulez. iPhone, Android, Google Agenda, Outlook."
+            },
+            "en": {
+                "t": "Your competitions in your phone's calendar",
+                "d": "Turn on the automatic calendar from My registrations: each session you are registered for appears in your phone's calendar, at its time, and updates itself when you register or cancel. iPhone, Android, Google Calendar, Outlook."
+            },
+            "es": {
+                "t": "Sus competiciones en la agenda de su teléfono",
+                "d": "Active la agenda automática desde Mis inscripciones: cada turno en el que está inscrito aparece en la agenda de su teléfono, a su hora, y se actualiza solo cuando se inscribe o anula. iPhone, Android, Google Calendar, Outlook."
+            },
+            "de": {
+                "t": "Ihre Wettkämpfe im Kalender Ihres Telefons",
+                "d": "Schalten Sie den automatischen Kalender unter Meine Anmeldungen ein: Jeder Durchgang, für den Sie angemeldet sind, erscheint zu seiner Uhrzeit im Kalender Ihres Telefons und aktualisiert sich selbst, wenn Sie sich an- oder abmelden. iPhone, Android, Google Kalender, Outlook."
+            },
+            "it": {
+                "t": "Le sue competizioni nell'agenda del telefono",
+                "d": "Attivi l'agenda automatica da Le mie iscrizioni: ogni turno a cui è iscritto compare nell'agenda del suo telefono, alla sua ora, e si aggiorna da solo quando si iscrive o annulla. iPhone, Android, Google Calendar, Outlook."
+            }
+        }
     }
 ]

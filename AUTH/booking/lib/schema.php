@@ -11,7 +11,7 @@
  * already" — otherwise the ALTER fails on a new installation and stops the whole function.
  */
 
-if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 47);
+if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 48);
 
 // Every library of the module loads this file: the right "now" and the texts come with it.
 require_once __DIR__ . '/clock.php';
@@ -851,6 +851,12 @@ function bk_schema()
         BgUpdated   DATETIME     NOT NULL,
         UNIQUE KEY BgGoalIdx (BgLicence, BgSeason, BgCombo)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+    // v48 — automatic calendar (lib/ics.php): the key of the archer's subscription address, ''
+    // when they have not turned it on. Read by public/agenda-feed.php at each reading of a
+    // calendar application: indexed.
+    bk_colonne('BookingArchers', 'BaIcsKey', "VARCHAR(40) NOT NULL DEFAULT ''");
+    bk_index('BookingArchers', 'BaIcsKeyIdx', 'INDEX BaIcsKeyIdx (BaIcsKey)');
 
     $_SESSION[$flag] = true;
 }

@@ -317,7 +317,8 @@ if ($authored) {
 
 echo '<div class="bk-tabpanel" data-panel="mine">';
 if ($regs) {
-    echo '<p style="margin:0 0 12px"><a class="bk-btn" href="' . bk_e(bk_public_url('calendar-ics.php')) . '">' . bk_e(bk_t('AddAgenda')) . '</a>'
+    echo '<p style="margin:0 0 12px"><a class="bk-btn" href="' . bk_e(bk_public_url('agenda.php')) . '">' . bk_e(bk_t('AgendaAuto')) . '</a>'
+        . ' <a class="bk-btn" href="' . bk_e(bk_public_url('calendar-ics.php')) . '">' . bk_e(bk_t('AgendaFile')) . '</a>'
         . ' <span class="bk-hint">' . bk_e(bk_t('AgendaHint')) . '</span></p>';
 }
 if (!$regs && $authored) echo '<p class="bk-empty">' . bk_e(bk_t('NoOwnRegs')) . '</p>';

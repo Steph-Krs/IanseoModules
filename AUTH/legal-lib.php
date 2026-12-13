@@ -281,6 +281,8 @@ function aut_legal_gen_confid($op)
     if (is_file(__DIR__ . '/booking/lib/other.php')) $h .= aut_legal_section('LgPOtherH', aut_t('LgPOther'));
     // map of the competitions: IGN tiles loaded by the visitor's browser (booking/lib/geo.php)
     if (is_file(__DIR__ . '/booking/public/map.php')) $h .= aut_legal_section('LgPMapH', aut_t('LgPMap'));
+    // automatic calendar: the calendar application the archer chooses reads their competitions
+    if (is_file(__DIR__ . '/booking/public/agenda-feed.php')) $h .= aut_legal_section('LgPIcsH', aut_t('LgPIcs'));
     if (is_file(__DIR__ . '/booking/public/stats-wa.php')) $h .= aut_legal_section('LgPWaH', aut_t('LgPWa'));
     $h .= aut_legal_section('LgPRightsH', aut_t('LgPRights', $dpo !== ''
         ? '<a href="mailto:' . _le($dpo) . '">' . _le($dpo) . '</a>'

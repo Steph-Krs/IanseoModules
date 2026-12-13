@@ -364,8 +364,9 @@ $lang['WaitGotTextMate']  = 'Am {$a[date]} ist ein Platz frei geworden: Anmeldun
 $lang['WaitRemovedTag']   = 'Von der Liste entfernt';
 $lang['NoRegs']           = 'Sie haben keine Anmeldung.';
 $lang['SeeOpenComps']     = 'Offene Turniere ansehen';
-$lang['AddAgenda']        = '📅 Zu meinem Kalender hinzufügen';
-$lang['AgendaHint']       = '.ics-Datei zum Import in den Kalender Ihres Telefons.';
+$lang['AgendaAuto']       = '📅 Automatischer Kalender';
+$lang['AgendaFile']       = '.ics-Datei';
+$lang['AgendaHint']       = 'Der automatische Kalender aktualisiert sich selbst; die .ics-Datei ist eine Kopie Ihrer Wettkämpfe zu diesem Zeitpunkt.';
 $lang['NoOwnRegs']        = 'Sie haben keine persönliche Anmeldung. Ihre Anmeldungen für andere Lizenzinhaber finden Sie auf der Registerkarte „Mein Verein“.';
 $lang['Upcoming']         = 'Kommende';
 $lang['Past']             = 'Vergangene';
@@ -643,6 +644,32 @@ $lang['AtTime']      = 'um {$a} Uhr';
 $lang['DurationX']   = 'Dauer {$a}';
 $lang['IcsYourDeps'] = 'Ihre Durchgänge:';
 $lang['IcsPage']     = 'Eintrag: {$a}';
+$lang['IcsTarget']   = 'Scheibe {$a}';
+
+/* Automatic calendar (public/agenda.php, lib/ics.php) */
+$lang['AgTitle']       = 'Automatischer Kalender';
+$lang['AgIntro']       = 'Ihre Wettkämpfe gelangen von selbst in den Kalender Ihres Telefons oder Computers und folgen Ihren Anmeldungen: Eine neue Anmeldung erscheint, eine Abmeldung verschwindet. Ein Termin pro Durchgang, zu seiner Uhrzeit, wenn der Veranstalter sie angegeben hat. Anfragen auf der Warteliste sind nicht enthalten.';
+$lang['AgPrivacy']     = 'Diese Adresse ist persönlich: Wer sie kennt, sieht die Liste Ihrer Wettkämpfe. Geben Sie sie nicht weiter; Sie können sie jederzeit ändern oder ausschalten.';
+$lang['AgOn']          = 'Automatischen Kalender einschalten';
+$lang['AgOnMsg']       = 'Automatischer Kalender eingeschaltet: Fügen Sie ihn jetzt Ihrem Kalender hinzu.';
+$lang['AgRenewMsg']    = 'Neue Adresse erstellt: Die alte funktioniert nicht mehr. Abonnieren Sie auf jedem Gerät erneut.';
+$lang['AgOffMsg']      = 'Automatischer Kalender ausgeschaltet.';
+$lang['AgReadOnly']    = 'Kalenderadresse während der Beobachtung ausgeblendet.';
+$lang['AgAppleH']      = 'iPhone, iPad, Mac, Outlook';
+$lang['AgSubscribe']   = '📅 Abonnieren';
+$lang['AgAppleHint']   = 'Ihr Kalender öffnet sich und bietet das Abonnement an: Bestätigen Sie es. Unter Android abonniert auch die kostenlose App ICSx⁵ mit einem Tippen auf diese Schaltfläche.';
+$lang['AgGoogleH']     = 'Google Kalender (Android)';
+$lang['AgGoogle']      = 'Zu Google Kalender hinzufügen';
+$lang['AgGoogleHint']  = 'Öffnet die Seite von Google Kalender zum Hinzufügen eines Kalenders, mit Ihrem Google-Konto. Wird sie auf Ihrem Telefon schlecht angezeigt, tun Sie es einmal an einem Computer: Ihr Telefon folgt von selbst.';
+$lang['AgOtherH']      = 'Kalenderadresse';
+$lang['AgOtherHint']   = 'Für eine andere App: Kopieren Sie die Adresse und fügen Sie sie unter „Kalender per URL hinzufügen“ ein.';
+$lang['AgDelay']       = 'Die Apps lesen die Adresse von selbst erneut, je nach App nach einigen Minuten bis einigen Stunden; Google Kalender kann bis zu einem Tag brauchen.';
+$lang['AgManageH']     = 'Adresse verwalten';
+$lang['AgRenew']       = 'Adresse ändern';
+$lang['AgRenewConfirm'] = 'Neue Adresse erstellen? Die alte funktioniert dann nicht mehr, und Sie müssen auf jedem Gerät erneut abonnieren.';
+$lang['AgOff']         = 'Ausschalten';
+$lang['AgOffConfirm']  = 'Automatischen Kalender ausschalten? Ihre abonnierten Kalender erhalten dann nichts mehr.';
+$lang['AgRenewHint']   = 'Ändern Sie die Adresse, wenn Sie sie versehentlich weitergegeben haben: Die alte funktioniert sofort nicht mehr.';
 
 /* Score sheet */
 $lang['SsOff']        = 'Der Veranstalter hat den Druck der Schießzettel nicht aktiviert.';

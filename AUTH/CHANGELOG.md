@@ -2,6 +2,13 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.22.0 — 2026-12-13
+- **Agenda automatique de l'espace archer.** Depuis « Mes inscriptions », l'archer active une adresse personnelle que son agenda relit de lui-même : un toucher sur iPhone, iPad, Mac et Outlook (« S'abonner »), la page d'ajout de Google Agenda, ou n'importe quelle application qui accepte une adresse (ICSx⁵ sur Android). Une inscription ajoutée y apparaît, une annulation en disparaît, sans rien refaire.
+- **Un événement par départ**, à son heure quand l'organisateur l'a saisie (dans le fuseau de la compétition), la journée entière sinon ; catégorie et cible (si l'organisateur montre les affectations) dans la description. Les demandes en liste d'attente et les inscriptions suspendues n'y figurent pas.
+- L'adresse se change (l'ancienne cesse aussitôt de fonctionner) ou se désactive à tout moment, et disparaît avec le compte. Elle est masquée pendant l'observation d'un compte par l'administrateur. Journal : `ICS_ON`, `ICS_RENEW`, `ICS_OFF`.
+- Le fichier .ics à télécharger suit le même découpage par départ.
+- Politique de confidentialité : rubrique « Agenda automatique ».
+
 ## 1.21.1 — 2026-12-13
 - **Calendrier de l'espace archer : l'aperçu d'une compétition fonctionne de nouveau.** Un clic ouvre la fiche par-dessus le calendrier ; depuis octobre, l'aperçu échouait et la page complète s'ouvrait à la place.
 - **État du serveur : tâche planifiée sans fichier journal.** Sans ce fichier, la tâche ne démarre pas et rien ne l'indiquait. Le cas est maintenant signalé en alerte, avec la commande qui crée le fichier ; cette commande manquait aussi dans celles proposées pour installer les gabarits (elle n'était que dans la documentation).

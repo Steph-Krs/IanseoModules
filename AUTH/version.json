@@ -1,7 +1,7 @@
 {
-    "version": "1.21.1",
+    "version": "1.22.0",
     "date": "2026-12-13",
-    "notes": "1.21.1 : Calendrier de l espace archer : cliquer sur une competition ouvre de nouveau son apercu par-dessus le calendrier (la page complete s ouvrait a la place). Etat du serveur : une tache planifiee dont le fichier journal n existe pas est signalee, avec la commande qui le cree ; elle ne demarrait pas et rien ne l indiquait (copies a chaud de la base). Un bandeau previent l administrateur quand aucune copie a chaud n a ete faite depuis plus de 26 heures. 1.21.0 : Invitation reorganisee. Les blocs suivent l ordre d une invitation de club : presentation, forme du concours (avec les departs et horaires), programme, recompenses, equipe de terrain, restauration et buvette (avec les produits a commander en ligne), tarifs des inscriptions, moyens de paiement, inscription en ligne, acces et parking, hebergement, informations complementaires, contact, epreuves de la competition. A l ecran et dans le PDF. La page Invitation de l organisateur presente les blocs dans le meme ordre, chacun avec son texte et ses cases d affichage ; les epreuves ont leur propre case. Emoji : ils etaient enregistres en ???? ; ils sont maintenant gardes et affiches a l ecran. Le PDF imprime les symboles simples (telephone, enveloppe, coche, etoile...) et omet les emoji en couleur, sans point d interrogation. Programme : les mentions Vue des resultats individuels / par equipes, ajoutees par ianseo sous les departs en cours, ne s affichent plus. Un texte mal encode n efface plus l invitation entiere a l enregistrement.",
+    "notes": "1.22.0 : Agenda automatique de l espace archer. Depuis Mes inscriptions, l archer active une adresse personnelle que son agenda lit de lui-meme (iPhone, Mac et Outlook en un toucher, Google Agenda, ou toute application qui accepte une adresse) : un evenement par depart, a son heure quand l organisateur l a saisie, la journee sinon ; une inscription ajoutee ou annulee suit d elle-meme. Les demandes en liste d attente et les inscriptions suspendues n y figurent pas. Adresse changeable ou desactivable a tout moment, supprimee avec le compte. Le fichier .ics telechargeable suit le meme decoupage par depart. Politique de confidentialite completee.",
     "files": [
         "menu.php",
         "lib.php",
@@ -95,6 +95,7 @@
         "booking/README_BOOKING.md",
         "booking/README_BOOKING_FR.md",
         "booking/.gitignore",
+        "booking/lib/ics.php",
         "booking/lib/schema.php",
         "booking/lib/sessionrules.php",
         "booking/lib/suggest.php",
@@ -170,6 +171,8 @@
         "booking/public/calendar.php",
         "booking/public/competition.php",
         "booking/public/calendar-ics.php",
+        "booking/public/agenda.php",
+        "booking/public/agenda-feed.php",
         "booking/public/map.php",
         "booking/public/assets/map.js",
         "booking/public/assets/stats.css",

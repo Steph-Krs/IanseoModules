@@ -364,8 +364,9 @@ $lang['WaitGotTextMate']  = 'Si è liberato un posto il {$a[date]}: iscrizione e
 $lang['WaitRemovedTag']   = 'Rimosso dalla lista';
 $lang['NoRegs']           = 'Non ha alcuna iscrizione.';
 $lang['SeeOpenComps']     = 'Vedi le competizioni aperte';
-$lang['AddAgenda']        = '📅 Aggiungi alla mia agenda';
-$lang['AgendaHint']       = 'File .ics da importare nell\'agenda del suo telefono.';
+$lang['AgendaAuto']       = '📅 Agenda automatica';
+$lang['AgendaFile']       = 'File .ics';
+$lang['AgendaHint']       = 'L\'agenda automatica si aggiorna da sola; il file .ics è una copia delle sue competizioni in questo momento.';
 $lang['NoOwnRegs']        = 'Non ha alcuna iscrizione personale. Le sue iscrizioni per altri tesserati sono nella scheda «La mia società».';
 $lang['Upcoming']         = 'In arrivo';
 $lang['Past']             = 'Passate';
@@ -643,6 +644,32 @@ $lang['AtTime']      = 'alle {$a}';
 $lang['DurationX']   = 'durata {$a}';
 $lang['IcsYourDeps'] = 'I suoi turni:';
 $lang['IcsPage']     = 'Scheda: {$a}';
+$lang['IcsTarget']   = 'bersaglio {$a}';
+
+/* Automatic calendar (public/agenda.php, lib/ics.php) */
+$lang['AgTitle']       = 'Agenda automatica';
+$lang['AgIntro']       = 'Le sue competizioni arrivano da sole nell\'agenda del suo telefono o computer e seguono le sue iscrizioni: una nuova iscrizione compare, un annullamento scompare. Un evento per turno, alla sua ora quando l\'organizzatore l\'ha indicata. Le richieste in lista d\'attesa non sono incluse.';
+$lang['AgPrivacy']     = 'Questo indirizzo è personale: chiunque lo conosca vede l\'elenco delle sue competizioni. Non lo condivida; può cambiarlo o disattivarlo in qualsiasi momento.';
+$lang['AgOn']          = 'Attiva l\'agenda automatica';
+$lang['AgOnMsg']       = 'Agenda automatica attivata: la aggiunga ora alla sua agenda.';
+$lang['AgRenewMsg']    = 'Nuovo indirizzo creato: il precedente non funziona più. Si abboni di nuovo su ogni dispositivo.';
+$lang['AgOffMsg']      = 'Agenda automatica disattivata.';
+$lang['AgReadOnly']    = 'Indirizzo dell\'agenda nascosto durante l\'osservazione.';
+$lang['AgAppleH']      = 'iPhone, iPad, Mac, Outlook';
+$lang['AgSubscribe']   = '📅 Abbonati';
+$lang['AgAppleHint']   = 'La sua agenda si apre e propone l\'abbonamento: lo accetti. Su Android, anche l\'app gratuita ICSx⁵ si abbona con un tocco su questo pulsante.';
+$lang['AgGoogleH']     = 'Google Calendar (Android)';
+$lang['AgGoogle']      = 'Aggiungi a Google Calendar';
+$lang['AgGoogleHint']  = 'Apre la pagina di Google Calendar per aggiungere un calendario, con il suo account Google. Se non si vede bene sul telefono, lo faccia una volta da un computer: il telefono seguirà da solo.';
+$lang['AgOtherH']      = 'Indirizzo dell\'agenda';
+$lang['AgOtherHint']   = 'Per un\'altra app: copi l\'indirizzo e lo incolli in «Aggiungi calendario da URL».';
+$lang['AgDelay']       = 'Le app rileggono l\'indirizzo da sole, da pochi minuti a qualche ora secondo l\'app; Google Calendar può impiegare fino a un giorno.';
+$lang['AgManageH']     = 'Gestire l\'indirizzo';
+$lang['AgRenew']       = 'Cambia indirizzo';
+$lang['AgRenewConfirm'] = 'Creare un nuovo indirizzo? Il precedente smetterà di funzionare e dovrà abbonarsi di nuovo su ogni dispositivo.';
+$lang['AgOff']         = 'Disattiva';
+$lang['AgOffConfirm']  = 'Disattivare l\'agenda automatica? Le agende abbonate non riceveranno più nulla.';
+$lang['AgRenewHint']   = 'Cambi indirizzo se lo ha condiviso per errore: il precedente smette subito di funzionare.';
 
 /* Score sheet */
 $lang['SsOff']        = 'L\'organizzatore non ha attivato la stampa dei cartellini di punteggio.';
