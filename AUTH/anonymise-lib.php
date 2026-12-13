@@ -296,6 +296,7 @@ function aut_anon_bk_tables($lic)
     if (aut_anon_table('BookingPalmares')) safe_w_sql("DELETE FROM BookingPalmares WHERE BpLicence = $l");
     // Same for the World Archery athlete they linked and the copy of their results.
     if (aut_anon_table('BookingWaAthletes')) safe_w_sql("DELETE FROM BookingWaAthletes WHERE BxLicence = $l");
+    if (aut_anon_table('BookingDelegates')) safe_w_sql("DELETE FROM BookingDelegates WHERE BeLicence = $l OR BeDelegate = $l");
     // Their season goals: theirs alone, erased.
     if (aut_anon_table('BookingSeasonGoals')) safe_w_sql("DELETE FROM BookingSeasonGoals WHERE BgLicence = $l");
     if (aut_anon_table('BookingPayments')) {

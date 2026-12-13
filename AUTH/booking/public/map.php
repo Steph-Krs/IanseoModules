@@ -36,7 +36,7 @@ if ($disc === 'para') $w[] = "ToTypeSubRule LIKE '%Para%'";
 elseif ($disc !== '') { $types = bk_disc_types($disc); $w[] = $types ? "ToType IN (" . implode(',', array_map('intval', $types)) . ")" : "1=0"; }
 
 $rs = safe_r_sql("SELECT ToId, ToName, ToVenue, ToWhere, ToWhenFrom, ToWhenTo, ToType,
-            ToTypeName, ToTypeSubRule, BcLat, BcLng, BcGeoSrc, " . bk_ffta_cols_sql() . "
+            ToTypeName, ToTypeSubRule, BcLat, BcLng, BcGeoSrc, BcMandate, " . bk_ffta_cols_sql() . "
         FROM BookingCompetitions INNER JOIN Tournament ON ToId = BcTournament" . bk_ffta_join_sql() . "
         WHERE " . implode(' AND ', $w) . " ORDER BY ToWhenFrom");
 $comps = array();
@@ -92,7 +92,8 @@ foreach ($comps as $c) {
         'para' => (bool) $dd['para'],
         'past' => (substr((string) $c->ToWhenTo, 0, 10) < $today),   // bytes: ASCII date
         'in'   => isset($mine[intval($c->ToId)]),
-        'icon' => bk_disc_icon($dd['key'], 18) . ((bool) $dd['para'] ? ' ' . bk_disc_icon_para(14) : ''),
+        'icon' => bk_disc_icon($dd['key'], 18) . ((bool) $dd['para'] ? ' ' . bk_disc_icon_para(14) : '')
+            . (($butt = bk_butt_of($c)) !== '' ? ' ' . bk_butt_icon($butt, 16, bk_t(bk_butt_kinds()[$butt])) : ''),
     );
 }
 // Marker of a point: colour of its discipline (grey when several are mixed); para outline and

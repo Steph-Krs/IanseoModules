@@ -339,10 +339,15 @@ function bk_mandate_pdf_draw($pdf, $data, $m, $ctx)
     $items['format'] = function () use ($pdf, $m, $data, $h2, $html, $bullet, $esc) {
         $form = !empty($m['show']['categories']) && ($data['format'] !== '' || $data['events']);
         $ses = !empty($m['show']['sessions']) && $data['sessions'];
-        if (!$form && !$ses) return;
+        $butts = (string) ($m['butts'] ?? '');
+        if (!$form && !$ses && $butts === '') return;
         $h2(bk_mandate_item_title('format'));
         if ($form) {
             $html('<b>' . $esc($data['format']) . '</b>' . ($data['format'] !== '' ? ' — ' : '') . $esc(bk_t($data['duels'] ? 'MnWithDuels' : 'MnNoDuel')));
+            if ($ses || $butts !== '') $pdf->Ln(1);
+        }
+        if ($butts !== '') {
+            $html('<b>' . $esc(bk_t('ButtsLabel')) . '</b> ' . $esc(bk_t(bk_butt_kinds()[$butts])));
             if ($ses) $pdf->Ln(1);
         }
         if ($ses) {

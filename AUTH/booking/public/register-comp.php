@@ -16,6 +16,7 @@ require_once dirname(__DIR__) . '/lib/payment.php';     // means of payment
 require_once dirname(__DIR__) . '/lib/waitlist.php';
 require_once dirname(__DIR__) . '/lib/events.php';
 require_once dirname(__DIR__) . '/lib/modify.php';
+require_once dirname(__DIR__) . '/lib/delegates.php';  // registrations allowed by archers of other clubs, default bow
 
 $archer = bk_require_archer();
 
@@ -110,19 +111,33 @@ if ($reqSubject !== '' && $reqSubject !== bk_clean_licence($archer->BaLicence)) 
         $clubErr = bk_t('OnlyAdultGroup');
     } else {
         $mate = bk_lookup_clubmate($reqSubject, $selfLue->LueCountry, (string) $selfLue->LueIocCode);
+        // Or an archer of any club who allows this one to register them (their profile, lib/delegates.php).
+        if (!$mate && bk_delegate_allows($reqSubject, $archer->BaLicence)) $mate = bk_lookup_licence($reqSubject);
         if ($mate && bk_clean_licence($mate->LueCode) === bk_clean_licence($archer->BaLicence)) $mate = $lue;   // their own number
         elseif ($mate) { $groupMode = true; $lue = $mate; }
         else $clubErr = bk_t('MateUnknown');
     }
 }
 $subjectLicence = bk_clean_licence($lue->LueCode);
+// Registered by someone of another club they allowed (lib/delegates.php): its own author role.
+// bytes: club codes are ASCII
+$otherClub = $groupMode && strtoupper(trim((string) $lue->LueCountry)) !== strtoupper(trim((string) $selfLue->LueCountry));
+$byRole = $groupMode ? ($otherClub ? 'DELEG' : 'CLUB') : 'SELF';
 
 // Clubmates already registered by this archer and STILL in their club (shortcut of the
 // group registration). The club is checked again: an archer who changed club is gone.
 $mates = $canGroup ? bk_authored_clubmates($archer->BaId, $archer->BaLicence, $selfLue->LueCountry) : array();
+// And those who allow this archer to register them, already registered by them or not.
+if ($canGroup) {
+    $mates += bk_delegators_of($archer->BaLicence);
+    unset($mates[bk_clean_licence($archer->BaLicence)]);
+    asort($mates);
+}
 
 $divisions = bk_reg_divisions($tourId);
 $division  = (string) ($_POST['division'] ?? $_GET['division'] ?? '');
+// First display: the default bow of the archer registered (their profile), when this competition has it.
+if ($division === '') $division = bk_bow_division($divisions, bk_default_bow($subjectLicence));
 if ($division === '' || !isset($divisions[$division])) $division = (string) array_key_first($divisions);
 
 $classes = $division !== '' ? bk_reg_classes($tourId, $lue->LueCtrlCode, $lue->LueSex, $division) : array();
@@ -275,6 +290,16 @@ if ($isPost) {
 }
 if ($evOffer) $evOpts = bk_ev_opts_clean($evOffer, $evOpts);
 
+// Minimum of the category not reached, and the organiser sends those archers to the waiting
+// list (lib/minima.php, "wait" mode): every departure joins the list, places left or not.
+$mnCheck = null;
+$mnQueue = false;
+if ($class !== '' && $division !== '' && trim((string) ($cfg->BcRankRules ?? '')) !== '') {
+    require_once dirname(__DIR__) . '/lib/minima.php';
+    $mnCheck = bk_mn_check($tourId, $cfg, $subjectLicence, $division, $class);
+    $mnQueue = !$editRow && $mnCheck !== null && !$mnCheck['ok'] && bk_mn_queue($tourId, $cfg, $subjectLicence, $division, $class);
+}
+
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['go'] ?? '') === '1') {
     if (!bk_csrf_check()) {
         $err = bk_t('SessionExpired');
@@ -301,13 +326,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['go'] ?? '') === '1
             bk_redirect('registrations.php?mod=1&t=' . $tourId);
         }
         $err = $res['msg'] ?? bk_t('RegFailed');
-    } elseif ($waitOn && !empty($sessionFull[$sessionOrder])) {
-        // Full departure: the SERVER decides to queue, from the state seen after the list
-        // was served above — never the label of the button, which is only a display.
+    } elseif ($waitOn && (!empty($sessionFull[$sessionOrder]) || $mnQueue)) {
+        // Full departure, or minimum not reached in "wait" mode: the SERVER decides to queue,
+        // from the state seen after the list was served above — never the label of the button,
+        // which is only a display.
         // Wheelchair / bow stand kept on the account: the waiting list registers with it later.
         bk_wheelchair_set($subjectLicence, !empty($_POST['wheelchair']));
         $res = bk_waitlist_join($tourId, $cfg, $lue, $division, $class, $curFace, $sessionOrder,
-            array('role' => $groupMode ? 'CLUB' : 'SELF', 'who' => $archer->BaLicence, 'archer' => $archer->BaId),
+            array('role' => $byRole, 'who' => $archer->BaLicence, 'archer' => $archer->BaId),
             array('letter' => $_POST['letter'] ?? '', 'with' => $_POST['with'] ?? '', 'request' => $request,
                   'pay' => $_POST['pay_choice'] ?? '', 'events' => $evOpts));
         if (!empty($res['ok'])) {
@@ -322,7 +348,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['go'] ?? '') === '1
         if ($err === '') {
             bk_wheelchair_set($subjectLicence, !empty($_POST['wheelchair']));
             $res = bk_register($tourId, $lue, $division, $class, $sessionOrder, $request, array(
-                'role'   => $groupMode ? 'CLUB' : 'SELF',
+                'role'   => $byRole,
                 'who'    => $archer->BaLicence,   // author of the registration
                 'archer' => $archer->BaId,
             ), array(
@@ -384,7 +410,7 @@ echo '<div class="bk-block"><h2>' . bk_e(bk_t($groupMode ? 'RegClubMate' : 'Your
 if ($editRow) {
     echo '<p class="bk-hint">' . bk_e(bk_t('RegModHint')) . '</p>';
 } elseif ($groupMode) {
-    echo '<p class="bk-hint">' . bk_e(bk_t('GroupHint', $archer->BaLicence)) . '</p>'
+    echo '<p class="bk-hint">' . bk_e(bk_t($otherClub ? 'GroupHintDlg' : 'GroupHint', $archer->BaLicence)) . '</p>'
         . '<p><a class="bk-btn" href="' . bk_e(bk_public_url('register-comp.php?t=' . $tourId)) . '">' . bk_e(bk_t('BackOwnReg')) . '</a></p>';
 } else {
     echo '<p class="bk-hint">' . bk_e(bk_t('InfoFromFile')) . '</p>';
@@ -450,6 +476,17 @@ if (!$classes) {
     echo '<select id="class" name="class" onchange="this.form.go.value=\'0\';this.form.submit()">';
     foreach ($classes as $k => $lab) echo '<option value="' . bk_e($k) . '"' . $sel($class === (string) $k) . '>' . bk_e($lab) . '</option>';
     echo '</select><p class="bk-hint">' . bk_e(bk_t('CatFromBirth')) . '</p>';
+    // Minimum score or rank asked for this category (lib/minima.php): said before the archer sends.
+    $mn = $mnCheck;
+    if ($mn !== null && $mn['ok']) {
+        echo '<p class="bk-note">' . bk_e(bk_t('MnFormOk', array('what' => bk_mn_what($mn['crit'], $mn['thr']), 'res' => bk_mn_result($mn['best'], $mn['crit'])))) . '</p>';
+    } elseif ($mn !== null && $mnQueue) {
+        echo '<p class="bk-note">' . bk_e(($mn['pending'] ? bk_t('MnQueuePending', bk_mn_what($mn['crit'], $mn['thr'])) : bk_mn_found_text($mn))
+            . ' ' . bk_t($groupMode ? 'MnQueueMate' : 'MnQueueSelf') . ' ' . bk_mn_wait_text($cfg)) . '</p>';
+    } elseif ($mn !== null) {
+        $mnMsg = bk_mn_blocked($tourId, $cfg, $subjectLicence, $division, $class);
+        if ($mnMsg !== '') echo '<p class="bk-blocked">' . bk_e($mnMsg) . '</p>';
+    }
     if ($catMetres || $faceSizes) {
         echo '<p class="bk-catinfo">'
             . ($catMetres ? '<b>' . bk_e(bk_t('DistanceLbl')) . '</b> ' . bk_e(implode(' / ', array_map(function ($m) { return $m . ' m'; }, $catMetres))) : '')
@@ -499,6 +536,9 @@ foreach ($sessions as $s) {
     // Category closed to online registration on this departure (Restrictions, by departure).
     $catShut = $class !== '' && !bk_cat_allowed($tourId, $division, $class, $o);
     $avail = ($left > 0 && !$taken && !$profFull && !$shut && !$catShut);
+    // Minimum not reached ("wait" mode): a departure with places only takes the waiting list.
+    $mnWaitDep = $mnQueue && $avail;
+    if ($mnWaitDep) $avail = false;
     // Full departure: selectable when the waiting list is on and this weapon is not already
     // waited for — the form then joins the list (data-wait, script below).
     $wait = !$avail && !$taken && !$shut && !$catShut && $waitOn && !isset($myWait[$division]);
@@ -520,6 +560,9 @@ foreach ($sessions as $s) {
         $state = bk_session_state_text($sesStates[$o]);
     } elseif ($catShut) {
         $state = bk_t('StCatClosed');
+    } elseif ($mnWaitDep) {
+        $state = bk_t($left > 1 ? 'PlacesMany' : 'PlacesOne', $left) . ' · '
+            . bk_t($wait ? 'StWaitMin' : 'StWaitAlready');
     } elseif (!$avail) {
         $state = bk_t($left === 0 ? 'StFull' : 'StFullFace');
         if ($wait) $state .= ' · ' . bk_t('StWait');
@@ -541,7 +584,7 @@ if (!$free && !$waitable) {
 // Shown when the departure chosen is full (script below; rendered visible already when the
 // page comes back with such a departure selected, so it also reads without script).
 echo '<div class="bk-note" id="bk-wait-note"' . ($selWait ? '' : ' hidden') . '>'
-    . bk_t($groupMode ? 'WaitNoteMate' : 'WaitNoteSelf') . '</div>';
+    . bk_t($mnQueue ? ($groupMode ? 'MnWaitNoteMate' : 'MnWaitNoteSelf') : ($groupMode ? 'WaitNoteMate' : 'WaitNoteSelf')) . '</div>';
 
 // Extra shoot: with the same weapon, only the first shoot OF THE COMPETITION counts for its
 // ranking (lib/registration.php, bk_events_to_first_shoot) — an earlier departure added

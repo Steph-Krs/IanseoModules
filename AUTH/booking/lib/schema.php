@@ -11,7 +11,7 @@
  * already" — otherwise the ALTER fails on a new installation and stops the whole function.
  */
 
-if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 48);
+if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 50);
 
 // Every library of the module loads this file: the right "now" and the texts come with it.
 require_once __DIR__ . '/clock.php';
@@ -857,6 +857,75 @@ function bk_schema()
     // calendar application: indexed.
     bk_colonne('BookingArchers', 'BaIcsKey', "VARCHAR(40) NOT NULL DEFAULT ''");
     bk_index('BookingArchers', 'BaIcsKeyIdx', 'INDEX BaIcsKeyIdx (BaIcsKey)');
+
+    // v49 — minima of a competition (lib/minima.php) and the copy of the FFTA national rankings
+    // they are checked against (lib/rankings.php): which rankings a season and a discipline have,
+    // one row per ranking (RlId = the federation's own id), one row per archer of a ranking (no
+    // name). BcRankRules: the organiser's settings (JSON, NULL = no minima), level 3 only.
+    safe_w_sql("CREATE TABLE IF NOT EXISTS BookingRankCatalogs (
+        RqSeason  SMALLINT UNSIGNED NOT NULL,
+        RqDisc    CHAR(1)      NOT NULL,
+        RqReadAt  DATETIME     NOT NULL,
+        RqLists   SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+        RqStatus  VARCHAR(8)   NOT NULL DEFAULT '',
+        RqError   VARCHAR(255) NOT NULL DEFAULT '',
+        PRIMARY KEY (RqSeason, RqDisc)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    safe_w_sql("CREATE TABLE IF NOT EXISTS BookingRankLists (
+        RlId         INT UNSIGNED NOT NULL PRIMARY KEY,
+        RlSeason     SMALLINT UNSIGNED NOT NULL,
+        RlDisc       CHAR(1)      NOT NULL,
+        RlLevel      CHAR(1)      NOT NULL DEFAULT '',
+        RlBow        VARCHAR(4)   NOT NULL DEFAULT '',
+        RlBowLabel   VARCHAR(40)  NOT NULL DEFAULT '',
+        RlSex        CHAR(1)      NOT NULL DEFAULT '',
+        RlClasses    VARCHAR(40)  NOT NULL DEFAULT '',
+        RlScratch    TINYINT      NOT NULL DEFAULT 0,
+        RlPara       VARCHAR(16)  NOT NULL DEFAULT '',
+        RlDistance   VARCHAR(40)  NOT NULL DEFAULT '',
+        RlName       VARCHAR(120) NOT NULL DEFAULT '',
+        RlListedAt   DATETIME     NOT NULL,
+        RlReadAt     DATETIME     NULL,
+        RlFftaUpdate DATETIME     NULL,
+        RlRows       SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+        RlStatus     VARCHAR(8)   NOT NULL DEFAULT '',
+        RlError      VARCHAR(255) NOT NULL DEFAULT '',
+        KEY RlFindIdx (RlSeason, RlDisc, RlBow, RlSex)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    safe_w_sql("CREATE TABLE IF NOT EXISTS BookingRankEntries (
+        RkList    INT UNSIGNED NOT NULL,
+        RkSeason  SMALLINT UNSIGNED NOT NULL,
+        RkDisc    CHAR(1)      NOT NULL,
+        RkLevel   CHAR(1)      NOT NULL DEFAULT '',
+        RkBow     VARCHAR(4)   NOT NULL DEFAULT '',
+        RkScratch TINYINT      NOT NULL DEFAULT 0,
+        RkLicence VARCHAR(10)  NOT NULL,
+        RkClass   VARCHAR(4)   NOT NULL DEFAULT '',
+        RkClub    VARCHAR(8)   NOT NULL DEFAULT '',
+        RkRank    SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+        RkRankR   SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+        RkRankD   SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+        RkS1      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+        RkS2      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+        RkS3      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+        RkAvg     DECIMAL(7,2) NOT NULL DEFAULT 0,
+        PRIMARY KEY (RkList, RkLicence),
+        KEY RkLicenceIdx (RkLicence, RkSeason)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    bk_colonne('BookingCompetitions', 'BcRankRules', "TEXT NULL");
+
+    // v50 — "My profile" (public/profile.php, lib/delegates.php). BookingDelegates: licence numbers an
+    // archer allows to register them, whatever their club (a coach of another club): BeLicence = the
+    // archer who allows, BeDelegate = the licence allowed. BaDefaultBow: kind of bow the registration
+    // form starts on (bk_bow_kind keys), '' = none.
+    safe_w_sql("CREATE TABLE IF NOT EXISTS BookingDelegates (
+        BeLicence  VARCHAR(25) NOT NULL,
+        BeDelegate VARCHAR(25) NOT NULL,
+        BeCreated  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (BeLicence, BeDelegate),
+        KEY BeDelegateIdx (BeDelegate)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    bk_colonne('BookingArchers', 'BaDefaultBow', "VARCHAR(16) NOT NULL DEFAULT ''");
 
     $_SESSION[$flag] = true;
 }

@@ -28,6 +28,7 @@ once, by hand.
 | `cron/ianseo-licences` | `/etc/cron.d/ianseo-licences` | `root:root 0644` |
 | `cron/ianseo-waitlist` | `/etc/cron.d/ianseo-waitlist` | `root:root 0644` |
 | `cron/ianseo-trust` | `/etc/cron.d/ianseo-trust` | `root:root 0644` |
+| `cron/ianseo-rankings` | `/etc/cron.d/ianseo-rankings` | `root:root 0644` |
 | `cron/ianseo-restart` | `/etc/cron.d/ianseo-restart` | `root:root 0644` |
 | `sudoers/ianseo-maintenance` | `/etc/sudoers.d/ianseo-maintenance` | `root:root 0440` |
 | `logrotate/ianseo` | `/etc/logrotate.d/ianseo` | `root:root 0644` |
@@ -108,6 +109,8 @@ sudo install -m 0644 -o root -g root cron/ianseo-waitlist /etc/cron.d/ianseo-wai
 sudo install -m 0644 -o root -g root cron/ianseo-licences /etc/cron.d/ianseo-licences
 # Payer trust index, once a night at 05:15 (after the maintenance window)
 sudo install -m 0644 -o root -g root cron/ianseo-trust /etc/cron.d/ianseo-trust
+# National rankings for the minimum scores of the online registration, every 30 min (reads only when needed)
+sudo install -m 0644 -o root -g root cron/ianseo-rankings /etc/cron.d/ianseo-rankings
 # Services restarted at night after an update, 04:40 (SERVEUR.md § 4.1)
 sudo install -m 0644 -o root -g root cron/ianseo-restart /etc/cron.d/ianseo-restart
 sudo ianseo-restart-services --check

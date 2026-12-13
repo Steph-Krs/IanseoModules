@@ -224,6 +224,24 @@ foreach (bk_mandate_layout() as $item => $it) {
             . bk_e(bk_mandate_item_title($item)) . '">' . bk_e($m['blocks'][$k] ?? '') . '</textarea>';
     }
     foreach ($it['auto'] as $k) $out .= $check('show_' . $k, !empty($m['show'][$k]), bk_t($boxLabel[$k] ?? 'AmShowAuto'));
+    // Target butts (optional), with their picture next to the list.
+    if ($item === 'format') {
+        $opts = '<option value="">' . bk_e(bk_t('ButtsNone')) . '</option>';
+        $pics = '';
+        foreach (bk_butt_groups() as $gKey => $kinds) {
+            $opts .= '<optgroup label="' . bk_e(bk_t($gKey)) . '">';
+            foreach ($kinds as $bk) {
+                $opts .= '<option value="' . bk_e($bk) . '"' . ($m['butts'] === $bk ? ' selected' : '') . '>' . bk_e(bk_t(bk_butt_kinds()[$bk])) . '</option>';
+                $pics .= '<span data-butt="' . bk_e($bk) . '"' . ($m['butts'] === $bk ? '' : ' hidden') . '>' . bk_butt_icon($bk, 26) . '</span>';
+            }
+            $opts .= '</optgroup>';
+        }
+        $out .= '<label for="butts">' . bk_e(bk_t('ButtsTitle')) . '</label><div class="bk-color-row">'
+            . '<select id="butts" name="butts" style="max-width:320px">' . $opts . '</select><span id="bk-butt-pic">' . $pics . '</span></div>'
+            . '<script>(function () { var s = document.getElementById("butts"), p = document.getElementById("bk-butt-pic");'
+            . ' s.addEventListener("change", function () { [].forEach.call(p.querySelectorAll("[data-butt]"), function (e) {'
+            . ' e.hidden = e.getAttribute("data-butt") !== s.value; }); }); })();</script>';
+    }
     $out .= '</div>';
 }
 $out .= '</div></form>' . aut_adm_save('bk-mandate') . '</div>' . aut_adm_close();

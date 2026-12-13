@@ -557,6 +557,9 @@ sudo install -m 0644 -o root -g root \
 # payer trust index, once a night at 05:15 (after the maintenance window)
 sudo install -m 0644 -o root -g root \
      /var/www/ianseo/Modules/Custom/AUTH/serveur/cron/ianseo-trust /etc/cron.d/
+# national rankings for the minimum scores, every 30 minutes (reads only when a competition needs them)
+sudo install -m 0644 -o root -g root \
+     /var/www/ianseo/Modules/Custom/AUTH/serveur/cron/ianseo-rankings /etc/cron.d/
 # services restarted at night after an update, 04:40 (§ 4.1)
 sudo install -m 0644 -o root -g root \
      /var/www/ianseo/Modules/Custom/AUTH/serveur/cron/ianseo-restart /etc/cron.d/
@@ -1103,6 +1106,7 @@ the next night: a half-updated module would run two versions at once.
 | 08:20 → 12:30 | `ianseo-licences`: licence file of the day, as soon as it is out (08:00) | none (one import of about 1 min a day, low priority) |
 | 09:05, 15:05, 21:05 | `ianseo-backup-live`: hot copies of the database | none (2.6 s, low priority) |
 | every 10 min | `ianseo-waitlist`: waiting lists | none |
+| :07 and :37 | `ianseo-rankings`: national rankings for the minimum scores, only those an upcoming competition needs, once the federation may have updated them | none (one request every 3 s when it reads) |
 
 - **The maintenance is always switched off**, even if a step fails, if the script is
   interrupted or if it dies on a fatal error (end-of-script handler put in place

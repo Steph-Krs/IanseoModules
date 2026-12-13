@@ -36,6 +36,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if (bk_too_many(array('wa_search', 'wa_link'), 30, $lic)) bk_redirect('stats-wa.php?e=many');
     if ($action === 'search') {
         if ($ownWa > 0) bk_redirect('stats-wa.php');
+        // Started from "My profile": back there once the athlete is linked.
+        if (($_POST['back'] ?? '') === 'profile') $_SESSION['BK_WA_BACK'] = 'profile'; else unset($_SESSION['BK_WA_BACK']);
         bk_log('wa_search', $lic);
         $name = mb_substr(trim((string) ($_POST['name'] ?? '')), 0, 80);
         $noc = preg_match('/^[A-Z]{3}$/', (string) ($_POST['noc'] ?? '')) ? (string) $_POST['noc'] : '';
@@ -66,6 +68,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         bk_log('wa_link', $lic);
         if (!bk_wh_link($lic, $pick['id'], $pick['name'], $pick['noc'])) bk_redirect('stats-wa.php?e=net');
         unset($_SESSION['BK_WA_FOUND']);
+        if (($_SESSION['BK_WA_BACK'] ?? '') === 'profile' || ($_POST['back'] ?? '') === 'profile') {
+            unset($_SESSION['BK_WA_BACK']);
+            bk_redirect('profile.php?wa=' . $action);
+        }
         bk_redirect('stats-wa.php?ok=' . $action);
     }
     bk_redirect('stats-wa.php');

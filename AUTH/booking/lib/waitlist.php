@@ -179,6 +179,7 @@ function bk_waitlist_process($tourId)
         $q = safe_r_sql("SELECT * FROM BookingWaitlist WHERE BwTournament = $tourId AND BwStatus = 0"
             . ($onlyReturns ? " AND BwReturn = 1" : '') . " ORDER BY BwCreated, BwId");
         while ($r = safe_fetch($q)) $rows[] = $r;
+        $rows = bk_waitlist_minima_first($tourId, $cfg, $rows);
         $rem = array();   // places left per departure and profile, for this run
 
         foreach ($rows as $w) {
@@ -238,6 +239,38 @@ function bk_waitlist_process($tourId)
         bk_reg_unlock($tourId);
     }
     return $done;
+}
+
+/**
+ * Minima on the waiting list (lib/minima.php, "wait" mode): the archers who reach the minimum
+ * of their category come first, each group in the order of the list. Below the minimum, a row is
+ * only served from the date the places open to everyone (bk_reg_blocked keeps it waiting before).
+ * Registrations coming back after their licence keep their place: they are not requests.
+ */
+function bk_waitlist_minima_first($tourId, $cfg, $rows)
+{
+    if (!$rows || trim((string) ($cfg->BcRankRules ?? '')) === '') return $rows;
+    require_once __DIR__ . '/minima.php';
+    if (!bk_mn_wait_mode($cfg)) return $rows;
+    $ok = $low = array();
+    foreach ($rows as $w) {
+        if (intval($w->BwReturn)) { $ok[] = $w; continue; }
+        $c = bk_mn_check($tourId, $cfg, $w->BwLicence, $w->BwDivision, $w->BwClass);
+        if ($c === null || $c['ok']) $ok[] = $w; else $low[] = $w;
+    }
+    return array_merge($ok, $low);
+}
+
+/**
+ * Organiser's view: is this waiting archer below the minimum of their category? (badge)
+ * null when the competition has no minimum or the row is not a request.
+ */
+function bk_waitlist_below_minimum($tourId, $cfg, $w)
+{
+    if (intval($w->BwReturn) || trim((string) ($cfg->BcRankRules ?? '')) === '') return null;
+    require_once __DIR__ . '/minima.php';
+    $c = bk_mn_check($tourId, $cfg, $w->BwLicence, $w->BwDivision, $w->BwClass);
+    return $c === null ? null : !$c['ok'];
 }
 
 /**

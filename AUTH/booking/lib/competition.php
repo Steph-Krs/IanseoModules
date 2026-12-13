@@ -163,7 +163,7 @@ function bk_comp_advanced_cols()
         'BcWishLetter', 'BcWishWith', 'BcWishFree', 'BcPricing', 'BcManualValidation',
         'BcShowMandate', 'BcMandate', 'BcIanseoUrl', 'BcShowProgram', 'BcShowParticipants', 'BcShowResults',
         'BcShowDossard', 'BcSurvey', 'BcWaitlist', 'BcPayInfo', 'BcShopUntil', 'BcSingleReg',
-        'BcModUntilStart', 'BcCancelUntilStart');
+        'BcModUntilStart', 'BcCancelUntilStart', 'BcRankRules');
 }
 
 /**
@@ -357,7 +357,8 @@ function bk_comp_copy_from($destTour, $srcTour, $staff = false)
         d.BcShowParticipants = s.BcShowParticipants, d.BcShowResults = s.BcShowResults,
         d.BcShowDossard = s.BcShowDossard, d.BcSurvey = s.BcSurvey, d.BcWaitlist = s.BcWaitlist,
         d.BcSingleReg = s.BcSingleReg, d.BcPayments = s.BcPayments, d.BcCategories = s.BcCategories,
-        d.BcModUntilStart = s.BcModUntilStart, d.BcCancelUntilStart = s.BcCancelUntilStart
+        d.BcModUntilStart = s.BcModUntilStart, d.BcCancelUntilStart = s.BcCancelUntilStart,
+        d.BcRankRules = s.BcRankRules
         WHERE d.BcTournament = $destTour");
 
     // Opening of each departure, its own dates moved by the same offset.
@@ -544,6 +545,11 @@ function bk_comp_save($tourId, $in)
     if (array_key_exists('payinfo', $in)) {
         $json = trim((string) $in['payinfo']);
         $set .= ", BcPayInfo = " . ($json === '' ? 'NULL' : StrSafe_DB($json));
+    }
+    // Minimum scores or ranks (lib/minima.php): JSON already cleaned by bk_mn_clean(), or NULL.
+    if (array_key_exists('rank_rules', $in)) {
+        $json = trim((string) $in['rank_rules']);
+        $set .= ", BcRankRules = " . ($json === '' ? 'NULL' : StrSafe_DB($json));
     }
     // Categories closed to online registration: written only when the grid was there (level 3).
     if (array_key_exists('cat_forbid', $in)) {
@@ -784,7 +790,8 @@ function bk_comp_apply_auto($tourId)
         // otherwise. Rebuilt, as everywhere, from ToOnlineId.
         . ", BcIanseoUrl = " . (($u = bk_ianseo_url($tourId)) === '' ? 'NULL' : StrSafe_DB($u))
         . ", BcWishLetter = 1, BcWishWith = 0, BcWishFree = 0"
-        . ", BcPricing = NULL, BcExcludeStats = 0";
+        . ", BcPricing = NULL, BcExcludeStats = 0"
+        . ", BcRankRules = NULL";  // minima: level 3 only
     safe_w_sql("UPDATE BookingCompetitions SET $set WHERE BcTournament = $tourId");
 }
 
@@ -1160,6 +1167,75 @@ function bk_disc_icon_para($size = 16)
         . 'fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">'
         . '<circle cx="9" cy="17.5" r="4"/><path d="M9 6.5v6.5h6l2.2 4.5"/>'
         . '<circle cx="10" cy="4" r="1.6" fill="currentColor" stroke="none"/></svg>';
+}
+
+/**
+ * Target butts the organiser may name in the invitation (BcMandate 'butts', user's request of
+ * 2026-12-18): key => language key. Foam or straw, or one of their kinds.
+ */
+function bk_butt_kinds()
+{
+    return array(
+        'foam'           => 'ButtFoam',
+        'foam_strips'    => 'ButtFoamStrips',
+        'foam_core'      => 'ButtFoamCore',
+        'straw'          => 'ButtStraw',
+        'strammit_board' => 'ButtStrammitBoard',
+        'strammit_bands' => 'ButtStrammitBands',
+        'straw_round'    => 'ButtStrawRound',
+    );
+}
+
+/** Kinds of butts by family, for the organiser's list: family language key => kinds. */
+function bk_butt_groups()
+{
+    return array(
+        'ButtFoam'  => array('foam', 'foam_strips', 'foam_core'),
+        'ButtStraw' => array('straw', 'strammit_board', 'strammit_bands', 'straw_round'),
+    );
+}
+
+/** Butts of a competition row (BookingCompetitions.BcMandate, already read): a kind or ''. */
+function bk_butt_of($row)
+{
+    $raw = is_object($row) ? (string) ($row->BcMandate ?? '') : (string) $row;
+    if ($raw === '' || strpos($raw, '"butts"') === false) return '';
+    $m = json_decode($raw, true);
+    $k = is_array($m) ? (string) ($m['butts'] ?? '') : '';
+    return isset(bk_butt_kinds()[$k]) ? $k : '';
+}
+
+/**
+ * Picture of target butts: a square of the material, simplified like the other pictures of the
+ * module — grey foam, straw, cardboard strammit; strips, a core, bands or rings for the kinds.
+ * $title: tooltip and spoken name ('' = decorative).
+ */
+function bk_butt_icon($kind, $size = 22, $title = '')
+{
+    if (!isset(bk_butt_kinds()[$kind])) return '';
+    $foam = array('#a3a9b0', '#6b7280');
+    $straw = array('#dcbc62', '#a07f33');
+    $board = array('#c8a57a', '#8a6d4a');
+    $col = strpos($kind, 'foam') === 0 ? $foam : ($kind === 'strammit_board' ? $board : $straw);
+    $in = '';
+    if ($kind === 'straw_round') {
+        $in = '<circle cx="12" cy="12" r="10.5" fill="' . $col[0] . '" stroke="' . $col[1] . '" stroke-width="1.2"/>';
+        foreach (array(7.5, 4.8, 2.2) as $r) $in .= '<circle cx="12" cy="12" r="' . $r . '" fill="none" stroke="' . $col[1] . '" stroke-width="1"/>';
+    } else {
+        $in = '<rect x="2" y="2" width="20" height="20" rx="1.5" fill="' . $col[0] . '" stroke="' . $col[1] . '" stroke-width="1.2"/>';
+        if ($kind === 'foam_strips') {
+            for ($x = 5; $x <= 19; $x += 2) $in .= '<path d="M' . $x . ' 3v18" stroke="' . $col[1] . '" stroke-width="0.6"/>';
+        } elseif ($kind === 'foam_core') {
+            $in .= '<circle cx="12" cy="12" r="4.6" fill="#f2c230" stroke="#b8901c" stroke-width="0.9"/>';
+        } elseif ($kind === 'strammit_bands') {
+            foreach (array(7, 12, 17) as $y) $in .= '<path d="M3 ' . $y . 'h18" stroke="' . $col[1] . '" stroke-width="1"/>';
+        } elseif ($kind === 'straw') {
+            $in .= '<path d="M5 6l3 1M10 5l2 2M15 6l3-1M6 11l3 1M13 11l3 1M7 16l2 2M12 17l3-1M17 15l1 2" stroke="' . $col[1] . '" stroke-width="0.8" stroke-linecap="round"/>';
+        }
+    }
+    return '<svg class="bk-butt-ic" width="' . intval($size) . '" height="' . intval($size) . '" viewBox="0 0 24 24" fill="none"'
+        . ($title !== '' ? ' role="img" aria-label="' . htmlspecialchars($title, ENT_QUOTES) . '"><title>' . htmlspecialchars($title, ENT_QUOTES) . '</title>' : ' aria-hidden="true">')
+        . $in . '</svg>';
 }
 
 /**

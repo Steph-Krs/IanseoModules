@@ -1,0 +1,16 @@
+# /etc/cron.d/ianseo-rankings — FFTA national rankings used by the minimum scores of the online
+# registration (booking/cron/rankings.php).
+#
+# root:root, chmod 0644. Same traps as ianseo-nightly: file name WITHOUT a dot, final LINE
+# FEED mandatory, USER field (7 fields).
+#
+# Reads only the rankings an upcoming competition with minima needs, and only once the
+# federation may have updated them ("rankings.slots" of config.local.json, 08:30 and 14:30 by
+# default): most runs send no request at all and write nothing. One request every 3 seconds when
+# it reads, stops at the first failure. Steps aside by itself during the nightly maintenance window
+# and during a restore. The log file must exist and belong to www-data (touch + chown).
+
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+
+7,37 * * * * www-data /usr/bin/php /var/www/ianseo/Modules/Custom/AUTH/booking/cron/rankings.php >> /var/log/ianseo-maintenance.log 2>&1

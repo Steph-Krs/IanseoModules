@@ -317,6 +317,7 @@ function aut_health_template_list()
         $file('cron/ianseo-licences', '/etc/cron.d/ianseo-licences', false),
         $file('cron/ianseo-waitlist', '/etc/cron.d/ianseo-waitlist', false),
         $file('cron/ianseo-trust', '/etc/cron.d/ianseo-trust', false),
+        $file('cron/ianseo-rankings', '/etc/cron.d/ianseo-rankings', false),
         $file('logrotate/ianseo', '/etc/logrotate.d/ianseo', true),
         $file('apt/apt-daily.timer.conf', '/etc/systemd/system/apt-daily.timer.d/ianseo.conf', true),
         $file('apt/apt-daily-upgrade.timer.conf', '/etc/systemd/system/apt-daily-upgrade.timer.d/ianseo.conf', true),

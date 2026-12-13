@@ -284,6 +284,8 @@ function aut_legal_gen_confid($op)
     // automatic calendar: the calendar application the archer chooses reads their competitions
     if (is_file(__DIR__ . '/booking/public/agenda-feed.php')) $h .= aut_legal_section('LgPIcsH', aut_t('LgPIcs'));
     if (is_file(__DIR__ . '/booking/public/stats-wa.php')) $h .= aut_legal_section('LgPWaH', aut_t('LgPWa'));
+    // minimum scores: public national rankings copied for the categories concerned (booking/lib/rankings.php)
+    if (is_file(__DIR__ . '/booking/lib/rankings.php')) $h .= aut_legal_section('LgPRankH', aut_t('LgPRank'));
     $h .= aut_legal_section('LgPRightsH', aut_t('LgPRights', $dpo !== ''
         ? '<a href="mailto:' . _le($dpo) . '">' . _le($dpo) . '</a>'
         : _le(aut_t('LgPRightsOperator'))));

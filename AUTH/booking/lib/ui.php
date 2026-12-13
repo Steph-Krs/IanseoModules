@@ -161,9 +161,8 @@ function bk_org_space_url($archer)
 function bk_account_items($archer)
 {
     $items = array(array('url' => bk_public_url('tickets.php'), 'icon' => 'flag', 'label' => bk_t('NavReport'), 'title' => bk_t('NavReportTitle')));
-    if (($archer->BaKind ?? 'FFTA') === 'OTHER') {
-        $items[] = array('url' => bk_public_url('profile.php'), 'icon' => 'card', 'label' => bk_t('OtProfileTitle'));
-    } else {
+    $items[] = array('url' => bk_public_url('profile.php'), 'icon' => 'user', 'label' => bk_t('OtProfileTitle'));
+    if (($archer->BaKind ?? 'FFTA') !== 'OTHER') {
         $items[] = array('url' => bk_public_url('licence.php'), 'icon' => 'card', 'label' => bk_t('NavLicence'), 'blank' => true);
     }
     if (empty($archer->BK_IMP) && ($vol = bk_vol_competitions($archer))) {

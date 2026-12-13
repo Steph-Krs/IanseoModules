@@ -200,3 +200,17 @@
     set(p, list, !list.every(function (c) { return c.classList.contains('on'); }));
   });
 })();
+
+// Minima per event (Restrictions): an event split over several cells of the table (several bows,
+// or classes not side by side) has one field per cell; they keep the same value.
+(function () {
+  var box = document.getElementById('bk-minima');
+  if (!box) return;
+  box.addEventListener('input', function (e) {
+    var f = e.target;
+    if (!f.matches || !f.matches('input[data-ev]')) return;
+    box.querySelectorAll('input[data-ev]').forEach(function (o) {
+      if (o !== f && o.getAttribute('data-ev') === f.getAttribute('data-ev')) o.value = f.value;
+    });
+  });
+})();

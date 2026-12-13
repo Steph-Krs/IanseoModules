@@ -395,7 +395,7 @@ function aut_stats_archer_business() {
         WHERE EXISTS (SELECT 1 FROM BookingRegistrations WHERE BrLicence = BaLicence)");
     // Archers who register OTHER archers (peer "CLUB" or "MANAGER").
     $inscr   = $one("SELECT COUNT(DISTINCT BrArcher) AS n FROM BookingRegistrations
-        WHERE BrArcher > 0 AND BrByRole IN ('CLUB','MANAGER')");
+        WHERE BrArcher > 0 AND BrByRole IN ('CLUB','DELEG','MANAGER')");
     return array(
         'total' => $total, 'active' => $active, 'converted' => $conv, 'registrars' => $inscr,
         'conv_rate' => $total > 0 ? round(100 * $conv / $total) : 0,

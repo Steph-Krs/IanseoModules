@@ -72,7 +72,8 @@ if (!$embed) {
 }
 
 echo '<div class="bk-detail"><div class="bk-detail-head">'
-    . '<span class="bk-detail-ic">' . bk_disc_icon($dd['key'], 34) . ($dd['para'] ? bk_disc_icon_para(18) : '') . '</span><div>'
+    . '<span class="bk-detail-ic">' . bk_disc_icon($dd['key'], 34) . ($dd['para'] ? bk_disc_icon_para(18) : '')
+    . (($butt = bk_butt_of($c)) !== '' ? bk_butt_icon($butt, 26, bk_t('ButtsLabel') . ' ' . bk_t(bk_butt_kinds()[$butt])) : '') . '</span><div>'
     . '<h1>' . bk_e($c->ToName) . '</h1><p class="bk-detail-sub">'
     . '<span>' . bk_e(($labels[$dd['key']] ?? '') . ($dd['para'] ? ' — ' . bk_t('Para') : '')) . '</span>'
     . '<span>' . bk_e(bk_date_range($c->ToWhenFrom, $c->ToWhenTo)) . '</span>'
@@ -107,6 +108,11 @@ if (!$sessions) {
         } elseif (!empty($c->BcShowGauges)) {
             echo '<div class="bk-dep-gauge"><span class="bk-gauge' . ($left === 0 ? ' bk-gauge-full' : '') . '"><i style="width:' . $pc . '%"></i></span>'
                 . '<span class="bk-dep-num">' . bk_e(bk_t($left > 1 ? 'PlacesMany' : 'PlacesOne', $left)) . '</span></div>';
+        }
+        // End of the registrations for this departure (its own date, the general one, or one hour
+        // before it starts), under its gauge.
+        if ($shut === '' && ($close = bk_comp_dt($st['to'] ?? '')) !== '') {
+            echo '<span class="bk-dep-close">' . bk_e(bk_t('MnDeadline') . ' ' . $close) . '</span>';
         }
         echo '</li>';
     }

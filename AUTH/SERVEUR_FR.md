@@ -562,6 +562,9 @@ sudo install -m 0644 -o root -g root \
 # indice de confiance des payeurs, une fois par nuit à 05:15 (après la fenêtre de maintenance)
 sudo install -m 0644 -o root -g root \
      /var/www/ianseo/Modules/Custom/AUTH/serveur/cron/ianseo-trust /etc/cron.d/
+# classements nationaux pour les minima, toutes les 30 minutes (ne lit que si une compétition en a besoin)
+sudo install -m 0644 -o root -g root \
+     /var/www/ianseo/Modules/Custom/AUTH/serveur/cron/ianseo-rankings /etc/cron.d/
 # services redémarrés la nuit après une mise à jour, 04:40 (§ 4.1)
 sudo install -m 0644 -o root -g root \
      /var/www/ianseo/Modules/Custom/AUTH/serveur/cron/ianseo-restart /etc/cron.d/
@@ -1110,6 +1113,7 @@ quel** et retenté la nuit suivante : un module à moitié mis à jour ferait to
 | 08:20 → 12:30 | `ianseo-licences` : fichier des licences du jour, dès sa publication (08:00) | aucune (un import d'environ 1 min par jour, priorité basse) |
 | 09:05, 15:05, 21:05 | `ianseo-backup-live` : copies à chaud de la base | aucune (2,6 s, priorité basse) |
 | toutes les 10 min | `ianseo-waitlist` : listes d'attente | aucune |
+| :07 et :37 | `ianseo-rankings` : classements nationaux des minima, seulement ceux qu'une compétition à venir utilise, une fois que la fédération a pu les mettre à jour | aucune (une requête toutes les 3 s quand il lit) |
 
 - **La maintenance est toujours coupée**, même si une étape échoue, si le script est
   interrompu ou s'il meurt sur une erreur fatale (gestionnaire de fin de script posé

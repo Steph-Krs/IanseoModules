@@ -110,23 +110,27 @@ if ($owed) {
 
 // Licence: three lines without labels — licence and age class, civility and name, club. An
 // archer without an FFTA licence signs in with an identifier ("COUNTRY-licence", or "WA-id" when
-// picked from World Archery: then a link to their WA page).
+// picked from World Archery). A World Archery athlete linked to the account: its number and page.
 $isOther = ($archer->BaKind ?? 'FFTA') === 'OTHER';
-$fromWa = $isOther && ($archer->BaSource ?? '') === 'wa' && intval($archer->BaWaId ?? 0) > 0;
-if ($fromWa) require_once dirname(__DIR__) . '/lib/other.php';
 $ageClass = $lue ? bk_age_class($lue->LueCtrlCode) : '';
 $civility = !$lue ? '' : (intval($lue->LueSex) === 1 ? bk_t('CivF') : (intval($lue->LueSex) === 0 ? bk_t('CivM') : ''));
 $clubLine = array_filter(array(trim((string) $clubName), trim((string) $club)), function ($v) { return $v !== ''; });
 // The FFTA certificate exists for FFTA licensees only; the others keep their profile up to date.
-$titleBtn = $isOther
-    ? '<a class="bk-btn bk-btn-sm" href="' . bk_e(bk_public_url('profile.php')) . '">' . bk_e(bk_t('OtProfileTitle')) . '</a>'
-    : '<a class="bk-btn bk-btn-sm" href="' . bk_e(bk_public_url('licence.php')) . '" target="_blank" rel="noopener">' . bk_e(bk_t('LicenceCertBtn')) . '</a>';
+$titleBtn = '<span class="bk-block-btns"><a class="bk-btn bk-btn-sm" href="' . bk_e(bk_public_url('profile.php')) . '">' . bk_e(bk_t('OtProfileTitle')) . '</a>'
+    . ($isOther ? '' : '<a class="bk-btn bk-btn-sm" href="' . bk_e(bk_public_url('licence.php')) . '" target="_blank" rel="noopener">' . bk_e(bk_t('LicenceCertBtn')) . '</a>')
+    . '</span>';
+// World Archery athlete linked for the statistics (or the one the account was made from).
+require_once dirname(__DIR__) . '/lib/wahistory.php';
+$waLink = bk_wh_link_id($archer->BaLicence);
+$waId = $waLink ? intval($waLink['id']) : intval($archer->BaWaId ?? 0);
+$waLine = $waId > 0 ? '<p class="bk-hint">' . bk_e(bk_t('PrWaId', $waId)) . ' <a href="'
+    . bk_e(bk_wa_profile_url($waId, $archer->BaName, $archer->BaFamilyName)) . '" target="_blank" rel="noopener noreferrer">'
+    . bk_e(bk_t('OtWaPage')) . ' ↗</a></p>' : '';
 $blkLicence = '<section class="bk-block"><div class="bk-block-h"><h2>' . bk_e(bk_t('MyLicence')) . '</h2>' . $titleBtn . '</div>'
     . '<div class="bk-idcard"><p>' . bk_e($archer->BaLicence . ($ageClass !== '' ? ' - ' . $ageClass : ''))
-    . ($fromWa ? ' <a class="bk-hint" href="' . bk_e(bk_wa_profile_url($archer->BaWaId, $archer->BaName, $archer->BaFamilyName))
-        . '" target="_blank" rel="noopener noreferrer">' . bk_e(bk_t('OtWaPage')) . ' ↗</a>' : '') . '</p>'
+    . '</p>'
     . '<p><b>' . bk_e(trim($civility . ' ' . mb_strtoupper((string) $archer->BaFamilyName, 'UTF-8') . ' ' . bk_name_title($archer->BaName))) . '</b></p>'
-    . '<p>' . bk_e($clubLine ? implode(' - ', $clubLine) : '—') . '</p></div>'
+    . '<p>' . bk_e($clubLine ? implode(' - ', $clubLine) : '—') . '</p>' . $waLine . '</div>'
     // Always on one line, sharing the width: deletion on the left, security on the right.
     . '<p class="bk-actions bk-actions-split">'
     . '<a class="bk-btn bk-btn-danger" href="' . bk_e(bk_public_url('delete-account.php')) . '">' . bk_e(bk_t('DelTitle')) . '</a>'

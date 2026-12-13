@@ -258,6 +258,15 @@ function bk_wh_link_get($licence)
                  'results' => is_array($data) ? (array) ($data['results'] ?? array()) : array());
 }
 
+/** The World Archery athlete linked to a licence, WITHOUT the copy of their results (light: home page, profile), or null. */
+function bk_wh_link_id($licence)
+{
+    // $force: the table not there yet gives false, without a look at the catalogue first.
+    $q = safe_r_sql("SELECT BxAthlete, BxName, BxNoc FROM BookingWaAthletes WHERE BxLicence = " . StrSafe_DB(bk_clean_licence($licence)), false, true);
+    $r = $q ? safe_fetch($q) : null;
+    return $r ? array('id' => intval($r->BxAthlete), 'name' => (string) $r->BxName, 'noc' => (string) $r->BxNoc) : null;
+}
+
 /** Link a licence to a World Archery athlete (or refresh): fetched now. False when World Archery cannot be reached. */
 function bk_wh_link($licence, $waId, $name, $noc)
 {

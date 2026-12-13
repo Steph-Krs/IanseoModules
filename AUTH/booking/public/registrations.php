@@ -53,7 +53,7 @@ function rg_tags($r, $withPerson = false)
         $h .= '<span class="bk-tag">' . bk_e(bk_t('TargetNone')) . '</span>';
     }
     if (!$withPerson) {
-        $by = array('MANAGER' => 'ByClub', 'CLUB' => 'ByClubmate', 'IMPORT' => 'ByOrganiser');
+        $by = array('MANAGER' => 'ByClub', 'CLUB' => 'ByClubmate', 'DELEG' => 'ByDelegate', 'IMPORT' => 'ByOrganiser');
         if (isset($by[$r->BrByRole])) $h .= '<span class="bk-tag">' . bk_e(bk_t($by[$r->BrByRole])) . '</span>';
     }
     return $h . '</p>';
@@ -215,6 +215,11 @@ if (!empty($_GET['ok']) && $okTour > 0) {
     if ($okSubjectLic !== '' && $okSubjectLic !== bk_clean_licence($archer->BaLicence)) {
         $selfLue = bk_lookup_licence($archer->BaLicence);
         if ($selfLue) $okSubject = bk_lookup_clubmate($okSubjectLic, $selfLue->LueCountry, (string) $selfLue->LueIocCode);
+        // Or an archer of another club who allows this one to register them.
+        if (!$okSubject) {
+            require_once dirname(__DIR__) . '/lib/delegates.php';
+            if (bk_delegate_allows($okSubjectLic, $archer->BaLicence)) $okSubject = bk_lookup_licence($okSubjectLic);
+        }
     }
     $okLic = $okSubject ? $okSubjectLic : $archer->BaLicence;
     $okDue = bk_due_total($okTour, $okLic);

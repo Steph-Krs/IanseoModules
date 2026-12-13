@@ -308,6 +308,23 @@ function bk_reg_blocked($tourId, $cfg, $licence, $clubCode, $division, $class, $
         }
     }
 
+    // Minimum score or rank asked for the category (lib/minima.php). A registration being changed
+    // that keeps its category is not checked again: the copy of the rankings may have moved since.
+    // Joining the waiting list ($ignoreFull) is allowed below the minimum when the organiser chose
+    // the waiting list for it; the place itself is only given once the minimum is met, or from
+    // the date the places left open to everyone.
+    if ($class !== '' && trim((string) ($cfg->BcRankRules ?? '')) !== '') {
+        $keep = false;
+        foreach (bk_reg_existing($tourId, $licence) as $e) {
+            if ($except && intval($e->EnId) === $except && $e->EnDivision === $division && $e->EnClass === $class) $keep = true;
+        }
+        if (!$keep) {
+            require_once __DIR__ . '/minima.php';
+            $mn = bk_mn_blocked($tourId, $cfg, $licence, $division, $class, $ignoreFull && !$except);
+            if ($mn !== '') return $mn;
+        }
+    }
+
     // One registration per archer (option of level 3): any entry of this licence counts, made
     // here or typed by the organiser in ianseo.
     if (!empty($cfg->BcSingleReg) && $others) return bk_t('RgSingleOnly');

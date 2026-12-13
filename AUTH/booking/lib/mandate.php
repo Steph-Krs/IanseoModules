@@ -147,6 +147,7 @@ function bk_mandate_get($cfg)
         'logos'          => array('L' => 1, 'R' => 1, 'B' => 1),
         'show'           => $show,
         'blocks'         => array(),                    // section key => free text
+        'butts'          => '',                         // target butts (bk_butt_kinds), '' = not said
     );
     $raw = is_object($cfg) ? ($cfg->BcMandate ?? null) : (is_array($cfg) ? ($cfg['BcMandate'] ?? null) : null);
     if ($raw) {
@@ -170,6 +171,7 @@ function bk_mandate_get($cfg)
             }
             // The events had no box of their own before 1.21.0: they followed the competition format.
             if (!isset($j['show']['events'])) $d['show']['events'] = $d['show']['categories'];
+            if (isset(bk_butt_kinds()[(string) ($j['butts'] ?? '')])) $d['butts'] = (string) $j['butts'];
             if (!empty($j['blocks']) && is_array($j['blocks'])) {
                 foreach (bk_mandate_sections() as $sk => $_l) {
                     $t = trim((string) ($j['blocks'][$sk] ?? ''));
@@ -205,8 +207,10 @@ function bk_mandate_from_post($post)
         $t = trim((string) ($post['block_' . $sk] ?? ''));
         if ($t !== '') $blocks[$sk] = mb_substr($t, 0, 4000);
     }
+    $butts = (string) ($post['butts'] ?? '');
+    if (!isset(bk_butt_kinds()[$butts])) $butts = '';
     return array('template' => $tpl, 'share_template' => $stpl, 'color' => $color,
-                 'logos' => $logos, 'show' => $show, 'blocks' => $blocks);
+                 'logos' => $logos, 'show' => $show, 'blocks' => $blocks, 'butts' => $butts);
 }
 
 /** Saves the mandate's settings (JSON in BcMandate), leaving the rest of the row alone. */
@@ -367,7 +371,7 @@ function bk_mandate_fee_table($tourId, $base, $p, $sessions)
  * 'fh' => part|null, 'mx' => part|null]…], 'duels' => bool, 'at' => local time of the places or ''];
  * a part: ['cols' => [ClId…], 'women' => count of the women columns (0 in the mixed part),
  * 'rows' => [['div' => label, 'lanes' => [[block…]…]]…]], a block: ['s', 'e' (columns, inclusive),
- * 'label', 'name', 'duels', 'places' (int or null)].
+ * 'code' (EvCode), 'label', 'name', 'duels', 'places' (int or null)].
  */
 function bk_mandate_event_grid($tourId, $team = false, $okCats = null, $okEvents = null, $places = false)
 {
@@ -447,7 +451,7 @@ function bk_mandate_grid_part($events, $part, $divs, $cls, $team, &$calc, &$duel
     $rows = array();
     foreach ($divs as $d => $divDesc) {
         $blocks = array();
-        foreach ($events as $ev) {
+        foreach ($events as $code => $ev) {
             $idx = array();
             foreach ($ev['cells'] as $cell) if ($cell[0] === $d) $idx[] = $colOf[$cell[1]];
             if (!$idx) continue;
@@ -457,7 +461,7 @@ function bk_mandate_grid_part($events, $part, $divs, $cls, $team, &$calc, &$duel
             foreach (array_merge(array_slice($idx, 1), array(null)) as $x) {
                 if ($x !== null && $x === $prev + 1 && !($women && $x === $women)) { $prev = $x; continue; }
                 $run = array_slice($ids, $s, $prev - $s + 1);
-                $blocks[] = array('s' => $s, 'e' => $prev, 'name' => $ev['name'], 'duels' => $ev['duels'],
+                $blocks[] = array('s' => $s, 'e' => $prev, 'code' => (string) $code, 'name' => $ev['name'], 'duels' => $ev['duels'],
                     // A team event by its name (it says the format); an individual one by its classes.
                     'label' => $team ? $ev['name'] : implode('-', $run),
                     'places' => $calc ? bk_mandate_block_places($calc, $d, $run) : null);
@@ -526,7 +530,7 @@ function bk_mandate_block_places(&$c, $div, $classes)
  * group by group (TAE I, TAE N, other — or a single one), the women | men part then the mixed part,
  * each with its own headings, as tables of the same width that read as one. The group's name sits in
  * the first column, over the two heading rows. $st: colours ['head', 'cell', 'line', 'duel', 'on']
- * and 'pdf' => bool.
+ * and 'pdf' => bool; 'extra' (optional): function(block) giving HTML added under each block's label.
  */
 function bk_mandate_event_grid_html($g, $st)
 {
@@ -578,6 +582,8 @@ function bk_mandate_event_grid_html($g, $st)
                         $txt = $w * $span < 9 ? (string) $pl : ($pl > 0 ? bk_t($pl > 1 ? 'PlacesMany' : 'PlacesOne', $pl) : bk_t('StFull'));
                         $lab .= '<br><span class="mn-evg-p' . ($pl > 0 ? '' : ' mn-evg-full') . '">' . bk_e($txt) . '</span>';
                     }
+                    // Something added to each block by the caller (the minima of the organiser's page).
+                    if (isset($st['extra']) && is_callable($st['extra'])) $lab .= $st['extra']($b);
                     $out .= $td(' colspan="' . $span . '" width="' . round($w * $span, 3) . '%" align="center"'
                         . ($pdf ? '' : ' title="' . bk_e($b['name']) . '"' . ($b['duels'] ? ' class="mn-evg-d"' : '')),
                         $lab, $b['duels'] ? $st['duel'] : $st['cell'], $b['duels'] ? $st['on'] : '');
@@ -1217,6 +1223,7 @@ ul.mn-list li{ margin:3px 0; }
 .mn-chip{ background:var(--light); border:1px solid var(--pri); color:var(--dark);
   border-radius:5px; padding:2px 9px; font-size:13px; }
 .mn-format{ margin:4px 0 0; }
+.mn-butts{ margin:4px 0 0; display:flex; align-items:center; gap:6px; }
 .mn-prog table{ width:100%; border-collapse:collapse; }
 .mn-prog th{ text-align:left; background:var(--light); color:var(--dark); padding:4px 8px; font-size:13px; }
 .mn-prog th.SchGroup{ background:none; padding-top:6px; }
@@ -1338,6 +1345,11 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
         if (!empty($m['show']['categories']) && ($data['format'] !== '' || $data['events'])) {
             $body .= '<p class="mn-format"><b>' . bk_e($data['format']) . '</b>' . ($data['format'] !== '' ? ' — ' : '')
                 . bk_e(bk_t($data['duels'] ? 'MnWithDuels' : 'MnNoDuel')) . '</p>';
+        }
+        // Target butts, when the organiser named them.
+        if (($m['butts'] ?? '') !== '') {
+            $bn = bk_t(bk_butt_kinds()[$m['butts']]);
+            $body .= '<p class="mn-butts">' . bk_butt_icon($m['butts'], 20) . ' <b>' . bk_e(bk_t('ButtsLabel')) . '</b> ' . bk_e($bn) . '</p>';
         }
         if (!empty($m['show']['sessions']) && $data['sessions']) {
             $body .= '<ul class="mn-list">';

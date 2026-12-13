@@ -28,6 +28,7 @@ et ne peut pas les modifier. Vous les copiez une fois, à la main.
 | `cron/ianseo-licences` | `/etc/cron.d/ianseo-licences` | `root:root 0644` |
 | `cron/ianseo-waitlist` | `/etc/cron.d/ianseo-waitlist` | `root:root 0644` |
 | `cron/ianseo-trust` | `/etc/cron.d/ianseo-trust` | `root:root 0644` |
+| `cron/ianseo-rankings` | `/etc/cron.d/ianseo-rankings` | `root:root 0644` |
 | `cron/ianseo-restart` | `/etc/cron.d/ianseo-restart` | `root:root 0644` |
 | `sudoers/ianseo-maintenance` | `/etc/sudoers.d/ianseo-maintenance` | `root:root 0440` |
 | `logrotate/ianseo` | `/etc/logrotate.d/ianseo` | `root:root 0644` |
@@ -110,6 +111,8 @@ sudo install -m 0644 -o root -g root cron/ianseo-waitlist /etc/cron.d/ianseo-wai
 sudo install -m 0644 -o root -g root cron/ianseo-licences /etc/cron.d/ianseo-licences
 # Indice de confiance des payeurs, une fois par nuit à 05:15 (après la fenêtre de maintenance)
 sudo install -m 0644 -o root -g root cron/ianseo-trust /etc/cron.d/ianseo-trust
+# Classements nationaux pour les minima des inscriptions en ligne, toutes les 30 min (ne lit que si besoin)
+sudo install -m 0644 -o root -g root cron/ianseo-rankings /etc/cron.d/ianseo-rankings
 # Services redémarrés la nuit après une mise à jour, 04:40 (SERVEUR.md § 4.1)
 sudo install -m 0644 -o root -g root cron/ianseo-restart /etc/cron.d/ianseo-restart
 sudo ianseo-restart-services --check

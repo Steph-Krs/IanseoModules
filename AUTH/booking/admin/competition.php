@@ -215,6 +215,12 @@ function bk_adm_save_level3($tourId, $post)
     // Categories closed to online registration (grid of the Restrictions tab, level 3 only).
     // One list per departure ([SesOrder => "DIV|CLS,…"]).
     if (!empty($post['cats_present'])) $save['cat_forbid'] = is_array($post['cat_forbid'] ?? null) ? $post['cat_forbid'] : array();
+    // Minimum scores or ranks per category (Restrictions tab, lib/minima.php).
+    if (!empty($post['mn_present'])) {
+        require_once dirname(__DIR__) . '/lib/minima.php';
+        $prev = safe_fetch(safe_r_sql("SELECT BcRankRules FROM BookingCompetitions WHERE BcTournament = " . intval($tourId)));
+        $save['rank_rules'] = bk_mn_clean($tourId, $post, $prev ? (string) $prev->BcRankRules : '');
+    }
     bk_comp_save($tourId, $save);
     // Opening of each departure (lib/sessionrules.php).
     if (!empty($post['ses_present']) && is_array($post['ses'] ?? null)) bk_session_rules_save($tourId, $post['ses']);
@@ -544,6 +550,10 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 #bkadm .bk-cat-h small { font-weight:400; color:#5b6470; }
 #bkadm .bk-cat { min-width:40px; padding:3px 4px; text-align:center; line-height:1.15; cursor:pointer; border-radius:4px;
     background:#eef0f2; color:#9aa0a6; border:1px solid #dfe2e5; }
+/* Minimum scores per event: a number under each event of the table. */
+#bkadm .bk-mn table { font-size:12px; margin-bottom:6px; }
+#bkadm .bk-mn td { vertical-align:top; }
+#bkadm .bk-mn input.bk-mn-in { width:100%; max-width:72px; box-sizing:border-box; margin-top:3px; padding:2px 4px; font-size:12px; text-align:right; }
 #bkadm .bk-cat.on { background:#0254a8; color:#fff; border-color:#0254a8; font-weight:600; }
 #bkadm .bk-cat:hover { box-shadow:0 0 0 2px #a7d6ff; }
 #bkadm .bk-cat-na { background:transparent; }
@@ -835,6 +845,93 @@ function bk_adm_cats_grid($tourId, $raw, $sessions)
         . $panes . '<input type="hidden" name="cats_present" value="1"></div>';
 }
 
+/**
+ * Minimum scores or ranks per individual event (lib/minima.php), checked against the copy of the
+ * national rankings: the table of the events of the invitation (bk_mandate_event_grid), a number
+ * per event (empty = no minimum). An event that groups several categories (U18 and U21, every age
+ * of a para class) compares each of them to its own ranking. Only the categories open online and
+ * with a national ranking are shown. $cfg3: the settings shown (level 2 puts them aside).
+ */
+function bk_adm_minima($tourId, $cfg3)
+{
+    require_once dirname(__DIR__) . '/lib/minima.php';
+    $raw = (string) ($cfg3->BcRankRules ?? '');
+    $disc = bk_mn_comp_disc($tourId);
+    $head = '<div class="bk-sec" id="bk-minima">' . bk_title('h2', bk_t('AcMin'), bk_e(bk_t('AcMinHint')));
+    if (!in_array($disc, bk_mn_discs(), true)) return $head . '<p class="bk-hint">' . bk_e(bk_t('AcMinNoDisc')) . '</p></div>';
+    $r = json_decode($raw, true);
+    if (!is_array($r)) $r = array();
+    $crit = in_array($r['crit'] ?? '', bk_mn_crits(), true) ? $r['crit'] : 'best';
+    $ev = (array) ($r['ev'] ?? array());
+
+    // Categories shown: a national ranking, and open online on one departure at least.
+    $closed = null;
+    foreach (bk_cat_decode($tourId, (string) ($cfg3->BcCategories ?? '')) as $set) {
+        $closed = $closed === null ? $set : array_intersect_key($closed, $set);
+    }
+    $closed = $closed ?? array();
+    $events = bk_mn_events($tourId);
+    $okCats = array();
+    foreach ($events as $e) foreach ($e['cats'] as $k => $tg) if (!isset($closed[$k])) $okCats[$k] = true;
+    $grid = $okCats ? bk_mandate_event_grid($tourId, false, $okCats, null, false) : null;
+    if (!$grid) return $head . '<p class="bk-hint">' . bk_e(bk_t('AcMinNoClass')) . '</p></div>';
+
+    $shown = array();
+    $cell = function ($b) use ($ev, &$shown) {
+        $c = (string) $b['code'];
+        $shown[$c] = true;
+        $v = isset($ev[$c]) && is_numeric($ev[$c]) && $ev[$c] > 0 ? bk_mn_num($ev[$c]) : '';
+        return '<br><input type="number" class="bk-mn-in" min="0" step="any" name="mn[' . bk_e($c) . ']" data-ev="' . bk_e($c) . '" value="'
+            . bk_e($v) . '" title="' . bk_e($b['name']) . '" aria-label="' . bk_e($b['name']) . '">';
+    };
+    $table = bk_mandate_event_grid_html($grid, array('head' => '#e8eef6', 'cell' => '#fff', 'line' => '#c9ced6',
+        'duel' => '#e3ecf7', 'on' => '#1d3557', 'pdf' => false, 'extra' => $cell));
+
+    $crits = array('best' => 'AcMinCritBest', 'avg' => 'AcMinCritAvg', 'rank' => 'AcMinCritRank', 'rankR' => 'AcMinCritRankR', 'rankD' => 'AcMinCritRankD');
+    $opts = '';
+    $crits = array_intersect_key($crits, array_flip(bk_mn_crits()));
+    foreach ($crits as $k => $lab) $opts .= '<option value="' . $k . '"' . ($crit === $k ? ' selected' : '') . '>' . bk_e(bk_t($lab)) . '</option>';
+    $miss = ($r['miss'] ?? '') === 'wait' ? 'wait' : 'refuse';
+    $missOpts = '';
+    foreach (array('refuse' => 'AcMinMissRefuse', 'wait' => 'AcMinMissWait') as $k => $lab) {
+        $missOpts .= '<option value="' . $k . '"' . ($miss === $k ? ' selected' : '') . '>' . bk_e(bk_t($lab)) . '</option>';
+    }
+
+    // State of the copy of the rankings for the current season, over the categories with a minimum.
+    $season = bk_rk_season_of((string) bk_tour_when_from($tourId));
+    $date = '';
+    $pending = false;
+    foreach ($events as $code => $e) {
+        if (!isset($ev[$code]) || !is_numeric($ev[$code]) || $ev[$code] <= 0) continue;
+        foreach ($e['cats'] as $tg) {
+            $d = '';
+            if (bk_mn_data_state(bk_rk_target_key($season, $tg, $tg['age'], !empty($r['scratch'])), $d) === 'pending') $pending = true;
+            elseif ($d !== '' && ($date === '' || $d < $date)) $date = $d;
+        }
+    }
+    $state = '';
+    if ($ev && !empty($r['on'])) {
+        $state = '<p class="bk-state">' . bk_e($pending || $date === '' ? bk_t('AcMinStateNone')
+            : bk_t('AcMinState', array('season' => $season, 'date' => bk_mn_date($date)))) . '</p>';
+    }
+    // "Waiting list" chosen while the waiting list is switched off: the archers are refused.
+    $waitOff = $miss === 'wait' && !bk_waitlist_on($cfg3)
+        ? '<p class="bk-state">' . bk_e(bk_t('AcMinWaitOff')) . '</p>' : '';
+
+    return $head . '<input type="hidden" name="mn_present" value="1">'
+        . bk_chk('mn_on', !empty($r['on']), bk_e(bk_t('AcMinOn')))
+        . '<div class="bk-row">' . bk_fld(bk_t('AcMinCrit'), '<select name="mn_crit">' . $opts . '</select>') . '</div>'
+        . bk_chk('mn_prev', !empty($r['prev']), bk_e(bk_t('AcMinPrev')), '', bk_e(bk_t('AcMinPrevHint')))
+        . bk_chk('mn_scratch', !empty($r['scratch']), bk_e(bk_t('AcMinScratch')), '', bk_e(bk_t('AcMinScratchHint')))
+        . '<div class="bk-row">' . bk_fld(bk_t('AcMinMiss'), '<select name="mn_miss">' . $missOpts . '</select>', bk_e(bk_t('AcMinMissHint')))
+        . bk_fld(bk_t('AcMinFill'), '<input type="datetime-local" name="mn_fill" value="' . bk_e(bk_dtval($r['fill'] ?? '')) . '">', bk_e(bk_t('AcMinFillHint')))
+        . '</div>' . $waitOff
+        . '<p class="bk-hint">' . bk_e(bk_t('AcMinGridHint')) . '</p>'
+        . '<div class="bk-cat-scroll bk-mn">' . $table . '</div>'
+        . '<input type="hidden" name="mn_shown" value="' . bk_e(implode(',', array_keys($shown))) . '">'
+        . $state . '</div>';
+}
+
 // ---- The organiser's area, read from its approval number (LLDDCCC): what both geographic settings
 //      compare the archers' clubs with — nothing is typed.
 $orgZ = preg_replace('/[^0-9A-Za-z]/', '', bk_org_agrement($TOUR));   // ASCII: bytes are characters below
@@ -884,7 +981,8 @@ $out .= $panel('3', 'restrict', '<div class="bk-sec">' . bk_title('h2', bk_t('Ac
     . '<input type="hidden" name="single_reg_present" value="1">'
     . bk_chk('single_reg', !empty($cfg3->BcSingleReg), bk_e(bk_t('AcSingleReg')), '', bk_e(bk_t('AcSingleRegHint')))
     . '</div>'
-    . bk_adm_cats_grid($TOUR, (string) ($cfg3->BcCategories ?? ''), $sessions));
+    . bk_adm_cats_grid($TOUR, (string) ($cfg3->BcCategories ?? ''), $sessions)
+    . bk_adm_minima($TOUR, $cfg3));
 
 // ---- Level 3, what the archers see. Documents: the ianseo.net address is no longer asked, it
 //      is rebuilt from the online id given with the publication codes — only whether to show it.
@@ -1089,7 +1187,9 @@ if ($waitList['waiting'] || $waitList['done']) {
             . '<table class="bk-t"><tr><th>#</th><th>' . bk_e(bk_t('ColArcher')) . '</th><th>' . bk_e(bk_t('Club')) . '</th><th>'
             . bk_e(bk_t('AcBowCat')) . '</th><th>' . bk_e(bk_t('AcWishedDep')) . '</th><th>' . bk_e(bk_t('AcPlannedPay')) . '</th><th>'
             . bk_e(bk_t('AcSince')) . '</th><th></th></tr>';
-        foreach ($waitList['waiting'] as $i => $w) {
+        // Minima in "waiting list" mode: those who reach the minimum are served first — shown in that order.
+        foreach (bk_waitlist_minima_first($TOUR, $cfg, $waitList['waiting']) as $i => $w) {
+            $below = bk_waitlist_below_minimum($TOUR, $cfg, $w);
             $pc = explode('|', (string) $w->BwPayChoice . '|', 3);   // "method|when", or empty
             $opts = '';
             foreach ($sessions as $s) {
@@ -1099,7 +1199,8 @@ if ($waitList['waiting'] || $waitList['done']) {
             }
             $state .= '<tr><td>' . ($i + 1) . '</td><td>' . bk_e(trim($w->LueFamilyName . ' ' . $w->LueName)) . ' <span class="bk-hint">'
                 . bk_e($w->BwLicence) . '</span></td><td>' . bk_e($w->LueCoDescr) . '</td><td>'
-                . bk_e(($w->DivDescription ?: $w->BwDivision) . ' / ' . ($w->ClDescription ?: $w->BwClass)) . '</td><td>'
+                . bk_e(($w->DivDescription ?: $w->BwDivision) . ' / ' . ($w->ClDescription ?: $w->BwClass))
+                . ($below ? ' <span class="sa-badge sa-b-warn">' . bk_e(bk_t('AcWaitBelowMin')) . '</span>' : '') . '</td><td>'
                 . bk_e(intval($w->BwSession) ? bk_t('DepCap', intval($w->BwSession)) : bk_t('AcAnyDep')) . '</td><td>'
                 . bk_e(bk_payment_decl_label($pc[0], $pc[1])) . '</td><td>' . bk_e(bk_date_fr($w->BwCreated)) . '</td>'
                 . '<td style="white-space:nowrap">'
