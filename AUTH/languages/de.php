@@ -772,6 +772,8 @@ $lang['HlTplCommentsCmd'] = 'nur die Kommentare unterscheiden sich';
 $lang['HlTplDiffComments'] = 'nur die Kommentare weichen von der Vorlage dieser Version ab';
 $lang['HlTplOld']        = 'durch ältere Dateien ersetzt ({$a[files]}), die {$a[logs]} vergessen';
 $lang['HlTplOldCmd']     = 'ältere Dateien, durch die einzige Vorlage ersetzt: zwei Regeln für dasselbe Protokoll lassen logrotate scheitern';
+$lang['HlTplNoLog'] = 'die Aufgabe ist eingerichtet, kann aber nicht laufen: Ihre Protokolldatei existiert nicht ({$a})';
+$lang['HlTplLogCmd'] = 'legt die Protokolldatei an, ohne die die Aufgabe nicht startet';
 $lang['HlNightT']        = 'Letzte nächtliche Wartung';
 $lang['HlNightOpen']     = '{$a}: die Seite blieb die ganze Nacht offen (nichts zu installieren).';
 $lang['HlNightClosed']   = '{$a[when]}: Seite {$a[s]} s geschlossen, für die Installation eines Updates.';
@@ -815,6 +817,7 @@ $lang['BuNoNight3Days'] = 'Keine nächtliche Wartung seit mehr als 3 Tagen: gepl
 $lang['BuNightFailed']  = 'Wartung der Nacht ({$a}): fehlgeschlagen';
 $lang['BuRemoteFailed'] = 'Online-Kopie der Sicherungen ({$a}): fehlgeschlagen.';
 $lang['BuLiveFailed']   = 'Livekopie der Datenbank ({$a}): fehlgeschlagen.';
+$lang['BuLiveNone'] = 'Seit mehr als 26 Stunden keine Livekopie der Datenbank, obwohl die geplante Aufgabe eingerichtet ist: siehe Serverkonfiguration, „Vorlagen des Servers“.';
 
 /* Configuration file (config-lib.php) */
 $lang['ClUnreadable']   = 'config.local.json ist für den Webserver nicht lesbar.';

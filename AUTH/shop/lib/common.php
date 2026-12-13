@@ -16,6 +16,7 @@ if (defined('SHP_COMMON_LOADED')) return;
 define('SHP_COMMON_LOADED', true);
 
 require_once __DIR__ . '/schema.php';
+require_once __DIR__ . '/link.php';   // shp_preorder_open_sql
 require_once dirname(__DIR__, 2) . '/booking/lib/archer.php';   // bk_impersonating, bk_ip, bk_current_archer
 
 /** HTML escape. */
@@ -198,17 +199,6 @@ function shp_till_open($tourId, $staff)
     $s = shp_staff_row($staff);
     if ($s && ($s->SfKind ?? '') === 'ORGANISER') return true;
     return shp_enabled($tourId);
-}
-
-/**
- * SQL condition: the pre-orders of the competition of the ShopSettings row are open now ($now: SQL
- * of the local time). Opened by the organiser (volunteers too), until the deadline when one is
- * set, otherwise until the eve of the competition (user's choice: the date is optional).
- */
-function shp_preorder_open_sql($now)
-{
-    return "(SgEnabled = 1 AND SgPreorders = 1 AND IF(SgPreorderUntil IS NULL,
-        DATE($now) < (SELECT ToWhenFrom FROM Tournament WHERE ToId = SgTournament), SgPreorderUntil >= $now))";
 }
 
 /**

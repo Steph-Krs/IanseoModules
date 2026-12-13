@@ -2,6 +2,11 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.21.1 — 2026-12-13
+- **Calendrier de l'espace archer : l'aperçu d'une compétition fonctionne de nouveau.** Un clic ouvre la fiche par-dessus le calendrier ; depuis octobre, l'aperçu échouait et la page complète s'ouvrait à la place.
+- **État du serveur : tâche planifiée sans fichier journal.** Sans ce fichier, la tâche ne démarre pas et rien ne l'indiquait. Le cas est maintenant signalé en alerte, avec la commande qui crée le fichier ; cette commande manquait aussi dans celles proposées pour installer les gabarits (elle n'était que dans la documentation).
+- **Copies à chaud de la base** : quand leur tâche planifiée est en place mais qu'aucune copie n'a été faite depuis plus de 26 heures, un bandeau prévient l'administrateur et la ligne « Sauvegardes » passe en alerte.
+
 ## 1.21.0 — 2026-12-11
 - **Invitation réorganisée.** Les blocs suivent l'ordre d'une invitation de club : présentation / mot du club, forme du concours (les départs et horaires y sont intégrés), programme, récompenses, équipe de terrain, restauration / buvette (avec les produits à commander en ligne), tarifs des inscriptions (ex-« Tarifs »), moyens de paiement, inscription en ligne, accès et parking, hébergement, informations complémentaires, contact, épreuves de la compétition. Même ordre à l'écran et dans le PDF.
 - **Page Invitation de l'organisateur dans le même ordre** : un bloc numéroté par section, avec son texte libre et ses cases d'affichage ; les logos ont leur propre bloc. Les épreuves de la compétition ont maintenant leur propre case (elles suivaient celle de la forme du concours) ; une invitation déjà enregistrée garde son choix.

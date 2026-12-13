@@ -772,6 +772,8 @@ $lang['HlTplCommentsCmd'] = 'seuls les commentaires diffèrent';
 $lang['HlTplDiffComments'] = 'seuls les commentaires diffèrent du gabarit de cette version';
 $lang['HlTplOld']        = 'remplacé par d\'anciens fichiers ({$a[files]}) qui oublient {$a[logs]}';
 $lang['HlTplOldCmd']     = 'anciens fichiers, remplacés par le gabarit unique : deux règles pour le même journal font échouer logrotate';
+$lang['HlTplNoLog'] = 'la tâche est en place mais ne peut pas tourner : son fichier journal n\'existe pas ({$a})';
+$lang['HlTplLogCmd'] = 'crée le fichier journal, sans lequel la tâche ne démarre pas';
 $lang['HlNightT']        = 'Dernière maintenance de nuit';
 $lang['HlNightOpen']     = '{$a} : site resté ouvert toute la nuit (rien à installer).';
 $lang['HlNightClosed']   = '{$a[when]} : site fermé {$a[s]} s, le temps d\'installer une mise à jour.';
@@ -815,6 +817,7 @@ $lang['BuNoNight3Days'] = 'Aucune maintenance nocturne depuis plus de 3 jours : 
 $lang['BuNightFailed']  = 'Maintenance de la nuit ({$a}) : échec';
 $lang['BuRemoteFailed'] = 'Copie en ligne des sauvegardes ({$a}) : échec.';
 $lang['BuLiveFailed']   = 'Copie à chaud de la base ({$a}) : échec.';
+$lang['BuLiveNone'] = 'Aucune copie à chaud de la base depuis plus de 26 heures alors que leur tâche planifiée est en place : voir Configuration du serveur, « Gabarits du serveur ».';
 
 /* Configuration file (config-lib.php) */
 $lang['ClUnreadable']   = 'config.local.json illisible par le serveur web.';

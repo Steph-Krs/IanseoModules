@@ -772,6 +772,8 @@ $lang['HlTplCommentsCmd'] = 'differiscono solo i commenti';
 $lang['HlTplDiffComments'] = 'solo i commenti differiscono dal modello di questa versione';
 $lang['HlTplOld']        = 'sostituito da file vecchi ({$a[files]}) che dimenticano {$a[logs]}';
 $lang['HlTplOldCmd']     = 'file vecchi, sostituiti dal modello unico: due regole per lo stesso registro fanno fallire logrotate';
+$lang['HlTplNoLog'] = 'l\'attività è installata ma non può essere eseguita: il suo file di registro non esiste ({$a})';
+$lang['HlTplLogCmd'] = 'crea il file di registro, senza il quale l\'attività non parte';
 $lang['HlNightT']        = 'Ultima manutenzione notturna';
 $lang['HlNightOpen']     = '{$a}: il sito è rimasto aperto tutta la notte (niente da installare).';
 $lang['HlNightClosed']   = '{$a[when]}: sito chiuso {$a[s]} s, il tempo di installare un aggiornamento.';
@@ -815,6 +817,7 @@ $lang['BuNoNight3Days'] = 'Nessuna manutenzione notturna da più di 3 giorni: at
 $lang['BuNightFailed']  = 'Manutenzione della notte ({$a}): errore';
 $lang['BuRemoteFailed'] = 'Copia online dei backup ({$a}): errore.';
 $lang['BuLiveFailed']   = 'Copia a caldo del database ({$a}): errore.';
+$lang['BuLiveNone'] = 'Nessuna copia a caldo del database da più di 26 ore, anche se la loro attività pianificata è installata: vedere Configurazione del server, «Modelli del server».';
 
 /* Configuration file (config-lib.php) */
 $lang['ClUnreadable']   = 'config.local.json non è leggibile dal server web.';

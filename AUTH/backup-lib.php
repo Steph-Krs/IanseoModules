@@ -572,6 +572,21 @@ function aut_backup_step_label($code)
 }
 
 /**
+ * Are the live copies silently missing? True when their scheduled task has been in place for more
+ * than 26 hours (one copy every 12 hours at most, one may be skipped) and the newest copy is older
+ * than that. $age: hours since it, null = none. The task fails before PHP starts when its log file
+ * does not exist: nothing is then recorded, hence this check. False where the task is not installed
+ * (recommended, not required) or the copies are turned off.
+ */
+function aut_backup_live_late($age, $cron = '/etc/cron.d/ianseo-backup-live')
+{
+    $c = aut_backup_config();
+    if (!$c['enabled'] || !$c['live'] || ($age !== null && $age <= 26)) return false;
+    $since = @is_file($cron) ? @filemtime($cron) : false;
+    return $since !== false && time() - $since > 26 * 3600;
+}
+
+/**
  * Problems of the recent nights and live copies, for the administrator banner (menu.php):
  * short sentences, [] when all is well. Silent on a machine without the nightly job
  * (maintenance.on empty: development, fresh install). Never fatal: $force on the query.
@@ -617,6 +632,8 @@ function aut_backup_alerts($all = null)
     $r = $last['live'] ?? null;
     if ($r && $r->AlEvent === 'BACKUP_LIVE_FAIL' && $r->Age <= 12) {
         $out[] = aut_t('BuLiveFailed', $at($r));
+    } elseif (aut_backup_live_late($r ? (int) $r->Age : null)) {
+        $out[] = aut_t('BuLiveNone');
     }
     return $out;
 }

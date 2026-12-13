@@ -772,6 +772,8 @@ $lang['HlTplCommentsCmd'] = 'solo difieren los comentarios';
 $lang['HlTplDiffComments'] = 'solo los comentarios difieren de la plantilla de esta versión';
 $lang['HlTplOld']        = 'sustituido por archivos antiguos ({$a[files]}) que olvidan {$a[logs]}';
 $lang['HlTplOldCmd']     = 'archivos antiguos, sustituidos por la plantilla única: dos reglas para el mismo registro hacen fallar logrotate';
+$lang['HlTplNoLog'] = 'la tarea está instalada pero no puede ejecutarse: su archivo de registro no existe ({$a})';
+$lang['HlTplLogCmd'] = 'crea el archivo de registro, sin el cual la tarea no arranca';
 $lang['HlNightT']        = 'Último mantenimiento nocturno';
 $lang['HlNightOpen']     = '{$a}: el sitio se quedó abierto toda la noche (nada que instalar).';
 $lang['HlNightClosed']   = '{$a[when]}: sitio cerrado {$a[s]} s, el tiempo de instalar una actualización.';
@@ -815,6 +817,7 @@ $lang['BuNoNight3Days'] = 'Ningún mantenimiento nocturno desde hace más de 3 d
 $lang['BuNightFailed']  = 'Mantenimiento de la noche ({$a}): error';
 $lang['BuRemoteFailed'] = 'Copia en línea de las copias de seguridad ({$a}): error.';
 $lang['BuLiveFailed']   = 'Copia en caliente de la base de datos ({$a}): error.';
+$lang['BuLiveNone'] = 'Ninguna copia en caliente de la base desde hace más de 26 horas aunque su tarea programada está instalada: véase Configuración del servidor, «Plantillas del servidor».';
 
 /* Configuration file (config-lib.php) */
 $lang['ClUnreadable']   = 'El servidor web no puede leer config.local.json.';

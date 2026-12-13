@@ -341,6 +341,12 @@ function aut_health_templates($root = '')
         $t['found'] = '';
         $t['old'] = array();
         $t['unrotated'] = array();
+        // Logs the scheduled task writes to: one that does not exist cannot be created by www-data
+        // in /var/log, and the task then fails before PHP starts, without a trace.
+        preg_match_all('#>> (/var/log/[\w.\-]+)#', (string) @file_get_contents($tpl . $t['src']), $lm);
+        $t['nolog'] = array_values(array_filter(array_unique($lm[1]), function ($f) use ($root) {
+            return !is_file($root . $f);
+        }));
         foreach (explode('|', $t['dest']) as $d) {
             if (is_file($root . $d)) { $t['found'] = $d; break; }
         }
@@ -378,7 +384,7 @@ function aut_health_templates($root = '')
             // of it, which the template only completes — nothing set by hand can be lost.
             $t['adds'] = (!$t['comments'] && !array_diff($mine, $new)) ? array_values(array_diff($new, $mine)) : array();
         } else {
-            $t['state'] = 'ok';
+            $t['state'] = $t['nolog'] ? 'nolog' : 'ok';
         }
         $out[] = $t;
     }
@@ -417,6 +423,11 @@ function aut_health_template_fix($states)
         if (strpos($dest, '/etc/fail2ban/') === 0) return 'sudo systemctl reload fail2ban';
         return '';
     };
+    $logs = array();
+    foreach ($states as $t) if ($t['state'] !== 'ok') $logs = array_merge($logs, $t['nolog']);
+    foreach (array_unique($logs) as $f) {
+        $cmd[] = "sudo touch $f && sudo chown www-data:adm $f && sudo chmod 0640 $f   # " . aut_t('HlTplLogCmd');
+    }
     foreach ($states as $t) {
         $dest = explode('|', $t['dest'])[0];
         if ($t['state'] === 'missing') {
@@ -640,11 +651,16 @@ function aut_health_checks()
         foreach ($tpls as $t) {
             if ($t['state'] === 'ok') continue;
             if (($t['state'] === 'missing' || $t['state'] === 'old') && $t['need']) $needMissing = true;
-            $list[] = explode('|', $t['dest'])[0] . ' — ' . ($t['state'] === 'old'
-                ? aut_t('HlTplOld', array('files' => $t['found'], 'logs' => implode(', ', $t['unrotated'])))
-                : aut_t($t['state'] === 'differs'
-                    ? (!empty($t['comments']) ? 'HlTplDiffComments' : (!empty($t['adds']) ? 'HlTplDiffAdds' : 'HlTplDiff'))
-                    : ($t['need'] ? 'HlTplMiss' : 'HlTplOpt')));
+            // An installed task that cannot run is worse than a task left out.
+            $noLog = $t['nolog'] && $t['state'] !== 'missing';
+            if ($noLog) $needMissing = true;
+            $list[] = explode('|', $t['dest'])[0] . ' — ' . ($noLog
+                ? aut_t('HlTplNoLog', implode(', ', $t['nolog']))
+                : ($t['state'] === 'old'
+                    ? aut_t('HlTplOld', array('files' => $t['found'], 'logs' => implode(', ', $t['unrotated'])))
+                    : aut_t($t['state'] === 'differs'
+                        ? (!empty($t['comments']) ? 'HlTplDiffComments' : (!empty($t['adds']) ? 'HlTplDiffAdds' : 'HlTplDiff'))
+                        : ($t['need'] ? 'HlTplMiss' : 'HlTplOpt'))));
         }
         if (!$list) {
             $out[] = aut_health_item('ok', aut_t('HlTplT'), aut_t('HlTplOk', count($tpls)));
@@ -684,9 +700,11 @@ function aut_health_checks()
             };
             $txt = $night ? aut_t('HlBackupNight', array('age' => $age($night), 'size' => aut_t('CfMb', round($night['size'] / 1048576, 1))))
                 : aut_t('HlBackupNone', $c['dir']);
-            $txt .= $live ? aut_t('HlBackupLive', $age($live)) : aut_t('HlBackupNoLive');
+            $late = aut_backup_live_late($live ? (time() - $live['time']) / 3600 : null);
+            $txt .= $live ? aut_t('HlBackupLive', $age($live)) : ($late ? '.' : aut_t('HlBackupNoLive'));
+            if ($late) $txt .= ' ' . aut_t('BuLiveNone');
             $stale = $night && (time() - $night['time']) > 30 * 3600;
-            $out[] = aut_health_item(($night && !$stale) ? 'ok' : 'warn', aut_t('HlBackupT'), $txt);
+            $out[] = aut_health_item(($night && !$stale && !$late) ? 'ok' : 'warn', aut_t('HlBackupT'), $txt);
         }
     }
     return $out;

@@ -13,6 +13,17 @@ require_once __DIR__ . '/lang.php';
 require_once dirname(__DIR__, 2) . '/booking/lib/clock.php';
 
 /**
+ * SQL condition: the pre-orders of the competition of the ShopSettings row are open now ($now: SQL
+ * of the local time). Opened by the organiser (volunteers too), until the deadline when one is
+ * set, otherwise until the eve of the competition (user's choice: the date is optional).
+ */
+function shp_preorder_open_sql($now)
+{
+    return "(SgEnabled = 1 AND SgPreorders = 1 AND IF(SgPreorderUntil IS NULL,
+        DATE($now) < (SELECT ToWhenFrom FROM Tournament WHERE ToId = SgTournament), SgPreorderUntil >= $now))";
+}
+
+/**
  * Shop links of a competition for a licensee: ['shop' => address or '', 'preorder' => address or ''].
  * 'shop' when the shop is switched on and has something to sell; 'preorder' when pre-orders are
  * still open and some product can be pre-ordered.

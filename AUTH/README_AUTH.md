@@ -621,9 +621,9 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `INSERT INTO` | `ShopVariants` | `shop/lib/catalog-admin.php:399` | — |
 | `DELETE FROM` | `ShopStockMoves` | `shop/lib/catalog-admin.php:411` | — |
 | `DELETE FROM` | `ShopVariants` | `shop/lib/catalog-admin.php:412` | — |
-| `INSERT IGNORE INTO` | `ShopSettings` | `shop/lib/common.php:110` | — |
-| `UPDATE` | `ShopSettings` | `shop/lib/common.php:149` | — |
-| `UPDATE IGNORE` | `ShopSettings` | `shop/lib/common.php:161` | — |
+| `INSERT IGNORE INTO` | `ShopSettings` | `shop/lib/common.php:111` | — |
+| `UPDATE` | `ShopSettings` | `shop/lib/common.php:150` | — |
+| `UPDATE IGNORE` | `ShopSettings` | `shop/lib/common.php:162` | — |
 | `DELETE FROM` | `ShopStaffStands` | `shop/lib/copy.php:162` | — |
 | `DELETE FROM` | `ShopStands` | `shop/lib/copy.php:163` | — |
 | `UPDATE` | `ShopSettings` | `shop/lib/copy.php:167` | — |

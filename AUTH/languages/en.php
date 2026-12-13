@@ -774,6 +774,8 @@ $lang['HlTplCommentsCmd'] = 'only the comments differ';
 $lang['HlTplDiffComments'] = 'only the comments differ from the template of this version';
 $lang['HlTplOld']        = 'replaced by older files ({$a[files]}) that forget {$a[logs]}';
 $lang['HlTplOldCmd']     = 'older files, replaced by the single template: two rules for one log make logrotate fail';
+$lang['HlTplNoLog'] = 'the task is in place but cannot run: its log file does not exist ({$a})';
+$lang['HlTplLogCmd'] = 'creates the log file, without which the task does not start';
 $lang['HlNightT']        = 'Last nightly maintenance';
 $lang['HlNightOpen']     = '{$a}: the site stayed open all night (nothing to install).';
 $lang['HlNightClosed']   = '{$a[when]}: site closed {$a[s]} s, the time to install an update.';
@@ -817,6 +819,7 @@ $lang['BuNoNight3Days'] = 'No nightly maintenance for more than 3 days: schedule
 $lang['BuNightFailed']  = 'Maintenance of the night ({$a}): failed';
 $lang['BuRemoteFailed'] = 'Online copy of the backups ({$a}): failed.';
 $lang['BuLiveFailed']   = 'Live copy of the database ({$a}): failed.';
+$lang['BuLiveNone'] = 'No live copy of the database for more than 26 hours although their scheduled task is in place: see Server configuration, "Server templates".';
 
 /* Configuration file (config-lib.php) */
 $lang['ClUnreadable']   = 'config.local.json cannot be read by the web server.';
