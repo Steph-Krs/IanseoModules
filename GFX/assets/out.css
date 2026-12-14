@@ -1,0 +1,745 @@
+/*
+ * GFX: the pictures of the three outputs (television, venue screens, full screen display).
+ *
+ * Every colour, the font, the margins and the size come from CSS variables that assets/out.js
+ * sets from the look chosen on the settings page: nothing here needs to change to restyle the
+ * pictures. Animations only touch transform, opacity and clip-path, which the browser composes on the
+ * graphics card: a picture animated by its layout properties stutters on a busy computer.
+ *
+ * Sizes are in em of the stage's font size (20 px at 100 %), so "size" in the settings scales
+ * everything together.
+ */
+
+html.gfx-out-html, body.gfx-out {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+}
+body.gfx-o-screen { background: var(--bg, #000e26); }
+body.gfx-preview.gfx-o-tv, body.gfx-preview.gfx-o-venue { background: repeating-conic-gradient(#3a3d44 0% 25%, #2e3138 0% 50%) 50% / 40px 40px; }
+
+.gfx-stage {
+    --c1: #0254a8; --c2: #02215e; --c3: #ffffff; --c4: #ff5043; --c5: #f5b800; --c6: #a7d6ff; --bg: #000e26;
+    --r: 6px; --mx: 5%; --my: 5%; --spd: 1;
+    --gold: #e8b923; --silver: #b9c2cc; --bronze: #c27a43;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    transform-origin: 0 0;
+    font-family: Bahnschrift, "Segoe UI", Arial, sans-serif;
+    font-size: 20px;
+    color: var(--c3);
+    line-height: 1.15;
+    -webkit-font-smoothing: antialiased;
+}
+.gfx-nolink {
+    position: absolute; left: 0; right: 0; top: 45%; text-align: center;
+    font-size: 2em; color: #fff; text-shadow: 0 2px 6px #000;
+}
+
+/* Zones: places of the picture, inside the safe margins. */
+.gfx-z {
+    position: absolute;
+    left: var(--mx);
+    right: var(--mx);
+    top: var(--my);
+    bottom: var(--my);
+    pointer-events: none;
+}
+.gfx-z > .gfx-item { position: absolute; }
+.gfx-z-score > .gfx-item  { left: 0; bottom: 0; }
+.gfx-pos-top .gfx-z-score > .gfx-item { bottom: auto; top: 0; }
+.gfx-z-lower > .gfx-item  { left: 0; bottom: 0; }
+/* Above the score bar, by its measured height (--sch, set by out.js) and a small gap. */
+.gfx-has-score .gfx-z-lower > .gfx-item { bottom: calc(var(--sch, 0px) + 0.7em); }
+.gfx-pos-top.gfx-has-score .gfx-z-lower > .gfx-item { bottom: 0; }
+.gfx-z-full > .gfx-item   { left: 0; right: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
+.gfx-z-logo > .gfx-item, .gfx-z-corner > .gfx-item { right: 0; top: 0; }
+/* The weather or the wind under the logos, both shown at once: it moves down as they come. */
+.gfx-has-logo .gfx-z-corner > .gfx-item { top: calc(var(--lgh, 0px) + 0.5em); }
+.gfx-z-corner > .gfx-item { transition: top calc(0.45s / var(--spd)) cubic-bezier(.2, .8, .2, 1), transform calc(0.45s / var(--spd)) cubic-bezier(.2, .8, .2, 1), opacity calc(0.35s / var(--spd)) ease; }
+/* The mini score keeps to the top of the frame, whatever the score bar's place. */
+.gfx-z-score > .gfx-v-minitop, .gfx-pos-top .gfx-z-score > .gfx-v-minitop { top: 0; bottom: auto; }
+/* Right side: people, one under the other, from the bottom up. */
+.gfx-z-side > .gfx-item   { right: 0; bottom: 0; }
+/* Top right: the title of a ceremony, under a corner picture if there is one. */
+.gfx-z-top > .gfx-item    { right: 0; top: 0; }
+.gfx-has-corner .gfx-z-top > .gfx-item, .gfx-has-logo .gfx-z-top > .gfx-item { top: calc(var(--cnh, 6em) + 0.7em); }
+/* Logos or corner taken in by a picture (a list's title bar, the Full Screen scoreboard; see
+   fillSlots() of out.js): their own corner stays empty, so nothing overlaps. */
+.gfx-z-logo, .gfx-z-corner { transition: opacity calc(0.3s / var(--spd)) ease; }
+.gfx-in-logo .gfx-z-logo, .gfx-in-corner .gfx-z-corner { opacity: 0; }
+.gfx-slot:empty { display: none; }
+.gfx-slot .cr-logo { justify-items: center; align-items: center; }
+.gfx-z-flags, .gfx-z-clip, .gfx-z-test { left: 0; right: 0; top: 0; bottom: 0; }
+.gfx-z-test { z-index: 1; }
+.gfx-z-flags > .gfx-item, .gfx-z-clip > .gfx-item, .gfx-z-test > .gfx-item { left: 0; right: 0; top: 0; bottom: 0; }
+
+/* In and out. */
+.gfx-item { transition: transform calc(0.45s / var(--spd)) cubic-bezier(.2, .8, .2, 1), opacity calc(0.35s / var(--spd)) ease; }
+.gfx-anim-slide .gfx-item.gfx-enter { transform: translateY(1.2em); opacity: 0; }
+.gfx-anim-slide .gfx-z-corner .gfx-item.gfx-enter,
+.gfx-anim-slide .gfx-z-logo .gfx-item.gfx-enter,
+.gfx-anim-slide .gfx-z-side .gfx-item.gfx-enter,
+.gfx-anim-slide .gfx-z-top .gfx-item.gfx-enter { transform: translateX(1.5em); }
+.gfx-anim-fade .gfx-item.gfx-enter { opacity: 0; }
+.gfx-item.gfx-leave { opacity: 0; }
+.gfx-anim-slide .gfx-item.gfx-leave { transform: translateY(0.8em); }
+.gfx-anim-none .gfx-item { transition: none; }
+
+/* Pictures with a coloured bar on their outer side (lower thirds, right panels, ceremony title):
+   the bar comes in from below (from above at the top of the picture), then the panel unrolls
+   from it; on the way out the panel rolls back into the bar, which then goes. */
+.gfx-anim-slide .gfx-item.gfx-barred.gfx-enter,
+.gfx-anim-slide .gfx-item.gfx-barred.gfx-leave { transform: none; opacity: 1; }
+.gfx-anim-slide .gfx-barred :is(.lt-bar, .sd-bar, .cm-bar, .bd-bar) {
+    transition: transform calc(0.35s / var(--spd)) cubic-bezier(.2, .8, .2, 1), opacity calc(0.25s / var(--spd)) ease;
+}
+.gfx-anim-slide .gfx-barred :is(.lt-main, .sd-main, .cm-main, .bd-main) {
+    transition: clip-path calc(0.45s / var(--spd)) cubic-bezier(.4, 0, .2, 1) calc(0.3s / var(--spd));
+}
+/* Shown: nothing cut but the side against the bar (the shadow stays). */
+.gfx-anim-slide .gfx-barred :is(.lt-main, .bd-main) { clip-path: inset(-2em -2em -2em 0); }
+.gfx-anim-slide .gfx-barred :is(.sd-main, .cm-main) { clip-path: inset(-2em 0 -2em -2em); }
+/* Hidden: the bar out of place, the panel shrunk against it. */
+.gfx-anim-slide .gfx-barred:is(.gfx-enter, .gfx-leave) :is(.lt-bar, .sd-bar, .bd-bar) { transform: translateY(100%); opacity: 0; }
+.gfx-anim-slide .gfx-barred:is(.gfx-enter, .gfx-leave) .cm-bar { transform: translateY(-100%); opacity: 0; }
+.gfx-anim-slide .gfx-barred:is(.gfx-enter, .gfx-leave) :is(.lt-main, .bd-main) { clip-path: inset(-2em 100% -2em 0); }
+.gfx-anim-slide .gfx-barred:is(.gfx-enter, .gfx-leave) :is(.sd-main, .cm-main) { clip-path: inset(-2em 0 -2em 100%); }
+/* On the way out the order is reversed. */
+.gfx-anim-slide .gfx-barred.gfx-leave :is(.lt-main, .sd-main, .cm-main, .bd-main) { transition-delay: 0s; transition-duration: calc(0.35s / var(--spd)); }
+.gfx-anim-slide .gfx-barred.gfx-leave :is(.lt-bar, .sd-bar, .cm-bar, .bd-bar) { transition-delay: calc(0.35s / var(--spd)); }
+
+/* Panels. */
+.gfx-panel {
+    background: linear-gradient(180deg, var(--c1), var(--c2));
+    border-radius: var(--r);
+    box-shadow: 0 0.3em 1.2em rgba(0, 0, 0, 0.35);
+    overflow: hidden;
+}
+/* A flag keeps the 3:2 shape ianseo stores them in, whether loaded or not: in a list, the names
+   after it start at the same place. A line without a flag keeps an empty place (out.js slot()). */
+.gfx-flag {
+    display: inline-flex; align-items: center; justify-content: center;
+    height: 1.9em; aspect-ratio: 3 / 2; border-radius: calc(var(--r) / 2);
+    overflow: hidden; flex: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+.gfx-flag img { width: 100%; height: 100%; display: block; object-fit: contain; }
+.gfx-flag.gfx-flag-none { box-shadow: none; }
+.gfx-photo { width: 7em; height: 8.6em; border-radius: var(--r); object-fit: cover; background: rgba(255, 255, 255, 0.12); }
+b.gfx-fam { font-weight: 700; letter-spacing: 0.02em; }
+.gfx-muted { color: var(--c6); }
+.gfx-medal { display: inline-block; width: 0.9em; height: 0.9em; border-radius: 50%; vertical-align: -0.1em; margin-right: 0.35em; }
+.gfx-medal-1 { background: var(--gold); }
+.gfx-medal-2 { background: var(--silver); }
+.gfx-medal-3 { background: var(--bronze); }
+
+/* ---------------------------------------------------------------- */
+/* Score bar                                                        */
+/* ---------------------------------------------------------------- */
+.sc { display: flex; flex-direction: column; align-items: flex-start; }
+.sc-title {
+    display: inline-flex; gap: 0.6em; padding: 0.3em 0.9em; margin-bottom: 0.25em;
+    background: var(--c2); border-radius: var(--r) var(--r) 0 0; font-size: 0.85em;
+    text-transform: uppercase; letter-spacing: 0.06em;
+}
+.sc-title b { color: var(--c5); }
+.sc-body { display: flex; align-items: stretch; }
+.sc-rows { display: flex; flex-direction: column; }
+.sc-row {
+    display: flex; align-items: center; height: 2.6em; gap: 0.5em; padding: 0 0.5em 0 0.4em;
+    background: linear-gradient(90deg, var(--c1), var(--c2));
+}
+.sc-row + .sc-row { border-top: 1px solid rgba(255, 255, 255, 0.15); }
+.sc-row:first-child { border-top-left-radius: var(--r); }
+.sc-row:last-child { border-bottom-left-radius: var(--r); }
+.sc-name { width: 17em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 1.1em; }
+.sc-name small { display: block; font-size: 0.62em; color: var(--c6); margin-top: 0.05em; overflow: hidden; text-overflow: ellipsis; }
+.sc-row.sc-shoot .sc-name::after { content: ""; display: inline-block; width: 0.45em; height: 0.45em; margin-left: 0.4em; border-radius: 50%; background: var(--c4); vertical-align: 0.15em; }
+.sc-var { display: flex; align-items: center; gap: 0.5em; flex: none; white-space: nowrap; }
+.sc-ends { display: flex; gap: 0.18em; }
+.sc-ends i {
+    font-style: normal; width: 1.6em; height: 1.6em; display: flex; align-items: center; justify-content: center;
+    background: rgba(255, 255, 255, 0.1); border-radius: calc(var(--r) / 2); font-size: 0.9em; color: var(--c6);
+}
+.sc-ends i.on { background: var(--c3); color: var(--c2); font-weight: 700; }
+.sc-ends i.half { background: var(--c6); color: var(--c2); }
+.sc-arrows { display: flex; gap: 0.15em; min-width: 2em; }
+.sc-arrows i {
+    font-style: normal; min-width: 1.55em; height: 1.55em; padding: 0 0.15em; display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; background: rgba(0, 0, 0, 0.25); font-size: 0.85em; font-weight: 700;
+}
+.sc-arrows i.x10 { background: #f2d22e; color: #1b1b1b; }
+.sc-arrows i.x8 { background: #e0383a; color: #fff; }
+.sc-arrows i.x6 { background: #2a7bd8; color: #fff; }
+.sc-arrows i.x4 { background: #111; color: #fff; }
+.sc-arrows i.x2 { background: #f4f4f4; color: #111; }
+.sc-arrows i.xm { background: #6a6f78; color: #fff; }
+.sc-arrows i.nw { animation: gfx-pop calc(0.5s / var(--spd)) ease-out; }
+.sc-arrows i.cl::after { content: "+"; font-size: 0.7em; margin-left: 0.05em; }
+.sc-endt { min-width: 1.8em; text-align: right; font-size: 1em; color: var(--c6); }
+.sc-tot {
+    align-self: stretch; min-width: 2.2em; margin-right: -0.5em; display: flex; align-items: center; justify-content: center;
+    background: var(--c3); color: var(--c2); font-size: 1.6em; font-weight: 700;
+}
+.sc-row.sc-win .sc-tot { background: var(--c5); color: #1b1b1b; }
+.sc-tot.nw { animation: gfx-pop calc(0.6s / var(--spd)) ease-out; }
+.sc-side {
+    display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.2em;
+    min-width: 4.2em; padding: 0 0.5em; background: var(--c2); border-radius: 0 var(--r) var(--r) 0;
+}
+.sc-timer { font-size: 1.9em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sc-timer.green { color: #2ad56e; }
+.sc-timer.yellow { color: #f5c400; }
+.sc-timer.red, .sc-timer.redblink { color: var(--c4); }
+.sc-timer.redblink { animation: gfx-blink 0.5s steps(2) infinite; }
+.sc-sponsor img { max-height: 1.6em; max-width: 5em; display: block; }
+.sc-wind { font-size: 0.8em; color: var(--c6); display: flex; align-items: center; gap: 0.3em; }
+/* Results drawn in the bar: one side's end, the ends of the match, the winner. */
+.sc-lab { font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.06em; color: var(--c5); }
+.sc-pts { min-width: 1.6em; text-align: center; padding: 0.1em 0.35em; border-radius: calc(var(--r) / 2); background: rgba(255, 255, 255, 0.15); font-weight: 700; font-size: 0.9em; }
+.sc-pts.w { background: var(--c5); color: #1b1b1b; }
+.sc-rc { display: flex; gap: 0.18em; }
+.sc-rc i {
+    font-style: normal; width: 2.2em; height: 1.7em; display: flex; align-items: center; justify-content: center;
+    background: rgba(255, 255, 255, 0.1); border-radius: calc(var(--r) / 2); font-size: 0.9em;
+}
+.sc-rc i.so { width: auto; min-width: 2.2em; padding: 0 0.3em; }
+.sc-rc i.on { background: var(--c3); color: var(--c2); font-weight: 700; }
+.sc-rc i.half { background: var(--c6); color: var(--c2); }
+.sc-row.sc-hd { height: 1.5em; background: var(--c2); }
+.sc-hd .sc-rc i { height: auto; background: none; color: var(--c6); font-size: 0.65em; width: calc(2.2em * 0.9 / 0.65); text-transform: uppercase; }
+.sc-hd .sc-rc i.so { min-width: calc(2.2em * 0.9 / 0.65); }
+.sc-hd .sc-tot { background: none; color: var(--c6); }
+.sc-hd .sc-tot small { font-size: 0.4em; text-transform: uppercase; letter-spacing: 0.04em; }
+/* The badge of a side, on its row in place of the club: the winner once the result is
+   confirmed, the winner the operator declared until then, the score just validated. */
+.sc-bdg, .scm-bdg {
+    display: block; width: fit-content; white-space: nowrap; padding: 0.05em 0.5em; margin-top: 0.1em;
+    border-radius: calc(var(--r) / 2); font-size: 0.55em; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; line-height: 1.35;
+}
+.gfx-bdg-win { background: var(--c5); color: #1b1b1b; }
+.gfx-bdg-unoff { background: var(--c2); color: var(--c5); box-shadow: inset 0 0 0 0.12em var(--c5); }
+.gfx-bdg-conf { background: var(--c4); color: #fff; }
+.vs-win.gfx-bdg-unoff { box-shadow: inset 0 0 0 0.08em var(--c5); }
+.sc-tip {
+    margin-top: 0.25em; padding: 0.25em 0.8em; border-radius: var(--r); background: var(--c4); color: #fff;
+    font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.85em;
+    animation: gfx-glow 1.6s ease-in-out infinite alternate;
+}
+.gfx-pos-top .sc { flex-direction: column-reverse; }
+.gfx-pos-top .sc-title { border-radius: 0 0 var(--r) var(--r); margin: 0.25em 0 0; }
+/* Event and phase on the left above the bar, the tip on its right end. */
+.sc-top { align-self: stretch; display: flex; align-items: flex-end; gap: 0.5em; }
+.sc-top .sc-tip { margin: 0 0 0.25em auto; border-radius: var(--r) var(--r) 0 0; }
+.gfx-pos-top .sc-top { align-items: flex-start; }
+.gfx-pos-top .sc-top .sc-tip { margin: 0.25em 0 0 auto; border-radius: 0 0 var(--r) var(--r); }
+
+/* Mini score. */
+.scm { display: flex; align-items: stretch; height: 2.4em; border-radius: var(--r); box-shadow: 0 0.2em 0.8em rgba(0, 0, 0, 0.35); }
+.scm > div { display: flex; align-items: center; gap: 0.45em; padding: 0 0.7em; background: var(--c1); }
+.scm > div:first-child { border-radius: var(--r) 0 0 var(--r); }
+.scm > div:last-child { border-radius: 0 var(--r) var(--r) 0; }
+.scm .scm-n { min-width: 9em; position: relative; }
+/* The mini bar has no room inside: its badges stand above the names, below them at the top. */
+.scm .scm-bdg { position: absolute; left: 0.7em; bottom: 100%; margin: 0 0 0.3em; font-size: 0.7em; }
+.scm .scm-n.r .scm-bdg { left: auto; right: 0.7em; }
+.scm.scm-top .scm-bdg { bottom: auto; top: 100%; margin: 0.3em 0 0; }
+.scm .scm-n.r { justify-content: flex-end; }
+.scm .scm-s { background: var(--c3); color: var(--c2); font-weight: 700; font-size: 1.3em; padding: 0 0.5em; }
+.scm .scm-s.w { background: var(--c5); color: #1b1b1b; }
+.scm .scm-t { background: var(--c2); font-size: 0.8em; color: var(--c6); text-transform: uppercase; position: relative; }
+.scm .scm-t .scm-tip { font-size: 0.875em; }
+.scm .scm-tip { margin-top: 0; animation: gfx-glow 1.6s ease-in-out infinite alternate; }
+
+/* ---------------------------------------------------------------- */
+/* Lower thirds                                                     */
+/* ---------------------------------------------------------------- */
+.lt { display: flex; align-items: stretch; min-width: 30em; max-width: 64em; }
+.lt-bar { width: 0.45em; background: var(--c4); border-radius: var(--r) 0 0 var(--r); }
+.lt-main { padding: 0.55em 1.2em 0.6em 0.9em; display: flex; align-items: center; gap: 0.8em; border-radius: 0 var(--r) var(--r) 0; }
+.lt-photo { width: 4.2em; height: 5em; object-fit: cover; border-radius: calc(var(--r) / 2); }
+.lt-text { display: flex; flex-direction: column; gap: 0.2em; }
+.lt-h { font-size: 1.7em; white-space: nowrap; }
+.lt-s { font-size: 1em; color: var(--c6); }
+.lt-s2 { font-size: 0.9em; color: var(--c3); opacity: 0.9; }
+.lt-kicker { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.1em; color: var(--c5); }
+.lt-lines { margin-top: 0.15em; display: flex; flex-direction: column; gap: 0.15em; font-size: 0.95em; }
+
+/* ---------------------------------------------------------------- */
+/* Full-frame panels                                                */
+/* ---------------------------------------------------------------- */
+.fp { min-width: 46em; max-width: 92%; max-height: 92%; padding: 1.4em 1.8em 1.6em; display: flex; flex-direction: column; gap: 0.9em; }
+.fp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1em; border-bottom: 2px solid rgba(255, 255, 255, 0.2); padding-bottom: 0.5em; }
+.fp-head h1 { margin: 0; font-size: 1.7em; font-weight: 700; }
+.fp-head span { color: var(--c5); text-transform: uppercase; letter-spacing: 0.06em; }
+/* The logos in the middle of a list's title bar; a long title pushes them aside, and the
+   subtitle goes under rather than being covered. The row keeps its height. */
+.fp-head.gfx-slotted { flex-wrap: wrap; }
+.fp-head.gfx-slotted > h1, .fp-head.gfx-slotted > span { flex: 1 1 0; min-width: max-content; }
+.fp-head.gfx-slotted > span { text-align: right; }
+.fp-head > .gfx-slot { flex: none; align-self: center; height: 2em; display: flex; align-items: center; }
+.fp-head .cr-logo img { max-height: 2.4em; max-width: 9em; }
+.fp-foot { font-size: 0.8em; color: var(--c6); text-align: right; }
+
+/* Match presentation. */
+.pr { display: flex; align-items: center; gap: 2em; justify-content: center; }
+.pr-card { display: flex; flex-direction: column; align-items: center; gap: 0.5em; width: 20em; text-align: center; }
+.pr-card .pr-name { font-size: 1.6em; }
+.pr-card .pr-club { color: var(--c6); }
+.pr-card .pr-q { display: flex; gap: 1.2em; font-size: 0.9em; }
+.pr-card .pr-q b { display: block; font-size: 1.6em; color: var(--c5); }
+.pr-card ul { list-style: none; margin: 0; padding: 0; color: var(--c6); }
+/* Statistics: the same card, alone and wider, with the matches won and the saved lines. */
+.pr-one .pr-card { width: 34em; }
+.pr-one .pr-q { flex-wrap: wrap; justify-content: center; row-gap: 0.6em; }
+.pr-notes { display: flex; flex-direction: column; gap: 0.2em; color: var(--c3); }
+.pr-vs { font-size: 2.6em; font-weight: 700; color: var(--c4); }
+
+
+/* Big-screen scoreboard. */
+.vs { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 1.2em; gap: 0.8em; }
+.vs-head { text-align: center; font-size: 1.6em; text-transform: uppercase; letter-spacing: 0.08em;
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1em; min-height: 2.2em; }
+/* The title in the middle, the weather (or wind) on its left, the logos on its right. */
+.vs-ht { grid-column: 2; }
+.vs-head > .gfx-slot[data-z="corner"] { grid-column: 1; grid-row: 1; justify-self: start; }
+.vs-head > .gfx-slot[data-z="logo"] { grid-column: 3; grid-row: 1; justify-self: end; }
+.vs-head .cr-logo img { max-height: 2.2em; max-width: 8em; }
+.vs-head .cr { font-size: 0.55em; text-transform: none; letter-spacing: 0; padding: 0.3em 0.9em; gap: 0.6em; }
+.vs-head .cr > div { display: flex; align-items: baseline; gap: 0.7em; }
+.vs-head b { color: var(--c5); }
+.vs-main { flex: 1; display: grid; grid-template-columns: 1fr auto 1fr; gap: 1em; }
+.vs-side { display: flex; flex-direction: column; gap: 0.9em; padding: 1.4em 1.6em; min-width: 0; }
+.vs-side.r { align-items: flex-end; text-align: right; }
+.vs-name { font-size: 4.2em; line-height: 1.05; min-width: 0; max-width: 100%; }
+.vs-name b, .vs-given { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vs-given { font-size: 0.8em; }
+.vs-club { color: var(--c6); font-size: 2em; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The total and the club's logo on one line, the logo towards the middle of the screen. */
+.vs-tot { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 1em; }
+.vs-side.r .vs-tot { flex-direction: row-reverse; }
+.vs-sets { font-size: 13em; font-weight: 700; line-height: 1; }
+.vs-tot .gfx-flag { height: 10em; }
+.vs-side.w .vs-sets { color: var(--c5); }
+.vs-side .sc-arrows i { font-size: 3.6em; }
+.vs-side .sc-ends i { font-size: 2.7em; }
+/* Six arrows of a team end take two lines rather than leave the panel. */
+.vs-side .sc-arrows, .vs-side .sc-ends { flex-wrap: wrap; max-width: 100%; }
+.vs-side.r .sc-arrows, .vs-side.r .sc-ends { justify-content: flex-end; }
+.vs-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6em; }
+.vs-mid .sc-timer { font-size: 6em; }
+.vs-mid .sc-tip { font-size: 1.3em; max-width: 9em; text-align: center; white-space: normal; }
+/* The arrow that can win, in the box of the winner's badge. */
+.vs-win.vs-tip { background: var(--c4); color: #fff; animation: gfx-glow 1.6s ease-in-out infinite alternate; }
+.vs-win { white-space: nowrap; overflow: hidden; }
+
+/* Name card statistics. */
+.st { display: flex; gap: 1.6em; align-items: flex-start; }
+.st-grid { display: grid; grid-template-columns: repeat(2, minmax(9em, auto)); gap: 0.8em 2em; }
+.st-grid div span { display: block; color: var(--c6); font-size: 0.85em; text-transform: uppercase; }
+.st-grid div b { font-size: 2em; }
+
+/* Lists: ranking and schedule. */
+table.ls { border-collapse: collapse; width: 100%; font-size: 1.1em; }
+table.ls td { padding: 0.32em 0.6em; border-bottom: 1px solid rgba(255, 255, 255, 0.12); white-space: nowrap; }
+table.ls td.r { width: 2.2em; text-align: center; font-weight: 700; color: var(--c5); }
+table.ls td.s { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+table.ls td.c { color: var(--c6); overflow: hidden; text-overflow: ellipsis; max-width: 18em; }
+table.ls td.f { width: 2.8em; }
+table.ls td.f .gfx-flag { height: 1.6em; }
+table.ls tr.live td { background: rgba(255, 80, 67, 0.22); }
+table.ls tr.done td { opacity: 0.75; }
+/* Time left before the next page: the bar empties, then the page turns. */
+.ls-bar { height: 0.22em; border-radius: 0.11em; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.ls-bar i { display: block; height: 100%; background: var(--c5); transform-origin: left center; animation: gfx-pagebar linear both; }
+@keyframes gfx-pagebar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.ls-page { font-size: 0.8em; color: var(--c6); text-align: right; }
+
+/* Bracket. */
+.br { display: flex; gap: 1.6em; align-items: stretch; }
+.br-col { display: flex; flex-direction: column; justify-content: space-around; gap: 0.8em; flex: 1 1 auto; min-width: 0; }
+.br-col { animation: gfx-round calc(0.6s / var(--spd)) ease both; animation-delay: calc(var(--i) * 0.9s / var(--spd)); }
+.gfx-again .br-col, .gfx-anim-none .br-col { animation: none; }
+.br-col h3 { margin: 0 0 0.3em; font-size: 0.85em; font-weight: 400; text-transform: uppercase; color: var(--c5); letter-spacing: 0.06em; text-align: center; }
+.br-m { background: rgba(255, 255, 255, 0.08); border-radius: var(--r); overflow: hidden; }
+.br-m div { display: flex; align-items: center; gap: 0.4em; padding: 0.25em 0.5em; }
+.br-m div + div { border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.br-m .br-n { flex: 1; white-space: nowrap; }
+.br-m div b { min-width: 1.4em; text-align: right; }
+.br-m div.w { background: rgba(255, 255, 255, 0.16); }
+.br-m div.w b { color: var(--c5); }
+.br-m .gfx-flag { height: 1.2em; }
+.br-small { margin-top: 0.6em; }
+
+/* Podium: the medallists' names at the bottom. */
+.pm { display: flex; gap: 1em; align-items: flex-end; }
+.pm-one { display: flex; align-items: center; gap: 0.8em; padding: 0.55em 1.4em 0.6em 0.7em; }
+.pm-medal { width: 1.8em; height: 1.8em; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5em; font-weight: 700; flex: none; }
+.pm-1 .pm-medal { background: var(--gold); color: #1b1b1b; }
+.pm-2 .pm-medal { background: var(--silver); color: #1b1b1b; }
+.pm-3 .pm-medal { background: var(--bronze); color: #fff; }
+.pm-medal.pm-1-m { background: var(--gold); color: #1b1b1b; }
+.pm-medal.pm-2-m { background: var(--silver); color: #1b1b1b; }
+.pm-medal.pm-3-m { background: var(--bronze); color: #fff; }
+.pm-one .gfx-flag { height: 2.2em; }
+.pm-k { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.1em; color: var(--c5); }
+.pm-n { font-size: 1.7em; white-space: nowrap; }
+.pm-c { color: var(--c6); }
+/* The three together share the width left of the panel on the right (--sdw, set by out.js). */
+.gfx-z-lower > .gfx-v-all { right: var(--sdw, 0px); }
+/* When the panel on the right comes or goes, the three medallists widen or narrow smoothly. */
+.gfx-anim-slide .gfx-z-lower > .gfx-v-all, .gfx-anim-fade .gfx-z-lower > .gfx-v-all {
+    transition: transform calc(0.45s / var(--spd)) cubic-bezier(.2, .8, .2, 1), opacity calc(0.35s / var(--spd)) ease,
+        right calc(0.45s / var(--spd)) cubic-bezier(.4, 0, .2, 1);
+}
+.pm-all { width: 100%; align-items: stretch; }
+.pm-all .pm-one { flex: 1 1 0; min-width: 0; padding-right: 1em; }
+.pm-all .pm-n { font-size: 1.3em; white-space: normal; }
+.pm-all .pm-c { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Right side panel: officials, presenters, medallists. */
+.sd { display: flex; align-items: stretch; max-width: 34em; }
+.sd-bar { width: 0.45em; flex: none; background: var(--c4); border-radius: 0 var(--r) var(--r) 0; }
+.sd-main { padding: 0.6em 0.9em 0.7em 1.2em; border-radius: var(--r) 0 0 var(--r); display: flex; flex-direction: column; gap: 0.25em; }
+.sd-k { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.1em; color: var(--c5); }
+.sd-sub { font-size: 0.9em; color: var(--c6); }
+.sd-list { display: flex; flex-direction: column; gap: 0.55em; margin-top: 0.3em; }
+.sd-n { font-size: 1.3em; }
+.sd-t { font-size: 0.85em; color: var(--c6); }
+.sd-m { display: flex; align-items: center; gap: 0.6em; }
+.sd-m .gfx-medal { width: 1.1em; height: 1.1em; margin: 0; flex: none; }
+.sd .of-n { white-space: normal; }
+
+/* Ceremony title, top right. */
+.cm { display: flex; align-items: stretch; }
+.cm-main { padding: 0.6em 1.1em 0.7em 1.3em; text-align: right; border-radius: var(--r) 0 0 var(--r); }
+.cm-bar { width: 0.45em; flex: none; background: var(--c4); border-radius: 0 var(--r) var(--r) 0; }
+.cm-k { font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.1em; color: var(--c5); }
+.cm-h { font-size: 1.6em; }
+
+/* Flags raising: a flag slides up its pole (a transform, drawn by the graphics card). */
+.fl { position: absolute; inset: 0; display: flex; justify-content: center; align-items: flex-end; gap: 14%; }
+.fl-pole { position: relative; width: 16em; }
+.fl-p1 { height: 92%; }
+.fl-p2 { height: 80%; }
+.fl-p3 { height: 72%; }
+.fl-pole i { position: absolute; left: 0; top: -0.4em; bottom: 0; width: 0.4em; background: linear-gradient(90deg, #eee, #888); border-radius: 0.2em; }
+.fl-pole i::before { content: ""; position: absolute; left: -0.25em; top: -0.5em; width: 0.9em; height: 0.9em; border-radius: 50%; background: #ddd; }
+.fl-flag {
+    position: absolute; left: 0.4em; bottom: 0; height: 9em; display: flex; align-items: center;
+    box-shadow: 0 0.3em 1em rgba(0, 0, 0, 0.35); transform: translateY(0);
+    transition-property: transform; transition-timing-function: linear;
+}
+.fl-flag img { height: 100%; width: auto; display: block; }
+.fl-flag span { height: 100%; display: flex; align-items: center; padding: 0 1em; background: #fff; color: #1b1b1b; font-size: 1.3em; white-space: nowrap; }
+
+/* Corner: wind, weather, logo. */
+.cr { display: flex; align-items: center; gap: 0.6em; padding: 0.5em 0.9em; }
+.cr-arrow { width: 1.6em; height: 1.6em; transition: transform 1s ease; }
+.cr big { font-size: 1.6em; font-weight: 700; }
+/* Logos stacked in one cell: the box takes the largest, the one of the moment fades in. */
+.cr-logo { display: grid; justify-items: end; align-items: start; }
+.cr-logo img { grid-area: 1 / 1; max-height: 5em; max-width: 14em; display: block; opacity: 0; transition: opacity 0.8s ease; }
+.cr-logo img.on { opacity: 1; }
+.cr-sky { width: 2.6em; height: 2.6em; flex: none; }
+.cr-w { display: flex; align-items: center; gap: 0.3em; color: var(--c6); }
+.cr-w .cr-arrow { width: 1.1em; height: 1.1em; }
+.cr-text { text-align: right; }
+.cr-place { font-size: 1.2em; }
+
+/* Venue title card. */
+.vn { display: flex; flex-direction: column; align-items: center; gap: 0.8em; text-align: center; padding: 2em 3em; }
+.vn-logos { display: flex; gap: 3em; align-items: center; }
+.vn-logos img { max-height: 7em; max-width: 16em; }
+.vn h1 { margin: 0; font-size: 3em; }
+.vn h2 { margin: 0; font-size: 1.5em; font-weight: 400; color: var(--c6); }
+.vn .vn-date { color: var(--c5); font-size: 1.2em; text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* Free text, full frame. */
+.tf { text-align: center; padding: 1.6em 3em; display: flex; flex-direction: column; gap: 0.5em; }
+.tf h1 { margin: 0; font-size: 2.4em; }
+.tf h2 { margin: 0; font-size: 1.4em; font-weight: 400; color: var(--c5); }
+.tf p { margin: 0; font-size: 1.2em; }
+
+/* Free text lines. */
+.tx { display: flex; flex-direction: column; gap: 0.2em; margin-top: 0.2em; font-size: 1.05em; }
+.tx.tx-cols { display: grid; grid-template-columns: auto auto; gap: 0.2em 2.4em; }
+.tx-2 { display: flex; gap: 0.7em; align-items: baseline; }
+.tx-2 span { color: var(--c6); font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.04em; }
+.tx-full { align-items: center; font-size: 1.25em; gap: 0.4em; }
+.tx-full .tx-2 span { min-width: 8em; text-align: right; }
+
+/* Officials. */
+.of { display: flex; flex-wrap: wrap; gap: 0.8em 2.2em; margin-top: 0.2em; }
+.of-p { display: flex; align-items: center; gap: 0.6em; }
+.of-post { font-size: 0.75em; color: var(--c5); text-transform: uppercase; letter-spacing: 0.06em; }
+.of-n { font-size: 1.3em; white-space: nowrap; }
+.of-c { font-size: 0.8em; color: var(--c6); }
+.of-g h3 { margin: 0 0 0.4em; font-size: 0.85em; font-weight: 400; text-transform: uppercase; letter-spacing: 0.08em; color: var(--c5); }
+.of-grid { display: grid; grid-template-columns: repeat(3, minmax(12em, auto)); }
+.sd .of { flex-direction: column; flex-wrap: nowrap; gap: 0.55em; }
+
+/* Clip. */
+.cl-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+
+/* Test pattern and safe area. */
+.ts-border { position: absolute; inset: 0; border: 3px dashed #ff0; }
+.ts-border::after { content: ""; position: absolute; inset: 5%; border: 2px dashed #0ff; }
+.ts-pattern { position: absolute; inset: 0; display: flex; }
+.ts-pattern i { flex: 1; }
+.ts-label { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #000; color: #fff; padding: 0.5em 1em; font-size: 1.6em; }
+
+/* Positions test: each main picture outlined in its colour and named. The safe area is dashed. */
+.ts-layout { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.35); }
+.ts-layout::before { content: ""; position: absolute; left: var(--mx); right: var(--mx); top: var(--my); bottom: var(--my); border: 2px dashed rgba(255, 255, 255, 0.55); }
+.gfx-lay > :first-child { outline: 0.2em solid var(--lay); outline-offset: 0.1em; }
+.ts-tag {
+    position: absolute; top: 0; left: calc(var(--k, 0) * 9em); transform: translateY(-100%);
+    background: var(--lay); color: #111; font-size: 1em; font-weight: 700; padding: 0.15em 0.5em; white-space: nowrap; z-index: 2;
+}
+
+/* ---------------------------------------------------------------- */
+/* In-Venue bands and Full Screen cards                             */
+/* ---------------------------------------------------------------- */
+
+/* The venue's screens: one band across the bottom third of the picture. */
+.gfx-z-band { top: 66.6%; }
+.gfx-z-band > .gfx-item { left: 0; right: 0; top: 0; bottom: 0; }
+.bd { position: absolute; inset: 0; display: flex; }
+.bd-bar { width: 0.8em; flex: none; background: var(--c4); border-radius: var(--r) 0 0 var(--r); }
+.bd-main {
+    flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 0.6em;
+    padding: 1em 2.4em; border-radius: 0 var(--r) var(--r) 0;
+}
+.bd-k { font-size: 1.5em; text-transform: uppercase; letter-spacing: 0.08em; color: var(--c6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bd-k b { color: var(--c5); }
+/* In-Venue list: the logos at the right end of its title line. */
+.bd-k-lg { display: flex; align-items: center; gap: 1em; overflow: visible; }
+.bd-k-lg > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bd-k-lg > .gfx-slot { flex: none; height: 1.2em; display: flex; align-items: center; }
+.bd-k-lg .cr-logo img { max-height: 1.6em; max-width: 6em; }
+.bd-k .gfx-medal { width: 0.8em; height: 0.8em; }
+.bd-flex { display: flex; align-items: center; gap: 1.4em; min-width: 0; }
+.bd-t { min-width: 0; flex: 1; }
+.bd-h { font-size: 4em; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bd-s { font-size: 2em; color: var(--c6); margin-top: 0.15em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bd-flex > .gfx-flag { height: 3.4em; }
+.bd-photo { width: 7.2em; height: 8.8em; flex: none; object-fit: cover; border-radius: var(--r); }
+.bd-logo { max-height: 8em; max-width: 14em; flex: none; }
+.bd-cells { display: flex; flex-wrap: wrap; gap: 1em 3.2em; align-items: center; }
+/* Even rows (award presenters): cells of one width, a shorter row centred. */
+.bd-grid { display: flex; flex-direction: column; gap: 1em; }
+.bd-gr { display: flex; justify-content: center; gap: 3.2em; }
+.bd-gr > .bd-cell { flex: 0 0 calc((100% - (var(--per) - 1) * 3.2em) / var(--per)); }
+.bd-gr .bd-cn { overflow: hidden; text-overflow: ellipsis; }
+.bd-cell { display: flex; align-items: center; gap: 0.8em; min-width: 0; }
+.bd-cell .gfx-flag { height: 2.4em; }
+.bd-ck { font-size: 1.15em; color: var(--c5); text-transform: uppercase; letter-spacing: 0.06em; }
+.bd-cn { font-size: 2.2em; white-space: nowrap; }
+.bd-cc { font-size: 1.25em; color: var(--c6); }
+.bd-stats .bd-cn { font-size: 2.8em; font-weight: 700; }
+.bd-stats .bd-ck { color: var(--c6); }
+.bd-podium .bd-cn { font-size: 2.6em; }
+
+/* Medallists together. In-Venue: the first in the middle of the first line, the second and
+   the third at both ends of the second. Full Screen: one under the other. */
+.bd-pod-2l { display: flex; flex-direction: column; gap: 0.3em; }
+.bd-pod-1 { display: flex; justify-content: center; }
+.bd-pod-23 { display: flex; justify-content: space-between; gap: 2em; padding: 0 1em; }
+.bd-pod-2l .bd-ck { font-size: 1em; }
+.bd-pod-2l .bd-cn { font-size: 2.2em; }
+.bd-pod-2l .bd-cc { font-size: 1.1em; }
+.bd-pod-list { display: flex; flex-direction: column; gap: 0.9em; }
+.bd-pod-list .bd-cn { font-size: 3em; }
+.bd-vs { font-size: 0.6em; color: var(--c6); }
+.bd-tx { font-size: 1.6em; }
+.bd-lines { display: flex; flex-direction: column; gap: 0.15em; font-size: 1.8em; }
+
+/* A list longer than its band scrolls up in a loop (out.js scrollIfLong()); its edges fade. */
+.bd-main > * { flex-shrink: 0; }
+.bd-main > .bd-roll { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+.bd-main > .bd-roll.on {
+    flex: 1 1 auto;
+    -webkit-mask-image: linear-gradient(transparent, #000 0.8em, #000 calc(100% - 0.8em), transparent);
+    mask-image: linear-gradient(transparent, #000 0.8em, #000 calc(100% - 0.8em), transparent);
+}
+.bd-roll.on .bd-roll-in { will-change: transform; }
+.bd-roll-copy { margin-top: var(--gap, 1.5em); }
+@keyframes gfx-roll { to { transform: translateY(calc(-1 * var(--travel))); } }
+
+/* The schedule, one match a line. */
+.bd-sch { display: flex; align-items: baseline; gap: 0.6em; font-size: 1.7em; padding: 0.1em 0; }
+.bd-sch b { flex: none; width: 3.1em; color: var(--c5); font-variant-numeric: tabular-nums; }
+.bd-sch-ph { flex: none; width: 7.5em; font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.05em; color: var(--c5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bd-sch-m { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bd-sch-ev { flex: none; width: 11em; font-size: 0.7em; color: var(--c6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bd-sch i { flex: none; min-width: 3.5em; font-style: normal; font-weight: 700; text-align: right; }
+.bd-sch.live i { color: var(--c4); }
+.bd-sch.done { opacity: 0.7; }
+
+/* A match: both sides, big, with the arrows of the end and the total. */
+.bd-rows { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3em; }
+.bd-row { display: flex; align-items: center; gap: 1em; }
+.bd-row::before { content: ""; width: 0.8em; height: 0.8em; flex: none; border-radius: 50%; }
+.bd-row.sh::before { background: var(--c4); }
+.bd-row .gfx-flag { height: 2.8em; }
+.bd-n { flex: 1; min-width: 0; font-size: 2.7em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bd-n small { font-size: 0.5em; color: var(--c6); margin-left: 0.7em; }
+.bd-row .sc-arrows i { font-size: 1.8em; }
+.bd-et { font-size: 2.2em; min-width: 2em; text-align: center; color: var(--c6); }
+.bd-tot { font-size: 3.6em; line-height: 1.2; font-weight: 700; min-width: 1.5em; text-align: center; border-radius: var(--r); background: rgba(255, 255, 255, 0.12); }
+/* The names stay where they are from one form of the match band to another: the band starts at
+   its top, and every row of a side is as tall as the total's box (3.6em x 1.2), total or not. */
+.bd-match .bd-main { justify-content: flex-start; padding-top: 0.7em; padding-bottom: 0.7em; gap: 0.4em; }
+.bd-match .bd-row:not(.bd-hd) { min-height: 4.32em; }
+.bd-row.w .bd-tot { background: var(--c5); color: #1b1b1b; }
+.bd-tot.nw { animation: gfx-pop calc(0.5s / var(--spd)) ease-out; }
+.bd-row .sc-var { display: flex; align-items: center; gap: 0.6em; }
+.bd-row .sc-ends i { font-size: 1.7em; }
+.bd-row .sc-rc i { font-size: 1.9em; }
+.bd-n .sc-bdg { display: inline-block; vertical-align: middle; font-size: 0.42em; margin: 0 0 0 0.9em; }
+.bd-row.bd-hd .bd-tot { background: none; line-height: 1; }
+.bd-hd .gfx-flag { margin-block: -1.4em; }
+.bd-row.bd-hd .bd-tot small { display: block; font-size: 0.3em; color: var(--c6); text-transform: uppercase; }
+.bd-hd .sc-rc i { height: auto; background: none; color: var(--c6); font-size: 1.1em; width: calc(2.2em * 1.9 / 1.1); text-transform: uppercase; }
+.bd-hd .sc-rc i.so { min-width: calc(2.2em * 1.9 / 1.1); }
+.bd-side { flex: none; }
+.bd-side .sc-timer { font-size: 6em; }
+.bd .sc-tip { font-size: 1.4em; align-self: flex-start; }
+.bd-k .sc-tip { font-size: 0.75em; margin: 0; flex: none; letter-spacing: 0.06em; }
+
+/* A round of a bracket, a page of a ranking. */
+.bd-tree { font-size: 1.6em; }
+.bd-tree .br-col h3 { font-size: 0.75em; }
+.bd-rk { display: flex; flex-direction: column; gap: 0.25em; font-size: 1.7em; }
+.bd-rk div { display: flex; align-items: center; gap: 0.6em; min-width: 0; }
+.bd-rk b { flex: none; width: 2em; text-align: center; color: var(--c5); }
+.bd-rk .bd-rk-n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bd-rk small { flex: none; width: 16em; font-size: 0.75em; color: var(--c6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bd-rk i { flex: none; min-width: 3em; text-align: right; font-style: normal; font-weight: 700; }
+.bd-rk .gfx-flag { height: 1.3em; }
+
+/* Full Screen Display: the same pictures, as a card in the middle of the screen. */
+.gfx-o-screen .gfx-z-full > .gfx-item > .bd { position: relative; inset: auto; width: 78%; min-height: 38%; max-height: 100%; }
+.gfx-o-screen .bd-main { padding: 2em 3em; }
+/* With no camera behind, what is read on its own is drawn bigger: the match presentation, the
+   end result, the statistics and the medallists. */
+.gfx-o-screen .gfx-z-full > :is(.gfx-g-present, .gfx-g-stats) > .fp { font-size: 1.5em; }
+.gfx-o-screen .bd-podium .bd-main { font-size: 1.3em; }
+/* The award presenters, one under the other. */
+.gfx-o-screen .gfx-g-presenters .bd-main { font-size: 1.3em; }
+.gfx-o-screen .gfx-g-presenters .bd-grid { gap: 0.9em; }
+.gfx-o-screen .gfx-g-presenters .bd-gr { flex-direction: column; align-items: flex-start; gap: 0.9em; }
+.gfx-o-screen .gfx-g-presenters .bd-gr > .bd-cell { flex: none; }
+.gfx-o-screen .gfx-g-presenters .bd-cn { font-size: 2.8em; }
+.gfx-o-screen .gfx-g-presenters .bd-cc { font-size: 1.5em; }
+
+/* Behind the full screen display: an image or a video, darkened by the chosen amount. */
+.gfx-bgl { position: fixed; inset: 0; overflow: hidden; }
+.gfx-bgl img, .gfx-bgl video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gfx-bgl::after { content: ""; position: absolute; inset: 0; background: #000; opacity: var(--dim, 0.3); }
+
+/* ---------------------------------------------------------------- */
+/* Social network frames                                            */
+/* ---------------------------------------------------------------- */
+
+/* Crop guides over a 16:9 preview: what a vertical, 4:5 or square cut keeps. */
+.gfx-guides { position: absolute; inset: 0; pointer-events: none; z-index: 50; }
+.gfx-guides i { position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); border: 3px dashed; border-top: 0; border-bottom: 0; }
+.gfx-guides i::before { content: attr(data-l); position: absolute; top: 0.3em; left: 0.4em; font: 700 28px/1 Arial, sans-serif; font-style: normal; }
+.gfx-guides i.g916 { width: 607px; color: #ff4dd2; }
+.gfx-guides i.g45 { width: 864px; color: #4dff88; }
+.gfx-guides i.g11 { width: 1080px; color: #ffd24d; }
+
+/* Vertical video: the apps lay their buttons over the right side and the bottom, and their
+   title over the top. Pictures keep out of those places. Not for a big screen. */
+.gfx-o-tv.gfx-f-9x16 .gfx-z { left: 5%; right: 12%; top: 11%; bottom: 21%; }
+.gfx-o-tv.gfx-f-9x16 .gfx-z-flags, .gfx-o-tv.gfx-f-9x16 .gfx-z-clip, .gfx-o-tv.gfx-f-9x16 .gfx-z-test { left: 0; right: 0; top: 0; bottom: 0; }
+
+/* Narrow frames: everything that sat side by side is stacked or shrunk to the width. */
+.gfx-narrow .gfx-z-score > .gfx-item, .gfx-narrow .gfx-z-lower > .gfx-item { right: 0; }
+.gfx-narrow .sc, .gfx-narrow .sc-body { width: 100%; }
+.gfx-narrow .sc-rows { flex: 1; min-width: 0; }
+.gfx-narrow .sc-name { width: auto; flex: 1; min-width: 0; }
+.gfx-narrow .sc-ends { display: none; }
+.gfx-narrow .scm .scm-n { min-width: 0; flex: 1; }
+.gfx-narrow .lt { min-width: 0; max-width: 100%; width: fit-content; }
+.gfx-narrow .lt-main { flex: 1; min-width: 0; }
+.gfx-narrow .lt-h { white-space: normal; font-size: 1.5em; }
+.gfx-narrow .tx.tx-cols { grid-template-columns: 1fr; }
+.gfx-narrow .of { gap: 0.6em 1.4em; }
+.gfx-narrow .of-n { white-space: normal; }
+.gfx-narrow .of-grid { grid-template-columns: 1fr 1fr; }
+.gfx-narrow .fp { min-width: 0; max-width: 100%; width: 100%; box-sizing: border-box; padding: 1.1em 1.2em 1.2em; }
+.gfx-narrow .pr { flex-direction: column; gap: 0.8em; }
+.gfx-narrow .pr-card { width: auto; }
+.gfx-narrow .vs-main { grid-template-columns: 1fr; }
+.gfx-narrow .vs-side.r { align-items: flex-start; text-align: left; }
+.gfx-narrow .br { flex-wrap: wrap; justify-content: center; gap: 1em; }
+.gfx-narrow .br-col { min-width: 12em; }
+.gfx-narrow .br-m .br-n { white-space: normal; }
+.gfx-narrow .pm { flex-direction: column; align-items: stretch; gap: 0.5em; }
+.gfx-narrow .gfx-z-lower > .gfx-v-all { right: 0; }
+.gfx-narrow .pm-n { white-space: normal; }
+.gfx-narrow .gfx-z-side > .gfx-item { left: 0; }
+.gfx-narrow:has(.gfx-z-lower > .gfx-item) .gfx-z-side > .gfx-item { bottom: 9em; }
+.gfx-narrow .sd { max-width: none; }
+.gfx-narrow .sd-main { flex: 1; }
+.gfx-narrow .fl { gap: 6%; }
+.gfx-narrow .fl-pole { width: 9em; }
+.gfx-narrow .fl-flag { height: 5em; }
+.gfx-narrow .st { flex-direction: column; }
+.gfx-narrow table.ls td.c { max-width: 9em; }
+.gfx-narrow .vn h1 { font-size: 2.3em; }
+.gfx-narrow .vn-logos { gap: 1.5em; }
+.gfx-narrow .vn-logos img, .gfx-narrow .cr-logo img { max-width: 10em; }
+
+@keyframes gfx-round { from { opacity: 0; transform: translateX(-1.2em); } to { opacity: 1; transform: none; } }
+@keyframes gfx-pop { 0% { transform: scale(1.6); } 100% { transform: scale(1); } }
+@keyframes gfx-blink { to { visibility: hidden; } }
+@keyframes gfx-glow { from { opacity: 0.85; } to { opacity: 1; } }
+
+/* ---------------------------------------------------------------- */
+/* Series of 2026-12-18 (third)                                     */
+/* ---------------------------------------------------------------- */
+
+/* Statistics on television, bottom left like the name: a line of figures. */
+.lt-fig { white-space: nowrap; }
+.lt-fig + .lt-fig { margin-left: 1.3em; }
+.lt-fig b { color: var(--c5); font-size: 1.15em; }
+
+/* Full Screen scoreboard: the winner's frame under the rest of the side. */
+.vs-win {
+    margin-top: auto; align-self: stretch; text-align: center; padding: 0.25em 0.6em;
+    font-size: 2.6em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;
+    background: var(--c5); color: #1b1b1b; border-radius: var(--r);
+}
+
+/* In-Venue presentation of the match: the qualification of each side, in place of the score. */
+.bd-q { display: flex; gap: 1.2em; }
+.bd-q span { width: 14em; text-align: center; line-height: 1.05; white-space: normal; }
+.bd-q small { font-size: 1em; color: var(--c6); text-transform: uppercase; letter-spacing: 0.06em; }
+.bd-q b { font-size: 2.6em; color: var(--c5); }
+
+/* In-Venue: schedule, ranking and bracket may use the whole safe area, not the bottom third
+   alone (the band's zone starts at 66.6 % of it, hence 299.4 % of the zone). */
+/* They grow with their list: a band at least, the whole safe area at most, then they scroll. */
+.gfx-z-band > :is(.gfx-r-band-schedule, .gfx-r-band-ranking, .gfx-r-band-bracket) {
+    top: auto; bottom: 0; min-height: 100%; max-height: 299.4%; display: flex; flex-direction: column;
+}
+.gfx-z-band > :is(.gfx-r-band-schedule, .gfx-r-band-ranking, .gfx-r-band-bracket) > .bd { position: relative; inset: auto; flex: 1 1 auto; min-height: 0; }
+
+/* In-Venue statistics: the name as big as on the name band, the figures smaller under it. */
+.bd-stats .bd-main { gap: 0.3em; }
+.bd-stats .bd-cells { gap: 0.6em 3.2em; }
+
+/* Television and Full Screen: schedule and ranking as big as a bracket. */
+.gfx-z-full > :is(.gfx-g-ranking, .gfx-g-schedule) > .fp { width: 92%; box-sizing: border-box; font-size: 1.3em; }
+.gfx-z-full > :is(.gfx-g-ranking, .gfx-g-schedule) > .fp table.ls td { padding-top: 0.45em; padding-bottom: 0.45em; }

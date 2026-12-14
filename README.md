@@ -79,6 +79,11 @@ Modules for the I@nseo project:
   teams composed at any time, simulated qualification round for duels only, fictitious competitors
   drawn around an average, ISK-Lite set up. A coach's dashboard, a simplified menu per browser, and
   a follow-up of every archer (trainings and competitions, by situation, CSV).
+- [Video graphics (GFX)](GFX/README_GFX.md) — On-screen graphics for
+  filmed finals, straight from ianseo: control page in the browser, three outputs (television,
+  venue screens over the camera, full screen display) for CasparCG (SDI fill and key), OBS, vMix or
+  a browser, in step or each on its own. Scores, presentations, brackets, ceremonies, flags,
+  officials with their rotation, free text, in TV and social-network frames; look set without code.
 
 ## Automatic installation (Mac / Linux)
 

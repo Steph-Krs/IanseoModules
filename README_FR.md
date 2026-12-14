@@ -87,6 +87,12 @@ Modules pour le projet I@nseo :
   duels seuls, concurrents fictifs tirés autour d'une moyenne, ISK-Lite configuré. Un tableau de bord
   pour l'entraîneur, un menu simplifié par navigateur, et le suivi de chaque archer (entraînements
   et compétitions, par situation, CSV).
+- [Habillage vidéo](GFX/README_GFX_FR.md) — Habillage à l'écran des
+  finales filmées, directement depuis ianseo : régie dans le navigateur, trois sorties (télévision,
+  écrans du site par-dessus la caméra, affichage plein écran) pour CasparCG (remplissage et découpe
+  SDI), OBS, vMix ou un navigateur, synchronisées ou chacune à part. Scores, présentations,
+  tableaux, cérémonies, drapeaux, arbitres et leur rotation, texte libre, aux formats TV et réseaux
+  sociaux ; apparence réglée sans code.
 
 ## Installation automatique (Mac / Linux)
 
