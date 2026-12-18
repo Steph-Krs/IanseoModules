@@ -331,23 +331,53 @@
         "texts": {
             "fr": {
                 "t": "Minima d'après les classements nationaux",
-                "d": "Dans Inscriptions en ligne, au niveau « réglages détaillés », onglet Restrictions, exigez épreuve par épreuve un meilleur score, une moyenne ou un rang au classement national ; une épreuve qui regroupe plusieurs catégories, para comprises, compare chaque archer au classement de la sienne. Le serveur lit lui-même les classements publics. Sous le minimum : inscription refusée avec la raison, ou liste d'attente où ceux qui atteignent le minimum passent en premier."
+                "d": "Dans Inscriptions en ligne, au niveau « réglages détaillés », onglet Restrictions, exigez épreuve par épreuve un meilleur score ou une moyenne au classement national ; une épreuve qui regroupe plusieurs catégories, para comprises, compare chaque archer au classement de la sienne. Le serveur lit lui-même les classements publics. Sous le minimum : inscription refusée avec la raison, ou liste d'attente où ceux qui atteignent le minimum passent en premier."
             },
             "en": {
                 "t": "Minimum scores from the national rankings",
-                "d": "In Online registration, at the \"detailed settings\" level, Restrictions tab, require event by event a best score, an average or a rank in the national ranking; an event that groups several categories, para ones included, compares each archer with the ranking of their own. The server reads the public rankings itself. Below the minimum: registration refused with the reason, or a waiting list where those who reach the minimum come first."
+                "d": "In Online registration, at the \"detailed settings\" level, Restrictions tab, require event by event a best score or an average in the national ranking; an event that groups several categories, para ones included, compares each archer with the ranking of their own. The server reads the public rankings itself. Below the minimum: registration refused with the reason, or a waiting list where those who reach the minimum come first."
             },
             "es": {
                 "t": "Mínimos según las clasificaciones nacionales",
-                "d": "En Inscripciones en línea, en el nivel « ajustes detallados », pestaña Restricciones, exija prueba por prueba una mejor puntuación, una media o un puesto en la clasificación nacional; una prueba que agrupa varias categorías, para incluidas, compara a cada arquero con la clasificación de la suya. El servidor lee él mismo las clasificaciones públicas. Por debajo del mínimo: inscripción rechazada con el motivo, o lista de espera en la que pasan primero quienes alcanzan el mínimo."
+                "d": "En Inscripciones en línea, en el nivel « ajustes detallados », pestaña Restricciones, exija prueba por prueba una mejor puntuación o una media en la clasificación nacional; una prueba que agrupa varias categorías, para incluidas, compara a cada arquero con la clasificación de la suya. El servidor lee él mismo las clasificaciones públicas. Por debajo del mínimo: inscripción rechazada con el motivo, o lista de espera en la que pasan primero quienes alcanzan el mínimo."
             },
             "de": {
                 "t": "Mindestergebnisse aus den nationalen Ranglisten",
-                "d": "Unter Online-Anmeldung, Stufe „detaillierte Einstellungen“, Reiter Einschränkungen, verlangen Sie Wettbewerb für Wettbewerb ein bestes Ergebnis, einen Durchschnitt oder einen Platz in der nationalen Rangliste; ein Wettbewerb, der mehrere Kategorien zusammenfasst, Para-Kategorien eingeschlossen, vergleicht jeden Schützen mit der Rangliste seiner eigenen. Der Server liest die öffentlichen Ranglisten selbst. Unter dem Mindestergebnis: Anmeldung mit Begründung abgelehnt, oder eine Warteliste, auf der zuerst kommt, wer das Mindestergebnis erreicht."
+                "d": "Unter Online-Anmeldung, Stufe „detaillierte Einstellungen“, Reiter Einschränkungen, verlangen Sie Wettbewerb für Wettbewerb ein bestes Ergebnis oder einen Durchschnitt in der nationalen Rangliste; ein Wettbewerb, der mehrere Kategorien zusammenfasst, Para-Kategorien eingeschlossen, vergleicht jeden Schützen mit der Rangliste seiner eigenen. Der Server liest die öffentlichen Ranglisten selbst. Unter dem Mindestergebnis: Anmeldung mit Begründung abgelehnt, oder eine Warteliste, auf der zuerst kommt, wer das Mindestergebnis erreicht."
             },
             "it": {
                 "t": "Minimi dalle classifiche nazionali",
-                "d": "In Iscrizioni online, al livello « impostazioni dettagliate », scheda Restrizioni, richieda evento per evento un miglior punteggio, una media o una posizione nella classifica nazionale; un evento che raggruppa più categorie, para comprese, confronta ogni arciere con la classifica della propria. Il server legge da sé le classifiche pubbliche. Sotto il minimo: iscrizione rifiutata con il motivo, oppure lista d'attesa in cui passa prima chi raggiunge il minimo."
+                "d": "In Iscrizioni online, al livello « impostazioni dettagliate », scheda Restrizioni, richieda evento per evento un miglior punteggio o una media nella classifica nazionale; un evento che raggruppa più categorie, para comprese, confronta ogni arciere con la classifica della propria. Il server legge da sé le classifiche pubbliche. Sotto il minimo: iscrizione rifiutata con il motivo, oppure lista d'attesa in cui passa prima chi raggiunge il minimo."
+            }
+        }
+    },
+    {
+        "key": "profile",
+        "audience": "archer",
+        "date": "2026-12-18",
+        "pinned": 0,
+        "link": "Modules/Custom/AUTH/booking/public/profile.php",
+        "image": "profile.svg",
+        "texts": {
+            "fr": {
+                "t": "Votre profil : arme, inscriptions par d'autres, cible partagée",
+                "d": "Mon profil (menu du compte) réunit vos réglages : l'arme choisie d'office dans le formulaire d'inscription ; les licences d'autres clubs (un entraîneur, par exemple) qui peuvent vous inscrire, en plus des membres majeurs de votre club ; une case pour que les archers des autres clubs puissent demander à tirer sur la même cible que vous, quand l'organisateur le propose ; et votre fiche World Archery reliée pour vos statistiques."
+            },
+            "en": {
+                "t": "Your profile: bow, registration by others, shared target",
+                "d": "My profile (account menu) gathers your settings: the bow chosen first in the registration form; licences of other clubs (a coach, for instance) who may register you, besides the adult members of your club; a box so that archers of other clubs may ask to shoot on the same target as you, when the organiser offers it; and your World Archery profile linked for your statistics."
+            },
+            "es": {
+                "t": "Su perfil: arco, inscripción por otros, diana compartida",
+                "d": "Mi perfil (menú de la cuenta) reúne sus ajustes: el arco elegido de entrada en el formulario de inscripción; las licencias de otros clubes (un entrenador, por ejemplo) que pueden inscribirle, además de los miembros mayores de edad de su club; una casilla para que los arqueros de otros clubes puedan pedir tirar en la misma diana que usted, cuando el organizador lo propone; y su ficha de World Archery vinculada para sus estadísticas."
+            },
+            "de": {
+                "t": "Ihr Profil: Bogen, Anmeldung durch andere, gemeinsame Scheibe",
+                "d": "Mein Profil (Kontomenü) bündelt Ihre Einstellungen: den Bogen, den das Anmeldeformular zuerst wählt; Lizenzen anderer Vereine (zum Beispiel ein Trainer), die Sie anmelden dürfen, zusätzlich zu den volljährigen Mitgliedern Ihres Vereins; ein Kästchen, damit Schützen anderer Vereine darum bitten können, an derselben Scheibe wie Sie zu schießen, wenn der Veranstalter es anbietet; und Ihr verknüpftes World-Archery-Profil für Ihre Statistiken."
+            },
+            "it": {
+                "t": "Il suo profilo: arco, iscrizione da parte di altri, piazzola condivisa",
+                "d": "Il mio profilo (menu dell'account) riunisce le sue impostazioni: l'arco scelto per primo nel modulo di iscrizione; le tessere di altre società (un allenatore, per esempio) che possono iscriverla, oltre ai soci maggiorenni della sua società; una casella perché gli arcieri di altre società possano chiedere di tirare sulla sua stessa piazzola, quando l'organizzatore lo propone; e la sua scheda World Archery collegata per le statistiche."
             }
         }
     }

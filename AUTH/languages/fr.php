@@ -1179,7 +1179,7 @@ $lang['DsOpen'] = 'Ouvrir l\'image seule';
 
 // What's new (news-lib.php, admin/news.php) and one person, two spaces (space-lib.php)
 $lang['NewsBoxTitle'] = 'Nouveautés';
-$lang['NewsHideBox'] = 'Masquer cet encart';
+$lang['NewsHideBox'] = 'Masquer les nouveautés';
 $lang['NewsDiscover'] = 'Découvrir';
 $lang['NewsGotIt'] = 'J\'ai compris';
 $lang['NewsAllLink'] = 'Toutes les nouveautés';

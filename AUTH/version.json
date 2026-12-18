@@ -1,7 +1,7 @@
 {
-    "version": "1.23.0",
-    "date": "2026-12-13",
-    "notes": "1.23.0 : Minima d apres les classements nationaux. Dans Inscriptions en ligne (reglages detailles, onglet Restrictions), l organisateur exige un minimum epreuve par epreuve, dans le tableau des epreuves de l invitation (seules les categories ouvertes a l inscription en ligne) : meilleur score ou moyenne au classement national, avec options scratch et saison precedente. Une epreuve qui regroupe plusieurs categories (U18-U21, epreuves para) compare chaque archer au classement de sa propre categorie ; les divisions para sont lues dans les classements para de la federation. Archer sous le minimum : inscription refusee avec la raison, ou liste d attente au choix de l organisateur (priorite a ceux qui atteignent le minimum, inscription automatique si le classement le confirme ensuite, places ouvertes a tous a partir d une date ou inscription par l organisateur). Le serveur lit lui-meme les classements publics de la federation, seulement pour les categories demandees par une competition a venir, quelques heures avant l ouverture des inscriptions et jusqu a la competition. Page administrateur Classements nationaux (Multi-comptes) : etat de la copie, prochain passage, journal, et bouton Relire maintenant par competition. Nouvelle tache planifiee serveur/cron/ianseo-rankings a installer (voir SERVEUR.md). Politique de confidentialite completee. Invitation : type de ciblerie facultatif (mousse, mousse a lamelles, mousse a centre interchangeable, paille, panneau ou bandes de strammit, rond de paille), avec son pictogramme dans l invitation, la fiche de la competition, le calendrier et la carte. Fiche de la competition : date de cloture des inscriptions sous chaque depart. Mon profil, pour tous les comptes : arme par defaut (pre-choisie dans le formulaire d inscription, aussi quand quelqu un d autre inscrit l archer) ; licences d autres clubs autorisees a m inscrire (un entraineur, par exemple : inscriptions visibles sur les deux comptes, toujours faites par un majeur) ; fiche World Archery reliee affichee (aussi sur la licence de Mon espace) ou a relier depuis le profil.",
+    "version": "1.24.0",
+    "date": "2026-12-18",
+    "notes": "1.24.0 : Mon profil, case Tirer sur ma cible (decochee par defaut) : les archers des autres clubs peuvent demander a tirer sur la meme cible que l archer, quand l organisateur propose le souhait Sur la meme cible que (jusqu ici reserve aux archers du club) ; ils apparaissent dans le formulaire d inscription avec le nom de leur club, et un archer non propose est refuse. Page Mon profil : blocs espaces, 2 ou 3 colonnes sur ordinateur. Nouveautes : page sur 2 colonnes sur ordinateur, lien Masquer les nouveautes (au lieu de Masquer cet encart), annonce Votre profil pour les archers. Pictogrammes en tete de la fiche d une competition (page, apercus du calendrier, bulle de la carte) empiles les uns sous les autres ; sur telephone, les cases du calendrier ne montrent plus que la discipline (ni para ni ciblerie). Ciblerie : nouvelle option Mousse a lamelles colorees ; pictogrammes de la mousse a lamelles (bandes de gris), du strammit (cadre paille, carton brun-gris) et des bandes de strammit (5 traits) redessines.",
     "files": [
         "menu.php",
         "lib.php",
@@ -378,6 +378,7 @@
         "assets/news/distinctions.svg",
         "assets/news/invitation.svg",
         "assets/news/map.svg",
+        "assets/news/profile.svg",
         "assets/news/registrations.svg",
         "assets/news/stats.svg",
         "assets/news/switch.svg",

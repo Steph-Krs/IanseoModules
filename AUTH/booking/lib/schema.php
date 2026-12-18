@@ -11,7 +11,7 @@
  * already" — otherwise the ALTER fails on a new installation and stops the whole function.
  */
 
-if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 50);
+if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 51);
 
 // Every library of the module loads this file: the right "now" and the texts come with it.
 require_once __DIR__ . '/clock.php';
@@ -926,6 +926,10 @@ function bk_schema()
         KEY BeDelegateIdx (BeDelegate)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     bk_colonne('BookingArchers', 'BaDefaultBow', "VARCHAR(16) NOT NULL DEFAULT ''");
+
+    // v51 — BaWishOpen: the archer accepts "same target as" requests from archers of other clubs
+    // (registration form, when the organiser enables BcWishWith). 0 = only their own club.
+    bk_colonne('BookingArchers', 'BaWishOpen', "TINYINT NOT NULL DEFAULT 0");
 
     $_SESSION[$flag] = true;
 }

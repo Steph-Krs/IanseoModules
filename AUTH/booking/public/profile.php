@@ -9,11 +9,15 @@
  *   federation's.
  * - Default bow (lib/delegates.php): the registration form starts on it, for the archer and for
  *   whoever registers them.
+ * - Shooting on my target (BaWishOpen): archers of other clubs may ask for the same target as the
+ *   archer in the registration form (their own club always may), when the organiser offers it.
  * - Who may register me (lib/delegates.php): licences of any club the archer allows; the list of
  *   those who allow the archer is shown below.
  * - World Archery: the athlete linked for the statistics (lib/wahistory.php), or the search to link
  *   one — the search and the pick are those of stats-wa.php, which comes back here.
  *
+ * Blocks are written once, in the phone order; a script deals them into two or three columns on
+ * a wider screen (bk_profile_layout), the order of each column being the user's choice.
  * POST, CSRF on each; nothing is written during an administrator's observation.
  */
 require_once __DIR__ . '/boot.php';
@@ -39,6 +43,9 @@ if (!$readonly && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } elseif ($action === 'bow') {
         bk_default_bow_set($archer->BaId, (string) ($_POST['bow'] ?? ''));
         bk_redirect('profile.php?ok=bow');
+    } elseif ($action === 'wish_open') {
+        bk_wish_open_set($archer->BaId, !empty($_POST['open']));
+        bk_redirect('profile.php?ok=wo#bk-wo');
     } elseif ($action === 'dlg_add') {
         if (bk_too_many(array('DLG_ADD'), 30, $lic)) {
             $err = bk_t('TooManyTries');
@@ -94,7 +101,7 @@ if (!$readonly && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
     }
 }
-$oks = array('bow' => 'PrBowSaved', 'dlg' => 'DlgAdded', 'dlgdel' => 'DlgRemoved', 'link' => 'WhOkLink', 'refresh' => 'WhOkRefresh');
+$oks = array('bow' => 'PrBowSaved', 'wo' => 'WoSaved', 'dlg' => 'DlgAdded', 'dlgdel' => 'DlgRemoved', 'link' => 'WhOkLink', 'refresh' => 'WhOkRefresh');
 foreach (array('ok', 'wa') as $q) {
     $v = is_string($_GET[$q] ?? null) ? $_GET[$q] : '';
     if ($ok === '' && isset($oks[$v])) $ok = bk_t($oks[$v]);
@@ -105,8 +112,9 @@ $form = function ($action, $inner) {
 };
 
 bk_head(bk_t('OtProfileTitle'));
-$out = '<div class="bk-other bk-profile" style="max-width:620px"><h1>' . bk_e(bk_t('OtProfileTitle')) . '</h1>'
-    . ($ok !== '' ? bk_msg('ok', $ok) : '') . ($err !== '' ? bk_msg('err', $err) : '');
+$out = '<div class="bk-other bk-profile"><h1>' . bk_e(bk_t('OtProfileTitle')) . '</h1>'
+    . ($ok !== '' ? bk_msg('ok', $ok) : '') . ($err !== '' ? bk_msg('err', $err) : '')
+    . '<div class="bk-pgrid" id="bk-pgrid">';
 
 // ---- Identity ----
 if ($isOther) {
@@ -114,7 +122,7 @@ if ($isOther) {
     list($yFrom, $yTo) = bk_other_year_range();
     $opt = '';
     foreach (bk_other_countries() as $k => $v) $opt .= '<option value="' . bk_e($k) . '"' . ($archer->BaCountry === $k ? ' selected' : '') . '>' . bk_e($v) . '</option>';
-    $out .= '<section class="bk-block"><h2>' . bk_e(bk_t('PrIdentity')) . '</h2>'
+    $out .= '<section class="bk-block" id="bk-id"><h2>' . bk_e(bk_t('PrIdentity')) . '</h2>'
         . '<p class="bk-hint">' . bk_e(bk_t('OtProfileLicence', $archer->BaLicence)) . '</p>'
         . ($fromFed ? '<p class="bk-hint">' . bk_e(bk_t('OtProfileFromFed')) . '</p>' : '')
         . ($fromWa ? '<p class="bk-hint">' . bk_e(bk_t('OtProfileFromWa')) . ' <a href="'
@@ -134,7 +142,7 @@ if ($isOther) {
 } else {
     // The federation's identity, read only: licence, name, club.
     $lue = bk_lookup_licence($lic);
-    $out .= '<section class="bk-block"><h2>' . bk_e(bk_t('PrIdentity')) . '</h2><div class="bk-idcard">'
+    $out .= '<section class="bk-block" id="bk-id"><h2>' . bk_e(bk_t('PrIdentity')) . '</h2><div class="bk-idcard">'
         . '<p>' . bk_e($archer->BaLicence) . '</p>'
         . '<p><b>' . bk_e(trim(mb_strtoupper((string) $archer->BaFamilyName, 'UTF-8') . ' ' . bk_name_title($archer->BaName))) . '</b></p>'
         . '<p>' . bk_e($lue ? trim($lue->LueCoDescr . ' - ' . $lue->LueCountry, ' -') : (string) $archer->BaClubCode) . '</p></div>'
@@ -148,6 +156,14 @@ foreach (bk_bow_kinds() as $k => $key) $bowOpts .= '<option value="' . bk_e($k) 
 $out .= '<section class="bk-block" id="bk-bow"><h2>' . bk_e(bk_t('PrBowTitle')) . '</h2>'
     . '<p class="bk-hint">' . bk_e(bk_t('PrBowHint')) . '</p>'
     . $form('bow', '<label for="bow">' . bk_e(bk_t('PrBowLabel')) . '</label><select id="bow" name="bow"' . ($readonly ? ' disabled' : '') . '>' . $bowOpts . '</select>'
+        . ($readonly ? '' : '<button type="submit" class="bk-btn bk-btn-primary">' . bk_e(bk_t('OtSave')) . '</button>'))
+    . '</section>';
+
+// ---- Shooting on my target ----
+$out .= '<section class="bk-block" id="bk-wo"><h2>' . bk_e(bk_t('WoTitle')) . '</h2>'
+    . $form('wish_open', '<label class="bk-check"><input type="checkbox" name="open" value="1"'
+        . (bk_wish_open($archer->BaId) ? ' checked' : '') . ($readonly ? ' disabled' : '') . '> ' . bk_e(bk_t('WoLabel')) . '</label>'
+        . '<p class="bk-hint">' . bk_e(bk_t('WoHint')) . '</p>'
         . ($readonly ? '' : '<button type="submit" class="bk-btn bk-btn-primary">' . bk_e(bk_t('OtSave')) . '</button>'))
     . '</section>';
 
@@ -210,13 +226,43 @@ $out .= '</section>';
 
 // ---- Password (archer without an FFTA licence) and deletion ----
 if ($isOther && !$readonly) {
-    $out .= '<section class="bk-block"><h2>' . bk_e(bk_t('OtPwdTitle')) . '</h2>' . $form('password',
+    $out .= '<section class="bk-block" id="bk-pwd"><h2>' . bk_e(bk_t('OtPwdTitle')) . '</h2>' . $form('password',
         '<label for="current">' . bk_e(bk_t('OtPwdCurrent')) . '</label><input type="password" id="current" name="current" autocomplete="current-password" required>'
         . '<label for="password">' . bk_e(bk_t('OtPassword')) . '</label><input type="password" id="password" name="password" autocomplete="new-password" minlength="8" required>'
         . '<label for="password2">' . bk_e(bk_t('OtPassword2')) . '</label><input type="password" id="password2" name="password2" autocomplete="new-password" minlength="8" required>'
         . '<button type="submit" class="bk-btn">' . bk_e(bk_t('OtPwdChange')) . '</button>') . '</section>';
 }
-$out .= ($isOther ? '<p class="bk-hint" style="margin-top:20px">' . bk_e(bk_t('OtKeepNote')) . '</p>' : '')
+$out .= '</div>' . bk_profile_layout()
+    . ($isOther ? '<p class="bk-hint" style="margin-top:20px">' . bk_e(bk_t('OtKeepNote')) . '</p>' : '')
     . '<p><a class="bk-btn bk-btn-danger" href="' . bk_e(bk_public_url('delete-account.php')) . '">' . bk_e(bk_t('DelTitle')) . '</a></p></div>';
 echo $out;
 bk_foot();
+
+/**
+ * Columns of the blocks on a wider screen (user's layout): two columns from 641 px, three from
+ * 1200 px, like the home page; one column = the phone order, as written. Inline and right after
+ * the blocks, so the page does not jump once shown.
+ */
+function bk_profile_layout()
+{
+    return '<script>(function () {
+  var g = document.getElementById("bk-pgrid"), cur = 0;
+  var L = { 2: [["bk-id", "bk-bow", "bk-wa", "bk-pwd"], ["bk-wo", "bk-dlg"]],
+            3: [["bk-id", "bk-wa", "bk-pwd"], ["bk-wo", "bk-bow"], ["bk-dlg"]] };
+  var order = [].slice.call(g.children);
+  function lay() {
+    var n = window.matchMedia("(min-width:1200px)").matches ? 3 : (window.matchMedia("(min-width:641px)").matches ? 2 : 1);
+    if (n === cur) return; cur = n;
+    order.forEach(function (b) { g.appendChild(b); });
+    [].slice.call(g.querySelectorAll(".bk-pcol")).forEach(function (c) { c.remove(); });
+    g.className = "bk-pgrid" + (n > 1 ? " bk-pgrid-cols" : "");
+    if (n === 1) return;
+    L[n].forEach(function (ids) {
+      var c = document.createElement("div"); c.className = "bk-pcol";
+      ids.forEach(function (id) { var b = document.getElementById(id); if (b) c.appendChild(b); });
+      g.appendChild(c);
+    });
+  }
+  lay(); window.addEventListener("resize", lay);
+})();</script>';
+}

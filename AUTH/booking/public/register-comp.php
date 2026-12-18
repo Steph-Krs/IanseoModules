@@ -253,18 +253,28 @@ if ($showPrice) {
     }
 }
 
-// Clubmates already registered, for the wish "on the same target as…".
+// Archers already registered, for the wish "on the same target as…": those of the subject's club,
+// and those of other clubs who accept such requests (BaWishOpen, set on their profile).
 $clubmates = array();
-if ($lue->LueCountry) {
-    $rs = safe_r_sql("SELECT EnCode, EnFirstName, EnName, QuSession
+if ($cfg->BcWishWith) {
+    $club = (string) $lue->LueCountry;
+    $rs = safe_r_sql("SELECT EnCode, EnFirstName, EnName, QuSession, CoName,
+            " . ($club !== '' ? "CoCode = " . StrSafe_DB($club) : "0") . " AS Mate
         FROM Entries
         INNER JOIN Qualifications ON QuId = EnId
         INNER JOIN Countries ON CoId = EnCountry
+        LEFT JOIN BookingArchers ON BaLicence" . bk_coll() . "= EnCode
         WHERE EnTournament = " . intval($tourId) . " AND EnAthlete = 1
-          AND CoCode = " . StrSafe_DB($lue->LueCountry) . "
-          AND EnCode <> " . StrSafe_DB($subjectLicence) . "
-        ORDER BY EnFirstName, EnName");
-    while ($r = safe_fetch($rs)) $clubmates[] = $r;
+          AND EnCode <> '' AND EnCode <> " . StrSafe_DB($subjectLicence) . "
+          AND (" . ($club !== '' ? "CoCode = " . StrSafe_DB($club) . " OR " : "") . "BaWishOpen = 1)
+        ORDER BY Mate DESC, EnFirstName, EnName");
+    while ($r = safe_fetch($rs)) $clubmates[$r->EnCode] = $r;
+}
+// Only an archer offered above may be asked for; a registration being changed keeps its wish.
+$wantWith = (string) ($_POST['with'] ?? '');
+if ($wantWith !== '' && !isset($clubmates[$wantWith])
+    && !($editRow && $wantWith === (string) $editRow->BrWantWith)) {
+    $wantWith = '';
 }
 
 // Letters available on this departure (A, B, C… from SesAth4Target).
@@ -318,7 +328,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['go'] ?? '') === '1
             'division' => $division, 'class' => $class, 'session' => $sessionOrder,
             'face' => intval($_POST['face'] ?? 0), 'wheelchair' => !empty($_POST['wheelchair']),
             'events' => $evOpts, 'letter' => (string) ($_POST['letter'] ?? ''),
-            'with' => (string) ($_POST['with'] ?? ''), 'request' => $request,
+            'with' => $wantWith, 'request' => $request,
         ));
         if (!empty($res['ok'])) {
             bk_log('REG_MODIFY', $subjectLicence);
@@ -334,7 +344,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['go'] ?? '') === '1
         bk_wheelchair_set($subjectLicence, !empty($_POST['wheelchair']));
         $res = bk_waitlist_join($tourId, $cfg, $lue, $division, $class, $curFace, $sessionOrder,
             array('role' => $byRole, 'who' => $archer->BaLicence, 'archer' => $archer->BaId),
-            array('letter' => $_POST['letter'] ?? '', 'with' => $_POST['with'] ?? '', 'request' => $request,
+            array('letter' => $_POST['letter'] ?? '', 'with' => $wantWith, 'request' => $request,
                   'pay' => $_POST['pay_choice'] ?? '', 'events' => $evOpts));
         if (!empty($res['ok'])) {
             bk_log('WAIT_JOIN', $subjectLicence);
@@ -354,7 +364,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['go'] ?? '') === '1
             ), array(
                 'face'   => intval($_POST['face'] ?? 0),
                 'letter' => (string) ($_POST['letter'] ?? ''),
-                'with'   => (string) ($_POST['with'] ?? ''),
+                'with'   => $wantWith,
                 'wheelchair' => !empty($_POST['wheelchair']),
                 'events' => $evOpts,
             ));
@@ -626,8 +636,9 @@ if (($cfg->BcWishLetter || $cfg->BcWishWith || $cfg->BcWishFree) && !($editRow &
         if ($clubmates) {
             echo '<select id="with" name="with"><option value="">' . bk_e(bk_t('NoMatter')) . '</option>';
             foreach ($clubmates as $c) {
-                echo '<option value="' . bk_e($c->EnCode) . '"' . $sel(($_POST['with'] ?? '') === $c->EnCode) . '>'
-                    . bk_e($c->EnFirstName . ' ' . $c->EnName) . ' (' . bk_e(bk_t('DepLower', intval($c->QuSession))) . ')</option>';
+                $other = intval($c->Mate) ? '' : ' — ' . $c->CoName;
+                echo '<option value="' . bk_e($c->EnCode) . '"' . $sel($wantWith === $c->EnCode) . '>'
+                    . bk_e($c->EnFirstName . ' ' . $c->EnName . $other) . ' (' . bk_e(bk_t('DepLower', intval($c->QuSession))) . ')</option>';
             }
             echo '</select><p class="bk-hint">' . bk_e(bk_t('WishWithHint')) . '</p>';
         } else {

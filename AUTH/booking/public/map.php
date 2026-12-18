@@ -92,8 +92,8 @@ foreach ($comps as $c) {
         'para' => (bool) $dd['para'],
         'past' => (substr((string) $c->ToWhenTo, 0, 10) < $today),   // bytes: ASCII date
         'in'   => isset($mine[intval($c->ToId)]),
-        'icon' => bk_disc_icon($dd['key'], 18) . ((bool) $dd['para'] ? ' ' . bk_disc_icon_para(14) : '')
-            . (($butt = bk_butt_of($c)) !== '' ? ' ' . bk_butt_icon($butt, 16, bk_t(bk_butt_kinds()[$butt])) : ''),
+        'icon' => bk_disc_icon($dd['key'], 18) . ((bool) $dd['para'] ? bk_disc_icon_para(14) : '')
+            . (($butt = bk_butt_of($c)) !== '' ? bk_butt_icon($butt, 16, bk_t(bk_butt_kinds()[$butt])) : ''),
     );
 }
 // Marker of a point: colour of its discipline (grey when several are mixed); para outline and
@@ -180,7 +180,7 @@ bk_head(bk_t('MapTitle'));
     text-decoration:none; border-top:1px solid #eef1f6; }
 #bk .bk-map-pop h3 + a.bk-mp-c { border-top:0; }
 #bk .bk-map-pop a.bk-mp-c:hover { color:#0254a8; }
-#bk .bk-mp-ic { flex:0 0 auto; display:inline-flex; align-items:center; gap:2px; padding-top:1px; }
+#bk .bk-mp-ic { flex:0 0 auto; display:inline-flex; flex-direction:column; align-items:center; gap:3px; padding-top:1px; }
 #bk .bk-mp-ic img { display:block; }
 #bk .bk-mp-tx { flex:1 1 auto; min-width:0; }
 #bk .bk-map-pop .bk-mp-in { color:#1a8a3f; font-weight:700; }

@@ -1178,6 +1178,7 @@ function bk_butt_kinds()
     return array(
         'foam'           => 'ButtFoam',
         'foam_strips'    => 'ButtFoamStrips',
+        'foam_strips_color' => 'ButtFoamStripsColor',
         'foam_core'      => 'ButtFoamCore',
         'straw'          => 'ButtStraw',
         'strammit_board' => 'ButtStrammitBoard',
@@ -1190,7 +1191,7 @@ function bk_butt_kinds()
 function bk_butt_groups()
 {
     return array(
-        'ButtFoam'  => array('foam', 'foam_strips', 'foam_core'),
+        'ButtFoam'  => array('foam', 'foam_strips', 'foam_strips_color', 'foam_core'),
         'ButtStraw' => array('straw', 'strammit_board', 'strammit_bands', 'straw_round'),
     );
 }
@@ -1207,7 +1208,9 @@ function bk_butt_of($row)
 
 /**
  * Picture of target butts: a square of the material, simplified like the other pictures of the
- * module — grey foam, straw, cardboard strammit; strips, a core, bands or rings for the kinds.
+ * module — grey foam, straw, cardboard strammit (straw frame); strips of greys or of colours, a
+ * core, bands or rings for the kinds. Foam strips are drawn inside the frame, which covers their
+ * ends (no clip path: its id would be repeated by every picture of a page).
  * $title: tooltip and spoken name ('' = decorative).
  */
 function bk_butt_icon($kind, $size = 22, $title = '')
@@ -1215,20 +1218,31 @@ function bk_butt_icon($kind, $size = 22, $title = '')
     if (!isset(bk_butt_kinds()[$kind])) return '';
     $foam = array('#a3a9b0', '#6b7280');
     $straw = array('#dcbc62', '#a07f33');
-    $board = array('#c8a57a', '#8a6d4a');
-    $col = strpos($kind, 'foam') === 0 ? $foam : ($kind === 'strammit_board' ? $board : $straw);
+    $card = '#968a78';
+    $col = strpos($kind, 'foam') === 0 ? $foam : $straw;
     $in = '';
     if ($kind === 'straw_round') {
         $in = '<circle cx="12" cy="12" r="10.5" fill="' . $col[0] . '" stroke="' . $col[1] . '" stroke-width="1.2"/>';
         foreach (array(7.5, 4.8, 2.2) as $r) $in .= '<circle cx="12" cy="12" r="' . $r . '" fill="none" stroke="' . $col[1] . '" stroke-width="1"/>';
     } else {
-        $in = '<rect x="2" y="2" width="20" height="20" rx="1.5" fill="' . $col[0] . '" stroke="' . $col[1] . '" stroke-width="1.2"/>';
-        if ($kind === 'foam_strips') {
-            for ($x = 5; $x <= 19; $x += 2) $in .= '<path d="M' . $x . ' 3v18" stroke="' . $col[1] . '" stroke-width="0.6"/>';
-        } elseif ($kind === 'foam_core') {
+        $fill = $kind === 'strammit_board' ? $card : $col[0];
+        if ($kind === 'foam_strips' || $kind === 'foam_strips_color') {
+            // 9 strips in a fixed irregular order (the same tone may come twice in a row): light,
+            // middle and dark grey; the coloured foam puts white, dark grey and red in their place.
+            $pal = $kind === 'foam_strips' ? array('#d3d7dc', '#a3a9b0', '#7c838c') : array('#ffffff', '#5f6670', '#e2453c');
+            $tones = array();
+            foreach (array(0, 2, 1, 1, 0, 2, 0, 1, 2) as $t) $tones[] = $pal[$t];
+            $w = 18.8 / count($tones);
+            foreach ($tones as $i => $t) {
+                $in .= '<rect x="' . round(2.6 + $i * $w, 3) . '" y="2.6" width="' . round($w + 0.02, 3) . '" height="18.8" fill="' . $t . '"/>';
+            }
+            $fill = 'none';
+        }
+        $in .= '<rect x="2" y="2" width="20" height="20" rx="1.5" fill="' . $fill . '" stroke="' . $col[1] . '" stroke-width="1.2"/>';
+        if ($kind === 'foam_core') {
             $in .= '<circle cx="12" cy="12" r="4.6" fill="#f2c230" stroke="#b8901c" stroke-width="0.9"/>';
         } elseif ($kind === 'strammit_bands') {
-            foreach (array(7, 12, 17) as $y) $in .= '<path d="M3 ' . $y . 'h18" stroke="' . $col[1] . '" stroke-width="1"/>';
+            foreach (array(5.2, 8.6, 12, 15.4, 18.8) as $y) $in .= '<path d="M3 ' . $y . 'h18" stroke="' . $card . '" stroke-width="1.3"/>';
         } elseif ($kind === 'straw') {
             $in .= '<path d="M5 6l3 1M10 5l2 2M15 6l3-1M6 11l3 1M13 11l3 1M7 16l2 2M12 17l3-1M17 15l1 2" stroke="' . $col[1] . '" stroke-width="0.8" stroke-linecap="round"/>';
         }

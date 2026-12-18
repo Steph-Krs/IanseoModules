@@ -84,6 +84,19 @@ function bk_default_bow_set($archerId, $kind)
     safe_w_sql("UPDATE BookingArchers SET BaDefaultBow = " . StrSafe_DB($kind) . " WHERE BaId = " . intval($archerId));
 }
 
+/** True when the archer accepts "same target as" requests from archers of other clubs. */
+function bk_wish_open($archerId)
+{
+    $q = safe_r_sql("SELECT BaWishOpen FROM BookingArchers WHERE BaId = " . intval($archerId), false, true);
+    $r = $q ? safe_fetch($q) : null;
+    return $r && intval($r->BaWishOpen) === 1;
+}
+
+function bk_wish_open_set($archerId, $on)
+{
+    safe_w_sql("UPDATE BookingArchers SET BaWishOpen = " . ($on ? 1 : 0) . " WHERE BaId = " . intval($archerId));
+}
+
 /** "NAME Given name" of a licence of the licence files, '' when unknown. */
 function bk_delegate_name($lue)
 {

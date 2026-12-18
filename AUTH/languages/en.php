@@ -1181,7 +1181,7 @@ $lang['DsOpen'] = 'Open the picture alone';
 
 // What's new (news-lib.php, admin/news.php) and one person, two spaces (space-lib.php)
 $lang['NewsBoxTitle'] = 'What\'s new';
-$lang['NewsHideBox'] = 'Hide this box';
+$lang['NewsHideBox'] = 'Hide the news';
 $lang['NewsDiscover'] = 'Discover';
 $lang['NewsGotIt'] = 'Got it';
 $lang['NewsAllLink'] = 'Everything new';

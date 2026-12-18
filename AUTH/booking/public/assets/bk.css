@@ -338,6 +338,20 @@ body {
 #bk .bk-mini-line { display: block; }
 /* Identity of the licence block: three lines, no labels. */
 #bk .bk-idcard p { margin: 0 0 4px; font-size: 13px; }
+/* My profile: blocks spaced like the home page; dealt into 2 or 3 columns by the page's script. */
+#bk .bk-pgrid, #bk .bk-pcol { display: flex; flex-direction: column; gap: 16px; }
+#bk .bk-pgrid-cols { flex-direction: row; align-items: flex-start; }
+#bk .bk-pcol { flex: 1 1 0; min-width: 0; }
+#bk .bk-profile form > .bk-btn { margin-top: 12px; }
+#bk label.bk-check { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 4px; }
+#bk label.bk-check input { margin: 2px 0 0; flex: 0 0 auto; }
+#bk .bk-dlg-list { list-style: none; margin: 0 0 8px; padding: 0; }
+#bk .bk-dlg-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 6px 0; border-bottom: 1px solid #e6e8ea; font-size: 13px; }
+#bk .bk-dlg-list form { margin: 0; }
+#bk .bk-dlg-add { display: flex; gap: 8px; align-items: stretch; }
+#bk .bk-dlg-add .bk-btn { margin: 0; flex: 0 0 auto; width: auto; padding-left: 22px; padding-right: 22px; }
+#bk .bk-dlg-add input { flex: 1 1 auto; min-width: 0; margin: 0; }
 #bk .bk-idcard p:last-child { margin-bottom: 0; }
 /* Two buttons on one line whatever the screen, sharing the whole width. */
 #bk .bk-actions-split { flex-wrap: nowrap; }
@@ -551,6 +565,11 @@ body {
 #bk .bk-detail-head { display:flex; gap:16px; align-items:flex-start; }
 #bk .bk-detail-ic { color:#0254a8; flex:0 0 auto; display:inline-flex; }
 #bk .bk-butt-ic { flex:0 0 auto; margin-left:3px; vertical-align:middle; }
+/* Head of a competition (page, calendar and map previews): discipline, para and target butt icons
+   stacked; on a phone the calendar tiles keep the discipline only (no room). */
+#bk .bk-detail-ic { flex-direction:column; align-items:center; gap:6px; }
+#bk .bk-detail-ic .bk-butt-ic { margin-left:0; }
+@media (max-width:640px) { #bk .bk-cal-comp .bk-cal-ic svg { display:none; } }
 #bk .bk-dep-close { display:block; flex-basis:100%; font-size:12px; color:#7d8183; margin-top:2px; }
 #bk .bk-detail h1 { margin:0 0 4px; font-size:22px; color:#01367c; }
 #bk .bk-detail-sub { margin:0; display:flex; flex-wrap:wrap; gap:4px 14px; color:#4c4e50; font-size:13px; }

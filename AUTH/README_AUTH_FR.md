@@ -484,8 +484,9 @@ les règles d'accès.
 | `REPLACE INTO` | `BookingFieldUndo` | `booking/lib/compose.php:191` | — |
 | `DELETE FROM` | `BookingFieldUndo` | `booking/lib/compose.php:226` | — |
 | `UPDATE` | `BookingArchers` | `booking/lib/delegates.php:84` | — |
-| `INSERT IGNORE INTO` | `BookingDelegates` | `booking/lib/delegates.php:143` | — |
-| `DELETE FROM` | `BookingDelegates` | `booking/lib/delegates.php:149` | — |
+| `UPDATE` | `BookingArchers` | `booking/lib/delegates.php:97` | — |
+| `INSERT IGNORE INTO` | `BookingDelegates` | `booking/lib/delegates.php:156` | — |
+| `DELETE FROM` | `BookingDelegates` | `booking/lib/delegates.php:162` | — |
 | `UPDATE` | `BookingRegistrations` | `booking/lib/events.php:271` | — |
 | `DELETE FROM` | `BookingFedLicences` | `booking/lib/fedlic.php:188` | — |
 | `INSERT IGNORE INTO` | `BookingFedLicences` | `booking/lib/fedlic.php:189` | — |
@@ -582,8 +583,8 @@ les règles d'accès.
 | `UPDATE` | `BookingWaitlist` | `booking/lib/waitlist.php:469` | — |
 | `UPDATE` | `BookingArchers` | `booking/public/licence.php:26` | — |
 | `UPDATE` | `BookingArchers` | `booking/public/other.php:35` | — |
-| `UPDATE` | `BookingArchers` | `booking/public/profile.php:68` | — |
-| `DELETE FROM` | `BookingSessions` | `booking/public/profile.php:71` | — |
+| `UPDATE` | `BookingArchers` | `booking/public/profile.php:75` | — |
+| `DELETE FROM` | `BookingSessions` | `booking/public/profile.php:78` | — |
 | `UPDATE` | `BookingArchers` | `booking/public/security.php:34` | — |
 | `DELETE FROM` | `BookingSessions` | `booking/public/security.php:35` | — |
 | `UPDATE` | `BookingArchers` | `booking/public/security.php:54` | — |
