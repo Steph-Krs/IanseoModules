@@ -315,8 +315,8 @@ les règles d'accès.
 | `UPDATE` | `Qualifications` | `booking/lib/licences.php:142` | — |
 | `UPDATE` | `Entries` | `booking/lib/licences.php:145` | review scope by hand |
 | `UPDATE` | `IdCards` | `booking/lib/mandate.php:1143` | review scope by hand |
-| `UPDATE` | `Entries` | `booking/lib/modify.php:111` | review scope by hand |
-| `UPDATE` | `Qualifications` | `booking/lib/modify.php:122` | — |
+| `UPDATE` | `Entries` | `booking/lib/modify.php:121` | review scope by hand |
+| `UPDATE` | `Qualifications` | `booking/lib/modify.php:132` | — |
 | `DELETE FROM` | `LookUpEntries` | `booking/lib/other.php:215` | review scope by hand |
 | `INSERT INTO` | `LookUpEntries` | `booking/lib/other.php:237` | — |
 | `DELETE FROM` | `LookUpEntries` | `booking/lib/other.php:406` | review scope by hand |
@@ -487,7 +487,7 @@ les règles d'accès.
 | `UPDATE` | `BookingArchers` | `booking/lib/delegates.php:97` | — |
 | `INSERT IGNORE INTO` | `BookingDelegates` | `booking/lib/delegates.php:156` | — |
 | `DELETE FROM` | `BookingDelegates` | `booking/lib/delegates.php:162` | — |
-| `UPDATE` | `BookingRegistrations` | `booking/lib/events.php:271` | — |
+| `UPDATE` | `BookingRegistrations` | `booking/lib/events.php:292` | — |
 | `DELETE FROM` | `BookingFedLicences` | `booking/lib/fedlic.php:188` | — |
 | `INSERT IGNORE INTO` | `BookingFedLicences` | `booking/lib/fedlic.php:189` | — |
 | `INSERT INTO` | `BookingFedSources` | `booking/lib/fedlic.php:241` | — |
@@ -507,7 +507,7 @@ les règles d'accès.
 | `UPDATE` | `BookingRegistrations` | `booking/lib/licences.php:149` | — |
 | `UPDATE` | `BookingClubMoves` | `booking/lib/licences.php:150` | — |
 | `INSERT INTO` | `BookingCompetitions` | `booking/lib/mandate.php:225` | — |
-| `UPDATE` | `BookingRegistrations` | `booking/lib/modify.php:154` | — |
+| `UPDATE` | `BookingRegistrations` | `booking/lib/modify.php:166` | — |
 | `INSERT INTO` | `BookingArchers` | `booking/lib/other.php:267` | — |
 | `UPDATE` | `BookingArchers` | `booking/lib/other.php:307` | — |
 | `DELETE FROM` | `BookingSessions` | `booking/lib/other.php:403` | — |

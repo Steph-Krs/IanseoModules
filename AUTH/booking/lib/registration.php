@@ -216,7 +216,7 @@ function bk_authored_registrations($archerId, $selfLicence)
         LEFT  JOIN BookingCompetitions ON BcTournament = ToId
         WHERE BrArcher = $archerId
           AND BrLicence <> " . StrSafe_DB(bk_clean_licence($selfLicence)) . "
-        ORDER BY ToWhenFrom DESC, EnFirstName, EnName");
+        ORDER BY ToWhenFrom DESC, BrTournament, IF(QuSession > 0, QuSession, BrHoldSession), EnFirstName, EnName");
     $out = array();
     while ($r = safe_fetch($rs)) $out[] = $r;
     return $out;
@@ -896,6 +896,7 @@ function bk_my_registrations_read($licence)
         LEFT  JOIN Classes        ON ClTournament  = ToId AND ClId  = EnClass";
     $rs = safe_r_sql("(SELECT BrId, BrEnId, BrTournament, BrRequest, BrCreated, BrByRole,
                 BrWantLetter, BrWantWith, BrValidated, BrLicHold, BrHoldSession, BrHoldReason,
+                IF(QuSession > 0, QuSession, BrHoldSession) AS BkDepOrder,
                 $cols
         FROM BookingRegistrations
         INNER JOIN Entries        ON EnId = BrEnId
@@ -906,6 +907,7 @@ function bk_my_registrations_read($licence)
       UNION ALL
         (SELECT NULL, EnId, EnTournament, NULL, EnTimestamp, 'IMPORT',
                 '', '', 1, NULL, 0, '',
+                QuSession,
                 $cols
         FROM Entries
         INNER JOIN Tournament     ON ToId = EnTournament
@@ -914,7 +916,7 @@ function bk_my_registrations_read($licence)
         LEFT  JOIN BookingRegistrations ON BrEnId = EnId
         WHERE EnCode = $lic AND EnAthlete = 1 AND BrEnId IS NULL
           AND (BcPublishLevel >= 2 OR BcPayments = 1))
-        ORDER BY ToWhenFrom DESC");
+        ORDER BY ToWhenFrom DESC, BrTournament, BkDepOrder, BrCreated");
     $out = array();
     while ($r = safe_fetch($rs)) $out[] = $r;
     return $out;

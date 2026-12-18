@@ -111,6 +111,7 @@ $lang['A_READ_UNAVAILABLE'] = 'L\'area tesserati FFTA non era disponibile (manut
 $lang['A_REG_CANCEL'] = 'Un arciere ha annullato un\'iscrizione.';
 $lang['A_REG_CLUB'] = 'Un gestore di società ha iscritto un arciere del suo ambito.';
 $lang['A_REG_MODIFY'] = 'Un arciere ha modificato un\'iscrizione (turno, arco, classe, gare).';
+$lang['A_REG_MODIFY_WAIT'] = 'Un arciere ha modificato un\'iscrizione verso un turno o un profilo completo: iscrizione annullata, dopo la sua conferma, e passaggio in lista d\'attesa.';
 $lang['A_REG_NEW'] = 'Nuova iscrizione online (per sé o per un membro della propria società).';
 $lang['A_REIMPORT_ADOPT'] = 'Una gara reimportata ha ripreso le iscrizioni online e le impostazioni della versione precedente. Dettaglio: gara nuova e vecchia.';
 $lang['A_SHOP_ORDER'] = 'Ordine nel vecchio negozio (prima della versione 1.3.0).';

@@ -111,6 +111,7 @@ $lang['A_READ_UNAVAILABLE'] = 'El espacio del licenciado FFTA no estaba disponib
 $lang['A_REG_CANCEL'] = 'Un arquero anuló una inscripción.';
 $lang['A_REG_CLUB'] = 'Un gestor de club inscribió a un arquero de su ámbito.';
 $lang['A_REG_MODIFY'] = 'Un arquero modificó una inscripción (turno, arco, categoría, pruebas).';
+$lang['A_REG_MODIFY_WAIT'] = 'Un arquero modificó una inscripción hacia un turno o perfil completo: inscripción anulada, tras su confirmación, y paso a la lista de espera.';
 $lang['A_REG_NEW'] = 'Nueva inscripción en línea (para uno mismo o para un miembro de su club).';
 $lang['A_REIMPORT_ADOPT'] = 'Una competición reimportada recuperó las inscripciones en línea y los ajustes de su versión anterior. Detalle: competición nueva y antigua.';
 $lang['A_SHOP_ORDER'] = 'Pedido en la antigua tienda (antes de la versión 1.3.0).';

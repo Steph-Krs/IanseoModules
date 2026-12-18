@@ -111,6 +111,7 @@ $lang['A_READ_UNAVAILABLE'] = 'The FFTA licensee space was unavailable (maintena
 $lang['A_REG_CANCEL'] = 'An archer cancelled an entry.';
 $lang['A_REG_CLUB'] = 'A club manager registered an archer of their scope.';
 $lang['A_REG_MODIFY'] = 'An archer changed an entry (session, bow, category, events).';
+$lang['A_REG_MODIFY_WAIT'] = 'An archer changed an entry to a full session or profile: entry cancelled, after their confirmation, and moved to the waiting list.';
 $lang['A_REG_NEW'] = 'New online entry (for oneself or for a member of one\'s club).';
 $lang['A_REIMPORT_ADOPT'] = 'A re-imported competition took back the online entries and settings of its previous version. Detail: new and old competition.';
 $lang['A_SHOP_ORDER'] = 'Order in the old shop (before version 1.3.0).';

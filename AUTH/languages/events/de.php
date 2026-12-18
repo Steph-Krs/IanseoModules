@@ -111,6 +111,7 @@ $lang['A_READ_UNAVAILABLE'] = 'Der FFTA-Lizenzinhaber-Bereich war nicht erreichb
 $lang['A_REG_CANCEL'] = 'Ein Schütze hat eine Anmeldung storniert.';
 $lang['A_REG_CLUB'] = 'Ein Vereinsverwalter hat einen Schützen seines Bereichs angemeldet.';
 $lang['A_REG_MODIFY'] = 'Ein Schütze hat eine Anmeldung geändert (Durchgang, Bogen, Klasse, Wettbewerbe).';
+$lang['A_REG_MODIFY_WAIT'] = 'Ein Schütze hat eine Anmeldung auf einen vollen Durchgang oder ein volles Profil geändert: Anmeldung nach seiner Bestätigung storniert, Aufnahme in die Warteliste.';
 $lang['A_REG_NEW'] = 'Neue Online-Anmeldung (für sich selbst oder für ein Mitglied des eigenen Vereins).';
 $lang['A_REIMPORT_ADOPT'] = 'Ein neu importierter Wettkampf hat die Online-Anmeldungen und Einstellungen seiner vorherigen Version übernommen. Detail: neuer und alter Wettkampf.';
 $lang['A_SHOP_ORDER'] = 'Bestellung im alten Shop (vor Version 1.3.0).';

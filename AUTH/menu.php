@@ -455,7 +455,8 @@ if ($_aut_logged && !$_aut_vol && strcasecmp(aut_script_rel(), '/index.php') ===
                 . '<script>document.addEventListener("DOMContentLoaded", function () {'
                 . 'var t = document.getElementById("aut-news-tpl"), w = document.querySelector(".WhatIanseoDoes");'
                 . 'if (!t || !w) return; var d = document.createElement("div"); d.id = "aut-news-home";'
-                . 'd.appendChild(t.content.cloneNode(true)); w.parentNode.insertBefore(d, w); });</script>' . "\n";
+                . 'd.appendChild(t.content.cloneNode(true)); w.parentNode.insertBefore(d, w);'
+                . 'if (window.autNewsLayout) window.autNewsLayout(true); });</script>' . "\n";
         }
         unset($_aut_q, $_aut_u, $_aut_who, $_aut_page, $_aut_css, $_aut_html, $_aut_latest, $_aut_t, $_aut_n);
     }

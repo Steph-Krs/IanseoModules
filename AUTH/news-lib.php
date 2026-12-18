@@ -268,7 +268,7 @@ function aut_news_box_html($items, $o)
         . '<div class="aut-news-h"><h2>' . $e($t('NewsBoxTitle')) . '</h2>'
         . '<form method="post" action="' . $e($o['post']) . '" class="aut-news-hide" data-aut-news-form>' . $hidden
         . '<input type="hidden" name="act" value="hide"><button type="submit" class="aut-news-link">' . $e($t('NewsHideBox')) . '</button></form>'
-        . '</div><ul class="aut-news-list">';
+        . '</div><ul class="aut-news-list" data-aut-news-list>';
     foreach ($items as $r) {
         list($title, $desc) = aut_news_text($r);
         $img = aut_news_img_url($r);
@@ -305,10 +305,11 @@ function aut_news_page_html($rows, $o)
         $go = aut_news_link_url($r) !== '' ? $o['go'](intval($r->NwId)) : '';
         $h .= '<li class="aut-news-item">'
             . ($img !== '' ? '<span class="aut-news-img"><img src="' . $e($img) . '" alt="" loading="lazy"></span>' : '')
-            . '<div class="aut-news-body"><div class="aut-news-date">' . $e($o['date']($r->NwDate)) . '</div>'
+            . '<div class="aut-news-body">'
+            . ($go !== '' ? '<div class="aut-news-act"><a class="aut-news-btn aut-news-go" href="' . $e($go) . '">' . $e($t('NewsDiscover')) . '</a></div>' : '')
+            . '<div class="aut-news-date">' . $e($o['date']($r->NwDate)) . '</div>'
             . '<h3>' . $e($title) . '</h3>'
             . ($desc !== '' ? '<p>' . $e($desc) . '</p>' : '')
-            . ($go !== '' ? '<div class="aut-news-act"><a class="aut-news-btn aut-news-go" href="' . $e($go) . '">' . $e($t('NewsDiscover')) . '</a></div>' : '')
             . '</div></li>';
     }
     return $h . '</ul>' . aut_news_assets();
@@ -328,10 +329,19 @@ function aut_news_assets()
 /* Page of every item: one column on a phone, two side by side on a computer. */
 .aut-news-page, #bk .aut-news-page { grid-template-columns:minmax(0, 1fr); }
 @media (min-width:900px) { .aut-news-page, #bk .aut-news-page { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
-.aut-news-item, #bk .aut-news-item { display:flex; gap:12px; align-items:flex-start; border:1px solid #e6e8ea; border-radius:8px; padding:10px; background:#f7f9ff; }
-.aut-news-img, #bk .aut-news-img { flex:0 0 112px; display:block; }
+/* Box of the home page: rows and widths chosen by the script below (aut-news-flow). */
+.aut-news-list[data-aut-news-list], #bk .aut-news-list[data-aut-news-list] { position:relative; }
+.aut-news-list.aut-news-flow, #bk .aut-news-list.aut-news-flow { display:flex; flex-wrap:wrap; gap:12px; }
+/* Picture with square text wrapping: the text runs beside it, then below it. */
+.aut-news-item, #bk .aut-news-item { display:flow-root; box-sizing:border-box; min-width:0; border:1px solid #e6e8ea; border-radius:8px; padding:10px; background:#f7f9ff; }
+.aut-news-img, #bk .aut-news-img { float:left; width:112px; margin:2px 12px 4px 0; display:block; }
 .aut-news-img img, #bk .aut-news-img img { width:112px; height:63px; object-fit:cover; border-radius:6px; display:block; background:#f0f4ff; }
-.aut-news-body, #bk .aut-news-body { flex:1; min-width:0; }
+.aut-news-body, #bk .aut-news-body { min-width:0; }
+/* Page: the button in the top right corner, beside the date (the title wraps around it). */
+.aut-news-page .aut-news-act, #bk .aut-news-page .aut-news-act { float:right; margin:0 0 4px 10px; }
+/* Box: the buttons at the bottom right of every card, so cards of one row (same height) line them up. */
+[data-aut-news-list] > .aut-news-item, #bk [data-aut-news-list] > .aut-news-item { position:relative; padding-bottom:40px; }
+[data-aut-news-list] .aut-news-act, #bk [data-aut-news-list] .aut-news-act { position:absolute; right:10px; bottom:10px; justify-content:flex-end; }
 .aut-news-body h3, #bk .aut-news-body h3 { margin:0 0 4px; font-size:14px; }
 .aut-news-body h3 a, #bk .aut-news-body h3 a { color:#0254a8; text-decoration:none; }
 .aut-news-body h3 a:hover, #bk .aut-news-body h3 a:hover { text-decoration:underline; }
@@ -345,9 +355,150 @@ function aut_news_assets()
 .aut-news-link, #bk .aut-news-link { border:0; background:none; color:#7d8183; font-size:12px; cursor:pointer; text-decoration:underline; padding:0; }
 .aut-news-all, #bk .aut-news-all { margin:8px 0 0; font-size:13px; }
 .aut-news-all a, #bk .aut-news-all a { color:#0254a8; }
-@media (max-width:640px) { .aut-news-img { flex-basis:72px; } .aut-news-img img { width:72px; height:54px; } }
+@media (max-width:640px) { .aut-news-img, #bk .aut-news-img { width:72px; } .aut-news-img img, #bk .aut-news-img img { width:72px; height:54px; } }
 </style>
 <script>
+/* Layout of the home page box: every order of the items, every split into rows (as many items
+   per row as fit at MIN px), each item one or two shares of its row. Each item is measured at the
+   width it would get; the layout kept is the lowest, then the one with the least empty space in
+   the cards, then the closest to the original order (featured first, newest), then equal widths.
+   A row is never left half empty: two items on a wide screen share the whole width. */
+(function () {
+  var GAP = 12, MIN = 250;
+  function perms(a) {
+    if (a.length < 2) return [a.slice()];
+    var out = [];
+    a.forEach(function (x, i) {
+      perms(a.slice(0, i).concat(a.slice(i + 1))).forEach(function (p) { out.push([x].concat(p)); });
+    });
+    return out;
+  }
+  function splits(n, maxK) {
+    if (!n) return [[]];
+    var out = [];
+    for (var k = 1; k <= Math.min(n, maxK); k++) splits(n - k, maxK).forEach(function (s) { out.push([k].concat(s)); });
+    return out;
+  }
+  function shares(k) {
+    var out = [];
+    for (var m = 0; m < (1 << k); m++) {
+      if (k > 1 && m === (1 << k) - 1) continue;
+      var s = [];
+      for (var i = 0; i < k; i++) s.push(m & (1 << i) ? 2 : 1);
+      out.push(s);
+    }
+    return k > 1 ? out : [[1]];
+  }
+  function layoutList(ul) {
+    var items = [].filter.call(ul.children, function (li) { return li.classList.contains("aut-news-item"); });
+    ul.classList.remove("aut-news-flow");
+    items.forEach(function (li) { li.style.flex = ""; li.style.order = ""; li.style.paddingBottom = ""; });
+    var W = ul.clientWidth, n = items.length;
+    ul.setAttribute("data-w", W);
+    if (!W || !n) return;
+    var maxK = Math.max(1, Math.min(n, Math.floor((W + GAP) / (MIN + GAP))));
+    var probes = items.map(function (li) {
+      var c = li.cloneNode(true);
+      c.setAttribute("aria-hidden", "true");
+      c.style.cssText = "position:absolute;left:0;top:0;visibility:hidden;pointer-events:none";
+      ul.appendChild(c);
+      return c;
+    });
+    var cache = items.map(function () { return {}; });
+    function h(i, w) {
+      w = Math.floor(w);
+      if (cache[i][w] === undefined) { probes[i].style.width = w + "px"; cache[i][w] = probes[i].offsetHeight; }
+      return cache[i][w];
+    }
+    var orders = perms(items.map(function (x, i) { return i; }));
+    var best = null;
+    splits(n, maxK).forEach(function (rows) {
+      var rowShares = rows.map(shares);
+      orders.forEach(function (ord) {
+        var inv = 0;
+        for (var a = 0; a < n; a++) for (var b = a + 1; b < n; b++) if (ord[a] > ord[b]) inv++;
+        (function walk(r, pos, height, waste, unequal, plan) {
+          if (r === rows.length) {
+            var score = height + 0.25 * waste + 3 * inv + 4 * unequal;
+            if (!best || score < best.score) best = { score: score, plan: plan };
+            return;
+          }
+          var k = rows[r], room = W - (k - 1) * GAP;
+          rowShares[r].forEach(function (sh) {
+            var sum = sh.reduce(function (s, x) { return s + x; }, 0), hs = [], ws = [], ok = true;
+            for (var j = 0; j < k; j++) {
+              ws.push(room * sh[j] / sum);
+              if (k > 1 && ws[j] < MIN) { ok = false; break; }
+              hs.push(h(ord[pos + j], ws[j]));
+            }
+            if (!ok) return;
+            var top = Math.max.apply(null, hs), w2 = 0;
+            for (j = 0; j < k; j++) w2 += (top - hs[j]) * ws[j] / W;
+            var next = plan.concat([{ ids: ord.slice(pos, pos + k), sh: sh, sum: sum, k: k }]);
+            walk(r + 1, pos + k, height + top + (r ? GAP : 0), waste + w2, unequal + (sh.indexOf(2) >= 0 ? 1 : 0), next);
+          });
+        })(0, 0, 0, 0, 0, []);
+      });
+    });
+    probes.forEach(function (c) { c.remove(); });
+    if (!best) return;
+    var o = 0;
+    best.plan.forEach(function (row) {
+      row.ids.forEach(function (id, j) {
+        var li = items[id];
+        li.style.order = o++;
+        li.style.flex = "0 0 calc((100% - " + ((row.k - 1) * GAP) + "px) * " + (row.sh[j] / row.sum).toFixed(6) + " - 0.5px)";
+      });
+    });
+    ul.classList.add("aut-news-flow");
+    best.plan.forEach(function (row) { tuck(row.ids.map(function (id) { return items[id]; })); });
+  }
+  /* In each row, the card whose text ends lowest sets the height: when the last line of that text
+     stops short of the buttons, the buttons move up beside it, half a line below the line above, (square wrapping, as for the picture)
+     and the row gets lower. The other cards keep their room for the buttons. */
+  function lastLine(li) {
+    var el = li.querySelector(".aut-news-body p") || li.querySelector(".aut-news-body h3");
+    if (!el) return null;
+    var r = document.createRange();
+    r.selectNodeContents(el);
+    var rects = r.getClientRects();
+    return rects.length ? rects[rects.length - 1] : null;
+  }
+  function tuck(cards) {
+    var ends = cards.map(function (li) {
+      var body = li.querySelector(".aut-news-body"), pic = li.querySelector(".aut-news-img");
+      return Math.max(body ? body.getBoundingClientRect().bottom : 0, pic ? pic.getBoundingClientRect().bottom : 0);
+    });
+    var lowEnd = Math.max.apply(null, ends);
+    cards.forEach(function (li, i) {
+      if (ends[i] < lowEnd - 1) return;
+      var line = lastLine(li), act = li.querySelector(".aut-news-act"), pic = li.querySelector(".aut-news-img");
+      if (!line || !act) return;
+      var a = act.getBoundingClientRect(), box = li.getBoundingClientRect();
+      if (line.right > a.left - GAP) return;
+      if (pic && pic.getBoundingClientRect().bottom > line.top) return;
+      // Half a line of air between the line above and the buttons.
+      var wanted = line.top + (line.bottom - line.top) / 2 + a.height + (box.bottom - a.bottom), cut = box.bottom - wanted;
+      if (cut > 0) li.style.paddingBottom = Math.max(0, parseFloat(getComputedStyle(li).paddingBottom) - cut) + "px";
+    });
+  }
+
+  window.autNewsLayout = function (force) {
+    [].forEach.call(document.querySelectorAll("[data-aut-news-list]"), function (ul) {
+      if (force || String(ul.clientWidth) !== ul.getAttribute("data-w")) layoutList(ul);
+    });
+  };
+  var pending = false;
+  window.addEventListener("resize", function () {
+    if (pending) return;
+    pending = true;
+    window.requestAnimationFrame(function () { pending = false; window.autNewsLayout(false); });
+  });
+  document.addEventListener("DOMContentLoaded", function () { window.autNewsLayout(true); });
+  window.addEventListener("load", function () { window.autNewsLayout(true); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { window.autNewsLayout(true); });
+  window.autNewsLayout(true);
+})();
 (function () {
   document.addEventListener("submit", function (ev) {
     var f = ev.target;
@@ -361,6 +512,7 @@ function aut_news_assets()
         if (!j || j.error !== 0) { f.submit(); return; }
         if (item && f.querySelector("[name=act]").value === "got") item.remove();
         if (!item || !box.querySelector(".aut-news-item")) box.remove();
+        else if (window.autNewsLayout) window.autNewsLayout(true);
       })
       .catch(function () { f.submit(); });
   });

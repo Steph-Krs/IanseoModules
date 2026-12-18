@@ -4,10 +4,16 @@
  * bow, category, face, wheelchair, departure, events (duels, team events) and wishes.
  *
  * Changed IN PLACE (same Entries row, same BookingRegistrations row) rather than cancelled and
- * made again: the registration keeps its date (rank of the multi-registration discount, seniority
- * of the wishes), its payments and the club it was paid by. Every rule of a new registration is
- * checked again, the registration itself not counting against its own departure or profile.
- * The amount due follows by itself: it is computed from the registration (bk_account_registrations).
+ * made again: the registration keeps its payments and the club it was paid by. Every rule of a
+ * new registration is checked again, the registration itself not counting against its own
+ * departure or profile. The amount due follows by itself: it is computed from the registration
+ * (bk_account_registrations).
+ *
+ * Date of the registration (BrCreated: seniority of the wishes, order of the requests): kept when
+ * only the wishes or the events change; a change with an effect on the field (bow, category, face,
+ * departure, wheelchair / bow stand) counts as a registration made now (user's rule). When that
+ * change no longer fits, the archer is told and asked to confirm before losing their place for the
+ * waiting list (bk_reg_modify_to_wait).
  */
 
 if (defined('BK_MODIFY_LOADED')) return;
@@ -72,8 +78,12 @@ function bk_reg_modify($enId, $archer, $new)
 
     if (!bk_reg_lock($tourId)) return array('ok' => false, 'msg' => bk_t('RegBusy'));
     try {
-        $err = bk_reg_blocked($tourId, $cfg, $r->BrLicence, $lue->LueCountry, $division, $class, $session, $lue, false, $enId);
+        $err = bk_reg_blocked($tourId, $cfg, $r->BrLicence, $lue->LueCountry, $division, $class, $session, $lue, true, $enId);
         if ($err !== '') return array('ok' => false, 'msg' => $err);
+        // Full departure: 'full' lets the page offer the waiting list instead of a plain refusal.
+        if ($session !== intval($r->QuSession) && bk_reg_session_left($tourId, $session) === 0) {
+            return array('ok' => false, 'full' => true, 'msg' => bk_t('RgDepFull'));
+        }
 
         return bk_with_tournament($tourId, function () use ($tourId, $enId, $r, $cfg, $lue, $division, $class, $session, $wheel, $new) {
             if (IsBlocked(BIT_BLOCK_PARTICIPANT)) return array('ok' => false, 'msg' => bk_t('RgLocked'));
@@ -101,7 +111,7 @@ function bk_reg_modify($enId, $archer, $new)
                 || $face !== intval($r->EnTargetFace) || $wheel !== (intval($r->EnWChair) > 0 ? 1 : 0);
             if ($moved && function_exists('bk_profile_remaining')) {
                 $rem = bk_profile_remaining($tourId, $session, $division, $class, $face, $wheel, $enId);
-                if ($rem !== null && $rem < 1) return array('ok' => false, 'msg' => bk_t('RgProfileFull'));
+                if ($rem !== null && $rem < 1) return array('ok' => false, 'full' => true, 'msg' => bk_t('RgProfileFull'));
             }
 
             $before = Params4Recalc($enId);
@@ -151,7 +161,9 @@ function bk_reg_modify($enId, $archer, $new)
             $wWith   = empty($cfg->BcWishWith) ? '' : bk_clean_licence($new['with'] ?? '');
             $wReq    = empty($cfg->BcWishFree) ? '' : mb_substr(trim((string) ($new['request'] ?? '')), 0, 2000);
             if ($wWith === bk_clean_licence($r->BrLicence)) $wWith = '';
-            safe_w_sql("UPDATE BookingRegistrations SET
+            // A change with an effect on the field dates from now: NOW() inside bk_with_tournament,
+            // the clock BrCreated is written with by bk_register.
+            safe_w_sql("UPDATE BookingRegistrations SET" . ($moved ? " BrCreated = NOW()," : '') . "
                 BrRequest = " . StrSafe_DB($wReq) . ",
                 BrWantLetter = " . StrSafe_DB($wLetter) . ",
                 BrWantWith = " . StrSafe_DB($wWith) . ",
@@ -168,6 +180,70 @@ function bk_reg_modify($enId, $archer, $new)
     } finally {
         bk_reg_unlock($tourId);
     }
+}
+
+/**
+ * Can a change that no longer fits ($new as bk_reg_modify, 'full' answer) go to the waiting list?
+ * '' when it can, otherwise the reason. Same rules as joining the list from the registration form
+ * (list on, registration open, every rule but the full departure), the registration itself not
+ * counting, and one waiting request per bow.
+ */
+function bk_reg_modify_wait_blocked($r, $new)
+{
+    require_once __DIR__ . '/waitlist.php';
+    $tourId = intval($r->BrTournament);
+    $cfg = bk_comp_config($tourId);
+    if (!bk_waitlist_on($cfg) || empty($cfg->BcIsOpen)) return bk_t('RgProfileFull');
+    $lue = bk_lookup_licence($r->BrLicence);
+    if (!$lue) return bk_t('RgModNoLicence');
+    $division = (string) ($new['division'] ?? '');
+    $err = bk_reg_blocked($tourId, $cfg, $r->BrLicence, $lue->LueCountry, $division, (string) ($new['class'] ?? ''),
+        intval($new['session'] ?? 0), $lue, true, intval($r->BrEnId));
+    if ($err !== '') return $err;
+    $dup = safe_fetch(safe_r_sql("SELECT BwId FROM BookingWaitlist WHERE BwTournament = $tourId AND BwStatus = 0
+        AND BwLicence = " . StrSafe_DB(bk_clean_licence($r->BrLicence)) . " AND BwDivision = " . StrSafe_DB($division)));
+    return $dup ? bk_t('WlAlready') : '';
+}
+
+/** Position the archer would take on the waiting list with $new (after everyone waiting for the same). */
+function bk_reg_modify_wait_position($tourId, $new)
+{
+    require_once __DIR__ . '/waitlist.php';
+    return bk_waitlist_position((object) array('BwTournament' => intval($tourId), 'BwCreated' => '9999-12-31 23:59:59',
+        'BwId' => PHP_INT_MAX, 'BwSession' => intval($new['session'] ?? 0), 'BwDivision' => (string) ($new['division'] ?? ''),
+        'BwClass' => (string) ($new['class'] ?? ''), 'BwFace' => intval($new['face'] ?? 0)));
+}
+
+/**
+ * The archer confirmed a change that no longer fits: the registration is cancelled (its place
+ * goes to the next one waiting) and the archer joins the waiting list with the new choices, dated
+ * now. $by: author of the waiting request, as bk_waitlist_join; $pay: payment choice kept
+ * ("method|when"). Everything is checked BEFORE the registration is cancelled.
+ */
+function bk_reg_modify_to_wait($enId, $archer, $new, $by, $pay = '')
+{
+    require_once __DIR__ . '/waitlist.php';
+    list($r, $why) = bk_reg_modifiable($enId, $archer);
+    if (!$r) return array('ok' => false, 'msg' => $why);
+    $tourId = intval($r->BrTournament);
+    $why = bk_reg_modify_wait_blocked($r, $new);
+    if ($why !== '') return array('ok' => false, 'msg' => $why);
+    $cfg = bk_comp_config($tourId);
+    $lue = bk_lookup_licence($r->BrLicence);
+    $oldSes = intval($r->QuSession);
+
+    $u = bk_unregister($enId, $archer->BaId, $archer->BaLicence);
+    if (empty($u['ok'])) return $u;
+    bk_wheelchair_set($r->BrLicence, !empty($new['wheelchair']));
+    $res = bk_waitlist_join($tourId, $cfg, $lue, (string) $new['division'], (string) $new['class'], intval($new['face'] ?? 0),
+        intval($new['session'] ?? 0), $by, array('letter' => $new['letter'] ?? '', 'with' => $new['with'] ?? '',
+        'request' => $new['request'] ?? '', 'pay' => $pay, 'events' => $new['events'] ?? null));
+    if (intval($r->BrValidated) && $oldSes) bk_replan_session($tourId, $oldSes, $cfg);
+    bk_waitlist_process($tourId);
+    // Checked just above with the same rules: only a change made meanwhile by someone else can
+    // make it fail. The registration is gone then: the archer must know it.
+    if (empty($res['ok'])) return array('ok' => false, 'msg' => bk_t('RgModWaitLost') . ' ' . $res['msg']);
+    return array('ok' => true);
 }
 
 /** After a change: the departures concerned placed again, the place freed offered to the waiting list. */

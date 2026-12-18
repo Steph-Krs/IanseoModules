@@ -208,7 +208,9 @@ $singleDone = !empty($cfg->BcSingleReg) && $mine;
 // Waiting list (lib/waitlist.php): with the list on, a departure full for this profile
 // stays selectable and the same form puts the archer on its list instead of registering.
 // One waiting request per weapon: a departure of a weapon already waited for is not offered.
-$waitOn = bk_waitlist_on($cfg) && !$editRow;
+// A change: only while the registration is open, and only after the archer confirmed giving up
+// their place (bk_reg_modify_to_wait).
+$waitOn = bk_waitlist_on($cfg) && (!$editRow || !empty($cfg->BcIsOpen));
 $myWait = array();   // weapon => waiting row of the subject of this form
 foreach (bk_waitlist_for_archer($archer->BaId, $archer->BaLicence) as $w) {
     if (intval($w->BwTournament) === $tourId && intval($w->BwStatus) === 0
@@ -267,13 +269,35 @@ if ($cfg->BcWishWith) {
         WHERE EnTournament = " . intval($tourId) . " AND EnAthlete = 1
           AND EnCode <> '' AND EnCode <> " . StrSafe_DB($subjectLicence) . "
           AND (" . ($club !== '' ? "CoCode = " . StrSafe_DB($club) . " OR " : "") . "BaWishOpen = 1)
-        ORDER BY Mate DESC, EnFirstName, EnName");
-    while ($r = safe_fetch($rs)) $clubmates[$r->EnCode] = $r;
+        ORDER BY EnFirstName, EnName, QuSession");
+    // One line per shoot: an archer on two departures is offered twice.
+    while ($r = safe_fetch($rs)) { $r->Rank = count($clubmates); $clubmates[] = $r; }
 }
-// Only an archer offered above may be asked for; a registration being changed keeps its wish.
+/**
+ * Order of the "same target as" list for the departure chosen: club then other clubs on that
+ * departure, then club then other clubs on the other departures (by departure), each by name
+ * (Rank = order of the query). Same order as the script of the page (bk-with-order).
+ */
+function bk_with_sort(array $rows, $ses)
+{
+    $key = function ($r) use ($ses) {
+        $here = !$ses || intval($r->QuSession) === $ses;
+        return array(($here ? 0 : 2) + (intval($r->Mate) ? 0 : 1), $here ? 0 : intval($r->QuSession));
+    };
+    $tagged = array();
+    foreach ($rows as $r) $tagged[] = array($key($r), $r->Rank, $r);
+    usort($tagged, function ($a, $b) { return [$a[0], $a[1]] <=> [$b[0], $b[1]]; });
+    return array_column($tagged, 2);
+}
+$clubmates = bk_with_sort($clubmates, $sessionOrder);
+// Only an archer offered above, shooting on the departure chosen, may be asked for; a
+// registration being changed keeps its wish.
 $wantWith = (string) ($_POST['with'] ?? '');
-if ($wantWith !== '' && !isset($clubmates[$wantWith])
-    && !($editRow && $wantWith === (string) $editRow->BrWantWith)) {
+$wantOk = false;
+foreach ($clubmates as $c) {
+    if ((string) $c->EnCode === $wantWith && intval($c->QuSession) === $sessionOrder) $wantOk = true;
+}
+if ($wantWith !== '' && !$wantOk && !($editRow && $wantWith === (string) $editRow->BrWantWith)) {
     $wantWith = '';
 }
 
@@ -286,6 +310,7 @@ foreach ($sessions as $s) {
 }
 
 $err = '';
+$askWait = 0;   // a change that no longer fits: position it would take on the waiting list
 $geo = bk_comp_archer_blocked($cfg, $lue->LueCountry);
 
 // Events offered to the category (lib/events.php): boxes kept from the form, or — a new shoot
@@ -324,18 +349,35 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['go'] ?? '') === '1
         $err = bk_t('OnlyAdultGroup');
     } elseif ($editRow) {
         // Change of an existing registration: every rule again, in lib/modify.php.
-        $res = bk_reg_modify($editId, $archer, array(
+        $modNew = array(
             'division' => $division, 'class' => $class, 'session' => $sessionOrder,
             'face' => intval($_POST['face'] ?? 0), 'wheelchair' => !empty($_POST['wheelchair']),
             'events' => $evOpts, 'letter' => (string) ($_POST['letter'] ?? ''),
             'with' => $wantWith, 'request' => $request,
-        ));
-        if (!empty($res['ok'])) {
-            bk_log('REG_MODIFY', $subjectLicence);
-            bk_reg_modify_after($tourId, $res);
-            bk_redirect('registrations.php?mod=1&t=' . $tourId);
+        );
+        if (!empty($_POST['wait_ok'])) {
+            // Confirmed: the registration is given up for the waiting list.
+            $res = bk_reg_modify_to_wait($editId, $archer, array('face' => $curFace) + $modNew,
+                array('role' => $byRole, 'who' => $archer->BaLicence, 'archer' => $archer->BaId), $payDecl);
+            if (!empty($res['ok'])) {
+                bk_log('REG_MODIFY_WAIT', $subjectLicence);
+                bk_redirect('registrations.php?wait=1&t=' . $tourId);
+            }
+            $err = $res['msg'] ?? bk_t('RegFailed');
+        } else {
+            $res = bk_reg_modify($editId, $archer, $modNew);
+            if (!empty($res['ok'])) {
+                bk_log('REG_MODIFY', $subjectLicence);
+                bk_reg_modify_after($tourId, $res);
+                bk_redirect('registrations.php?mod=1&t=' . $tourId);
+            }
+            // No place for this change: nothing is written, the archer is asked first.
+            if (!empty($res['full']) && $waitOn && bk_reg_modify_wait_blocked($editRow, $modNew) === '') {
+                $askWait = bk_reg_modify_wait_position($tourId, array('face' => $curFace) + $modNew);
+            } else {
+                $err = $res['msg'] ?? bk_t('RegFailed');
+            }
         }
-        $err = $res['msg'] ?? bk_t('RegFailed');
     } elseif ($waitOn && (!empty($sessionFull[$sessionOrder]) || $mnQueue)) {
         // Full departure, or minimum not reached in "wait" mode: the SERVER decides to queue,
         // from the state seen after the list was served above — never the label of the button,
@@ -403,6 +445,14 @@ if ($geo !== '') {
     exit;
 }
 echo ($err ? bk_msg('err', $err) : '') . ($clubErr ? bk_msg('err', $clubErr) : '');
+if ($askWait) {
+    // Nothing written yet: the button sends the form below again (form attribute) with the confirmation.
+    echo '<div class="bk-block bk-modwait" style="margin-bottom:16px;border-left:4px solid #c0392b"><h2>' . bk_e(bk_t('RegModWaitTitle')) . '</h2>'
+        . '<p>' . bk_t($groupMode ? 'RegModWaitMate' : 'RegModWaitSelf', array('dep' => intval($sessionOrder), 'pos' => intval($askWait))) . '</p>'
+        . '<p style="display:flex;flex-wrap:wrap;gap:10px">'
+        . '<button type="submit" form="bkreg" name="wait_ok" value="1" class="bk-btn bk-btn-primary">' . bk_e(bk_t('RegModWaitGo')) . '</button>'
+        . '<a class="bk-btn" href="' . bk_e(bk_public_url('registrations.php?t=' . $tourId)) . '">' . bk_e(bk_t('RegModWaitKeep')) . '</a></p></div>';
+}
 
 // Who is registered.
 echo '<div class="bk-block"><h2>' . bk_e(bk_t($groupMode ? 'RegClubMate' : 'YourInfo')) . '</h2><dl class="bk-dl">'
@@ -594,7 +644,7 @@ if (!$free && !$waitable) {
 // Shown when the departure chosen is full (script below; rendered visible already when the
 // page comes back with such a departure selected, so it also reads without script).
 echo '<div class="bk-note" id="bk-wait-note"' . ($selWait ? '' : ' hidden') . '>'
-    . bk_t($mnQueue ? ($groupMode ? 'MnWaitNoteMate' : 'MnWaitNoteSelf') : ($groupMode ? 'WaitNoteMate' : 'WaitNoteSelf')) . '</div>';
+    . bk_t($editRow ? 'RegModWaitNote' : ($mnQueue ? ($groupMode ? 'MnWaitNoteMate' : 'MnWaitNoteSelf') : ($groupMode ? 'WaitNoteMate' : 'WaitNoteSelf'))) . '</div>';
 
 // Extra shoot: with the same weapon, only the first shoot OF THE COMPETITION counts for its
 // ranking (lib/registration.php, bk_events_to_first_shoot) — an earlier departure added
@@ -637,8 +687,12 @@ if (($cfg->BcWishLetter || $cfg->BcWishWith || $cfg->BcWishFree) && !($editRow &
             echo '<select id="with" name="with"><option value="">' . bk_e(bk_t('NoMatter')) . '</option>';
             foreach ($clubmates as $c) {
                 $other = intval($c->Mate) ? '' : ' — ' . $c->CoName;
-                echo '<option value="' . bk_e($c->EnCode) . '"' . $sel($wantWith === $c->EnCode) . '>'
-                    . bk_e($c->EnFirstName . ' ' . $c->EnName . $other) . ' (' . bk_e(bk_t('DepLower', intval($c->QuSession))) . ')</option>';
+                $cs = intval($c->QuSession);
+                // Another departure than the one chosen: shown, greyed, not selectable.
+                $away = $sessionOrder && $cs !== $sessionOrder;
+                echo '<option value="' . bk_e($c->EnCode) . '" data-ses="' . $cs . '" data-mate="' . (intval($c->Mate) ? 1 : 0) . '" data-n="' . intval($c->Rank) . '"'
+                    . ($away ? ' disabled' : $sel($wantWith === $c->EnCode && (!$sessionOrder || $cs === $sessionOrder))) . '>'
+                    . bk_e($c->EnFirstName . ' ' . $c->EnName . $other) . ' (' . bk_e(bk_t('DepLower', $cs)) . ')</option>';
             }
             echo '</select><p class="bk-hint">' . bk_e(bk_t('WishWithHint')) . '</p>';
         } else {
@@ -680,7 +734,7 @@ if ($payChoices && !$editRow) {
 }
 
 $lblReg  = bk_t($editRow ? 'RegModSave' : ($groupMode ? 'ConfirmMate' : 'ConfirmSelf'));
-$lblWait = bk_t($groupMode ? 'WaitJoinMate' : 'WaitJoinSelf');
+$lblWait = $editRow ? $lblReg : bk_t($groupMode ? 'WaitJoinMate' : 'WaitJoinSelf');
 echo '<button type="submit" class="bk-btn bk-btn-primary" id="bk-submit" data-reg="' . bk_e($lblReg)
     . '" data-wait="' . bk_e($lblWait) . '"' . ((!$classes || (!$free && !$waitable)) ? ' disabled' : '') . '>'
     . bk_e($selWait ? $lblWait : $lblReg) . '</button>'
@@ -700,6 +754,29 @@ echo '<button type="submit" class="bk-btn bk-btn-primary" id="bk-submit" data-re
   }
   sel.addEventListener('change', upd);
   upd();
+})();
+// "Same target as": archers of the departure chosen first (club, then other clubs), those of
+// the other departures after them, greyed and not selectable (same order as bk_with_sort).
+(function () {
+  var ses = document.getElementById('session'), w = document.getElementById('with');
+  if (!ses || !w) return;
+  var opts = [];
+  for (var i = 1; i < w.options.length; i++) opts.push({ o: w.options[i], n: parseInt(w.options[i].getAttribute('data-n'), 10) || 0 });
+  function order() {
+    var cur = parseInt(ses.value, 10) || 0;
+    opts.forEach(function (x) {
+      var s = parseInt(x.o.getAttribute('data-ses'), 10) || 0, here = !cur || s === cur;
+      x.k = [(here ? 0 : 2) + (x.o.getAttribute('data-mate') === '1' ? 0 : 1), here ? 0 : s, x.n];
+      x.o.disabled = !here;
+      if (!here && x.o.selected) w.value = '';
+    });
+    opts.slice().sort(function (a, b) {
+      for (var j = 0; j < 3; j++) if (a.k[j] !== b.k[j]) return a.k[j] - b.k[j];
+      return 0;
+    }).forEach(function (x) { w.appendChild(x.o); });
+  }
+  ses.addEventListener('change', order);
+  order();
 })();
 </script>
 <?php if ($showPrice): ?>

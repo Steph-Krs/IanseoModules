@@ -194,13 +194,34 @@ function bk_ev_form_html($offer, $opts, $mate = false)
     return '<fieldset class="bk-wishes bk-ev"><legend>' . bk_e(bk_t('EvLegend')) . '</legend>' . $h . '</fieldset>';
 }
 
-/** Short tags of the events of a registration ("My registrations"). */
+/**
+ * Team events of a competition, by category: ['DIV|CLS' => ['team' => bool, 'mix' => bool]].
+ * Read once per competition and request.
+ */
+function bk_ev_team_kinds($tourId)
+{
+    static $cache = array();
+    $tourId = intval($tourId);
+    if (isset($cache[$tourId])) return $cache[$tourId];
+    $out = array();
+    $rs = safe_r_sql("SELECT DISTINCT EcDivision, EcClass, EvMixedTeam FROM EventClass
+        INNER JOIN Events ON EvTournament = EcTournament AND EvCode = EcCode AND EvTeamEvent = 1
+        WHERE EcTournament = $tourId AND EcTeamEvent > 0 AND EvCodeParent = ''");
+    while ($r = safe_fetch($rs)) $out[$r->EcDivision . '|' . $r->EcClass][intval($r->EvMixedTeam) ? 'mix' : 'team'] = true;
+    return $cache[$tourId] = $out;
+}
+
+/**
+ * Short tags of the events of a registration ("My registrations"). The team switches are often
+ * on by default for an entry made in ianseo: tagged only when the category is in such an event.
+ */
 function bk_ev_tags($row)
 {
     $out = array();
     if (isset($row->EnIndFEvent) && intval($row->EnIndFEvent) === 0 && intval($row->EnIndClEvent ?? 1) === 1) $out[] = bk_t('EvTagNoFinals');
-    if (intval($row->EnTeamFEvent ?? 0) === 1) $out[] = bk_t('EvTagTeam');
-    if (intval($row->EnTeamMixEvent ?? 0) === 1) $out[] = bk_t('EvTagMix');
+    $kinds = bk_ev_team_kinds($row->BrTournament ?? 0)[($row->EnDivision ?? '') . '|' . ($row->EnClass ?? '')] ?? array();
+    if (intval($row->EnTeamFEvent ?? 0) === 1 && !empty($kinds['team'])) $out[] = bk_t('EvTagTeam');
+    if (intval($row->EnTeamMixEvent ?? 0) === 1 && !empty($kinds['mix'])) $out[] = bk_t('EvTagMix');
     return $out;
 }
 

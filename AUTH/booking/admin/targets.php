@@ -192,16 +192,31 @@ $controle = bk_rules_check($TOUR, $cfg);
 $voir     = intval($_GET['plan'] ?? 0);
 $plan     = $voir ? bk_session_plan($TOUR, $voir) : array();
 
-// Free requests left by the archers ("Other request" of the wishes).
+// Wishes left by the archers: position, "same target as", free "Other request".
 $requests = array();
-$rs = safe_r_sql("SELECT EnFirstName, EnName, EnCode, BrRequest, QuSession
+$mates = array();   // licence => [session => entry], to check the "same target as" wishes
+$rs = safe_r_sql("SELECT EnId, EnFirstName, EnName, EnCode, BrRequest, BrWantLetter, BrWantWith, BrCreated,
+        QuSession, QuTarget, QuLetter
     FROM BookingRegistrations
     INNER JOIN Entries ON EnId = BrEnId AND EnTournament = $TOUR
     /* 1:1 with Entries → INNER JOIN, never LEFT + IS NULL. */
     INNER JOIN Qualifications ON QuId = EnId
-    WHERE BrTournament = $TOUR AND TRIM(COALESCE(BrRequest, '')) <> ''
-    ORDER BY QuSession, EnFirstName, EnName");
-while ($r = safe_fetch($rs)) $requests[] = $r;
+    WHERE BrTournament = $TOUR AND (TRIM(COALESCE(BrRequest, '')) <> ''
+        OR TRIM(COALESCE(BrWantLetter, '')) <> '' OR TRIM(COALESCE(BrWantWith, '')) <> '')
+    ORDER BY QuSession, BrCreated, BrId");
+while ($r = safe_fetch($rs)) {
+    $requests[] = $r;
+    $w = bk_clean_licence($r->BrWantWith ?? '');
+    if ($w !== '') $mates[$w] = array();
+}
+if ($mates) {
+    $in = array();
+    foreach (array_keys($mates) as $l) $in[] = StrSafe_DB($l);
+    $rs = safe_r_sql("SELECT EnId, EnCode, EnFirstName, EnName, QuSession, QuTarget
+        FROM Entries INNER JOIN Qualifications ON QuId = EnId
+        WHERE EnTournament = $TOUR AND EnCode IN (" . implode(',', $in) . ")");
+    while ($r = safe_fetch($rs)) $mates[bk_clean_licence($r->EnCode)][intval($r->QuSession)] = $r;
+}
 
 $PAGE_TITLE = bk_t('MnuTargets');
 $JS_SCRIPT = aut_adm_assets();
@@ -226,6 +241,11 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 #bkadm .bk-plan td { font-size:12px; }
 #bkadm .bk-plan .bk-empty-cell { color:#c9ccce; }
 #bkadm .bk-viol { margin:4px 0 0; padding-left:18px; font-size:12px; color:#a80000; }
+#bkadm .bk-wish-ok { color:#04ac0b; font-weight:700; }
+#bkadm .bk-wish-ko { color:#cb8137; font-weight:700; }
+#bkadm .bk-sec-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+#bkadm .bk-req-filter { font-size:13px; color:#20263d; cursor:pointer; }
+#bkadm #bk-requests.bk-only-free tr[data-nofree] { display:none; }
 </style>
 <?php
 /** One action form: hidden fields, a button, an optional confirmation. */
@@ -341,14 +361,46 @@ if (!$controle) {
 $out .= '</div>';
 
 if ($requests) {
-    $out .= '<div class="bk-sec">' . aut_adm_title('h2', bk_t('TgRequestsTitle'), bk_e(bk_t('TgRequestsHint')))
-        . '<table class="bk-t">' . $th(array('ColArcher', 'Licence', 'SsDeparture', 'TgRequest'));
+    list($q, $h) = aut_adm_help(bk_e(bk_t('TgRequestsHint')));
+    $out .= '<div class="bk-sec" id="bk-requests"><div class="bk-sec-head"><h2>' . bk_e(bk_t('TgRequestsTitle')) . $q . '</h2>'
+        . '<label class="bk-req-filter"><input type="checkbox" id="bk-req-free"> ' . bk_e(bk_t('TgOnlyFree')) . '</label></div>' . $h
+        . '<table class="bk-t">' . $th(array('TgRegAt', 'ColArcher', 'Licence', 'SsDeparture', 'SsTarget', 'TgWishPos', 'TgWishWith', 'TgRequest'));
+    // Information only: a wish the placement could not meet is not an error.
+    $mark = function ($ok) {
+        return $ok
+            ? ' <span class="bk-wish-ok" title="' . bk_e(bk_t('TgWishOk')) . '">✔</span>'
+            : ' <span class="bk-wish-ko" title="' . bk_e(bk_t('TgWishKo')) . '">✘</span>';
+    };
+    $dash = '<span class="bk-empty-cell">—</span>';
     foreach ($requests as $d) {
-        $out .= '<tr><td>' . bk_e(trim($d->EnFirstName . ' ' . $d->EnName)) . '</td><td>' . bk_e($d->EnCode) . '</td>'
-            . '<td>' . ($d->QuSession !== null ? bk_e(bk_t('DepCap', intval($d->QuSession))) : '—') . '</td>'
-            . '<td>' . nl2br(bk_e($d->BrRequest)) . '</td></tr>';
+        $ses = intval($d->QuSession);
+        $tgt = intval($d->QuTarget);
+        $when = DateTime::createFromFormat('Y-m-d H:i:s', (string) $d->BrCreated);
+        // bytes: target letters are ASCII
+        $letter = strtoupper(trim((string) $d->BrWantLetter));
+        $pos = $letter === '' ? '' : bk_e($letter) . $mark($tgt > 0 && strtoupper((string) $d->QuLetter) === $letter);
+        $with = '';
+        $w = bk_clean_licence($d->BrWantWith ?? '');
+        if ($w !== '') {
+            $m = $mates[$w][$ses] ?? ($mates[$w] ? reset($mates[$w]) : null);
+            $with = $m ? bk_e(trim($m->EnFirstName . ' ' . $m->EnName)) : bk_e($w);
+            $with .= $mark($m && intval($m->EnId) !== intval($d->EnId) && intval($m->QuSession) === $ses
+                && $tgt > 0 && intval($m->QuTarget) === $tgt);
+        }
+        $out .= '<tr' . (trim((string) $d->BrRequest) === '' ? ' data-nofree="1"' : '') . '><td style="white-space:nowrap">' . bk_e($when ? $when->format(bk_t('CpWhenFmt')) : (string) $d->BrCreated) . '</td>'
+            . '<td>' . bk_e(trim($d->EnFirstName . ' ' . $d->EnName)) . '</td><td>' . bk_e($d->EnCode) . '</td>'
+            . '<td>' . ($ses ? bk_e(bk_t('DepCap', $ses)) : '—') . '</td>'
+            . '<td>' . ($tgt > 0 ? bk_e($tgt . $d->QuLetter) : $dash) . '</td>'
+            . '<td style="white-space:nowrap">' . $pos . '</td>'
+            . '<td>' . $with . '</td>'
+            . '<td>' . nl2br(bk_e((string) $d->BrRequest)) . '</td></tr>';
     }
-    $out .= '</table></div>';
+    $out .= '</table></div>'
+        // Only the archers who wrote a free request: the others hidden (display only).
+        // The box can come back checked after a reload: applied once at load too.
+        . '<script>(function () { var c = document.getElementById(\'bk-req-free\'), f = function () {'
+        . ' document.getElementById(\'bk-requests\').classList.toggle(\'bk-only-free\', c.checked); };'
+        . ' c.addEventListener(\'change\', f); f(); })();</script>';
 }
 
 if ($voir && $plan) {

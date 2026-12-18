@@ -111,6 +111,7 @@ $lang['A_READ_UNAVAILABLE'] = 'L\'espace licencié FFTA était indisponible (mai
 $lang['A_REG_CANCEL'] = 'Un archer a annulé une inscription.';
 $lang['A_REG_CLUB'] = 'Un gestionnaire de club a inscrit un archer de son périmètre.';
 $lang['A_REG_MODIFY'] = 'Un archer a modifié une inscription (départ, arme, catégorie, épreuves).';
+$lang['A_REG_MODIFY_WAIT'] = 'Un archer a modifié une inscription pour un départ ou un profil complet : inscription annulée, après sa confirmation, et passage en liste d\'attente.';
 $lang['A_REG_NEW'] = 'Nouvelle inscription en ligne (pour soi ou pour un membre de son club).';
 $lang['A_REIMPORT_ADOPT'] = 'Une compétition réimportée a repris les inscriptions en ligne et réglages de sa version précédente. Détail : nouvelle et ancienne compétition.';
 $lang['A_SHOP_ORDER'] = 'Commande dans l\'ancienne boutique (avant la version 1.3.0).';
