@@ -51,16 +51,19 @@ quelques clics. Pensé pour les serveurs ianseo accessibles en ligne.
 - 📝 **Inscription en quelques clics** : nom, club et date de naissance repris du fichier des
   licences ; armes, catégories, blasons et départs proposés d'après la configuration de la
   compétition.
-- 🙋 **Souhaits pris en compte automatiquement** : position sur la cible et « sur la même cible
-  que » (parmi les archers de son club déjà inscrits). Le placement se recalcule à chaque
-  inscription pour satisfaire le maximum de demandes, sans jamais enfreindre le règlement ni les
-  contraintes d'affectation du terrain.
+- 🙋 **Souhaits pris en compte automatiquement** : position sur la cible, « sur la même cible
+  que » (archers de son club inscrits sur ce départ, et ceux d'autres clubs qui l'ont permis dans
+  leur profil) et demande libre, toujours proposés. Le placement se recalcule à chaque inscription
+  pour satisfaire le maximum de demandes, sans jamais enfreindre le règlement ni les contraintes du
+  terrain.
 - ➕ **Plusieurs départs possibles** : avec la même arme, seule la première inscription compte
   pour les épreuves, les suivantes sont des tirs supplémentaires ; une arme différente ouvre sa
   propre épreuve.
-- 📋 **Mes inscriptions** : consultation, annulation tant que les inscriptions sont ouvertes,
-  cible attribuée si l'organisateur l'a autorisé — pour toutes les compétitions, ou pour une
-  seule depuis sa page.
+- 📋 **Mes inscriptions** : consultation, modification et annulation jusqu'aux limites du départ,
+  cible affichée dès qu'elle est attribuée — pour toutes les compétitions, ou pour une seule depuis
+  sa page.
+- ⏳ **Liste d'attente**, toujours proposée : depuis le formulaire habituel quand un départ est
+  complet, ou pour toute inscription d'un départ que l'organisateur valide à la main.
 - 📈 **Statistiques** : tous les tirs réalisés sur ce serveur, par discipline et par combinaison
   arme, distance et blason (ou piquet) — les scores ne se comparent qu'à l'intérieur d'une même
   combinaison. Pour chacune : graphique de tous les scores avec les paliers des distinctions
@@ -115,40 +118,46 @@ quelques clics. Pensé pour les serveurs ianseo accessibles en ligne.
 
 Tout se trouve dans l'onglet **Inscriptions en ligne** du menu (à côté de **Modules**), compétition ouverte.
 
-- ⚙️ **Ouvrir / configurer les inscriptions** : période d'ouverture, restriction aux archers
-  du département ou de la région de l'organisateur (repris de son agrément, rien à saisir) avec
-  **ouverture différée à tous**, tarif, et ce que les
+- ⚙️ **Ouvrir / configurer les inscriptions** : un tableau des départs porte le début, la fin des
+  inscriptions et les limites de modification et d'annulation (saisie groupée pour tous les départs,
+  dates incohérentes refusées) ; ouvertures anticipées ou inscription réservée à certains clubs,
+  départements ou régions (agréments vérifiés dans le fichier des licences), tarif, et ce que les
   archers ont le droit de voir.
 - 🏆 **Championnat départemental ou régional** : épreuves individuelles et, séparément, épreuves par
   équipe réservées aux archers des clubs du département ou de la région de l'organisateur ; les
   autres s'inscrivent et tirent sans y participer, leurs scores remontent tout de même au
   classement national. Réglé dans le même bloc que la restriction géographique, qui explique la
   différence.
-- ⏱️ **Modification et annulation** : par défaut jusqu'à la clôture des inscriptions (modification) et jusqu'à la veille de la compétition (annulation), ou jusqu'à 1 h avant le départ si l'organisateur le permet ; délais rappelés à l'archer. Chaque départ ferme au plus tard 1 h avant son début (la veille si l'heure n'est pas saisie) : la dernière heure appartient à l'organisateur (feuilles de marque, blasonnage).
-- 🗓️ **Ouverture départ par départ** : ouvert, fermé, ou ouvert tout seul quand les départs
-  précédents sont complets, avec au besoin des dates propres à chaque départ. Option **une seule
-  inscription par archer**, tous départs confondus.
+- ⏱️ **Modification et annulation** : jusqu'aux dates de chaque départ, par défaut 1 h avant son
+  début (la veille si l'heure n'est pas saisie) : la dernière heure appartient à l'organisateur
+  (feuilles de marque, blasonnage). Les délais sont rappelés à l'archer.
+- 🗓️ **Départ par départ** : ouvert, fermé, ou ouvert tout seul quand les départs précédents sont
+  complets ; liste d'attente pour toutes les inscriptions (l'organisateur valide) et validation
+  automatique de la liste après la clôture. Option **une seule inscription par archer**, tous
+  départs confondus.
 - 🪪 **Contrôle des licences chaque nuit** : avant la compétition, une inscription dont la licence
   n'est plus dans le fichier fédéral est suspendue (sans cible) puis reprend sa place dès que la
   licence est prise ; ensuite, l'organisateur est simplement prévenu.
 - 📄 **Invitation** conforme au règlement, remplie depuis la compétition : forme du concours
   (avec ou sans duels), épreuves, blasons, **programme complet** et **équipe de terrain** de ianseo ;
   à l'écran et en PDF.
-- 🏹 **Contraintes d'affectation du terrain** : éditeur graphique des possibilités de chaque cible, départ par
+- 🏹 **Contraintes du terrain** : éditeur graphique des possibilités de chaque cible, départ par
   départ. Chaque cible est une **boîte verticale** sur un axe de distances partagé : on y règle
   la distance mini, maxi et par défaut en glissant les poignées. Les blasons autorisés se
   glissent depuis la palette. Sélection multiple au clic-glissé pour traiter une rangée d'un
-  coup, copie d'un départ à l'autre, et curseur de taille pour afficher 50 à 70 cibles d'un
-  seul coup d'œil. Une cible sans réglage accepte tout. (« Plan du terrain » désigne le plan de
-  cibles visuel du module DragDropTarget.)
-- 🎯 **Attribution des cibles** : placement automatique par blason puis par catégorie — distance,
-  blason du plus grand au plus petit, arme, âge, sexe, un ordre que l'organisateur peut changer
-  (sens par départ, réglages avancés), règles dans [REGLES_PLACEMENT_FR.md](REGLES_PLACEMENT_FR.md)
-  — respectant les contraintes d'affectation du terrain et les moitiés de butte, avec brassage des
-  clubs, plan des cibles, et **contrôle du règlement** sur les cibles telles qu'elles sont —
-  archers d'un même club par cible, clubs différents et cibles occupées par départ, archer seul,
-  2 archers d'un même club seuls, fauteuil, blasons qui ne peuvent pas partager leur cible,
-  doublons sur un même départ, archers non placés.
+  seul geste, copie d'un départ à l'autre, et curseur de taille pour afficher 50 à 70 cibles
+  d'un coup d'œil. Une cible sans réglage accepte tout. (« Plan de cible » désigne le plan visuel
+  du module DragDropTarget.)
+- 🎯 Page **État des inscriptions** : attribution des cibles (placement automatique par blason puis
+  par catégorie — distance, blason du plus grand, arme, âge, sexe, ordre modifiable —, règles dans
+  [REGLES_PLACEMENT_FR.md](REGLES_PLACEMENT_FR.md), selon les contraintes du terrain et les moitiés
+  de butte, clubs répartis, plan de chaque départ), **contrôle du règlement** sur les cibles telles
+  qu'elles sont, inscriptions et demandes en attente (valider, refuser, désinscrire) et places
+  restantes par catégorie. Le menu signale un départ à corriger ou une demande validable.
+- 📦 **Export et import avec AUTH** : un seul fichier contient la compétition et toutes ses données
+  d'inscription en ligne (réglages, inscriptions, listes d'attente, paiements, boutique,
+  bénévoles), pour la passer d'un serveur à un autre. Réservé à l'administrateur et à
+  l'organisateur propriétaire.
 - 🏛️ **Gestionnaires de club** : un licencié désigné peut inscrire les archers de son club (ou
   de son département / sa région). Fonctionne avec un module de comptes comme sans.
 

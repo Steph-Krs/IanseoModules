@@ -30,12 +30,24 @@ function bk_ip()
     return mb_substr($_SERVER['REMOTE_ADDR'] ?? '', 0, 45);
 }
 
+/**
+ * One line of the archers' log. $user is the licence CONCERNED. For a registration or a waiting
+ * list, the signed-in archer is also kept (BlBy) when they act for somebody else.
+ */
 function bk_log($event, $user = '')
 {
     bk_schema();
-    safe_w_sql("INSERT INTO BookingLog (BlEvent, BlUser, BlIP) VALUES ("
+    $by = '';
+    // Only those events: a sign-in is written before its session exists, and a promotion from the
+    // waiting list is not the act of whoever happens to have triggered it.
+    if (preg_match('/^(REG_|WAIT_(JOIN|LEAVE)$)/', $event) && ($me = bk_current_archer())
+            && bk_clean_licence($me->BaLicence) !== bk_clean_licence($user)) {
+        $by = (string) $me->BaLicence;
+    }
+    safe_w_sql("INSERT INTO BookingLog (BlEvent, BlUser, BlBy, BlIP) VALUES ("
         . StrSafe_DB(mb_substr($event, 0, 32)) . ","
         . StrSafe_DB(mb_substr($user, 0, 64)) . ","
+        . StrSafe_DB(mb_substr($by, 0, 64)) . ","
         . StrSafe_DB(bk_ip()) . ")");
 }
 

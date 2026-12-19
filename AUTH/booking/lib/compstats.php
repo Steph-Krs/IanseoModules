@@ -45,7 +45,7 @@ function bk_cs_cols()
 function bk_cs_entry($enId, $licence)
 {
     $r = safe_fetch(safe_r_sql("SELECT " . bk_cs_cols() . ", EnTournament, ToId, ToName, ToWhere, ToWhenFrom, ToWhenTo,
-            ToNumDist, ToCategory, ToType, ToTypeName, ToTypeSubRule, BcShowResults,
+            ToNumDist, ToCategory, ToType, ToTypeName, ToTypeSubRule, BcShowResults, BcPublishLevel,
             TfName, TfT1, TfT2, TfT3, TfT4, TfT5, TfT6, TfT7, TfT8
         FROM Entries
         INNER JOIN Qualifications ON QuId = EnId
@@ -83,11 +83,12 @@ function bk_cs_mine($tourId, $licence)
 
 /**
  * May the archer see the other archers of the competition next to theirs? Once the results are
- * public: the competition is over, or the organiser shows its results.
+ * public: the competition is over, or it is published, or the organiser shows its results.
  */
 function bk_cs_can_compare($row)
 {
-    return bk_is_finished($row->ToWhenTo) || intval($row->BcShowResults ?? 0) === 1;
+    // Published competitions always show their results (bk_doc_on).
+    return bk_is_finished($row->ToWhenTo) || intval($row->BcShowResults ?? 0) === 1 || intval($row->BcPublishLevel ?? 0) >= 2;
 }
 
 /**

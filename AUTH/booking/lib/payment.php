@@ -124,8 +124,18 @@ function bk_payinfo_choices($payinfo)
  */
 function bk_balance_line($d, $known, $tourId)
 {
+    if (!$known) return bk_t('BalanceUnknown', bk_e(bk_eur($d['total'], false, $tourId)));
+    $p = bk_balance_parts($d, $tourId);
+    return bk_t('BalanceLine', array('due' => $p['dueAmt'], 'paid' => $p['paidAmt'], 'state' => $p['state']));
+}
+
+/**
+ * The pieces of bk_balance_line(), for a layout of its own: amounts (escaped), the due and paid
+ * labels, and the state (settled, overpaid, or what remains with the online payment link).
+ */
+function bk_balance_parts($d, $tourId)
+{
     $f = function ($v) use ($tourId) { return bk_e(bk_eur($v, false, $tourId)); };
-    if (!$known) return bk_t('BalanceUnknown', $f($d['total']));
     if ($d['remaining'] < -0.005) $st = '<span class="bk-tag">' . bk_t('BalanceOver', $f(-$d['remaining'])) . '</span>';
     elseif ($d['remaining'] <= 0.005) $st = '<span class="bk-tag bk-tag-on">' . bk_e(bk_t('StateSettled')) . '</span>';
     else {
@@ -133,7 +143,8 @@ function bk_balance_line($d, $known, $tourId)
         $link = aut_pay_online_link($tourId);
         $st = '<span class="bk-due-wait">' . bk_t('BalanceLeft', $f($d['remaining'])) . '</span>' . ($link !== '' ? ' ' . $link : '');
     }
-    return bk_t('BalanceLine', array('due' => $f($d['total']), 'paid' => $f($d['paid']), 'state' => $st));
+    return array('dueAmt' => $f($d['total']), 'paidAmt' => $f($d['paid']), 'state' => $st,
+        'due' => bk_t('BalDue', $f($d['total'])), 'paid' => bk_t('BalPaid', $f($d['paid'])));
 }
 
 /**
@@ -912,9 +923,9 @@ function bk_account_known($tourId, $a, $finished)
  * that uses the payments (open on this server, or closed with the payments ticked), a shop
  * order, a food & shop order or a journal line. Newest first: ['ToId', 'ToName', 'ToWhere',
  * 'ToWhenFrom', 'ToWhenTo', 'past', 'tracked' (balance known, bk_account_known), 'due', 'paid',
- * 'remaining', 'payinfo'].
+ * 'remaining', 'payinfo']. $skip: [ToId => true] the caller already shows, not computed at all.
  */
-function bk_archer_accounts($licence)
+function bk_archer_accounts($licence, $skip = array())
 {
     bk_schema();
     $lic = trim((string) $licence);
@@ -932,6 +943,7 @@ function bk_archer_accounts($licence)
     while ($r = safe_fetch($rs)) $tours[] = $r;
     $out = array();
     foreach ($tours as $t) {
+        if (isset($skip[intval($t->ToId)])) continue;
         $a = bk_account(intval($t->ToId), $lic);
         if ($a['due'] <= 0 && !$a['moves']) continue;
         $out[] = array('ToId' => intval($t->ToId), 'ToName' => $t->ToName, 'ToWhere' => $t->ToWhere,

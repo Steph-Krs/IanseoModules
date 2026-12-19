@@ -148,16 +148,21 @@ function bk_caps_face_profile($tourId, $disc, $faceId, $n)
     if (isset($cache[$k])) return $cache[$k];
     $f = bk_caps_face_specs($tourId)[intval($faceId)] ?? null;
     if (!$f) {
-        return $cache[$k] = array('fams' => array_fill(0, $n, in_array($disc, array('salle', 'ext'), true) ? '?' : '*'),
-                                  'fsize' => array_fill(0, $n, array(0, 0)));
+        $fams = array_fill(0, $n, in_array($disc, array('salle', 'ext'), true) ? '?' : '*');
+        return $cache[$k] = array('fams' => $fams, 'fsize' => array_fill(0, $n, array(0, 0)), 'phys' => $fams);
     }
     $size = array();
+    $phys = array();
+    $fams = bk_face_families($disc, $f['name'], $f['tw'], $n);
     for ($i = 0; $i < $n; $i++) {
         $t = intval($f['tw'][$i][0] ?? 0);
-        if ($i > 0 && $t === 0) { $size[] = $size[$i - 1]; continue; }
+        if ($i > 0 && $t === 0) { $size[] = $size[$i - 1]; $phys[] = $phys[$i - 1]; continue; }
         $size[] = array(intval($f['tw'][$i][1] ?? 0), in_array($t, BK_REDUCED_TYPES, true) ? 1 : 0);
+        // The drawing of the face (ianseo target type + diameter): indoors, one per half of the
+        // buttress (bk_target_layout). Elsewhere the family says it all.
+        $phys[] = ($disc === 'salle' && $t > 0) ? 'T' . $t . 'W' . intval($f['tw'][$i][1] ?? 0) : $fams[$i];
     }
-    return $cache[$k] = array('fams' => bk_face_families($disc, $f['name'], $f['tw'], $n), 'fsize' => $size);
+    return $cache[$k] = array('fams' => $fams, 'fsize' => $size, 'phys' => $phys);
 }
 
 /**
@@ -204,15 +209,39 @@ function bk_place_order_save($tourId, $crit, $bows)
 /** Places a departure from its last target ($on) or from target 1. */
 function bk_place_reverse_save($tourId, $session, $on)
 {
+    bk_session_list_save($tourId, 'BcPlaceReverse', $session, $on);
+}
+
+/**
+ * Departures where the organiser's own placements are locked (BcLockManual, "2,3"): no
+ * re-planning of the module moves an archer the organiser entered or moved by hand there
+ * (bk_plan_read). Default: none, every archer may be moved.
+ */
+function bk_place_locked($cfg)
+{
+    $out = array();
+    foreach (explode(',', (string) ($cfg->BcLockManual ?? '')) as $s) if (intval($s) > 0) $out[] = intval($s);
+    return $out;
+}
+
+function bk_place_lock_save($tourId, $session, $on)
+{
+    bk_session_list_save($tourId, 'BcLockManual', $session, $on);
+}
+
+/** Adds ($on) or removes a departure in a list of departures of BookingCompetitions ("2,3"). */
+function bk_session_list_save($tourId, $col, $session, $on)
+{
+    if (!in_array($col, array('BcPlaceReverse', 'BcLockManual'), true)) return;
     $tourId = intval($tourId);
     $session = intval($session);
     safe_w_sql("INSERT IGNORE INTO BookingCompetitions (BcTournament) VALUES ($tourId)");
-    $r = safe_fetch(safe_r_sql("SELECT BcPlaceReverse FROM BookingCompetitions WHERE BcTournament = $tourId"));
+    $r = safe_fetch(safe_r_sql("SELECT $col AS v FROM BookingCompetitions WHERE BcTournament = $tourId"));
     $list = array();
-    foreach (explode(',', (string) ($r->BcPlaceReverse ?? '')) as $s) if (intval($s) > 0) $list[intval($s)] = true;
+    foreach (explode(',', (string) ($r->v ?? '')) as $s) if (intval($s) > 0) $list[intval($s)] = true;
     if ($on) $list[$session] = true; else unset($list[$session]);
     ksort($list);
-    safe_w_sql("UPDATE BookingCompetitions SET BcPlaceReverse = " . StrSafe_DB(implode(',', array_keys($list))) . "
+    safe_w_sql("UPDATE BookingCompetitions SET $col = " . StrSafe_DB(implode(',', array_keys($list))) . "
         WHERE BcTournament = $tourId");
 }
 
@@ -343,19 +372,31 @@ function bk_caps_copy($tourId, $from, $to)
 }
 
 /**
+ * The TournamentDistances row of a category (the core's matching: CONCAT(Division, Class) LIKE
+ * TdClasses, longest pattern first), or null. Read once per request: the module never writes the
+ * distances, and the field, the gauges and the invitation ask for the same category again and again.
+ */
+function bk_td_row($tourId, $type, $division, $class)
+{
+    static $cache = array();
+    $k = intval($tourId) . '|' . $type . '|' . trim($division) . '|' . trim($class);
+    if (array_key_exists($k, $cache)) return $cache[$k];
+    $rs = safe_r_sql("SELECT * FROM TournamentDistances
+        WHERE TdTournament = " . intval($tourId) . "
+          AND TdType = " . StrSafe_DB($type) . "
+          AND " . StrSafe_DB(trim($division) . trim($class)) . " LIKE TdClasses
+        ORDER BY CHAR_LENGTH(TdClasses) DESC LIMIT 1");
+    return $cache[$k] = ($r = safe_fetch($rs)) ? $r : null;
+}
+
+/**
  * Needs of an archer: distances (metres) and target face.
  * Same matching as the core: CONCAT(Division, Class) LIKE TdClasses, longest pattern first.
  */
 function bk_caps_needs($tourId, $type, $division, $class, $faceId)
 {
-    $rs = safe_r_sql("SELECT Td1, Td2, Td3, Td4, TdDist1, TdDist2, TdDist3, TdDist4
-        FROM TournamentDistances
-        WHERE TdTournament = " . intval($tourId) . "
-          AND TdType = " . StrSafe_DB($type) . "
-          AND " . StrSafe_DB(trim($division) . trim($class)) . " LIKE TdClasses
-        ORDER BY CHAR_LENGTH(TdClasses) DESC LIMIT 1");
     $d = array();
-    if ($r = safe_fetch($rs)) {
+    if ($r = bk_td_row($tourId, $type, $division, $class)) {
         for ($i = 1; $i <= 4; $i++) {
             $m = bk_td_metres($r->{'Td' . $i}, $r->{'TdDist' . $i});
             if ($m > 0) $d[$m] = true;

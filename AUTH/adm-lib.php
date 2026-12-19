@@ -60,14 +60,19 @@ function aut_adm_sections($can, $tour, $admin, $logged)
         $ro = $can(AclParticipants, 'pEntries', AclReadOnly);
         $tg = $can(AclParticipants, 'pTarget', AclReadWrite);
 
-        // What the competition uses.
+        // What the competition uses, and what its registration state asks the organiser to look
+        // at (BcAttention, written by booking/lib/targets.php: never computed here). A server whose
+        // schema is not updated yet lacks that column: the same read without it.
         $showPay = $showSurvey = true;
-        $rs = safe_r_sql("SELECT BcPublishLevel, BcPayments, BcSurvey FROM BookingCompetitions WHERE BcTournament = $tour", false, true);
+        $attention = 0;
+        $rs = safe_r_sql("SELECT BcPublishLevel, BcPayments, BcSurvey, BcAttention FROM BookingCompetitions WHERE BcTournament = $tour", false, true);
+        if (!$rs) $rs = safe_r_sql("SELECT BcPublishLevel, BcPayments, BcSurvey FROM BookingCompetitions WHERE BcTournament = $tour", false, true);
         if ($rs) {
             $c = safe_fetch($rs);
             $level = $c ? intval($c->BcPublishLevel) : 1;
             $showPay = $level >= 2 || ($c && intval($c->BcPayments) === 1);
             $showSurvey = $level >= 2 && $c && intval($c->BcSurvey) === 1;
+            $attention = $c ? intval($c->BcAttention ?? 0) : 0;
         }
         // SELECT *: a column may be missing on a server not updated yet.
         $rs = safe_r_sql("SELECT * FROM ShopSettings WHERE SgTournament = $tour", false, true);
@@ -81,7 +86,7 @@ function aut_adm_sections($can, $tour, $admin, $logged)
         if ($rw) $p[] = array('booking/admin/competition.php', bk_t('MnuSettings'));
         if ($rw) $p[] = array('booking/admin/mandate.php', bk_t('MnuMandate'));
         if ($tg) $p[] = array('booking/admin/field.php', bk_t('MnuField'));
-        if ($tg) $p[] = array('booking/admin/targets.php', bk_t('MnuTargets'));
+        if ($tg) $p[] = array('booking/admin/targets.php', aut_adm_state_label($attention));
         if ($rw && $showPay) $p[] = array('booking/admin/dues.php', bk_t('Payments'));
         if ($ro && $showSurvey) $p[] = array('booking/admin/survey.php', bk_t('MnuSurvey'));
         $out['booking'] = array('title' => bk_t('Brand'), 'pages' => $p);
@@ -133,6 +138,16 @@ function aut_adm_sections($can, $tour, $admin, $logged)
     $out['auth'] = array('title' => aut_t('MenuTitle'), 'pages' => $p);
 
     return array_filter($out, function ($s) { return !empty($s['pages']); });
+}
+
+/**
+ * Label of the registration state page: ⚠️ when a departure breaks the rules (bit 1), ⌛ when a
+ * waiting registration can be validated now (bit 2) — what the organiser has to act on.
+ */
+function aut_adm_state_label($attention)
+{
+    $attention = intval($attention);
+    return bk_t('MnuTargets') . ($attention & 1 ? ' ⚠️' : '') . ($attention & 2 ? ' ⌛' : '');
 }
 
 /** A section as a sub-menu: its title (a link to its first page), then its pages. */

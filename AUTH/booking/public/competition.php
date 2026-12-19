@@ -19,6 +19,7 @@ require_once dirname(__DIR__) . '/lib/mandate.php';   // bk_mandate_visible
 require_once dirname(__DIR__) . '/lib/payment.php';
 require_once dirname(__DIR__) . '/lib/sessionrules.php';
 require_once dirname(__DIR__) . '/lib/ffta-event.php';   // itinerary links
+require_once dirname(__DIR__) . '/lib/comptheme.php';   // look of each competition
 
 $archer = bk_require_archer();
 
@@ -54,8 +55,10 @@ $mine = 0; $mineRows = array();
 foreach (bk_my_registrations($archer->BaLicence) as $r) {
     if (intval($r->BrTournament) === $tourId) { $mine++; $mineRows[] = $r; }
 }
-$mates = 0;
-foreach (bk_authored_registrations($archer->BaId, $archer->BaLicence) as $r) if (intval($r->BrTournament) === $tourId) $mates++;
+$mates = 0; $mateRows = array();
+foreach (bk_authored_registrations($archer->BaId, $archer->BaLicence) as $r) {
+    if (intval($r->BrTournament) === $tourId) { $mates++; $mateRows[] = $r; }
+}
 
 /** Date and time of a departure, '' when missing. */
 function bk_comp_dt($v)
@@ -71,7 +74,7 @@ if (!$embed) {
     echo '<p class="bk-back"><a href="' . bk_e(bk_public_url('calendar.php')) . '">' . bk_e(bk_t('BackCalendar')) . '</a></p>';
 }
 
-echo '<div class="bk-detail"><div class="bk-detail-head">'
+echo '<div' . bk_ct_attrs($tourId, 'bk-detail') . '><div class="bk-detail-head">'
     . '<span class="bk-detail-ic">' . bk_disc_icon($dd['key'], 34) . ($dd['para'] ? bk_disc_icon_para(18) : '')
     . (($butt = bk_butt_of($c)) !== '' ? bk_butt_icon($butt, 26, bk_t('ButtsLabel') . ' ' . bk_t(bk_butt_kinds()[$butt])) : '') . '</span><div>'
     . '<h1>' . bk_e($c->ToName) . '</h1><p class="bk-detail-sub">'
@@ -83,7 +86,7 @@ echo '<div class="bk-detail"><div class="bk-detail-head">'
     . '</div></div>';
 
 if ($blocked) {
-    echo bk_msg('err', $blocked . ($c->BcRestrictTo ? ' ' . bk_t('OpenToAllOn', bk_date_fr($c->BcRestrictTo)) : ''));
+    echo bk_msg('err', $blocked);
 }
 
 echo bk_slot('competition', array('disc' => (string) $dd['key'], 'tour' => $tourId,
@@ -138,7 +141,8 @@ $over  = bk_is_finished($c->ToWhenTo);
 if ($over) {
     echo '<p class="bk-tag">' . bk_e(bk_t('CompOver')) . '</p>' . $regs;
 } elseif ($blocked) {
-    echo '<p class="bk-hint">' . bk_e(bk_t('CantRegisterYet')) . '</p>' . ($regs !== '' ? ' ' . $regs : '');
+    // Why (clubs allowed, early openings): the archer knows whether to wait or not.
+    echo '<p class="bk-hint">' . bk_e($blocked) . '</p>' . ($regs !== '' ? ' ' . $regs : '');
 } elseif ($mine > 0) {
     // One registration per archer: nothing more for them, only clubmates (adults register them).
     echo '<p class="bk-tag bk-tag-on">' . bk_e(bk_t('AlreadyIn')) . ($mine > 1 ? ' (' . $mine . ')' : '') . '</p>'
@@ -148,7 +152,11 @@ if ($over) {
 } else {
     echo '<a class="bk-btn bk-btn-primary" href="' . $toReg . '">' . bk_e(bk_t('RegisterBtn')) . '</a>' . ($regs !== '' ? ' ' . $regs : '');
 }
-$scoresheets = $mineRows && !empty($c->BcAllowScoresheet);
+$scoresheets = false;
+foreach (array_merge($mineRows, $mateRows) as $r) {
+    if (empty($r->BrLicHold) && bk_sheet_mode($tourId, $r->QuSession, !empty($c->BcAllowScoresheet), !empty($r->BkHasScore),
+            $r->ToWhenFrom, $r->ToWhenTo) !== '') { $scoresheets = true; break; }
+}
 // The archer's statistics of this competition are in its documents too (lib/compstats.php).
 require_once dirname(__DIR__) . '/lib/compstats.php';
 if (bk_docs_list($c, $tourId) || (bk_dossard_available($c, $tourId) && ($mine + $mates) > 0) || $scoresheets

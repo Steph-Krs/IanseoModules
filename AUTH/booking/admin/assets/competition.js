@@ -90,24 +90,6 @@
   show();
 })();
 
-/* Places left per category (registration state): a tab per departure, display only. */
-(function () {
-  'use strict';
-  var box = document.getElementById('bk-places');
-  if (!box) return;
-  box.addEventListener('click', function (e) {
-    var t = e.target.closest('.bk-cat-tab');
-    if (!t) return;
-    var ses = t.getAttribute('data-ses');
-    Array.prototype.forEach.call(box.querySelectorAll('.bk-cat-pane'), function (p) { p.hidden = p.getAttribute('data-ses') !== ses; });
-    Array.prototype.forEach.call(box.querySelectorAll('.bk-cat-tab'), function (b) {
-      var on = b === t;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-selected', on ? 'true' : 'false');
-    });
-  });
-})();
-
 /* Categories open to online registration (Restrictions, level 3), one grid per departure. The
    mouse paints: the first cell pressed decides (open or closed), every cell passed over while the
    button is down takes the same; a header switches its whole row or column, the two buttons every
@@ -158,8 +140,8 @@
     m.classList.toggle('ko', !!ko);
   }
   // The grid of one departure onto another: every cell takes the state of the source one.
-  function copy(p, way) {
-    var other = p.querySelector('select[data-copy-sel="' + way + '"]').value;
+  function copy(p, way, fixed) {
+    var other = fixed || p.querySelector('select[data-copy-sel="' + way + '"]').value;
     if (!other) { say(p, way === 'from' ? T.pickSrc : T.pickDest, true); return; }
     var src = way === 'from' ? paneOf(other) : p, dst = way === 'from' ? p : paneOf(other);
     if (!src || !dst) return;
@@ -190,7 +172,7 @@
     var p = e.target.closest('.bk-cat-pane');
     if (!p) return;
     var a = e.target.closest('[data-copy]');
-    if (a) { copy(p, a.getAttribute('data-copy')); return; }
+    if (a) { copy(p, a.getAttribute('data-copy'), a.getAttribute('data-other')); return; }
     var b = e.target.closest('[data-cats], .bk-cat-h');
     if (!b) return;
     var cells = cellsOf(p);
@@ -212,5 +194,135 @@
     box.querySelectorAll('input[data-ev]').forEach(function (o) {
       if (o !== f && o.getAttribute('data-ev') === f.getAttribute('data-ev')) o.value = f.value;
     });
+  });
+})();
+
+// Early openings (Registration period): rows added and removed; the codes field only for the kind
+// "codes typed". A new row starts at the date of the row above, or at the opening to everyone for
+// the first one — the date it can only come before (lib/competition.php, bk_early_clean).
+(function () {
+  var box = document.getElementById('bk-early');
+  var tpl = document.getElementById('bk-early-tpl');
+  if (!box || !tpl) return;
+  var rows = box.querySelector('.bk-early-rows');
+  var next = rows.children.length;
+  function sync(row) {
+    var k = row.querySelector('[data-early-k]');
+    var c = row.querySelector('[data-early-c]');
+    if (k && c) c.hidden = k.value !== 'C';
+  }
+  box.addEventListener('change', function (e) {
+    if (e.target.matches && e.target.matches('[data-early-k]')) sync(e.target.closest('.bk-early-row'));
+  });
+  box.addEventListener('click', function (e) {
+    var del = e.target.closest('[data-early-del]');
+    if (del) { del.closest('.bk-early-row').remove(); return; }
+    if (!e.target.closest('[data-early-add]')) return;
+    var wrap = document.createElement('div');
+    wrap.innerHTML = tpl.innerHTML.replace(/__I__/g, String(next++));
+    var row = wrap.firstElementChild;
+    var last = rows.lastElementChild;
+    var prev = last ? last.querySelector('[data-early-f]') : null;
+    if (prev && prev.value) row.querySelector('[data-early-f]').value = prev.value;
+    rows.appendChild(row);
+    sync(row);
+    var c = row.querySelector('[data-early-c]');
+    if (c) c.focus();
+  });
+})();
+
+// Departures of the registration period (admin/competition.php, bk_adm_session_rules):
+//  - quick entry: each block of the first row goes to every departure (dates: only those typed);
+//  - "waiting list for every registration" ticked greys and unticks "automatic validation after";
+//    unticked, it ticks it again (the default; the organiser unticks it to validate by hand);
+//  - the order of the dates is checked before sending (opening < closing <= change limit <=
+//    cancel limit < start; an empty date is its default: the departure's limit), with the same
+//    messages as the server, which checks again.
+(function () {
+  var form = document.getElementById('bk-cfg');
+  var table = form && form.querySelector('.bk-sesrules');
+  if (!table) return;
+  var rows = Array.prototype.slice.call(table.querySelectorAll('[data-ses-row]'));
+  var msgs = {};
+  try { msgs = JSON.parse(table.getAttribute('data-ses-msg') || '{}'); } catch (e) { msgs = {}; }
+  var box = form.querySelector('[data-ses-err]');
+
+  function cell(row, col) { return row.querySelector('[data-ses-col="' + col + '"]'); }
+  function src(col) { return table.querySelector('[data-ses-src="' + col + '"]'); }
+  // $retick: the waiting-list box has just been unticked by the organiser (not on page load).
+  function link(all, auto, retick) {
+    if (!all || !auto) return;
+    if (all.checked) auto.checked = false;
+    else if (retick) auto.checked = true;
+    auto.disabled = all.checked;
+  }
+  function grey(row, retick) { link(cell(row, 'wait_all'), cell(row, 'auto_after'), retick); }
+  function changed(el) { el.dispatchEvent(new Event('change', { bubbles: true })); }
+
+  table.addEventListener('change', function (e) {
+    if (e.target.matches('[data-ses-src="wait_all"]')) {
+      link(e.target, src('auto_after'), true);
+      return;
+    }
+    var row = e.target.closest('[data-ses-row]');
+    if (row && e.target.matches('[data-ses-col="wait_all"]')) grey(row, true);
+  });
+  table.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-ses-apply]');
+    if (!btn) return;
+    var col = btn.getAttribute('data-ses-apply');
+    rows.forEach(function (r) {
+      if (col === 'wait') {
+        ['wait_all', 'auto_after'].forEach(function (c) {
+          var dst = cell(r, c);
+          dst.checked = src(c).checked;
+          changed(dst);
+        });
+        grey(r, false);
+        return;
+      }
+      (col === 'dates' ? ['from', 'to', 'mod', 'cancel'] : [col]).forEach(function (c) {
+        var s = src(c), dst = cell(r, c);
+        if (!s || !dst || (col === 'dates' && s.value === '')) return;
+        dst.value = s.value;
+        changed(dst);
+      });
+    });
+  });
+  rows.forEach(function (r) { grey(r, false); });
+
+  function fill(t, v) {
+    return String(t || '').replace('%dep%', v.dep || '').replace('%a%', v.a || '').replace('%b%', v.b || '').replace('%what%', v.what || '');
+  }
+  function show(v) { return v.replace('T', ' '); }
+  function check() {
+    var errs = [];
+    rows.forEach(function (r) {
+      var dep = r.getAttribute('data-dep'), lim = r.getAttribute('data-limit') || '', start = r.getAttribute('data-start') || '';
+      var v = {};
+      ['from', 'to', 'mod', 'cancel'].forEach(function (k) {
+        var x = cell(r, k).value || '';
+        v[k] = (x === '' && k !== 'from') ? lim : x;
+      });
+      if (v.from && v.to && v.from >= v.to) errs.push(fill(msgs.open, { dep: dep, a: show(v.from), b: show(v.to) }));
+      if (v.to && v.mod && v.to > v.mod) errs.push(fill(msgs.mod, { dep: dep, a: show(v.to), b: show(v.mod) }));
+      if (v.mod && v.cancel && v.mod > v.cancel) errs.push(fill(msgs.cancel, { dep: dep, a: show(v.mod), b: show(v.cancel) }));
+      for (var i = 0, ks = ['to', 'mod', 'cancel']; i < ks.length; i++) {
+        if (start && v[ks[i]] && v[ks[i]] >= start) {
+          errs.push(fill(msgs.start, { dep: dep, what: msgs['col_' + ks[i]], b: show(start) }));
+          break;
+        }
+      }
+    });
+    return errs;
+  }
+  form.addEventListener('submit', function (e) {
+    var lvl = form.querySelector('input[name="level"]:checked');
+    if (lvl && lvl.value !== '3') return;
+    var errs = check();
+    if (box) { box.hidden = !errs.length; box.textContent = errs.join(' '); }
+    if (!errs.length) return;
+    e.preventDefault();
+    if (box && box.scrollIntoView) box.scrollIntoView({ block: 'center' });
   });
 })();

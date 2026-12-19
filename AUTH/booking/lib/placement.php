@@ -36,6 +36,9 @@ const BK_PLACE_CRITERIA = array('dist', 'face', 'div', 'age', 'sex');
 /** Default order of the bows; the other divisions follow in the order of ianseo. */
 const BK_PLACE_BOWS = array('BB', 'CL', 'CO');
 
+/** Changes weighed at most by one local improvement (bk_plan_improve). */
+const BK_IMPROVE_MAX = 20000;
+
 /* ---- Families of faces -------------------------------------------------------------------- */
 
 /**
@@ -111,15 +114,22 @@ function bk_fam_size($fam)
 /** Letters of a rhythm, and the two halves of the buttress. */
 function bk_rhythm_letters($rhythm)
 {
+    // Kept per rhythm: the planner asks hundreds of thousands of times per gauge.
+    static $memo = array();
+    $r = max(1, intval($rhythm));
+    if (isset($memo[$r])) return $memo[$r];
     $l = array();
-    for ($i = 0; $i < max(1, intval($rhythm)); $i++) $l[] = chr(65 + $i);
-    return $l;
+    for ($i = 0; $i < $r; $i++) $l[] = chr(65 + $i);
+    return $memo[$r] = $l;
 }
 
 function bk_plan_halves($rhythm)
 {
-    $l = bk_rhythm_letters(min(4, intval($rhythm)));
-    return array(array_values(array_intersect($l, array('A', 'C'))), array_values(array_intersect($l, array('B', 'D'))));
+    static $memo = array();
+    $r = intval($rhythm);
+    if (isset($memo[$r])) return $memo[$r];
+    $l = bk_rhythm_letters(min(4, $r));
+    return $memo[$r] = array(array_values(array_intersect($l, array('A', 'C'))), array_values(array_intersect($l, array('B', 'D'))));
 }
 
 /** Does the buttress model of halves apply? */
@@ -144,10 +154,29 @@ function bk_wheel_pairs($rhythm)
 }
 
 /**
- * Is a target possible on ONE distance? $byLetter: letter → family. Returns
+ * Is a target possible on ONE distance? $byLetter: letter → family. $phys: letter → physical face
+ * (type and diameter, bk_plan_norm), optional: indoors, one face per half of the buttress — two
+ * triple faces of the same family but of two drawings (recurve, compound) never share a half, the
+ * field team would put up the wrong one (user's rule, 2026-12-19). Returns
  * ['ok' => bool, 'mixed40tri' => bool].
  */
-function bk_target_layout($disc, $rhythm, $byLetter)
+function bk_target_layout($disc, $rhythm, $byLetter, $phys = null)
+{
+    // The answer depends on its arguments only (bk_cohabit_ok reads its settings once per
+    // request): kept per request, the planner asks the same few layouts hundreds of thousands
+    // of times per gauge.
+    static $memo = array();
+    $key = $disc . '|' . $rhythm . '|';
+    $inline = $phys === null || array_keys($phys) === array_keys($byLetter);
+    foreach ($byLetter as $l => $f) $key .= $l . '=' . $f . '=' . ($phys === null ? "\0" : ($inline ? $phys[$l] : '')) . ';';
+    if (!$inline) $key .= '|' . json_encode($phys);
+    if (isset($memo[$key])) return $memo[$key];
+    if (count($memo) > 50000) $memo = array();
+    return $memo[$key] = bk_target_layout_calc($disc, $rhythm, $byLetter, $phys);
+}
+
+/** bk_target_layout, computed. */
+function bk_target_layout_calc($disc, $rhythm, $byLetter, $phys)
 {
     $rhythm = max(1, intval($rhythm));
     $letters = bk_rhythm_letters($rhythm);
@@ -160,14 +189,20 @@ function bk_target_layout($disc, $rhythm, $byLetter)
     if (count($fams) > $rhythm) return array('ok' => false, 'mixed40tri' => false);
 
     if ($disc === 'salle') {
+        $same = count(array_unique($fams)) === 1 && ($phys === null || count(array_unique(array_values($phys))) <= 1);
         if (in_array('?', $fams, true)) return array('ok' => count($fams) === 1, 'mixed40tri' => false);
-        if (in_array('80', $fams, true)) return array('ok' => count(array_unique($fams)) === 1, 'mixed40tri' => false);
-        if ($rhythm > 4) return array('ok' => count(array_unique($fams)) === 1, 'mixed40tri' => false);
+        if (in_array('80', $fams, true)) return array('ok' => $same, 'mixed40tri' => false);
+        if ($rhythm > 4) return array('ok' => $same, 'mixed40tri' => false);
         foreach (bk_plan_halves($rhythm) as $half) {
             $in = array();
+            $draw = array();
             // bytes: target letters are ASCII
-            foreach ($byLetter as $l => $f) if (in_array(strtoupper((string) $l), $half, true)) $in[$f] = true;
-            if (count($in) > 1) return array('ok' => false, 'mixed40tri' => false);
+            foreach ($byLetter as $l => $f) {
+                if (!in_array(strtoupper((string) $l), $half, true)) continue;
+                $in[$f] = true;
+                if ($phys !== null) $draw[(string) ($phys[$l] ?? $f)] = true;
+            }
+            if (count($in) > 1 || count($draw) > 1) return array('ok' => false, 'mixed40tri' => false);
         }
         return array('ok' => true, 'mixed40tri' => in_array('40', $fams, true) && in_array('tri', $fams, true));
     }
@@ -196,9 +231,11 @@ function bk_plan_ctx($in)
 {
     $disc   = (string) ($in['disc'] ?? 'ext');
     $rhythm = max(1, intval($in['rhythm'] ?? 4));
+    static $uid = 0;
     $targets = array_values(array_map('intval', $in['targets'] ?? array()));
     if (!empty($in['reverse'])) $targets = array_reverse($targets);
     $ctx = array(
+        'uid' => ++$uid,   // bk_plan_fit keeps its results per context
         'disc' => $disc, 'rhythm' => $rhythm, 'letters' => bk_rhythm_letters($rhythm),
         'halves' => bk_plan_halves_model($disc, $rhythm) ? bk_plan_halves($rhythm) : null,
         'max' => max(1, intval($in['maxPerClub'] ?? 99)),
@@ -235,7 +272,10 @@ function bk_plan_norm($a)
     $a['dk']   = implode('-', $a['dist']);
     $a['fams'] = is_array($a['fam'] ?? null) ? array_values($a['fam'])
                : array_fill(0, max(1, count($a['dist'])), (string) ($a['fam'] ?? '?'));
-    $a['fk']   = implode('/', $a['fams']);
+    // Physical face at each distance (type + diameter, lib/caps.php): two drawings of one family
+    // are two kinds of face. Absent (tests, probes): the family.
+    $a['phys'] = isset($a['phys']) && is_array($a['phys']) ? array_values(array_map('strval', $a['phys'])) : $a['fams'];
+    $a['fk']   = implode('/', $a['fams']) . ($a['phys'] !== $a['fams'] ? '#' . implode('/', $a['phys']) : '');
     $a['fsize'] = isset($a['fsize']) ? array_values($a['fsize']) : array_map('bk_fam_size', $a['fams']);
     $a['club'] = (string) ($a['club'] ?? '') !== '' ? (string) $a['club'] : '?';
     $a['face'] = intval($a['face'] ?? 0);
@@ -327,8 +367,10 @@ function bk_plan_gap($ctx, $x, $y)
 /**
  * Plans the targets of a departure. Returns ['places' => [id => ['t', 'l']], 'unplaced' => ids,
  * 'overQuota', 'mixed40tri', 'alone', 'sameClubPairs', 'wheelchairFull', 'wishes' => [asked, kept]].
+ * $quick (the gauge, which only counts who is left out): no local improvement (it never changes
+ * that), and no second plan when the first one places everyone (no plan can do better on it).
  */
-function bk_plan_session($in)
+function bk_plan_session($in, $quick = false)
 {
     $res = bk_plan_session_one($in, false);
     if ($res['unplaced']) {
@@ -339,7 +381,248 @@ function bk_plan_session($in)
         $alt = bk_plan_session_one($in, true);
         if (count($alt['unplaced']) < count($res['unplaced'])) $res = $alt;
     }
-    return $res;
+    if ($quick && !$res['unplaced']) return $res;
+    $ctx = bk_plan_ctx($in);
+    $best = $quick ? $res['places'] : bk_plan_improve($ctx, $res['places']);
+    // Targets partly held by archers who do not move: the cut only uses the free targets, so
+    // their empty places were filled by leftovers only. Second plan with those places filled
+    // first by archers of the same profile; the better of the two is kept (bk_plan_score).
+    $pre = bk_plan_prefill($ctx, $in);
+    if ($pre !== null) {
+        $r2 = bk_plan_session_one($pre['in'], false);
+        if ($r2['unplaced']) {
+            $alt = bk_plan_session_one($pre['in'], true);
+            if (count($alt['unplaced']) < count($r2['unplaced'])) $r2 = $alt;
+        }
+        $try = $pre['places'] + $r2['places'];
+        if (!$quick) $try = bk_plan_improve($ctx, $try);
+        if (bk_plan_vec_cmp(bk_plan_score($ctx, $try), bk_plan_score($ctx, $best)) < 0) $best = $try;
+    }
+    return bk_plan_result($ctx, $best);
+}
+
+/* ---- Choosing between plans ----------------------------------------------------------------- */
+
+/**
+ * How good a placement is, to choose between plans (smaller is better, read in order):
+ * [archers left out, targets impossible (layout, settings), rules of the regulations broken (club
+ * over its quota, archer alone, two of a club alone, place beside a wheelchair taken), targets used,
+ * 40 with a triple face, targets carrying several kinds of face, − wishes kept, archers moved from
+ * $cur]. The regulations come before the targets and the wishes (user's rule, 2026-12-19: "the
+ * regulations prevail over the archers' wishes; only the field prevails over the regulations").
+ * $cur: [id => ['t', 'l']] where the archers stand now (null: nobody stands anywhere yet).
+ */
+function bk_plan_score($ctx, $places, $cur = null)
+{
+    $v = array(0, 0, 0, 0, 0, 0, 0, 0);
+    foreach (array_keys($ctx['archers']) as $id) if (!isset($places[$id])) $v[0]++;
+    foreach (bk_plan_occupants($ctx, $places) as $t => $here) {
+        $tv = bk_plan_tvec($ctx, $t, $here);
+        for ($i = 0; $i < 5; $i++) $v[$i + 1] += $tv[$i];
+    }
+    $v[6] = -bk_plan_wishes($ctx, $places)['kept'];
+    if ($cur) foreach ($ctx['archers'] as $id => $a) $v[7] += bk_plan_moved($cur, $places, $id);
+    return $v;
+}
+
+/** Compares two score vectors (bk_plan_score) in order: -1, 0 or 1. */
+function bk_plan_vec_cmp($x, $y)
+{
+    foreach ($x as $i => $v) {
+        $c = $v <=> $y[$i];
+        if ($c) return $c;
+    }
+    return 0;
+}
+
+/** 1 when archer $id stands elsewhere in $places than in $cur (where they stood before), else 0. */
+function bk_plan_moved($cur, $places, $id)
+{
+    if (!isset($cur[$id])) return 0;
+    $p = $places[$id] ?? null;
+    return ($p === null || intval($p['t']) !== intval($cur[$id]['t']) || (string) $p['l'] !== (string) $cur[$id]['l']) ? 1 : 0;
+}
+
+/**
+ * One target in the score: [impossible, rules broken, used, 40 with a triple face, several kinds].
+ * Impossible: two distances, a letter the rhythm has not, the field settings, or the faces.
+ */
+function bk_plan_tvec($ctx, $t, $here)
+{
+    if (!$here) return array(0, 0, 0, 0, 0);
+    $bad = 0;
+    $first = reset($here);
+    $kinds = array();
+    foreach ($here as $l => $o) {
+        $kinds[$o['fk']] = true;
+        if ($o['dk'] !== $first['dk'] || !in_array((string) $l, $ctx['letters'], true) || !bk_plan_caps_ok($ctx, $t, $o)) $bad = 1;
+    }
+    if (!$bad) {
+        for ($d = 0; $d < count($first['fams']); $d++) {
+            $by = array(); $ph = array();
+            foreach ($here as $l => $o) {
+                $by[$l] = $o['fams'][$d] ?? $o['fams'][0];
+                $ph[$l] = $o['phys'][$d] ?? ($o['phys'][0] ?? $by[$l]);
+            }
+            if (!bk_target_layout($ctx['disc'], $ctx['rhythm'], $by, $ph)['ok']) { $bad = 1; break; }
+        }
+    }
+    $n = array();
+    foreach ($here as $o) $n[$o['club']] = ($n[$o['club']] ?? 0) + 1;
+    $reg = array_sum(bk_plan_target_issues($ctx, $here));
+    foreach ($n as $c) $reg += max(0, $c - $ctx['max']);
+    return array($bad, $reg, 1, bk_plan_mixed40tri($here) ? 1 : 0, count($kinds) > 1 ? 1 : 0);
+}
+
+/**
+ * Local improvement of a placement: an archer of $ctx['archers'] standing on a target with a
+ * problem (impossible, a rule broken, 40 with a triple face, several kinds of face) moves to a free
+ * place of a target in use, or swaps with any other archer of $ctx['archers'] (same target
+ * included: the letters); the archers of its face on that target also move as one block (to free
+ * places, or in exchange for a block of another face). Each step takes the change that improves
+ * the score the most (bk_plan_score, counted on the targets touched), until none does. Archers already placed
+ * ($ctx['fixed']) never move; no target is opened.
+ */
+function bk_plan_improve($ctx, $places, $cur = null)
+{
+    if (!$places) return $places;
+    $occ = bk_plan_occupants($ctx, $places);
+    $tv = array();
+    foreach ($occ as $t => $here) $tv[$t] = bk_plan_tvec($ctx, $t, $here);
+    $where = array();
+    foreach ($ctx['fixed'] as $id => $f) $where[$id] = array('t' => $f['t'], 'l' => $f['l']);
+    foreach ($places as $id => $p) $where[$id] = $p;
+    // Part of the score two targets carry: their vectors, the wishes of their archers, the moves.
+    $part = function ($occ, $where, $ts, $moved) use ($ctx, $cur, $places) {
+        $v = array(0, 0, 0, 0, 0, 0, 0, 0);
+        $ids = array();
+        foreach ($ts as $t) {
+            $x = bk_plan_tvec($ctx, $t, $occ[$t] ?? array());
+            for ($i = 0; $i < 5; $i++) $v[$i + 1] += $x[$i];
+            foreach ($occ[$t] ?? array() as $o) $ids[$o['id']] = true;
+        }
+        foreach ($moved as $id) $ids[$id] = true;
+        foreach (array_keys($ids) as $id) {
+            if (!isset($ctx['archers'][$id])) continue;
+            $a = $ctx['archers'][$id];
+            if (($a['letter'] !== '' || $a['with'] !== null) && bk_plan_wish_met($ctx, $where, $id)) $v[6]--;
+        }
+        if ($cur) foreach ($moved as $id) $v[7] += bk_plan_moved($cur, $where, $id);
+        return $v;
+    };
+    $total = bk_plan_score($ctx, $places, $cur);
+    $evals = 0;
+    for ($guard = 0; $guard < 100; $guard++) {
+        $bad = array();
+        foreach ($tv as $t => $x) if ($x[0] + $x[1] + $x[3] + $x[4] > 0) $bad[$t] = true;
+        if (!$bad) break;
+        $best = null; $bestV = $total;
+        foreach ($places as $x => $px) {
+            if (!isset($bad[$px['t']])) continue;
+            $dk = $ctx['archers'][$x]['dk'];
+            $tries = array();
+            foreach ($occ as $t => $here) {
+                if (!$here || reset($here)['dk'] !== $dk) continue;
+                foreach ($ctx['letters'] as $l) if (!isset($here[$l])) $tries[] = array($x => array('t' => $t, 'l' => $l));
+            }
+            foreach ($places as $y => $py) if ($y !== $x && $ctx['archers'][$y]['dk'] === $dk) $tries[] = array($x => $py, $y => $px);
+            // The archers of x's face on its target, as one block: to the free places of another
+            // target, or in exchange for a block of another face of the same size. One archer at a
+            // time cannot clear a target of a face (each step leaves two targets mixed).
+            $fk = $ctx['archers'][$x]['fk'];
+            $grp = array();
+            foreach ($occ[$px['t']] as $l => $o) if (isset($places[$o['id']]) && $o['fk'] === $fk) $grp[$l] = $o['id'];
+            if (count($grp) > 1) {
+                foreach ($occ as $t => $here) {
+                    if ($t === $px['t'] || !$here || reset($here)['dk'] !== $dk) continue;
+                    $free = array();
+                    foreach ($ctx['letters'] as $l) if (!isset($here[$l])) $free[] = $l;
+                    if (count($free) >= count($grp)) {
+                        $mv = array(); $i = 0;
+                        foreach ($grp as $id) $mv[$id] = array('t' => $t, 'l' => $free[$i++]);
+                        $tries[] = $mv;
+                    }
+                    $other = array();
+                    foreach ($here as $l => $o) if (isset($places[$o['id']]) && $o['fk'] !== $fk) $other[$o['fk']][$l] = $o['id'];
+                    foreach ($other as $blk) {
+                        if (count($blk) !== count($grp)) continue;
+                        $mv = array();
+                        $la = array_keys($grp); $lb = array_keys($blk);
+                        foreach (array_values($grp) as $i => $id) $mv[$id] = array('t' => $t, 'l' => $lb[$i]);
+                        foreach (array_values($blk) as $i => $id) $mv[$id] = array('t' => $px['t'], 'l' => $la[$i]);
+                        $tries[] = $mv;
+                    }
+                }
+            }
+            foreach ($tries as $mv) {
+                // A bound on the work, the same for every run (the gauge replays it many times).
+                if (++$evals > BK_IMPROVE_MAX) break 3;
+                $ts = array();
+                $occ2 = array();
+                foreach ($mv as $id => $p) { $ts[$where[$id]['t']] = true; $ts[$p['t']] = true; }
+                foreach (array_keys($ts) as $t) $occ2[$t] = $occ[$t] ?? array();
+                foreach ($mv as $id => $p) unset($occ2[$where[$id]['t']][$where[$id]['l']]);
+                foreach ($mv as $id => $p) $occ2[$p['t']][$p['l']] = $ctx['archers'][$id];
+                $where2 = $where;
+                foreach ($mv as $id => $p) $where2[$id] = $p;
+                $before = $part($occ, $where, array_keys($ts), array_keys($mv));
+                $after = $part($occ2, $where2, array_keys($ts), array_keys($mv));
+                $v = $total;
+                foreach ($v as $i => $n) $v[$i] = $n - $before[$i] + $after[$i];
+                if (bk_plan_vec_cmp($v, $bestV) < 0) { $best = array($mv, $occ2, $where2); $bestV = $v; }
+            }
+        }
+        if ($best === null) break;
+        list($mv, $occ2, $where2) = $best;
+        foreach ($occ2 as $t => $here) {
+            if ($here) { $occ[$t] = $here; $tv[$t] = bk_plan_tvec($ctx, $t, $here); }
+            else { unset($occ[$t], $tv[$t]); }
+        }
+        foreach ($mv as $id => $p) $places[$id] = $p;
+        $where = $where2;
+        $total = $bestV;
+    }
+    return $places;
+}
+
+/**
+ * Targets partly held by archers who do not move, filled first: each archer, in the order of the
+ * criteria, takes a free place of such a target beside an archer of the same profile (distance,
+ * face) when it costs nothing (club quota, 40 with a triple face). Returns null when there is no
+ * such place, else ['in' => input with those archers fixed, 'places' => [id => ['t', 'l']]].
+ */
+function bk_plan_prefill($ctx, $in)
+{
+    if (!$ctx['fixed'] || !$ctx['archers']) return null;
+    $occ = bk_plan_occupants($ctx, array());
+    $open = array();
+    foreach ($ctx['targets'] as $t) if (!empty($occ[$t]) && count($occ[$t]) < count($ctx['letters'])) $open[] = $t;
+    if (!$open) return null;
+    $places = array();
+    foreach (bk_plan_order($ctx) as $id) {
+        $a = $ctx['archers'][$id];
+        foreach ($open as $t) {
+            $same = false;
+            foreach ($occ[$t] as $o) if ($o['dk'] === $a['dk'] && $o['fk'] === $a['fk']) { $same = true; break; }
+            if (!$same) continue;
+            foreach ($ctx['letters'] as $l) {
+                $cost = bk_plan_slot_cost($ctx, $occ, $t, $l, $a);
+                if ($cost === null || $cost[0] || $cost[1]) continue;
+                $places[$id] = array('t' => $t, 'l' => $l);
+                $occ[$t][$l] = $a;
+                continue 3;
+            }
+        }
+    }
+    if (!$places) return null;
+    $in2 = $in;
+    $in2['archers'] = array();
+    foreach ($in['archers'] as $a) {
+        $id = intval($a['id']);
+        if (isset($places[$id])) $in2['fixed'][] = $a + $places[$id];
+        else $in2['archers'][] = $a;
+    }
+    return array('in' => $in2, 'places' => $places);
 }
 
 /** One plan of bk_plan_session; $split: the cut never mixes two faces (TfId) on a target. */
@@ -602,6 +885,19 @@ function bk_plan_dp($ctx, $ids, $k)
  */
 function bk_plan_fit($ctx, $ids, $wishes = false)
 {
+    // Pure for a given context (the archers never change after bk_plan_ctx) and order of $ids:
+    // the cut, the swaps and the repairs ask for the same groups again and again.
+    static $memo = array(), $uid = null;
+    if (!isset($ctx['uid'])) return bk_plan_fit_calc($ctx, $ids, $wishes);
+    if ($uid !== $ctx['uid'] || count($memo) > 200000) { $memo = array(); $uid = $ctx['uid']; }
+    $mk = ($wishes ? 'w' : '') . implode(',', $ids);
+    if (array_key_exists($mk, $memo)) return $memo[$mk];
+    return $memo[$mk] = bk_plan_fit_calc($ctx, $ids, $wishes);
+}
+
+/** bk_plan_fit, computed. */
+function bk_plan_fit_calc($ctx, $ids, $wishes)
+{
     $n = count($ids);
     if (!$n) return array('letters' => array(), 'kinds' => 0, 'mix40tri' => false);
     if ($n > count($ctx['letters'])) return null;
@@ -642,7 +938,7 @@ function bk_plan_fit($ctx, $ids, $wishes = false)
         // The first wheelchair archer's letter is tried in turn (their wish first), so a wheelchair
         // archer never takes the letter another archer asked for when another one would do.
         $tries = array(null);
-        if ($pairs) {
+        if ($pairs && $wheel) {
             foreach (bk_plan_by_seniority($A, $ids) as $id) {
                 if (!$A[$id]['wheel']) continue;
                 $tries = array();
@@ -663,9 +959,12 @@ function bk_plan_fit($ctx, $ids, $wishes = false)
     $mix = false;
     $nd = count(reset($A)['fams']);
     for ($d = 0; $d < $nd; $d++) {
-        $by = array();
-        foreach ($best as $id => $l) $by[$l] = $A[$id]['fams'][$d] ?? $A[$id]['fams'][0];
-        $r = bk_target_layout($ctx['disc'], $ctx['rhythm'], $by);
+        $by = array(); $ph = array();
+        foreach ($best as $id => $l) {
+            $by[$l] = $A[$id]['fams'][$d] ?? $A[$id]['fams'][0];
+            $ph[$l] = $A[$id]['phys'][$d] ?? $A[$id]['phys'][0];
+        }
+        $r = bk_target_layout($ctx['disc'], $ctx['rhythm'], $by, $ph);
         if (!$r['ok']) return null;
         if ($r['mixed40tri']) $mix = true;
     }
@@ -700,7 +999,10 @@ function bk_plan_fit_letters($A, $ids, $o, $kindOf, $byKind, $pairs, $wishes, $f
         foreach ($avail as $k => $ls) $avail[$k] = array_values(array_diff($ls, array($l)));
     };
     $letters = array(); $kept = 0;
-    $order = bk_plan_by_seniority($A, $ids);
+    // The order only serves the wheelchair archers and the wishes: not sorted without them.
+    $anyWheel = false;
+    if ($pairs) foreach ($A as $x) if ($x['wheel']) { $anyWheel = true; break; }
+    $order = ($wishes || $anyWheel) ? bk_plan_by_seniority($A, $ids) : array();
 
     if ($pairs) {
         $first = true;
@@ -848,30 +1150,59 @@ function bk_plan_issues2($ctx, $a, $b)
     return array($x[0] + $y[0], $x[1] + $y[1]);
 }
 
+/**
+ * bk_plan_issues() of a target whose archer of club $out is replaced by one of club $in
+ * ($out !== $in), from its club counts $count and its current problems $is.
+ */
+function bk_plan_issues_swap($ctx, $count, $is, $out, $in, $n)
+{
+    $max = $ctx['max'];
+    $over = $is[0] - ($count[$out] > $max ? 1 : 0) + (($count[$in] ?? 0) + 1 > $max ? 1 : 0);
+    $pair = 0;
+    if ($n === 2) {
+        $clubs = count($count) - ($count[$out] === 1 ? 1 : 0) + (empty($count[$in]) ? 1 : 0);
+        $pair = $clubs === 1 ? 1 : 0;
+    }
+    return array($over, $pair);
+}
+
 /** Single swaps (see bk_plan_swaps), as long as one lowers the problems. */
 function bk_plan_swap_one($ctx, $plan, $pos)
 {
     $sum = function ($x, $y) { return array($x[0] + $y[0], $x[1] + $y[1]); };
     for ($guard = 0; $guard < 1000; $guard++) {
         $best = null; $bestCost = null;
+        // Problems and club counts of each target: the plan does not change during one pass.
+        $iss = array(); $cnt = array();
         foreach ($plan as $ci => $c) {
-            $is = bk_plan_issues($ctx, $c['ids']);
+            $iss[$ci] = bk_plan_issues($ctx, $c['ids']);
+            $cnt[$ci] = array();
+            foreach ($c['ids'] as $id) {
+                $k = ($ctx['archers'][$id] ?? $ctx['fixed'][$id])['club'];
+                $cnt[$ci][$k] = ($cnt[$ci][$k] ?? 0) + 1;
+            }
+        }
+        foreach ($plan as $ci => $c) {
+            $is = $iss[$ci];
             if (!$is[0] && !$is[1]) continue;
-            $count = array();
-            foreach ($c['ids'] as $id) $count[$ctx['archers'][$id]['club']] = ($count[$ctx['archers'][$id]['club']] ?? 0) + 1;
+            $count = $cnt[$ci];
             foreach ($c['ids'] as $xi => $x) {
                 $cx = $ctx['archers'][$x]['club'];
                 if (!$is[1] && $count[$cx] <= $ctx['max']) continue;
                 foreach ($plan as $cj => $d) {
                     if ($cj === $ci || $d['dk'] !== $c['dk']) continue;
-                    $before = $sum($is, bk_plan_issues($ctx, $d['ids']));
+                    $before = $sum($is, $iss[$cj]);
                     foreach ($d['ids'] as $yi => $y) {
-                        if ($ctx['archers'][$y]['club'] === $cx) continue;
+                        $cy = $ctx['archers'][$y]['club'];
+                        if ($cy === $cx) continue;
                         $cost = array(bk_plan_gap($ctx, $x, $y), abs($pos[$x] - $pos[$y]));
                         if ($bestCost !== null && $cost >= $bestCost) continue;
+                        // Same as bk_plan_issues() on both targets after the swap (x <-> y,
+                        // two different clubs), from the club counts.
+                        if (($sum(bk_plan_issues_swap($ctx, $count, $iss[$ci], $cx, $cy, count($c['ids'])),
+                                bk_plan_issues_swap($ctx, $cnt[$cj], $iss[$cj], $cy, $cx, count($d['ids']))) <=> $before) >= 0) continue;
                         $a2 = $c['ids']; $a2[$xi] = $y;
                         $b2 = $d['ids']; $b2[$yi] = $x;
-                        if (($sum(bk_plan_issues($ctx, $a2), bk_plan_issues($ctx, $b2)) <=> $before) >= 0) continue;
                         if (!bk_plan_caps_ok($ctx, $c['t'], $ctx['archers'][$y]) || !bk_plan_caps_ok($ctx, $d['t'], $ctx['archers'][$x])) continue;
                         if (bk_plan_fit($ctx, $a2) === null || bk_plan_fit($ctx, $b2) === null) continue;
                         $best = array($ci, $xi, $cj, $yi);
@@ -898,9 +1229,11 @@ function bk_plan_swap_two($ctx, $plan, $pos)
 {
     $keys = array_keys($plan);
     $best = null; $bestCost = null;
+    $iss = array();
+    foreach ($plan as $ci => $c) $iss[$ci] = bk_plan_issues($ctx, $c['ids']);
     foreach ($keys as $ri => $ci) {
         $c = $plan[$ci];
-        $is = bk_plan_issues($ctx, $c['ids']);
+        $is = $iss[$ci];
         if (!$is[0]) continue;
         $count = array();
         foreach ($c['ids'] as $id) $count[$ctx['archers'][$id]['club']][] = $id;
@@ -912,7 +1245,7 @@ function bk_plan_swap_two($ctx, $plan, $pos)
                     $cj = $keys[$rj];
                     $d = $plan[$cj];
                     if ($cj === $ci || $d['dk'] !== $c['dk']) continue;
-                    $before = bk_plan_issues2($ctx, $c['ids'], $d['ids']);
+                    $before = array($is[0] + $iss[$cj][0], $is[1] + $iss[$cj][1]);
                     $n = count($d['ids']);
                     for ($p = 0; $p < $n; $p++) for ($q = $p + 1; $q < $n; $q++) {
                         $y1 = $d['ids'][$p]; $y2 = $d['ids'][$q];
@@ -974,8 +1307,12 @@ function bk_plan_slot_cost($ctx, $occ, $t, $l, $a)
     $mix = 0;
     foreach ($a['fams'] as $d => $f) {
         $by = array($l => $f);
-        foreach ($here as $ol => $o) $by[$ol] = $o['fams'][$d] ?? $o['fams'][0];
-        $r = bk_target_layout($ctx['disc'], $ctx['rhythm'], $by);
+        $ph = array($l => $a['phys'][$d] ?? $f);
+        foreach ($here as $ol => $o) {
+            $by[$ol] = $o['fams'][$d] ?? $o['fams'][0];
+            $ph[$ol] = $o['phys'][$d] ?? ($o['phys'][0] ?? $by[$ol]);
+        }
+        $r = bk_target_layout($ctx['disc'], $ctx['rhythm'], $by, $ph);
         if (!$r['ok']) return null;
         if ($r['mixed40tri']) $mix = 1;
     }
@@ -1062,13 +1399,15 @@ function bk_plan_repair_one($ctx, $places, $occ)
 {
     $before = bk_plan_repair_score($ctx, $occ);
     $best = null; $bestScore = $before;
+    // Whether each target has a problem: $occ does not change in this pass.
+    $bad = array();
+    foreach ($occ as $t => $here) $bad[$t] = $here ? array_sum(bk_plan_target_issues($ctx, $here)) > 0 : false;
     foreach ($places as $id => $p) {
         $a = $ctx['archers'][$id];
-        $issues = bk_plan_target_issues($ctx, $occ[$p['t']]);
+        $issues = $bad[$p['t']];
         foreach (array_keys($occ) as $t) {
             if ($t === $p['t'] || empty($occ[$t])) continue;   // never open a new target to fix one
-            $there = bk_plan_target_issues($ctx, $occ[$t]);
-            if (!array_sum($issues) && !array_sum($there)) continue;
+            if (!$issues && !$bad[$t]) continue;
             foreach ($ctx['letters'] as $l) {
                 $occ2 = $occ;
                 unset($occ2[$p['t']][$p['l']]);

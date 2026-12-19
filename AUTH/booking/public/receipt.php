@@ -11,6 +11,7 @@
 require_once __DIR__ . '/boot.php';
 require_once dirname(__DIR__) . '/lib/payment.php';
 require_once dirname(__DIR__) . '/lib/club.php';
+require_once dirname(__DIR__) . '/lib/comptheme.php';   // look of each competition
 
 $archer = bk_require_archer();
 
@@ -53,10 +54,10 @@ if ($club) {
         }, false), 'club-' . $tourId . '.pdf');
     }
     bk_head(bk_t('ClubStatement'));
-    echo '<h1>' . bk_e(bk_t('ClubStatement')) . '</h1><p class="bk-hint"><b>' . bk_e($tour->ToName) . '</b> — '
+    echo '<div' . bk_ct_attrs($tourId, 'bk-ct-band') . '><h1>' . bk_e(bk_t('ClubStatement')) . '</h1><p class="bk-hint"><b>' . bk_e($tour->ToName) . '</b> — '
         . bk_e(bk_date_range($tour->ToWhenFrom, $tour->ToWhenTo)) . ($tour->ToWhere ? ' — ' . bk_e($tour->ToWhere) : '') . '</p>'
         . '<p><a class="bk-btn bk-btn-primary" href="' . bk_e(bk_public_url('receipt.php?club=1&t=' . $tourId . '&pdf=1')) . '" target="_blank">'
-        . bk_e(bk_t('DownloadStatement')) . '</a></p>'
+        . bk_e(bk_t('DownloadStatement')) . '</a></p></div>'
         . '<div class="bk-doc-scroll"><table class="bk-acc"><tr><th>' . bk_e(bk_t('ColArcher')) . '</th><th>' . bk_e(bk_t('Licence')) . '</th>'
         . '<th class="n">' . bk_e(bk_t('ColDue')) . '</th><th class="n">' . bk_e(bk_t('ColPaid')) . '</th>'
         . '<th class="n">' . bk_e(bk_t('ColLeft')) . '</th><th>' . bk_e(bk_t('ColState')) . '</th></tr>';
@@ -94,10 +95,10 @@ $kinds = bk_ledger_kinds();
 $state = bk_account_state($a);
 
 bk_head(bk_t('ReceiptTitle'));
-echo '<h1>' . bk_e(bk_t('MyAccountX', $tour->ToName)) . '</h1><p class="bk-hint">'
+echo '<div' . bk_ct_attrs($tourId, 'bk-ct-band') . '><h1>' . bk_e(bk_t('MyAccountX', $tour->ToName)) . '</h1><p class="bk-hint">'
     . bk_e(bk_date_range($tour->ToWhenFrom, $tour->ToWhenTo)) . ($tour->ToWhere ? ' — ' . bk_e($tour->ToWhere) : '') . '</p>'
     . '<p><a class="bk-btn bk-btn-primary" href="' . bk_e(bk_public_url('receipt.php?comp=' . $tourId . '&pdf=1')) . '" target="_blank">'
-    . bk_e(bk_t('DownloadReceipt')) . '</a></p>';
+    . bk_e(bk_t('DownloadReceipt')) . '</a></p></div>';
 
 echo '<h2 class="bk-acc-h">' . bk_e(bk_t('Consumption')) . '</h2><div class="bk-doc-scroll"><table class="bk-acc">';
 foreach ($a['registrations'] as $r) {

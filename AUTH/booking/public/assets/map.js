@@ -72,12 +72,23 @@
 
   // Markers: one per point, the number of competitions when there are several.
   var all = [];
+  // Look of the competition (invitation colour, club logo): checked values only.
+  function look(ct) {
+    if (!ct) return '"';
+    var hex = /^#[0-9a-f]{6}$/i, st = '';
+    if (hex.test(ct.pri || '') && hex.test(ct.dark || '') && hex.test(ct.light || '')) {
+      st += '--ct-pri:' + ct.pri + ';--ct-dark:' + ct.dark + ';--ct-light:' + ct.light + ';';
+    }
+    var wm = /^[A-Za-z0-9_.\/?=&%:-]+$/.test(ct.logo || '');
+    if (wm) st += '--ct-logo:url("' + ct.logo + '");';
+    return ' bk-ct' + (wm ? ' bk-ct-wm' : '') + '"' + (st ? ' style="' + esc(st) + '"' : '');
+  }
   function popupHtml(items) {
     var h = '<h3>' + esc(items.length > 1 ? T.many.replace('{n}', items.length) : (items[0].city || T.one)) + '</h3>';
     items.forEach(function (it) {
-      h += '<a class="bk-mp-c" href="' + esc(C.compUrl + it.id) + '">'
+      h += '<a class="bk-mp-c' + look(it.ct) + ' href="' + esc(C.compUrl + it.id) + '">'
          + '<span class="bk-mp-ic">' + (it.icon || '') + '</span>'
-         + '<span class="bk-mp-tx">' + (it.in ? '<span class="bk-mp-in">✓ </span>' : '') + esc(it.name)
+         + '<span class="bk-mp-tx">' + (it.in ? '<span class="bk-mp-in">✓ </span>' : '') + '<span class="bk-mp-nm">' + esc(it.name) + '</span>'
          + '<br><small>' + esc(it.date || '') + (it.city ? ' · ' + esc(it.city) : '') + '</small></span></a>';
     });
     return h;

@@ -114,7 +114,11 @@ function bk_free_reason($p, $clubCode, $orgCode)
     $club = bk_club_code_norm($clubCode);
     if ($club === '') return '';
     if (!empty($p['free']['org']) && $club === bk_club_code_norm($orgCode)) return 'org';
-    if (in_array($club, $p['free']['clubs'] ?? array(), true)) return 'club';
+    // The list takes a club, a whole department or a whole region (lib/agrements.php).
+    if (!empty($p['free']['clubs'])) {
+        require_once __DIR__ . '/agrements.php';
+        if (bk_agr_has(implode(' ', $p['free']['clubs']), $club)) return 'club';
+    }
     return '';
 }
 

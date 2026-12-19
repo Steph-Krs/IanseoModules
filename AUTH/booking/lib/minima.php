@@ -308,6 +308,28 @@ function bk_mn_num($v)
     return (floor($v) == $v) ? (string) (int) $v : number_format((float) $v, 2, ',', '');
 }
 
+/** Short form under a category or an event: "≥ 580", or "rank ≤ 50" for a ranking place. */
+function bk_mn_short($crit, $thr)
+{
+    return bk_mn_is_rank($crit) ? bk_t('MnShortRank', bk_mn_num($thr)) : '≥ ' . bk_mn_num($thr);
+}
+
+/**
+ * The minima of a competition for the event table of the invitation: ['by' => [event code => short
+ * text], 'note' => what the figures mean], or null when there is none.
+ */
+function bk_mn_invitation($cfg)
+{
+    $rules = bk_mn_rules($cfg);
+    if (!$rules) return null;
+    $by = array();
+    foreach ($rules['ev'] as $code => $v) {
+        if (is_numeric($v) && $v > 0) $by[(string) $code] = bk_mn_short($rules['crit'], 0 + $v);
+    }
+    $what = array('best' => 'MnNoteBest', 'avg' => 'MnNoteAvg', 'rank' => 'MnNoteRank', 'rankR' => 'MnNoteRank', 'rankD' => 'MnNoteRank');
+    return array('by' => $by, 'note' => bk_t($what[$rules['crit']] ?? 'MnNoteBest'));
+}
+
 /** Date of a copy for the archer: federation update time, "dd/mm/yyyy hh:mm". */
 function bk_mn_date($dt)
 {

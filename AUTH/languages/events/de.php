@@ -138,3 +138,8 @@ $lang['A_ARCHER_LINK'] = 'Ein Schütze hat seinen Bereich mit dem im selben Brow
 $lang['A_ARCHER_UNLINK'] = 'Ein Schütze hat die Verknüpfung zwischen seinem Bereich und einem Veranstalterkonto entfernt.';
 $lang['A_DLG_ADD'] = 'Ein Schütze hat eine Person aus einem anderen Verein berechtigt, ihn anzumelden.';
 $lang['A_DLG_DEL'] = 'Ein Schütze hat die einer Person aus einem anderen Verein erteilte Anmeldeberechtigung zurückgezogen.';
+
+// Waiting list decided by the organiser (1.25.0)
+$lang['A_WAIT_VALIDATE'] = 'Ein Veranstalter hat eine Anfrage der Warteliste bestätigt: Der Schütze ist angemeldet.';
+$lang['A_WAIT_REFUSE'] = 'Ein Veranstalter hat eine Anfrage der Warteliste abgelehnt; der Schütze kann erneut anfragen.';
+$lang['A_ORG_UNREGISTER'] = 'Ein Veranstalter hat einen online angemeldeten Schützen abgemeldet; der Schütze kann sich erneut anmelden, der Platz geht an die Warteliste.';

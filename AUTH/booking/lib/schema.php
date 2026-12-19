@@ -11,7 +11,7 @@
  * already" — otherwise the ALTER fails on a new installation and stops the whole function.
  */
 
-if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 51);
+if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 56);
 
 // Every library of the module loads this file: the right "now" and the texts come with it.
 require_once __DIR__ . '/clock.php';
@@ -126,6 +126,8 @@ function bk_schema()
         KEY BlWhenIdx (BlWhen),
         KEY BlUserIdx (BlUser)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    // v55 — who acted, when it is not the archer concerned (an organiser, a clubmate).
+    bk_colonne('BookingLog', 'BlBy', "VARCHAR(64) NOT NULL DEFAULT '' AFTER BlUser");
 
     // Opening of the registration per competition. The FIELD settings (targets, departures,
     // distances, faces, rhythm) are NOT copied here: they are read from Session /
@@ -147,11 +149,11 @@ function bk_schema()
         BcUpdated      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-    // Wishes offered to the archer when registering (set by the organiser). Default: only the
-    // position on the target; "on the same target as" and the free field are off by default.
+    // Wishes offered to the archer when registering (set by the organiser). Default: all three
+    // (v54, user's choice; before: the position on the target only).
     bk_colonne('BookingCompetitions', 'BcWishLetter', "TINYINT NOT NULL DEFAULT 1 AFTER BcAllowScoresheet");
-    bk_colonne('BookingCompetitions', 'BcWishWith',   "TINYINT NOT NULL DEFAULT 0 AFTER BcWishLetter");
-    bk_colonne('BookingCompetitions', 'BcWishFree',   "TINYINT NOT NULL DEFAULT 0 AFTER BcWishWith");
+    bk_colonne('BookingCompetitions', 'BcWishWith',   "TINYINT NOT NULL DEFAULT 1 AFTER BcWishLetter");
+    bk_colonne('BookingCompetitions', 'BcWishFree',   "TINYINT NOT NULL DEFAULT 1 AFTER BcWishWith");
 
     // v4: advanced tariff (JSON). Empty = flat fee BcFee (original behaviour). Structure:
     // categories[] (fixed price per bow/class), departures{} (Δ per departure), prov{} (local
@@ -931,5 +933,166 @@ function bk_schema()
     // (registration form, when the organiser enables BcWishWith). 0 = only their own club.
     bk_colonne('BookingArchers', 'BaWishOpen', "TINYINT NOT NULL DEFAULT 0");
 
+    // v52 — BcLockManual: departures ("2,3") where no re-planning moves the organiser's own
+    // placements. BookingAutoPlaces: the place the module last gave an archer (QuTargetNo form),
+    // to tell its placements from the organiser's (bk_place_manual). No row: an online
+    // registration counts as placed by the module, an organiser's entry as placed by hand.
+    bk_colonne('BookingCompetitions', 'BcLockManual', "VARCHAR(255) NOT NULL DEFAULT ''");
+    safe_w_sql("CREATE TABLE IF NOT EXISTS BookingAutoPlaces (
+        BoEnId       INT UNSIGNED NOT NULL,
+        BoTournament INT UNSIGNED NOT NULL,
+        BoTargetNo   VARCHAR(16)  NOT NULL DEFAULT '',
+        PRIMARY KEY (BoEnId),
+        KEY BoTournamentIdx (BoTournament)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+    // v53 — early openings (lib/competition.php) replace the geographic restriction of the
+    // registrations: "the area from the opening, everyone from BcRestrictTo" becomes "everyone from
+    // BcRestrictTo, the area earlier, from the old opening". Converted once, when the column is created.
+    $early = bk_colonne('BookingCompetitions', 'BcEarlyOpen', "TEXT NULL");
+    bk_colonne('BookingCompetitions', 'BcEarlyFrom', "DATETIME NULL");
+    if ($early) bk_early_migrate();
+
+    // v54 — "on the same target as" and the free request offered by default (user's choice): the
+    // column default only, for the rows created from now on; a competition already set keeps its
+    // choice. Checked first, so a replay changes nothing.
+    $wd = safe_fetch(safe_r_sql("SELECT COUNT(*) AS n FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'BookingCompetitions'
+          AND COLUMN_NAME IN ('BcWishWith', 'BcWishFree') AND COLUMN_DEFAULT IN ('0', '\'0\'')"));
+    if ($wd && intval($wd->n) > 0) {
+        safe_w_sql("ALTER TABLE BookingCompetitions ALTER COLUMN BcWishWith SET DEFAULT 1, ALTER COLUMN BcWishFree SET DEFAULT 1");
+    }
+
+    // v55 — the departures' table is the only source of dates (lib/sessionrules.php): four dates per
+    // departure (NULL = its default, an hour before it starts or the eve at 23:59), and its waiting
+    // list rules. BcAllowClubs: registration limited to some clubs, departments or regions
+    // (lib/agrements.php). BookingSessionRules was created at v29, above. The data is moved once,
+    // when the first column is created.
+    $v55 = bk_colonne('BookingSessionRules', 'BdModUntil', "DATETIME NULL AFTER BdOpenTo");
+    bk_colonne('BookingSessionRules', 'BdCancelUntil', "DATETIME NULL AFTER BdModUntil");
+    bk_colonne('BookingSessionRules', 'BdWaitAll', "TINYINT NOT NULL DEFAULT 0 AFTER BdCancelUntil");
+    bk_colonne('BookingSessionRules', 'BdAutoAfter', "TINYINT NOT NULL DEFAULT 1 AFTER BdWaitAll");
+    bk_colonne('BookingCompetitions', 'BcAllowClubs', "TEXT NULL AFTER BcEarlyFrom");
+    if ($v55) bk_period_migrate();
+
+    // v56 — what the organiser should look at, for the menu (lib/targets.php, bk_attention_*): a
+    // departure to fix (1), a waiting registration that can be validated now (2), and when it was
+    // computed (UTC). Written by the paths that change it, read by the menu with the query it
+    // already makes: never computed on a page outside the module.
+    bk_colonne('BookingCompetitions', 'BcAttention', "TINYINT NOT NULL DEFAULT 0");
+    bk_colonne('BookingCompetitions', 'BcAttentionAt', "DATETIME NULL");
+
     $_SESSION[$flag] = true;
+}
+
+/**
+ * v55: the general period and the old boxes as dates of each departure, for every competition not
+ * over that has (or had, set aside by level 2) the detailed settings. Per departure, a date left to
+ * its default takes the general one when there was one; the change limit is the departure's closing
+ * (the old cap at the competition's first day was the bug reported on 2026-12-21) or its default
+ * with "until 1 h before"; the cancel limit the eve of the competition at 23:59, or its default; the
+ * manual validation becomes "waiting list for every registration" on every departure. The waiting
+ * list is always offered from now on.
+ */
+function bk_period_migrate()
+{
+    require_once __DIR__ . '/competition.php';
+    require_once __DIR__ . '/sessionrules.php';
+    safe_w_sql("UPDATE BookingCompetitions SET BcWaitlist = 1");
+    $rs = safe_r_sql("SELECT BcTournament, BcPublishLevel, BcOpenFrom, BcOpenTo, BcModUntilStart, BcCancelUntilStart,
+            BcManualValidation, BcAdvancedBackup, ToWhenFrom
+        FROM BookingCompetitions INNER JOIN Tournament ON ToId = BcTournament
+        WHERE ToWhenTo >= CURDATE() AND (BcPublishLevel = 3 OR BcAdvancedBackup IS NOT NULL)");
+    $comps = array();
+    while ($r = safe_fetch($rs)) $comps[] = $r;
+    foreach ($comps as $c) {
+        $t = intval($c->BcTournament);
+        $v = (array) $c;
+        if (intval($c->BcPublishLevel) !== 3) {
+            $b = json_decode((string) $c->BcAdvancedBackup, true);
+            if (!is_array($b)) continue;
+            foreach (array('BcOpenFrom', 'BcOpenTo', 'BcModUntilStart', 'BcCancelUntilStart', 'BcManualValidation') as $k) {
+                if (array_key_exists($k, $b)) $v[$k] = $b[$k];
+            }
+        }
+        $genFrom = trim((string) $v['BcOpenFrom']);
+        $genTo = trim((string) $v['BcOpenTo']);
+        // bytes: an ASCII date
+        $eve = date('Y-m-d H:i:s', strtotime(substr((string) $c->ToWhenFrom, 0, 10) . ' 00:00:00') - 60);
+        $rules = bk_session_rules($t, true);
+        $rows = array();
+        foreach (bk_comp_sessions($t) as $s) {
+            $o = intval($s->SesOrder);
+            $r = $rules[$o] ?? null;
+            $start = bk_session_start_at($t, $o, $s);
+            $limit = bk_session_limit_at($t, $o, $s);
+            $from = $r && trim((string) $r->BdOpenFrom) !== '' ? (string) $r->BdOpenFrom : $genFrom;
+            $to = $r && trim((string) $r->BdOpenTo) !== '' ? (string) $r->BdOpenTo : $genTo;
+            if ($to !== '' && ($start === '' || $to >= $start || $to >= $limit)) $to = '';   // at its default, or past it
+            $close = $to !== '' ? $to : $limit;
+            $mod = empty($v['BcModUntilStart']) && $to !== '' ? $to : '';
+            $cancel = '';
+            if (empty($v['BcCancelUntilStart'])) {
+                $cancel = max($mod !== '' ? $mod : $close, min($limit, $eve));
+                if ($cancel === $limit) $cancel = '';
+            }
+            $rows[$o] = array('state' => $r ? intval($r->BdState) : BK_SES_OPEN, 'from' => $from, 'to' => $to,
+                'mod' => $mod, 'cancel' => $cancel, 'wait_all' => empty($v['BcManualValidation']) ? 0 : 1, 'auto_after' => 1);
+        }
+        if ($rows) bk_session_rules_save($t, $rows);
+    }
+}
+
+/** v53: every old registration restriction (columns and level-3 copies kept aside) as an early opening. */
+function bk_early_migrate()
+{
+    $now = safe_fetch(safe_r_sql("SELECT NOW() AS n"))->n;
+    $rs = safe_r_sql("SELECT BcTournament, BcOpenFrom, BcOpenTo, BcRestrictKind, BcRestrictCode, BcRestrictTo,
+            BcAdvancedBackup, ToCommitee, ToWhenTo
+        FROM BookingCompetitions INNER JOIN Tournament ON ToId = BcTournament
+        WHERE BcRestrictKind IN ('CD', 'CR') OR BcAdvancedBackup LIKE '%\"BcRestrictKind\":\"C%'");
+    while ($r = safe_fetch($rs)) {
+        $end = $r->ToWhenTo . ' 23:59:59';
+        $set = array();
+        if ($r->BcRestrictKind === 'CD' || $r->BcRestrictKind === 'CR') {
+            $c = bk_early_convert((array) $r, $r->ToCommitee, $end, $now);
+            $set[] = "BcOpenFrom = " . ($c['BcOpenFrom'] === null ? 'NULL' : StrSafe_DB($c['BcOpenFrom']));
+            $set[] = "BcEarlyOpen = " . ($c['BcEarlyOpen'] === null ? 'NULL' : StrSafe_DB($c['BcEarlyOpen']));
+            $set[] = "BcEarlyFrom = " . ($c['BcEarlyFrom'] === null ? 'NULL' : StrSafe_DB($c['BcEarlyFrom']));
+            $set[] = "BcRestrictKind = '', BcRestrictCode = '', BcRestrictTo = NULL";
+        }
+        $b = json_decode((string) $r->BcAdvancedBackup, true);
+        if (is_array($b) && in_array($b['BcRestrictKind'] ?? '', array('CD', 'CR'), true)) {
+            $b = array_merge($b, bk_early_convert($b, $r->ToCommitee, $end, $now));
+            $b['BcRestrictKind'] = ''; $b['BcRestrictCode'] = ''; $b['BcRestrictTo'] = null;
+            $set[] = "BcAdvancedBackup = " . StrSafe_DB(json_encode($b, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        }
+        if ($set) safe_w_sql("UPDATE BookingCompetitions SET " . implode(', ', $set) . " WHERE BcTournament = " . intval($r->BcTournament));
+    }
+}
+
+/**
+ * One old restriction ($s: BcOpenFrom, BcOpenTo, BcRestrictKind, BcRestrictCode, BcRestrictTo) as
+ * the new columns: BcOpenFrom (opening to everyone), BcEarlyOpen, BcEarlyFrom.
+ */
+function bk_early_convert($s, $org, $end, $now)
+{
+    $from = (string) ($s['BcOpenFrom'] ?? '');
+    $all = (string) ($s['BcRestrictTo'] ?? '');
+    if ($all === '') $all = (string) ($s['BcOpenTo'] ?? '') !== '' ? (string) $s['BcOpenTo'] : $end;
+    $f = $from !== '' ? $from : $now;
+    if ($f >= $all) return array('BcOpenFrom' => $all, 'BcEarlyOpen' => null, 'BcEarlyFrom' => null);
+    // bytes, below: approval numbers and area codes are ASCII
+    $org = strtoupper(preg_replace('/[^0-9A-Za-z]/', '', (string) $org));
+    $code = strtoupper(trim((string) ($s['BcRestrictCode'] ?? '')));
+    $kind = (string) $s['BcRestrictKind'];
+    if (strpbrk($code, '%_') !== false)                                   $rule = array('k' => 'C', 'c' => $code);
+    // bytes, the two lines below: ASCII approval number
+    elseif ($kind === 'CD' && $code !== '' && substr($org, 2, 2) === $code) $rule = array('k' => 'CD', 'c' => substr($org, 0, 4));
+    elseif ($kind === 'CR' && $code !== '' && substr($org, 0, 2) === $code) $rule = array('k' => 'CR', 'c' => $code);
+    elseif ($kind === 'CR' && $code !== '')                                $rule = array('k' => 'C', 'c' => $code . '00000');
+    elseif ($code !== '')                                                  $rule = array('k' => 'C', 'c' => '__' . $code . '%');
+    else return array('BcOpenFrom' => $from === '' ? null : $from, 'BcEarlyOpen' => null, 'BcEarlyFrom' => null);
+    $rule['f'] = $f;
+    return array('BcOpenFrom' => $all, 'BcEarlyOpen' => json_encode(array($rule), JSON_UNESCAPED_SLASHES), 'BcEarlyFrom' => $f);
 }

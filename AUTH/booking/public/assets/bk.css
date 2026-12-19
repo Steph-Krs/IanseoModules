@@ -649,9 +649,14 @@ body.bk-modal-open { overflow:hidden; }
 #bk .bk-reg { padding:9px 11px; border:1px solid #e2e6ee; border-radius:7px; background:#fafbfe; }
 #bk .bk-reg .bk-tags { margin-top:0; }
 #bk .bk-reg .bk-org { margin-top:6px; }
-#bk .bk-reg-act { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
-#bk .bk-reg-act .bk-btn { margin-top:0; padding:6px 12px; font-size:13px; }
-#bk .bk-reg-act form { margin:0; }
+#bk .bk-reg-act { display:flex; flex-wrap:wrap; align-items:stretch; gap:8px; margin-top:8px; }
+/* The groups only matter on phones, where each takes its own line. */
+#bk .bk-reg-grp { display:contents; }
+/* A button next to a taller one (a label on two lines) takes its height. */
+#bk .bk-reg-act .bk-btn { display:flex; align-items:center; justify-content:center; text-align:center;
+    margin-top:0; padding:6px 12px; font-size:13px; line-height:20px; }
+#bk .bk-reg-act form { display:flex; margin:0; }
+#bk .bk-reg-act form .bk-btn { flex:1 1 auto; }
 
 /* ==== Folding competition cards (My registrations / My club) ==== */
 #bk .bk-item.bk-collapsible .bk-item-h { cursor:pointer; }
@@ -660,18 +665,18 @@ body.bk-modal-open { overflow:hidden; }
     line-height:1; transition:transform .15s; user-select:none; }
 #bk .bk-item.bk-open .bk-item-toggle { transform:rotate(180deg); }
 #bk .bk-item.bk-collapsible:not(.bk-open) .bk-reg-list,
+#bk .bk-item.bk-collapsible:not(.bk-open) .bk-item-body,
 #bk .bk-item.bk-collapsible:not(.bk-open) .bk-payinfo,
 #bk .bk-item.bk-collapsible:not(.bk-open) .bk-item-act { display:none; }
 
 /* ==== Phones: stacked in a column + touch targets ==== */
 @media (max-width:640px){
-  #bk .bk-item { flex-direction:column; }
+  #bk .bk-item { flex-direction:column; align-items:stretch; }
+  #bk .bk-item > .bk-item-main, #bk .bk-item.bk-collapsible > .bk-item-main { flex:0 0 auto; }
   #bk .bk-item-act { max-width:none; width:100%; text-align:left; }
   #bk .bk-item-act .bk-btn { display:block; width:100%; }
   #bk .bk-item-act form { width:100%; }
   #bk .bk-item-act form .bk-btn { width:100%; }
-  #bk .bk-reg-act .bk-btn, #bk .bk-reg-act button { width:100%; }
-  #bk .bk-reg-act form { width:100%; }
   #bk .bk-detail { padding:16px; }
   #bk .bk-detail-act, #bk .bk-comp-acc-act { flex-direction:column; align-items:stretch; }
   #bk .bk-detail-act .bk-btn, #bk .bk-comp-acc-act .bk-btn { width:100%; text-align:center; }
@@ -772,3 +777,126 @@ body.bk-modal-open { overflow:hidden; }
 /* Events of the registration form (lib/events.php): one box per line, its text beside it. */
 #bk .bk-ev-chk { display: flex; gap: 8px; align-items: center; margin: 8px 0 2px; font-weight: 600; }
 #bk .bk-ev-chk .bk-hint { font-weight: 400; }
+
+/* ==== Look of a competition (lib/comptheme.php): invitation colour and club watermark ====
+   Variables set inline by bk_ct_attrs(); without them the site's own blues apply. Only the
+   stripe, the competition's title and a soft tint in the top right corner take the colour:
+   buttons, tags and links keep the site's. */
+#bk .bk-ct { --ct-pri:#0254a8; --ct-dark:#01367c; --ct-light:#edf3fb;
+    background-image:radial-gradient(ellipse 48% 150px at 100% 0, var(--ct-light) 0, var(--ct-light) 30%, rgba(255,255,255,0) 100%);
+    background-repeat:no-repeat; }
+#bk .bk-ct-wm { position:relative; isolation:isolate; }
+#bk .bk-ct-wm::before { content:""; position:absolute; z-index:-1; pointer-events:none;
+    top:12px; right:18px; width:min(34%, 220px); height:min(calc(100% - 24px), 104px);
+    background:var(--ct-logo) no-repeat right top / contain; opacity:.16; }
+#bk .bk-item.bk-ct { border-left-color:var(--ct-pri); }
+#bk .bk-item.bk-ct .bk-item-h { color:var(--ct-dark); }
+#bk .bk-item.bk-ct .bk-item-toggle { position:relative; z-index:1; }
+#bk .bk-detail.bk-ct, #bk .bk-block.bk-ct, #bk .bk-ct-band { border-left:4px solid var(--ct-pri); }
+#bk .bk-detail.bk-ct h1, #bk .bk-block.bk-ct > h2, #bk .bk-ct-band h1 { color:var(--ct-dark); }
+#bk .bk-ct-band { background-color:#fff; border-top:1px solid #d2d4d6; border-right:1px solid #d2d4d6;
+    border-bottom:1px solid #d2d4d6; border-radius:8px; padding:16px 18px; margin:0 0 16px; }
+#bk .bk-ct-band h1 { margin:0 0 4px; }
+#bk .bk-ct-band .bk-hint { margin:0; }
+/* The calendar preview: the colour fills the sheet, the logo leaves room for the close button. */
+#bk-preview .bk-modal-body .bk-detail.bk-ct { margin:-20px -22px -24px; padding:20px 22px 24px; border-radius:10px 0 0 10px; }
+#bk-preview .bk-modal-body .bk-ct-wm::before { right:56px; }
+@media (max-width:640px){
+  #bk .bk-ct-wm::before { width:26%; height:min(calc(100% - 24px), 80px); opacity:.11; }
+}
+/* The map bubble: one competition = one line, each with its colour and logo. */
+#bk .bk-map-pop a.bk-mp-c.bk-ct { border-left:3px solid var(--ct-pri); padding-left:7px; margin-left:-2px;
+    background-image:none; }
+#bk .bk-map-pop a.bk-mp-c.bk-ct .bk-mp-nm { color:var(--ct-dark); }
+#bk .bk-map-pop a.bk-mp-c.bk-ct-wm::before { top:4px; right:2px; width:34%; height:calc(100% - 8px); opacity:.2; }
+
+/* ==== My registrations: the departure leads each registration ====
+   Phones: departure, then author and date in the top right corner, tags, buttons (cancel left,
+   change right, sharing the width). 641-999 px: departure on the left (its target on a second
+   line), author and date top right, buttons bottom right. Computers: one line, the date at the
+   right end, after the buttons. */
+#bk .bk-reg-dep { display:inline-flex; flex-wrap:wrap; align-items:center; justify-content:center; column-gap:.35em;
+    padding:4px 10px; border-radius:6px; background:var(--ct-light, #edf3fb); color:var(--ct-dark, #01367c);
+    font-size:15px; font-weight:700; white-space:nowrap; }
+#bk .bk-reg-tgt { display:inline-flex; column-gap:.35em; }
+#bk .bk-reg-when { display:flex; align-items:center; justify-content:flex-end; gap:8px; text-align:right;
+    font-size:11px; line-height:1.25; color:#7d8183; }
+#bk .bk-reg-by { max-width:8.5em; }
+#bk .bk-reg-date { display:flex; flex-direction:column; white-space:nowrap; color:#4c4e50; font-variant-numeric:tabular-nums; }
+#bk .bk-reg-row { display:grid; column-gap:12px; align-items:center; }
+#bk .bk-reg-row > .bk-reg-dep { grid-area:dep; }
+#bk .bk-reg-row > .bk-reg-when { grid-area:when; }
+#bk .bk-reg-row > .bk-tags { grid-area:tags; }
+#bk .bk-reg-row > .bk-org { grid-area:org; }
+#bk .bk-reg-row > .bk-reg-act { grid-area:act; }
+@media (max-width:640px){
+  #bk .bk-reg-row { grid-template-columns:minmax(0, 1fr) auto; grid-template-areas:"dep when" "tags tags" "org org" "act act"; }
+  #bk .bk-reg-row > .bk-reg-dep { justify-self:start; }
+  #bk .bk-reg-row > .bk-tags { margin-top:8px; }
+  /* Score sheet and statistics on one line, cancel (left) and change on the next one; a button
+     alone takes the whole width. */
+  #bk .bk-reg-act { flex-direction:column; }
+  /* A grid, not flex: the columns stay equal whatever the padding of a link and of a form. */
+  #bk .bk-reg-grp { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:8px; }
+  #bk .bk-reg-grp > .bk-reg-cancel { order:1; }
+  #bk .bk-reg-grp > .bk-reg-mod { order:2; }
+}
+@media (min-width:641px) and (max-width:999px){
+  #bk .bk-reg-row { grid-template-columns:auto minmax(0, 1fr) auto; row-gap:6px;
+      grid-template-areas:"dep tags when" "dep org org" "dep act act"; }
+  #bk .bk-reg-row > .bk-reg-dep { align-self:stretch; flex-direction:column; min-width:7.5em; }
+  #bk .bk-reg-row .bk-reg-sep { display:none; }
+  #bk .bk-reg-row > .bk-reg-when { align-self:start; }
+  #bk .bk-reg-row > .bk-reg-act { margin-top:0; justify-content:flex-end; }
+}
+@media (min-width:1000px){
+  #bk .bk-reg-row { grid-template-columns:auto minmax(200px, 1fr) minmax(0, max-content) auto;
+      grid-template-areas:"dep tags act when" "dep org act when"; }
+  #bk .bk-reg-row > .bk-reg-dep { align-self:stretch; min-width:7.5em; }
+  #bk .bk-reg-row > .bk-reg-act { margin-top:0; justify-content:flex-end; }
+}
+
+/* Above the registrations: documents, survey, new registration. Phones share the width. */
+#bk .bk-reg-top { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+#bk .bk-reg-top .bk-btn { margin:0; width:auto; padding:7px 14px; font-size:14px; }
+@media (max-width:640px){
+  #bk .bk-reg-top .bk-btn { flex:1 1 0; min-width:0; padding:8px 10px; }
+}
+/* Below: balance on the left, account and shop on the right, means of payment underneath. */
+#bk .bk-reg-pay { margin-top:12px; padding-top:12px; border-top:1px solid #eef0f4; }
+#bk .bk-reg-paytop { display:flex; align-items:center; gap:10px 14px; }
+#bk .bk-reg-bal { margin:0; flex:1 1 auto; min-width:0; }
+#bk .bk-reg-bal .bk-tag, #bk .bk-reg-bal .bk-due-wait { margin-top:2px; }
+#bk .bk-reg-payact { margin-left:auto; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+#bk .bk-reg-payact .bk-btn { margin:0; padding:7px 14px; font-size:14px; }
+@media (max-width:640px){
+  #bk .bk-reg-bal > span { display:block; }
+  #bk .bk-reg-payact { flex:0 1 50%; flex-direction:column; }
+  #bk .bk-reg-payact .bk-btn { padding:8px 10px; }
+}
+@media (min-width:641px){
+  #bk .bk-reg-paytop { flex-wrap:wrap; justify-content:space-between; }
+  #bk .bk-reg-bal { flex:0 1 auto; }
+  #bk .bk-reg-bal > .bk-bal-paid::before { content:"\00a0\00b7\00a0"; }
+  #bk .bk-reg-bal > .bk-bal-state { margin-left:.4em; }
+}
+
+/* Sharing: the icon on phones, the icon and its label on computers. */
+#bk .bk-meta-row { display:flex; align-items:center; gap:10px; margin:0 0 4px; }
+#bk .bk-meta-row .bk-meta { margin:0; flex:1 1 auto; min-width:0; }
+#bk .bk-h1-row { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; margin:0 0 4px; }
+#bk .bk-h1-row h1 { margin-bottom:0; }
+#bk a.bk-btn.bk-share { display:inline-flex; align-items:center; gap:6px; flex:0 0 auto; margin:0; width:auto;
+    padding:4px 11px; font-size:13px; line-height:18px; color:var(--ct-dark, #01367c); }
+#bk .bk-share svg { flex:0 0 auto; }
+@media (max-width:640px){
+  #bk a.bk-btn.bk-share { padding:5px; border-color:transparent; background:transparent; }
+  #bk .bk-share span { display:none; }
+}
+
+/* ==== Documents of a competition: sections side by side, documents in columns (computers) ==== */
+#bk .bk-docs-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+    gap:16px; align-items:start; }
+#bk .bk-docs-grid > .bk-block { margin:0; }
+#bk .bk-docs-grid .bk-doclist { max-width:none; display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }

@@ -18,11 +18,11 @@ checkFullACL(AclParticipants, 'pEntries', AclReadWrite);
 
 require_once dirname(__DIR__) . '/lib/schema.php';
 require_once dirname(__DIR__) . '/lib/competition.php';
+require_once dirname(__DIR__) . '/lib/sessionrules.php';  // dates of each departure
+require_once dirname(__DIR__) . '/lib/agrements.php';    // approval numbers typed
 require_once dirname(__DIR__) . '/lib/pricing.php';  // advanced tariff
 require_once dirname(__DIR__) . '/lib/payment.php';  // means of payment
 require_once dirname(__DIR__) . '/lib/mandate.php';  // bk_mandate_visible
-require_once dirname(__DIR__) . '/lib/targets.php';  // bk_rules_check
-require_once dirname(__DIR__) . '/lib/places.php';   // places left per category
 require_once dirname(__DIR__) . '/lib/archer.php';   // bk_csrf_*
 require_once dirname(__DIR__) . '/lib/adopt.php';    // bk_adopt_check (kept across a re-import)
 require_once dirname(__DIR__) . '/lib/ui.php';       // bk_e
@@ -44,14 +44,6 @@ bk_money_tour($TOUR);   // amounts of this page in the competition's currency
 $SELF = $CFG->ROOT_DIR . 'Modules/Custom/AUTH/booking/admin/competition.php';
 $ADMIN = $CFG->ROOT_DIR . 'Modules/Custom/AUTH/booking/admin/';
 $SHOP_ADMIN = $CFG->ROOT_DIR . 'Modules/Custom/AUTH/shop/admin/index.php';
-
-// Publication on ianseo.net: Tournament.ToOnlineId is only set once the publication codes are
-// obtained AND validated for THIS competition (ianseo core, Common/Lib/CommonLib.php →
-// CheckCredentials). That is exactly what removes the "ask for the codes" block of
-// Tournament/SetCredentials.php. Without codes there is no ianseo.net page: no use offering
-// to paste its link.
-$rOnline  = safe_fetch(safe_r_sql("SELECT ToOnlineId FROM Tournament WHERE ToId = $TOUR"));
-$onlineId = $rOnline ? intval($rOnline->ToOnlineId) : 0;
 
 // Kept across a re-import: when this competition is a newer version of one already followed
 // by booking (same ToCode, different ToId), settings, payments, shop and registrations are
@@ -149,21 +141,102 @@ function bk_adm_save_level2($tourId, $post)
     bk_adm_save_zones($tourId, $post, '2');
 }
 
-/** Level 3: what is refused before anything is written. Returns '' or the error shown. */
+/**
+ * Opening and closing as typed, '' when the field still shows its default (from_def / to_def, set
+ * only when nothing was saved): an unchanged default stays empty, and keeps following the
+ * departures' times.
+ */
+function bk_adm_period_post($post, $k)
+{
+    $v = trim((string) ($post[$k] ?? ''));
+    return $v !== '' && $v === trim((string) ($post[$k . '_def'] ?? '')) ? '' : $v;
+}
+
+/**
+ * Departures posted, as bk_session_rules_save() takes them: dates kept empty when they still show
+ * their default (_def), the two waiting-list boxes.
+ */
+function bk_adm_ses_rows($post)
+{
+    $ses = array();
+    if (empty($post['ses_present']) || !is_array($post['ses'] ?? null)) return $ses;
+    foreach ($post['ses'] as $o => $r) {
+        if (!is_array($r)) continue;
+        $ses[intval($o)] = array('from' => bk_adm_period_post($r, 'from'), 'to' => bk_adm_period_post($r, 'to'),
+            'mod' => bk_adm_period_post($r, 'mod'), 'cancel' => bk_adm_period_post($r, 'cancel'),
+            'wait_all' => !empty($r['wait_all']), 'auto_after' => !empty($r['auto_after']));
+        if (isset($r['state'])) $ses[intval($o)]['state'] = $r['state'];
+    }
+    return $ses;
+}
+
+/**
+ * Early openings posted, checked against the departures posted: [json, earliest date, errors].
+ * They must come before the latest opening to everyone (now when a departure has none) and the
+ * latest closing.
+ */
+function bk_adm_early($tourId, $post)
+{
+    $norm = function ($v) {
+        $v = str_replace('T', ' ', (string) $v);
+        return strlen($v) === 16 ? $v . ':00' : $v;   // bytes: an ASCII date
+    };
+    $now = bk_comp_now($tourId);
+    $open = $close = '';
+    $rows = bk_adm_ses_rows($post);
+    foreach (bk_comp_sessions($tourId) as $s) {
+        $o = intval($s->SesOrder);
+        $limit = bk_session_limit_at($tourId, $o, $s);
+        $f = $norm($rows[$o]['from'] ?? '');
+        $t = $norm($rows[$o]['to'] ?? '');
+        if ($f === '') $f = $now;
+        if ($t === '') $t = $limit;
+        if ($f > $open) $open = $f;
+        if ($t > $close) $close = $t;
+    }
+    if ($open === '') $open = $now;
+    $errors = array();
+    list($json, $first) = bk_early_clean($tourId, is_array($post['early'] ?? null) ? $post['early'] : array(), $open, $close, $errors);
+    return array($json, $first, $errors);
+}
+
+/**
+ * Free clubs of the tariffs (approval numbers, lib/agrements.php), refused before anything is
+ * written when the list changed: a list saved earlier is not checked again, so that an old entry
+ * never blocks the saving of the page. Returns '' or the errors shown.
+ */
+function bk_adm_check_free_clubs($tourId, $post)
+{
+    if (empty($post['tariffs_present']) || !isset($post['free_clubs'])) return '';
+    $was = bk_pricing_get(bk_comp_config($tourId));
+    $now = bk_agr_split((string) $post['free_clubs']);
+    if (!array_diff($now, $was['free']['clubs'])) return '';
+    $errors = array();
+    bk_agr_check((string) $post['free_clubs'], $errors, bk_t('AcFreeClubsN'));
+    return implode(' ', $errors);
+}
+
+/**
+ * Level 3: what is refused before anything is written — the dates of each departure (opening <
+ * closing <= change limit <= cancel limit < start), the early openings and the clubs allowed (codes
+ * known in the federal data). Returns '' or the errors shown.
+ */
 function bk_adm_check_level3($tourId, $post)
 {
-    $kind = (string) ($post['kind'] ?? '');
-    if (!array_key_exists($kind, bk_restrict_kinds())) $kind = '';
-    return bk_scope_error($kind, $tourId);
+    $errors = bk_session_dates_check($tourId, bk_adm_ses_rows($post));
+    if (!empty($post['early_present'])) {
+        list(, , $e) = bk_adm_early($tourId, $post);
+        $errors = array_merge($errors, $e);
+    }
+    if (!empty($post['allow_present'])) bk_agr_check($post['allow_clubs'] ?? '', $errors, bk_t('AcAllowN'));
+    return implode(' ', $errors);
 }
 
 /** Level 3 (detailed settings): every setting of the form. Returns '' or the error shown. */
 function bk_adm_save_level3($tourId, $post)
 {
     $tourId = intval($tourId);
-    $kind = (string) ($post['kind'] ?? '');
-    if (!array_key_exists($kind, bk_restrict_kinds())) $kind = '';
-    $err = bk_scope_error($kind, $tourId);
+    $err = bk_adm_check_level3($tourId, $post);
     if ($err !== '') return $err;
     $pricingJson = bk_adm_pricing_from_post($post);
 
@@ -171,46 +244,36 @@ function bk_adm_save_level3($tourId, $post)
     $isDromPost = bk_is_dromtom(bk_org_agrement($tourId));
     $save = array(
         'open'        => 1,   // level 3 = published (the level drives the publication)
-        'from'        => $post['from'] ?? '',
-        'to'          => $post['to'] ?? '',
-        'kind'        => $kind,
-        'code'        => bk_scope_code($kind, $tourId),   // the organiser's area, never typed
-        'restrict_to' => $kind === '' ? '' : ($post['restrict_to'] ?? ''),
         'max_club'    => $isDromPost ? ($post['max_club'] ?? 2) : 2,
         'min_clubs'   => $isDromPost ? ($post['min_clubs'] ?? 3) : 3,
-        'show_assign' => !empty($post['show_assign']),
         'show_gauges' => !empty($post['show_gauges']),
         'scoresheet'  => !empty($post['scoresheet']),
-        'wish_letter' => !empty($post['wish_letter']),
-        'wish_with'   => !empty($post['wish_with']),
-        'wish_free'   => !empty($post['wish_free']),
-        'manual_validation' => !empty($post['manual_validation']),
         'fee'         => $post['fee'] ?? 0,
         'pricing'     => $pricingJson,
         'payinfo'     => bk_payinfo_from_post($post['pay'] ?? array(), $tourId),
+        // Programme, participants, results and the ianseo.net page: always offered once published
+        // (user's rule of 2026-12-20); the dossard stays the organiser's choice.
         'docs_present'      => 1,
-        'show_program'      => !empty($post['show_program']),
-        'show_participants' => !empty($post['show_participants']),
-        'show_results'      => !empty($post['show_results']),
+        'show_program'      => 1,
+        'show_participants' => 1,
+        'show_results'      => 1,
         'show_dossard'      => !empty($post['show_dossard']),
+        'ianseo_present'    => 1,
+        'show_ianseo'       => 1,
     );
+    if (!empty($post['early_present'])) {
+        list($save['early'], $save['early_from']) = bk_adm_early($tourId, $post);
+    }
     // Mandate visibility: written only when the box was there (it only is when a mandate
     // exists) — keeps the three states.
     if (!empty($post['show_mandate_present'])) $save['show_mandate'] = !empty($post['show_mandate']);
-    // Same for the ianseo.net link: the box is only shown when the competition has its
-    // publication codes. Without this guard, every save made without the box would erase the
-    // link. The ADDRESS itself is never posted: bk_comp_save() rebuilds it from ToOnlineId.
-    if (!empty($post['ianseo_present'])) {
-        $save['ianseo_present'] = 1;
-        $save['show_ianseo'] = !empty($post['show_ianseo']);
-    }
-    // Satisfaction survey, waiting list, one registration per archer: level 3 only.
+    // Satisfaction survey, one registration per archer: level 3 only.
     if (!empty($post['survey_present'])) $save['survey'] = !empty($post['survey']);
-    if (!empty($post['waitlist_present'])) $save['waitlist'] = !empty($post['waitlist']);
     if (!empty($post['single_reg_present'])) $save['single_reg'] = !empty($post['single_reg']);
-    if (!empty($post['changes_present'])) {
-        $save['mod_until_start'] = !empty($post['mod_until_start']);
-        $save['cancel_until_start'] = !empty($post['cancel_until_start']);
+    // Registration limited to some clubs, departments or regions (codes checked above).
+    if (!empty($post['allow_present'])) {
+        $none = array();
+        $save['allow_clubs'] = bk_agr_check($post['allow_clubs'] ?? '', $none);
     }
     // Categories closed to online registration (grid of the Restrictions tab, level 3 only).
     // One list per departure ([SesOrder => "DIV|CLS,…"]).
@@ -222,8 +285,10 @@ function bk_adm_save_level3($tourId, $post)
         $save['rank_rules'] = bk_mn_clean($tourId, $post, $prev ? (string) $prev->BcRankRules : '');
     }
     bk_comp_save($tourId, $save);
-    // Opening of each departure (lib/sessionrules.php).
-    if (!empty($post['ses_present']) && is_array($post['ses'] ?? null)) bk_session_rules_save($tourId, $post['ses']);
+    // Dates and waiting rules of each departure (lib/sessionrules.php): the competition's own
+    // period follows them.
+    $ses = bk_adm_ses_rows($post);
+    if ($ses) bk_session_rules_save($tourId, $ses);
     safe_w_sql("UPDATE BookingCompetitions SET BcPublishLevel = 3 WHERE BcTournament = $tourId");
     bk_adm_save_zones($tourId, $post);
     return '';
@@ -251,17 +316,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         } else {
             $err = bk_t('AcCopyFailed');
         }
-    } elseif (isset($_POST['wait_action'])) {
-        // Waiting list, by hand: register now (even on a full departure) or remove.
-        $wid = intval($_POST['w'] ?? 0);
-        if ($_POST['wait_action'] === 'register') {
-            $r = bk_waitlist_register_now($TOUR, $wid, intval($_POST['wait_session'] ?? 0));
-            if (!empty($r['ok'])) $msg = bk_t('AcWaitRegistered');
-            else $err = $r['msg'];
-        } elseif ($_POST['wait_action'] === 'remove') {
-            bk_waitlist_remove($TOUR, $wid);
-            $msg = bk_t('AcWaitRemoved');
-        }
     } elseif (isset($_POST['save_all'])) {
         // The page's save button. Every level is in the page and the one chosen shows its settings
         // at once, so the organiser sets a level up completely before it goes live (user's
@@ -273,6 +327,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $newLevel = intval($_POST['level'] ?? $curLevel);
         if (!in_array($newLevel, array(1, 2, 3), true)) $newLevel = $curLevel;
         if ($curLevel === 3 || $newLevel === 3) $err = bk_adm_check_level3($TOUR, $_POST);
+        $usesTariffs = in_array(3, array($curLevel, $newLevel), true)
+            || (in_array(1, array($curLevel, $newLevel), true) && !empty($_POST['payments']));
+        if ($err === '' && $usesTariffs) $err = bk_adm_check_free_clubs($TOUR, $_POST);
         $saveLevel = function ($lvl) use ($TOUR) {
             if ($lvl === 3) return bk_adm_save_level3($TOUR, $_POST);
             if ($lvl === 2) bk_adm_save_level2($TOUR, $_POST);
@@ -294,10 +351,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 if (isset($_GET['copied'])) $msg = bk_t('AcCopied') . (isset($_GET['staff']) ? ' ' . bk_t('AcCopiedStaff', intval($_GET['staff'])) : '');
 if (isset($_GET['saved'])) $msg = bk_t('AcSaved');
 
+// The competition's own period follows its departures (their times may have moved in ianseo);
+// written only when it changed.
+bk_comp_period_sync($TOUR);
 // Places freed in ianseo's own screens (a participant deleted, targets added) go to the
 // waiting list as soon as the organiser comes back here; the cron catches the rest.
 bk_waitlist_process($TOUR);
-$waitList = bk_waitlist_of_tournament($TOUR);
 
 $cfg      = bk_comp_config($TOUR);
 $sessions = bk_comp_sessions($TOUR);
@@ -305,7 +364,6 @@ $level    = intval($cfg->BcPublishLevel ?? 1);          // 3-level bar
 $copyAdmin  = bk_copy_is_admin();
 $copySources = $copyAdmin ? array() : bk_copy_sources($TOUR);
 $isDrom   = bk_is_dromtom(bk_org_agrement($TOUR));       // placement rules editable
-$rules    = bk_rules_check($TOUR, $cfg);   // shown by levels 2 and 3, which the page may choose
 // The detailed settings as level 3 would have them. At level 2 — or at 1 after it — they are put
 // aside in BcAdvancedBackup (bk_comp_set_level) and come back when level 3 is chosen again: the
 // form must show THOSE, or saving would write the automatic values of level 2 over them. $cfg
@@ -342,6 +400,22 @@ function bk_dtval($v)
 {
     $v = trim((string) $v);
     return $v === '' ? '' : str_replace(' ', 'T', substr($v, 0, 16));   // bytes: ASCII date
+}
+
+/** One row of the early openings: kind, codes (typed kind only), date. $i: index in the form. */
+function bk_adm_early_row($i, $kinds, $r)
+{
+    $opts = '';
+    foreach ($kinds as $k => $lab) $opts .= '<option value="' . $k . '"' . ($r['k'] === $k ? ' selected' : '') . '>' . bk_e($lab) . '</option>';
+    $typed = $r['k'] === 'C';
+    return '<div class="bk-early-row">'
+        . '<select name="early[' . $i . '][k]" data-early-k aria-label="' . bk_e(bk_t('AcEarlyKind')) . '">' . $opts . '</select>'
+        . '<input type="text" name="early[' . $i . '][c]" data-early-c size="24" value="' . bk_e($typed ? $r['c'] : '') . '" placeholder="'
+        . bk_e(bk_agr_placeholder()) . '" aria-label="' . bk_e(bk_t('AcEarlyCodes')) . '"' . ($typed ? '' : ' hidden') . '>'
+        . '<label class="bk-early-f">' . bk_e(bk_t('AcEarlyFrom')) . ' <input type="datetime-local" name="early[' . $i . '][f]" data-early-f value="'
+        . bk_e(bk_dtval($r['f'])) . '"></label>'
+        . '<button type="button" class="sa-btn bk-early-del" data-early-del title="' . bk_e(bk_t('AcEarlyDel')) . '" aria-label="'
+        . bk_e(bk_t('AcEarlyDel')) . '">✕</button></div>';
 }
 
 /** Options of a <select> with the selection (values = keys of the map). */
@@ -381,36 +455,105 @@ function bk_title($tag, $title, $help = '')
 }
 
 /**
- * Level 3, "Registration period" block: opening of each departure — open, closed or opening
- * once the earlier ones are full — with dates of its own replacing the general ones.
+ * Departures of level 3, the only source of the registration dates (rules of 2026-12-21): per
+ * departure its state, four dates in one cell — start and end of the registration, end of the
+ * changes and of the cancellations by the archer — and the two boxes of its waiting list. An
+ * empty date shows its default (start: now; the three others: the departure's limit, 1 h before it
+ * starts or the eve at 23:59) and stays empty when saved unchanged (ses[n][x_def]). A first row
+ * applies its values to every departure, block by block (assets/competition.js, which also checks
+ * the order of the dates before sending). $typed: the posted rows, shown again after a refused
+ * save, or null.
  */
-function bk_adm_session_rules($tourId, $cfg, $sessions)
+function bk_adm_session_rules($tourId, $cfg, $sessions, $typed = null)
 {
     if (!$sessions) return '';
     $rules  = bk_session_rules($tourId);
     $states = bk_session_states($tourId, $cfg, $sessions);
+    $now    = bk_comp_now($tourId);
     $labels = array(BK_SES_OPEN => bk_t('AcSesOpen'), BK_SES_CLOSED => bk_t('AcSesClosed'), BK_SES_AFTER_FULL => bk_t('AcSesAfterFull'));
+    $cols = array('from' => 'AcDatesColFrom', 'to' => 'AcDatesColTo', 'mod' => 'AcDatesColMod', 'cancel' => 'AcDatesColCancel');
+    $own  = array('from' => 'BdOpenFrom', 'to' => 'BdOpenTo', 'mod' => 'BdModUntil', 'cancel' => 'BdCancelUntil');
+    list($qW, $hW) = bk_help(bk_e(bk_t('AcWaitAllHint')));
+    list($qA, $hA) = bk_help(bk_e(bk_t('AcAutoAfterHint')));
+    // Messages of the check made in the browser: the same texts as the server's, with markers.
+    $tok = array('dep' => '%dep%', 'a' => '%a%', 'b' => '%b%', 'what' => '%what%');
+    $msgs = array('open' => bk_t('AcDatesErrOpen', $tok), 'mod' => bk_t('AcDatesErrMod', $tok),
+                  'cancel' => bk_t('AcDatesErrCancel', $tok), 'start' => bk_t('AcDatesErrStart', $tok));
+    foreach ($cols as $k => $key) $msgs['col_' . $k] = bk_t($key);
+    // The four dates of a cell, one under the other; $field($k) gives the input of date $k.
+    $dates = function ($field) use ($cols) {
+        $h = '<div class="bk-ses-dates">';
+        foreach ($cols as $k => $key) $h .= '<label><span>' . bk_e(bk_t($key)) . '</span>' . $field($k) . '</label>';
+        return $h . '</div>';
+    };
+    $boxes = function ($all, $auto, $name) {
+        return '<label class="bk-chk"><input type="checkbox"' . $name('wait_all') . ($all ? ' checked' : '') . '> '
+            . bk_e(bk_t('AcWaitAll')) . '</label>'
+            . '<label class="bk-chk"><input type="checkbox"' . $name('auto_after') . ($auto ? ' checked' : '') . ($all ? ' disabled' : '') . '> '
+            . bk_e(bk_t('AcAutoAfter')) . '</label>';
+    };
+    $apply = function ($col) {
+        return '<button type="button" class="sa-btn bk-ses-go" data-ses-apply="' . $col . '">' . bk_e(bk_t('AcSesApply')) . '</button>';
+    };
+
+    // Quick entry: values applied to every departure, block by block.
+    $opts = '';
+    foreach ($labels as $k => $lab) $opts .= '<option value="' . $k . '">' . bk_e($lab) . '</option>';
+    $quick = '<tr class="bk-ses-quick"><td class="bk-hint">' . bk_e(bk_t('AcSesQuick')) . '</td>'
+        . '<td><select data-ses-src="state">' . $opts . '</select>' . $apply('state') . '</td>'
+        . '<td>' . $dates(function ($k) { return '<input type="datetime-local" data-ses-src="' . $k . '">'; }) . $apply('dates') . '</td>'
+        . '<td>' . $boxes(false, true, function ($c) { return ' data-ses-src="' . $c . '"'; }) . $apply('wait') . '</td><td></td></tr>';
+    if (count($sessions) < 2) $quick = '';
+
     $h = bk_title('h3', bk_t('AcSesTitle'), bk_e(bk_t('AcSesHint')))
-        . '<input type="hidden" name="ses_present" value="1"><div class="bk-scroll"><table class="bk-t bk-sesrules"><tr><th>'
-        . bk_e(bk_t('SsDeparture')) . '</th><th>' . bk_e(bk_t('AcSesState')) . '</th><th>' . bk_e(bk_t('AcOpenFrom')) . '</th><th>'
-        . bk_e(bk_t('AcOpenTo')) . '</th><th>' . bk_e(bk_t('AcSesNow')) . '</th></tr>';
+        . '<input type="hidden" name="ses_present" value="1"><div class="bk-scroll"><table class="bk-t bk-sesrules" data-ses-msg="'
+        . bk_e(json_encode($msgs)) . '"><tr><th>' . bk_e(bk_t('SsDeparture')) . '</th><th>' . bk_e(bk_t('AcSesState')) . '</th><th>'
+        . bk_e(bk_t('AcDatesCol')) . '</th><th>' . bk_e(bk_t('AcWaitCol')) . ' ' . $qW . $qA . '</th><th>' . bk_e(bk_t('AcSesNow')) . '</th></tr>' . $quick;
+
     foreach ($sessions as $s) {
         $o = intval($s->SesOrder);
         $r = $rules[$o] ?? null;
         $state = $r ? intval($r->BdState) : BK_SES_OPEN;
-        $opts = '';
-        foreach ($labels as $k => $lab) $opts .= '<option value="' . $k . '"' . ($state === $k ? ' selected' : '') . '>' . bk_e($lab) . '</option>';
         $st = $states[$o] ?? array('open' => false, 'why' => '');
-        $start = bk_session_start($s);
-        $h .= '<tr><td>' . bk_e(bk_t('DepCap', $o)) . ($s->SesName ? ' — ' . bk_e($s->SesName) : '')
-            . ($start !== '' ? '<br><span class="bk-hint">' . bk_e(bk_date_fr($start)) . '</span>' : '') . '</td>'
-            . '<td><select name="ses[' . $o . '][state]">' . $opts . '</select></td>'
-            . '<td><input type="datetime-local" name="ses[' . $o . '][from]" value="' . bk_e(bk_dtval($r->BdOpenFrom ?? null)) . '"></td>'
-            . '<td><input type="datetime-local" name="ses[' . $o . '][to]" value="' . bk_e(bk_dtval($r->BdOpenTo ?? null)) . '"></td>'
+        $start = bk_session_start_at($tourId, $o, $s);
+        $limit = bk_session_limit_at($tourId, $o, $s);
+        $defs = array('from' => $now, 'to' => $limit, 'mod' => $limit, 'cancel' => $limit);
+        $date = function ($k) use ($o, $defs, $r, $own, $typed) {
+            if ($typed !== null) {
+                $v = (string) ($typed[$o][$k] ?? '');
+                $d = (string) ($typed[$o][$k . '_def'] ?? '');
+            } elseif (!$r || trim((string) $r->{$own[$k]}) === '') {
+                $v = $d = bk_dtval($defs[$k]);
+            } else {
+                $v = bk_dtval($r->{$own[$k]});
+                $d = '';
+            }
+            return '<input type="datetime-local" name="ses[' . $o . '][' . $k . ']" value="' . bk_e($v) . '" data-ses-col="' . $k . '">'
+                . ($d !== '' ? '<input type="hidden" name="ses[' . $o . '][' . $k . '_def]" value="' . bk_e($d) . '">' : '');
+        };
+        if ($typed !== null) {
+            $state = intval($typed[$o]['state'] ?? $state);
+            $all = !empty($typed[$o]['wait_all']);
+            $auto = !empty($typed[$o]['auto_after']);
+        } else {
+            $all = $r && intval($r->BdWaitAll);
+            $auto = !$r || intval($r->BdAutoAfter);
+        }
+        if ($all) $auto = false;
+        $sel = '';
+        foreach ($labels as $k => $lab) $sel .= '<option value="' . $k . '"' . ($state === $k ? ' selected' : '') . '>' . bk_e($lab) . '</option>';
+        $h .= '<tr data-ses-row data-dep="' . bk_e(bk_t('DepCap', $o)) . '" data-limit="' . bk_e(bk_dtval($limit)) . '" data-start="'
+            . bk_e(bk_dtval($start)) . '">'
+            . '<td><b>' . bk_e(bk_t('DepCap', $o)) . '</b>' . ($s->SesName ? '<br>' . bk_e($s->SesName) : '')
+            . ($start !== '' ? '<br><span class="bk-hint">' . bk_e(bk_date_time($start)) . '</span>' : '') . '</td>'
+            . '<td><select name="ses[' . $o . '][state]" data-ses-col="state">' . $sel . '</select></td>'
+            . '<td>' . $dates($date) . '</td>'
+            . '<td class="bk-ses-wait"><input type="hidden" name="ses[' . $o . '][auto_after]" value="0">'
+            . $boxes($all, $auto, function ($c) use ($o) { return ' name="ses[' . $o . '][' . $c . ']" value="1" data-ses-col="' . $c . '"'; }) . '</td>'
             . '<td>' . ($st['open'] ? '<span class="bk-ses-on">' . bk_e(bk_t('AcSesIsOpen')) . '</span>'
                 : '<span class="bk-ses-off">' . bk_e(bk_session_state_text($st) ?: bk_t('AcSesIsClosed')) . '</span>') . '</td></tr>';
     }
-    return $h . '</table></div>';
+    return $h . '</table></div>' . $hW . $hA . '<p class="bk-ses-err" data-ses-err hidden></p>';
 }
 
 /** A checkbox line; $label is markup from the language file or escaped by the caller; $help: its
@@ -477,10 +620,14 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 #bkadm table.bk-sesrules { margin:4px 0; }
 #bkadm table.bk-sesrules select, #bkadm table.bk-sesrules input { font-size:13px; }
 #bkadm .bk-ses-on { color:#04ac0b; font-weight:700; }
+#bkadm table.bk-sesrules td { vertical-align:middle; }
+#bkadm .bk-ses-dates { display:grid; grid-template-columns:auto auto; gap:2px 8px; align-items:center; }
+#bkadm .bk-ses-dates label { display:contents; }
+#bkadm .bk-ses-dates span { font-size:12px; color:#4c4e50; }
+#bkadm .bk-ses-quick { background:#f7f9fc; }
+#bkadm .bk-ses-go { display:block; margin:4px auto 0; }
+#bkadm .bk-ses-err { color:crimson; font-size:13px; margin:6px 0 0; }
 #bkadm .bk-ses-off { color:#a86b00; }
-#bkadm .bk-gauge { display:inline-block; width:130px; height:9px; background:#e9ecef;
-    border-radius:5px; overflow:hidden; vertical-align:middle; margin-right:7px; }
-#bkadm .bk-gauge i { display:block; height:100%; background:#0254a8; }
 #bkadm .bk-adv > summary { cursor:pointer; font-weight:600; color:#0254a8; margin:6px 0 6px; }
 #bkadm .bk-adv h3 { font-size:13px; color:#01367c; margin:10px 0 4px; }
 #bkadm .bk-cat-row { display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end;
@@ -490,6 +637,9 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
     padding:4px 8px; cursor:pointer; font-size:13px; align-self:center; }
 #bkadm .bk-cat-del:hover { background:#ffd6db; }
 #bkadm .bk-add { background:#f0f4ff; color:#0254a8; border-color:#a7d6ff; margin:2px 0 4px; }
+#bkadm .bk-tar-cols { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-start; }
+#bkadm .bk-tar-cols > .bk-sec:first-child { flex:3 1 460px; min-width:0; }
+#bkadm .bk-tar-cols > .bk-sec + .bk-sec { flex:1 1 300px; min-width:0; }
 #bkadm .bk-sim-out { margin-top:8px; padding:8px 10px; border:1px solid #a7d6ff; border-radius:8px;
     background:#f7faff; max-width:340px; }
 #bkadm .bk-sim-t { width:100%; border-collapse:collapse; font-size:13px; }
@@ -525,9 +675,7 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
     color:#20263d; font:inherit; font-size:13px; cursor:pointer; }
 #bkadm .bk-tab:hover, #bkadm .bk-cat-tab:hover { background:#f0f4ff; }
 #bkadm .bk-tab.on, #bkadm .bk-cat-tab.on { background:#0254a8; border-color:#0254a8; color:#fff; font-weight:600; }
-#bkadm .bk-tab-n, #bkadm .bk-tab-w { display:inline-block; margin-left:6px; padding:0 6px; border-radius:8px; font-size:11px; font-weight:700; }
-#bkadm .bk-tab-n { background:#e57b10; color:#fff; }
-#bkadm .bk-tab-w { background:#c0392b; color:#fff; }
+#bkadm .bk-tab-link { margin-left:auto; align-self:center; padding:3px 4px; font-size:13px; color:#0254a8; }
 
 /* Categories open to online registration: a grid painted with the mouse. */
 #bkadm .bk-cat-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:4px 0 8px; }
@@ -539,6 +687,13 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 #bkadm .bk-cat-msg.ko { color:#a80000; }
 #bkadm .bk-cat-n { margin-right:6px; }
 #bkadm .bk-cat-scroll { overflow-x:auto; }
+#bkadm details.bk-fold-sec > summary { cursor:pointer; list-style-position:inside; }
+#bkadm details.bk-fold-sec > summary h2 { display:inline; }
+#bkadm details.bk-fold-sec[open] > summary { margin-bottom:6px; }
+#bkadm .bk-early-rows { display:flex; flex-direction:column; gap:6px; margin:6px 0; }
+#bkadm .bk-early-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+#bkadm .bk-early-f { display:inline-flex; align-items:center; gap:6px; margin:0; font-weight:normal; }
+#bkadm .bk-early-del { padding:2px 8px; }
 #bkadm .bk-cats { border-collapse:separate; border-spacing:2px; user-select:none; font-size:11px; }
 #bkadm .bk-cats th { font-weight:600; color:#01367c; white-space:nowrap; }
 #bkadm .bk-cats thead th { text-align:center; }
@@ -557,14 +712,6 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 #bkadm .bk-cat.on { background:#0254a8; color:#fff; border-color:#0254a8; font-weight:600; }
 #bkadm .bk-cat:hover { box-shadow:0 0 0 2px #a7d6ff; }
 #bkadm .bk-cat-na { background:transparent; }
-/* Places left per category (registration state): the grid of the Restrictions, read only. */
-#bkadm .bk-pl { min-width:40px; padding:4px 6px; text-align:center; border-radius:4px; border:1px solid #c9daf0;
-    background:#eaf1fb; color:#01367c; font-size:13px; font-weight:700; }
-#bkadm .bk-pl.zero { background:#eceeef; border-color:#d2d4d6; color:#7d8183; font-weight:400; }
-#bkadm .bk-places th { cursor:default; }
-#bkadm .bk-places tbody th { text-align:center; }
-#bkadm .bk-places tbody th small { display:block; font-weight:400; color:#5b6470; }
-#bkadm .bk-pl-at { margin:6px 0 0; color:#5b6470; font-size:12px; }
 </style>
 <?php
 // "Copy from…": at the right of the title, its own form.
@@ -687,9 +834,9 @@ if ($bigSes) {
  * current level on its first tab — the same thing.
  */
 $tabsOf = array(
-    2 => array('fin' => bk_t('AcL2Title'), 'state' => bk_t('AcTabState')),
+    2 => array('fin' => bk_t('AcL2Title')),
     3 => array('period' => bk_t('AcPeriod'), 'restrict' => bk_t('AcTabRestrict'), 'see' => bk_t('AcWhatSee'),
-        'tariffs' => bk_t('MnFees'), 'state' => bk_t('AcTabState')),
+        'tariffs' => bk_t('MnFees')),
 );
 $panel = function ($levels, $tab, $html) use ($level, $tabsOf, $cfg) {
     $lv = array_map('intval', explode(' ', $levels));
@@ -734,20 +881,18 @@ $out .= $panel('1', '', '<div class="bk-sec"><div class="bk-opt"><label class="b
         . '<a class="bk-btn" href="' . $ADMIN . 'dues.php">' . bk_e(bk_t('Payments')) . ' →</a></p>' : '')
     . '</div>');
 
-// ---- Tabs of levels 2 and 3. The registration state carries what needs looking at.
-$waitN = count($waitList['waiting']);
-$rulesKo = 0;
-foreach ($rules as $rc) if (!$rc['ok']) $rulesKo++;
-$stateBadge = ($waitN ? '<span class="bk-tab-n">' . $waitN . '</span>' : '') . ($rulesKo ? '<span class="bk-tab-w">!</span>' : '');
+// ---- Tabs of levels 2 and 3. The registration state has its own page (targets.php): a link at the
+//      end of the bar, where its tab was.
+$stateLink = '<a class="bk-tab-link" href="' . $ADMIN . 'targets.php">' . bk_e(bk_t('MnuTargets')) . ' →</a>';
 foreach ($tabsOf as $l => $tabs) {
     $bar = '';
     $first = true;
     foreach ($tabs as $t => $lab) {
         $bar .= '<button type="button" class="bk-tab' . ($first ? ' on' : '') . '" data-tab="' . $t . '" role="tab" aria-selected="'
-            . ($first ? 'true' : 'false') . '">' . bk_e($lab) . ($t === 'state' ? $stateBadge : '') . '</button>';
+            . ($first ? 'true' : 'false') . '">' . bk_e($lab) . '</button>';
         $first = false;
     }
-    $out .= '<div class="bk-tabs" data-tabs="' . $l . '" role="tablist"' . ($level === $l ? '' : ' hidden') . '>' . $bar . '</div>';
+    $out .= '<div class="bk-tabs" data-tabs="' . $l . '" role="tablist"' . ($level === $l ? '' : ' hidden') . '>' . $bar . $stateLink . '</div>';
 }
 
 // ---- Level 2, "To finish": the fee (its own field, kept equal to the one of the tariffs by the
@@ -759,25 +904,27 @@ $out .= $panel('2', 'fin', '<div class="bk-sec"><div class="bk-row">'
     . '</div>' . $hFee
     . '<p class="bk-shortcuts"><a class="bk-btn" href="' . $ADMIN . 'field.php">' . bk_e(bk_t('MnuField')) . ' →</a>' . $qFld . '</p>' . $hFld . '</div>');
 
-// ---- Level 3, registration period. The current state only when it is level 3's own.
-$kinds = '';
-foreach (bk_restrict_kinds() as $k => $lab) {
-    $kinds .= '<option value="' . bk_e($k) . '"' . ($cfg3->BcRestrictKind === $k ? ' selected' : '') . '>' . bk_e($lab) . '</option>';
+// ---- Level 3, registration period: the departures carry every date (bk_adm_session_rules). A
+//      refused save shows what was typed.
+$typedBack = $err !== '' && !empty($_POST['ses_present']);
+$sesTyped = $typedBack && is_array($_POST['ses'] ?? null) ? $_POST['ses'] : null;
+$earlyKinds = bk_early_kinds($TOUR);
+$earlyRules = $typedBack ? array_values(array_filter((array) ($_POST['early'] ?? array()), 'is_array')) : bk_early_rules($cfg3);
+$earlyRows = '';
+foreach ($earlyRules as $i => $r) {
+    $r = array('k' => (string) ($r['k'] ?? 'C'), 'c' => (string) ($r['c'] ?? ''), 'f' => str_replace('T', ' ', (string) ($r['f'] ?? '')));
+    if (!isset($earlyKinds[$r['k']])) $r['k'] = 'C';
+    $earlyRows .= bk_adm_early_row($i, $earlyKinds, $r);
 }
-list($q, $h) = bk_help(bk_e(bk_t('AcPeriodHint')));
-$out .= $panel('3', 'period', '<div class="bk-sec"><div class="bk-row">'
-    . bk_fld(bk_t('AcOpenFrom'), '<input type="datetime-local" name="from" value="' . bk_e(bk_dtval($cfg3->BcOpenFrom)) . '">')
-    . bk_fld(bk_t('AcOpenTo'), '<input type="datetime-local" name="to" value="' . bk_e(bk_dtval($cfg3->BcOpenTo)) . '">', $q)
-    . '</div>' . $h
+$out .= $panel('3', 'period', '<div class="bk-sec">'
     . ($level === 3 ? '<p class="bk-state">' . bk_e(bk_t('AcGeoState')) . ' <b>' . bk_e(bk_t($cfg->BcIsOpen ? 'AcStateOpen' : 'AcStateOut')) . '</b></p>' : '')
-    . bk_adm_session_rules($TOUR, $cfg, $sessions) . '</div>'
-    // Until when an archer changes or cancels a registration (lib/sessionrules.php,
-    // bk_change_window): the defaults, or until their departure starts.
-    . '<div class="bk-sec">' . bk_title('h3', bk_t('AcChgTitle'), bk_e(bk_t('AcChgHint')))
-    . '<input type="hidden" name="changes_present" value="1">'
-    . bk_chk('mod_until_start', !empty($cfg3->BcModUntilStart), bk_e(bk_t('AcModUntilStart')), '', bk_e(bk_t('AcModUntilStartHint')))
-    . bk_chk('cancel_until_start', !empty($cfg3->BcCancelUntilStart), bk_e(bk_t('AcCancelUntilStart')), '', bk_e(bk_t('AcCancelUntilStartHint')))
-    . '</div>');
+    . bk_adm_session_rules($TOUR, $cfg, $sessions, $sesTyped)
+    // Early openings (lib/competition.php): some clubs, departments or regions before everyone.
+    . '<div id="bk-early">' . bk_title('h3', bk_t('AcEarlyTitle'), bk_t('AcEarlyHint'))
+    . '<input type="hidden" name="early_present" value="1">'
+    . '<div class="bk-early-rows">' . $earlyRows . '</div>'
+    . '<button type="button" class="sa-btn" data-early-add>+ ' . bk_e(bk_t('AcEarlyAdd')) . '</button>'
+    . '<template id="bk-early-tpl">' . bk_adm_early_row('__I__', $earlyKinds, array('k' => 'C', 'c' => '', 'f' => '')) . '</template></div></div>');
 
 /**
  * Categories open to online registration (user's choice, 2026-10-14), one grid per departure
@@ -822,14 +969,20 @@ function bk_adm_cats_grid($tourId, $raw, $sessions)
         if ($many) {
             $tabs .= '<button type="button" class="bk-cat-tab' . ($first ? ' on' : '') . '" data-ses="' . $o . '" role="tab" aria-selected="'
                 . ($first ? 'true' : 'false') . '">' . bk_e(bk_t('DepCap', $o) . (($names[$o] ?? '') !== '' ? ' — ' . $names[$o] : '')) . '</button>';
-            $opts = '<option value="">' . bk_e(bk_t('FldDepPh')) . '</option>';
-            foreach (array_keys($map) as $x) if ($x !== $o) $opts .= '<option value="' . $x . '">' . bk_e(bk_t('DepCap', $x)) . '</option>';
-            $copy = '<span class="bk-cat-sep"></span>'
-                . '<label>' . bk_e(bk_t('FldCopyFrom')) . ' <select data-copy-sel="from">' . $opts . '</select></label>'
-                . '<button type="button" class="sa-btn" data-copy="from" title="' . bk_e(bk_t('FldCopyFromTip')) . '">' . bk_e(bk_t('FldCopyFromBtn')) . '</button>'
-                . '<span class="bk-cat-sep"></span>'
-                . '<label>' . bk_e(bk_t('FldCopyTo')) . ' <select data-copy-sel="to">' . $opts . '</select></label>'
-                . '<button type="button" class="sa-btn" data-copy="to" title="' . bk_e(bk_t('FldCopyToTip')) . '">' . bk_e(bk_t('FldCopyToBtn')) . '</button>'
+            $others = array_values(array_diff(array_keys($map), array($o)));
+            $pick = function ($way, $label, $tip, $btn, $one) use ($others) {
+                // With two departures there is nothing to choose: the button names the other one.
+                if (count($others) === 1) {
+                    return '<button type="button" class="sa-btn" data-copy="' . $way . '" data-other="' . $others[0]
+                        . '" title="' . bk_e(bk_t($tip)) . '">' . bk_e(bk_t($one, $others[0])) . '</button>';
+                }
+                $opts = '<option value="">' . bk_e(bk_t('FldDepPh')) . '</option>';
+                foreach ($others as $x) $opts .= '<option value="' . $x . '">' . bk_e(bk_t('DepCap', $x)) . '</option>';
+                return '<label>' . bk_e(bk_t($label)) . ' <select data-copy-sel="' . $way . '">' . $opts . '</select></label>'
+                    . '<button type="button" class="sa-btn" data-copy="' . $way . '" title="' . bk_e(bk_t($tip)) . '">' . bk_e(bk_t($btn)) . '</button>';
+            };
+            $copy = '<span class="bk-cat-sep"></span>' . $pick('from', 'FldCopyFrom', 'FldCopyFromTip', 'FldCopyFromBtn', 'FldCopyFromOne')
+                . '<span class="bk-cat-sep"></span>' . $pick('to', 'FldCopyTo', 'FldCopyToTip', 'FldCopyToBtn', 'FldCopyToOne')
                 . '<span class="bk-cat-msg" aria-live="polite"></span>';
         }
         $panes .= '<div class="bk-cat-pane" data-ses="' . $o . '"' . ($first ? '' : ' hidden') . '>'
@@ -840,9 +993,13 @@ function bk_adm_cats_grid($tourId, $raw, $sessions)
             . '<input type="hidden" name="cat_forbid[' . $o . ']" data-forbid value="' . bk_e(implode(',', $closed)) . '"></div>';
         $first = false;
     }
-    return '<div class="bk-sec" id="bk-cats">' . bk_title('h2', bk_t('AcCats'), bk_e(bk_t('AcCatsHint')))
+    // Folded while the grid is that of a new competition (bk_comp_defaults), open once changed.
+    $new = bk_cat_decode($tourId, (string) bk_comp_defaults($tourId)->BcCategories);
+    list($q, $h) = bk_help(bk_e(bk_t('AcCatsHint')));
+    return '<details class="bk-sec bk-fold-sec" id="bk-cats"' . ($map != $new ? ' open' : '') . '><summary><h2>'
+        . bk_e(bk_t('AcCats')) . $q . '</h2>' . $h . '</summary>'
         . ($many ? '<div class="bk-cat-tabs" role="tablist">' . $tabs . '</div>' : '')
-        . $panes . '<input type="hidden" name="cats_present" value="1"></div>';
+        . $panes . '<input type="hidden" name="cats_present" value="1"></details>';
 }
 
 /**
@@ -857,8 +1014,11 @@ function bk_adm_minima($tourId, $cfg3)
     require_once dirname(__DIR__) . '/lib/minima.php';
     $raw = (string) ($cfg3->BcRankRules ?? '');
     $disc = bk_mn_comp_disc($tourId);
-    $head = '<div class="bk-sec" id="bk-minima">' . bk_title('h2', bk_t('AcMin'), bk_e(bk_t('AcMinHint')));
-    if (!in_array($disc, bk_mn_discs(), true)) return $head . '<p class="bk-hint">' . bk_e(bk_t('AcMinNoDisc')) . '</p></div>';
+    // Folded by default (user's request): few competitions set minima.
+    list($q, $h) = bk_help(bk_e(bk_t('AcMinHint')));
+    $head = '<details class="bk-sec bk-fold-sec" id="bk-minima"' . (!empty(json_decode($raw, true)['on'] ?? false) ? ' open' : '') . '><summary><h2>'
+        . bk_e(bk_t('AcMin')) . $q . '</h2>' . $h . '</summary>';
+    if (!in_array($disc, bk_mn_discs(), true)) return $head . '<p class="bk-hint">' . bk_e(bk_t('AcMinNoDisc')) . '</p></details>';
     $r = json_decode($raw, true);
     if (!is_array($r)) $r = array();
     $crit = in_array($r['crit'] ?? '', bk_mn_crits(), true) ? $r['crit'] : 'best';
@@ -874,7 +1034,7 @@ function bk_adm_minima($tourId, $cfg3)
     $okCats = array();
     foreach ($events as $e) foreach ($e['cats'] as $k => $tg) if (!isset($closed[$k])) $okCats[$k] = true;
     $grid = $okCats ? bk_mandate_event_grid($tourId, false, $okCats, null, false) : null;
-    if (!$grid) return $head . '<p class="bk-hint">' . bk_e(bk_t('AcMinNoClass')) . '</p></div>';
+    if (!$grid) return $head . '<p class="bk-hint">' . bk_e(bk_t('AcMinNoClass')) . '</p></details>';
 
     $shown = array();
     $cell = function ($b) use ($ev, &$shown) {
@@ -914,9 +1074,6 @@ function bk_adm_minima($tourId, $cfg3)
         $state = '<p class="bk-state">' . bk_e($pending || $date === '' ? bk_t('AcMinStateNone')
             : bk_t('AcMinState', array('season' => $season, 'date' => bk_mn_date($date)))) . '</p>';
     }
-    // "Waiting list" chosen while the waiting list is switched off: the archers are refused.
-    $waitOff = $miss === 'wait' && !bk_waitlist_on($cfg3)
-        ? '<p class="bk-state">' . bk_e(bk_t('AcMinWaitOff')) . '</p>' : '';
 
     return $head . '<input type="hidden" name="mn_present" value="1">'
         . bk_chk('mn_on', !empty($r['on']), bk_e(bk_t('AcMinOn')))
@@ -925,11 +1082,11 @@ function bk_adm_minima($tourId, $cfg3)
         . bk_chk('mn_scratch', !empty($r['scratch']), bk_e(bk_t('AcMinScratch')), '', bk_e(bk_t('AcMinScratchHint')))
         . '<div class="bk-row">' . bk_fld(bk_t('AcMinMiss'), '<select name="mn_miss">' . $missOpts . '</select>', bk_e(bk_t('AcMinMissHint')))
         . bk_fld(bk_t('AcMinFill'), '<input type="datetime-local" name="mn_fill" value="' . bk_e(bk_dtval($r['fill'] ?? '')) . '">', bk_e(bk_t('AcMinFillHint')))
-        . '</div>' . $waitOff
+        . '</div>'
         . '<p class="bk-hint">' . bk_e(bk_t('AcMinGridHint')) . '</p>'
         . '<div class="bk-cat-scroll bk-mn">' . $table . '</div>'
         . '<input type="hidden" name="mn_shown" value="' . bk_e(implode(',', array_keys($shown))) . '">'
-        . $state . '</div>';
+        . $state . '</details>';
 }
 
 // ---- The organiser's area, read from its approval number (LLDDCCC): what both geographic settings
@@ -957,18 +1114,18 @@ $zoneFields = function ($sfx) use ($cfg, $zoneOpts) {
 $out .= $panel('2', 'fin', '<div class="bk-sec">' . bk_title('h2', bk_t('AcZoneTitle'), bk_e(bk_t('AcZoneHint')))
     . $zoneFields('2') . $zoneState . '</div>');
 
-// ---- Level 3, restrictions: geographic (who may register, who takes part in the events), placement
+// ---- Level 3, restrictions: geographic (who takes part in the events), placement
 //      and validation, then the categories allowed.
 $out .= $panel('3', 'restrict', '<div class="bk-sec">' . bk_title('h2', bk_t('AcGeo'), bk_t('AcGeoHint'))
     . $zoneState
-    . bk_title('h3', bk_t('AcGeoRegTitle'), bk_e(bk_t('AcGeoRegHint'))) . '<div class="bk-row">'
-    . bk_fld(bk_t('AcGeoFor'), '<select name="kind">' . $kinds . '</select>')
-    . bk_fld(bk_t('AcGeoAll'), '<input type="datetime-local" name="restrict_to" value="' . bk_e(bk_dtval($cfg3->BcRestrictTo)) . '">')
-    . '</div>'
-    . ($level === 3 && $cfg->BcRestrictKind !== ''
-        ? '<p class="bk-state">' . bk_e(bk_t('AcGeoState')) . ' <b>' . bk_e(bk_t($cfg->BcAllOpen ? 'AcGeoOpen' : 'AcGeoRestricted')) . '</b></p>' : '')
     . bk_title('h3', bk_t('AcZoneTitle'), bk_e(bk_t('AcZoneHint')))
     . $zoneFields('')
+    . '</div>'
+    // Registration limited to some clubs, departments or regions (lib/agrements.php).
+    . '<div class="bk-sec">' . bk_title('h3', bk_t('AcAllowTitle'), bk_e(bk_t('AcAllowHint')))
+    . '<input type="hidden" name="allow_present" value="1">'
+    . '<input type="text" name="allow_clubs" size="50" value="' . bk_e($typedBack ? (string) ($_POST['allow_clubs'] ?? '') : (string) ($cfg3->BcAllowClubs ?? ''))
+    . '" placeholder="' . bk_e(bk_agr_placeholder()) . '" aria-label="' . bk_e(bk_t('AcAllowTitle')) . '">'
     . '</div>'
     . '<div class="bk-sec">' . bk_title('h2', bk_t('AcPlacement'), $isDrom ? bk_e(bk_t('AcDromHint')) : bk_t('AcFedRules'))
     . ($isDrom
@@ -977,7 +1134,6 @@ $out .= $panel('3', 'restrict', '<div class="bk-sec">' . bk_title('h2', bk_t('Ac
           . bk_fld(bk_t('AcMinClubs'), '<input type="number" name="min_clubs" min="1" max="50" value="' . intval($cfg3->BcMinClubsPerSession) . '">')
           . bk_fld(bk_t('AcMinTargets'), '<input type="number" name="min_targets" min="0" max="50" value="' . intval($cfg3->BcMinTargetsPerSession ?? 6) . '">') . '</div>'
         : '')
-    . bk_chk('manual_validation', !empty($cfg3->BcManualValidation), bk_t('AcManualBox'), '', bk_t('AcManualHint'))
     . '<input type="hidden" name="single_reg_present" value="1">'
     . bk_chk('single_reg', !empty($cfg3->BcSingleReg), bk_e(bk_t('AcSingleReg')), '', bk_e(bk_t('AcSingleRegHint')))
     . '</div>'
@@ -987,42 +1143,21 @@ $out .= $panel('3', 'restrict', '<div class="bk-sec">' . bk_title('h2', bk_t('Ac
 // ---- Level 3, what the archers see. Documents: the ianseo.net address is no longer asked, it
 //      is rebuilt from the online id given with the publication codes — only whether to show it.
 $hasMandate = trim((string) ($cfg3->BcMandate ?? '')) !== '';
+$dossardCard = bk_dossard_card($TOUR);
 $see = '<div class="bk-sec">'
     . bk_chk('show_gauges', $cfg3->BcShowGauges, bk_e(bk_t('AcShowGauges')))
-    . bk_chk('show_assign', $cfg3->BcShowAssignment, bk_e(bk_t('AcShowAssign')))
-    . bk_chk('scoresheet', $cfg3->BcAllowScoresheet, bk_e(bk_t('AcScoresheet')))
+    . bk_chk('scoresheet', $cfg3->BcAllowScoresheet, bk_e(bk_t('AcScoresheet')), '', bk_e(bk_t('AcScoresheetHint')))
+    . bk_chk('show_dossard', !empty($cfg3->BcShowDossard), bk_t('AcShowDossard', bk_e($CFG->ROOT_DIR . 'Accreditation/IdCards.php?CardType=Q'))
+        . ($dossardCard === null ? ' <span class="bk-hint" style="color:#a86b00">' . bk_e(bk_t('AcNoDossard')) . '</span>' : ''))
     . ($hasMandate
         ? '<input type="hidden" name="show_mandate_present" value="1">'
           . bk_chk('show_mandate', bk_mandate_visible($cfg3), bk_t('AcShowMandate', bk_e($ADMIN . 'mandate.php')))
         : '<p class="bk-hint">' . bk_t('AcNoMandate', bk_e($ADMIN . 'mandate.php')) . '</p>');
-$ianseoUrl      = bk_ianseo_url($TOUR);
-$ianseoUrlSaved = trim((string) ($cfg3->BcIanseoUrl ?? ''));
-$see .= bk_title('h3', bk_t('DocsTitle'), bk_e(bk_t('AcDocsHint')) . '<br>' . bk_e(bk_t('AcOfficialHint')));
-if ($ianseoUrl !== '') {
-    $see .= '<input type="hidden" name="ianseo_present" value="1">'
-        . bk_chk('show_ianseo', $ianseoUrlSaved !== '', bk_t('AcIanseoLink', $onlineId) . ' <a href="' . bk_e($ianseoUrl)
-            . '" target="_blank" rel="noopener">' . bk_e($ianseoUrl) . '</a>');
-} elseif ($ianseoUrlSaved !== '') {
-    // Derived value whose source is gone (re-import without an online id, or an address typed
-    // when the field was free): said here, and the next save removes it — there is no page to
-    // point to any more.
-    $see .= '<input type="hidden" name="ianseo_present" value="1"><p class="bk-hint" style="color:#a86b00">'
-        . bk_e(bk_t('AcIanseoStale', $ianseoUrlSaved)) . '</p>';
-}
-$dossardCard = bk_dossard_card($TOUR);
-$see .= '<input type="hidden" name="docs_present" value="1">'
-    . bk_chk('show_program', !empty($cfg3->BcShowProgram), bk_e(bk_t('AcShowProgram')))
-    . bk_chk('show_participants', !empty($cfg3->BcShowParticipants), bk_e(bk_t('AcShowParticipants')))
-    . bk_chk('show_results', !empty($cfg3->BcShowResults), bk_e(bk_t('AcShowResults')))
-    . bk_chk('show_dossard', !empty($cfg3->BcShowDossard), bk_t('AcShowDossard', bk_e($CFG->ROOT_DIR . 'Accreditation/IdCards.php?CardType=Q'))
-        . ($dossardCard === null ? ' <span class="bk-hint" style="color:#a86b00">' . bk_e(bk_t('AcNoDossard')) . '</span>' : ''))
-    // Wishes, waiting list, after the competition.
+// Programme, participants, results and the ianseo.net page are always offered (bk_doc_on): said only.
+$see .= bk_title('h3', bk_t('DocsTitle'), bk_e(bk_t('AcDocsHint')))
+    . '<p class="bk-hint">' . bk_e(bk_t('AcDocsAuto')) . '</p>'
+    // Wishes (always offered to the archers: the "?" says it), after the competition.
     . bk_title('h3', bk_t('AcWishes'), bk_e(bk_t('AcWishesHint')))
-    . bk_chk('wish_letter', $cfg3->BcWishLetter, bk_e(bk_t('AcWishLetter')))
-    . bk_chk('wish_with', $cfg3->BcWishWith, bk_e(bk_t('AcWishWith')))
-    . bk_chk('wish_free', $cfg3->BcWishFree, bk_e(bk_t('AcWishFree')))
-    . '<input type="hidden" name="waitlist_present" value="1">'
-    . bk_chk('waitlist', !isset($cfg3->BcWaitlist) || !empty($cfg3->BcWaitlist), bk_t('AcWaitBox'))
     . bk_title('h3', bk_t('AcAfter')) . '<input type="hidden" name="survey_present" value="1">'
     . bk_chk('survey', !isset($cfg3->BcSurvey) || !empty($cfg3->BcSurvey), bk_t('AcSurveyBox', bk_e($ADMIN . 'survey.php')), '', bk_e(bk_t('AcSurveyHint')))
     . '</div>';
@@ -1066,14 +1201,15 @@ if ($freeOk) {
     $freeBlock = bk_title('h3', bk_t('AcFreeTitle'), bk_e(bk_t('AcFreeHint')))
         . bk_chk('free_org', $pricing['free']['org'], $orgc !== '' ? bk_e(bk_t('AcFreeOrg', $orgc)) : bk_e(bk_t('AcFreeOrgNone')))
         . '<div class="bk-row">' . bk_fld(bk_t('AcFreeClubs'), '<input type="text" name="free_clubs" size="40" value="'
-            . bk_e(implode(' ', $pricing['free']['clubs'])) . '">') . '</div>';
+            . bk_e($err !== '' && isset($_POST['free_clubs']) ? (string) $_POST['free_clubs'] : implode(' ', $pricing['free']['clubs']))
+            . '" placeholder="' . bk_e(bk_agr_placeholder()) . '">') . '</div>';
 } else {
     $freeBlock = ($pricing['free']['org'] ? '<input type="hidden" name="free_org" value="1">' : '')
         . '<input type="hidden" name="free_clubs" value="' . bk_e(implode(' ', $pricing['free']['clubs'])) . '">';
 }
 list($q, $h) = bk_help(bk_e(bk_t('AcBaseFeeHint')));
 $out .= $panel('1 3', 'tariffs', '<input type="hidden" name="tariffs_present" value="1">'
-    . '<div class="bk-sec">' . bk_title('h2', bk_t('MnFees')) . '<div class="bk-row">'
+    . '<div class="bk-tar-cols"><div class="bk-sec">' . bk_title('h2', bk_t('MnFees')) . '<div class="bk-row">'
     . bk_fld(bk_t('AcBaseFee', $CUR), '<input type="text" name="fee" data-fee size="8" value="' . bk_e(bk_amt((float) $cfg->BcFee)) . '">', $q) . '</div>' . $h
     . '<details class="bk-adv"' . (bk_pricing_is_advanced($pricing) ? ' open' : '') . '><summary>' . bk_e(bk_t('AcAdvSummary')) . '</summary>'
     . bk_title('h3', bk_t('AcByCat'), bk_t('AcHowPrice', bk_e(bk_eur(0))) . '<br>' . bk_e(bk_t('AcByCatHint')))
@@ -1090,8 +1226,8 @@ $out .= $panel('1 3', 'tariffs', '<input type="hidden" name="tariffs_present" va
     . '</div>' . bk_title('h3', bk_t('AcRankTitle'), bk_e(bk_t('AcRankHint'))) . '<div class="bk-row">'
     . bk_fld(bk_t('AcFromNth', array('n' => 2, 'cur' => $CUR)), '<input type="text" name="rank[2]" size="6" value="' . bk_e(bk_amt($pricing['rank']['2'] ?? '')) . '">')
     . bk_fld(bk_t('AcFromNth', array('n' => 3, 'cur' => $CUR)), '<input type="text" name="rank[3]" size="6" value="' . bk_e(bk_amt($pricing['rank']['3'] ?? '')) . '">')
-    . '</div>' . $freeBlock
-    . bk_title('h3', bk_t('AcPreview'), bk_e(bk_t('AcPreviewHint')))
+    . '</div>' . $freeBlock . '</details></div>'
+    . '<div class="bk-sec">' . bk_title('h2', bk_t('AcPreview'), bk_e(bk_t('AcPreviewHint')))
     . '<div class="bk-row bk-sim-in">'
     . bk_fld(bk_t('AcSimBow'), '<select id="sim-div">' . $simDiv . '</select>')
     . bk_fld(bk_t('SsCategory'), '<select id="sim-cls">' . $simCls . '</select>')
@@ -1103,164 +1239,12 @@ $out .= $panel('1 3', 'tariffs', '<input type="hidden" name="tariffs_present" va
     . ($freeOk ? bk_fld(bk_t('AcSimClub'), '<select id="sim-free"><option value="">' . bk_e(bk_t('AcSimClubOther')) . '</option><option value="org">'
         . bk_e(bk_t('AcSimClubOrg')) . '</option><option value="club">' . bk_e(bk_t('AcSimClubFree')) . '</option></select>') : '')
     . '</div><div class="bk-sim-out"><table class="bk-sim-t"><tbody id="sim-lines"></tbody></table>'
-    . '<p class="bk-sim-tot">' . bk_e(bk_t('AcSimTotal')) . ' <b id="sim-total">—</b></p></div></details></div>'
+    . '<p class="bk-sim-tot">' . bk_e(bk_t('AcSimTotal')) . ' <b id="sim-total">—</b></p></div></div></div>'
     . '<div class="bk-sec">' . bk_title('h2', bk_t('PayMeansTitle'), bk_e(bk_t('AcPayHint'))) . $payRows . '</div>');
 
 // End of the form (its save button is fixed at the bottom right).
 $out .= '</form>' . aut_adm_save('bk-cfg');
 
-// ---- Levels 2 and 3, registration state: read from ianseo and the waiting list; its own small
-//      forms (waiting list), hence outside the settings form.
-list($qFld, $hFld) = bk_help(bk_e(bk_t('AcFieldHint')));
-$state = '<div class="bk-sec">' . bk_title('h2', bk_t('TgDepartures'), bk_e(bk_t('AcDepsHint')));
-if (!$sessions) {
-    $state .= '<p class="bk-hint">' . bk_t('AcNoDepConf') . '</p>';
-} else {
-    $state .= '<table class="bk-t"><tr><th>' . bk_e(bk_t('SsDeparture')) . '</th><th>' . bk_e(bk_t('AcTargets')) . '</th><th>'
-        . bk_e(bk_t('AcPerTarget')) . '</th><th>' . bk_e(bk_t('SsTotal')) . '</th><th>' . bk_e(bk_t('AcOccupancy')) . '</th></tr>';
-    foreach ($sessions as $s) {
-        $pl = intval($s->Places); $pr = intval($s->Pris);
-        $pc = $pl > 0 ? min(100, round($pr * 100 / $pl)) : 0;
-        $state .= '<tr><td>' . intval($s->SesOrder) . ($s->SesName ? ' — ' . bk_e($s->SesName) : '') . '</td><td>' . intval($s->SesTar4Session) . '</td>'
-            . '<td>' . intval($s->SesAth4Target) . '</td><td>' . $pl . '</td>'
-            . '<td><span class="bk-gauge"><i style="width:' . $pc . '%"></i></span>' . $pr . ' / ' . $pl . '</td></tr>';
-    }
-    $state .= '</table>';
-}
-$state .= '<p class="bk-shortcuts"><a class="bk-btn" href="' . $ADMIN . 'field.php">' . bk_e(bk_t('MnuField')) . ' →</a>' . $qFld . '</p>' . $hFld . '</div>';
-
-/**
- * Places left per category on each departure (lib/places.php, user's choice, 2026-10-15): the
- * grid of the Restrictions, read only — a tab per departure, a grey 0 when the category has no
- * room left, the categories not allowed on the departure left out (a division or a class without
- * any: its whole row or column), and when it was computed.
- */
-function bk_adm_places_grid($tourId)
-{
-    $p = bk_places_grid($tourId);
-    if (!$p['sessions']) return '';
-    $many = count($p['sessions']) > 1;
-    $tabs = $panes = '';
-    $first = true;
-    foreach ($p['sessions'] as $o => $s) {
-        $cols = array();
-        foreach ($s['cells'] as $row) foreach (array_keys($row) as $c) $cols[$c] = true;
-        $head = '<tr><th class="bk-cat-corner"></th>';
-        foreach ($p['classes'] as $c => $cl) if (isset($cols[$c])) $head .= '<th title="' . bk_e($cl) . '">' . bk_e($c) . '</th>';
-        $rows = '';
-        foreach ($p['divs'] as $d => $dl) {
-            if (empty($s['cells'][$d])) continue;
-            $rows .= '<tr><th title="' . bk_e($dl) . '">' . bk_e($d) . ' <small>' . bk_e($dl) . '</small></th>';
-            foreach ($p['classes'] as $c => $cl) {
-                if (!isset($cols[$c])) continue;
-                if (!isset($s['cells'][$d][$c])) { $rows .= '<td class="bk-cat-na"></td>'; continue; }
-                $n = intval($s['cells'][$d][$c]);
-                $rows .= '<td class="bk-pl' . ($n ? '' : ' zero') . '" title="' . bk_e($dl . ' — ' . $cl) . '">' . $n . '</td>';
-            }
-            $rows .= '</tr>';
-        }
-        $label = bk_t('DepCap', $o) . ($s['name'] !== '' ? ' — ' . $s['name'] : '');
-        if ($many) {
-            $tabs .= '<button type="button" class="bk-cat-tab' . ($first ? ' on' : '') . '" data-ses="' . $o . '" role="tab" aria-selected="'
-                . ($first ? 'true' : 'false') . '">' . bk_e($label) . '</button>';
-        }
-        $panes .= '<div class="bk-cat-pane" data-ses="' . $o . '"' . ($first ? '' : ' hidden') . '>'
-            . ($rows === '' ? '<p class="bk-hint">' . bk_e(bk_t('AcPlacesNone')) . '</p>'
-                : '<div class="bk-cat-scroll"><table class="bk-cats bk-places"><thead>' . $head . '</tr></thead><tbody>' . $rows . '</tbody></table></div>')
-            . '</div>';
-        $first = false;
-    }
-    return '<div class="bk-sec" id="bk-places">' . bk_title('h2', bk_t('AcPlacesTitle'), bk_e(bk_t('AcPlacesHint')))
-        . ($many ? '<div class="bk-cat-tabs" role="tablist">' . $tabs . '</div>' : '') . $panes
-        . ($p['at'] !== '' ? '<p class="bk-pl-at">' . bk_e(bk_t('AcPlacesAt', bk_date_time($p['at']))) . '</p>' : '')
-        . '</div>';
-}
-if ($sessions) $state .= bk_adm_places_grid($TOUR);
-
-// Waiting list (lib/waitlist.php): order of arrival; register by hand (even on a full departure:
-// the organiser's call) or remove.
-if ($waitList['waiting'] || $waitList['done']) {
-    $state .= '<div class="bk-sec">' . bk_title('h2', bk_t('AcWaitTitle'), $waitList['waiting'] ? bk_e(bk_t('AcWaitHint')) : '');
-    if (!bk_waitlist_on($cfg)) $state .= '<p class="bk-hint">' . bk_e(bk_t('AcWaitOff')) . '</p>';
-    if ($waitList['waiting']) {
-        $state .= (empty($cfg->BcIsOpen) ? '<p class="bk-hint">' . bk_t('AcWaitFrozen') . '</p>' : '')
-            . '<table class="bk-t"><tr><th>#</th><th>' . bk_e(bk_t('ColArcher')) . '</th><th>' . bk_e(bk_t('Club')) . '</th><th>'
-            . bk_e(bk_t('AcBowCat')) . '</th><th>' . bk_e(bk_t('AcWishedDep')) . '</th><th>' . bk_e(bk_t('AcPlannedPay')) . '</th><th>'
-            . bk_e(bk_t('AcSince')) . '</th><th></th></tr>';
-        // Minima in "waiting list" mode: those who reach the minimum are served first — shown in that order.
-        foreach (bk_waitlist_minima_first($TOUR, $cfg, $waitList['waiting']) as $i => $w) {
-            $below = bk_waitlist_below_minimum($TOUR, $cfg, $w);
-            $pc = explode('|', (string) $w->BwPayChoice . '|', 3);   // "method|when", or empty
-            $opts = '';
-            foreach ($sessions as $s) {
-                $o = intval($s->SesOrder);
-                $opts .= '<option value="' . $o . '"' . (intval($w->BwSession) === $o ? ' selected' : '') . '>'
-                    . bk_e(bk_t('AcDepPl', array('dep' => bk_t('DepCap', $o), 'n' => max(0, intval($s->Places) - intval($s->Pris))))) . '</option>';
-            }
-            $state .= '<tr><td>' . ($i + 1) . '</td><td>' . bk_e(trim($w->LueFamilyName . ' ' . $w->LueName)) . ' <span class="bk-hint">'
-                . bk_e($w->BwLicence) . '</span></td><td>' . bk_e($w->LueCoDescr) . '</td><td>'
-                . bk_e(($w->DivDescription ?: $w->BwDivision) . ' / ' . ($w->ClDescription ?: $w->BwClass))
-                . ($below ? ' <span class="sa-badge sa-b-warn">' . bk_e(bk_t('AcWaitBelowMin')) . '</span>' : '') . '</td><td>'
-                . bk_e(intval($w->BwSession) ? bk_t('DepCap', intval($w->BwSession)) : bk_t('AcAnyDep')) . '</td><td>'
-                . bk_e(bk_payment_decl_label($pc[0], $pc[1])) . '</td><td>' . bk_e(bk_date_fr($w->BwCreated)) . '</td>'
-                . '<td style="white-space:nowrap">'
-                . bk_post_form(array('wait_action' => 'register', 'w' => intval($w->BwId)), '<select name="wait_session">' . $opts . '</select> '
-                    . '<button type="submit" class="bk-btn">' . bk_e(bk_t('ClubRegisterBtn')) . '</button>', bk_t('AcWaitRegConfirm'), ' style="display:inline"') . ' '
-                . bk_post_form(array('wait_action' => 'remove', 'w' => intval($w->BwId)),
-                    '<button type="submit" class="bk-btn">' . bk_e(bk_t('RiRemove')) . '</button>', bk_t('AcWaitRemoveConfirm'), ' style="display:inline"')
-                . '</td></tr>';
-        }
-        $state .= '</table>';
-    }
-    if ($waitList['done']) {
-        $state .= '<h3 class="bk-h3">' . bk_e(bk_t('AcLastResults')) . '</h3><table class="bk-t"><tr><th>' . bk_e(bk_t('ColArcher')) . '</th><th>'
-            . bk_e(bk_t('AcOn')) . '</th><th>' . bk_e(bk_t('AcResult')) . '</th></tr>';
-        foreach ($waitList['done'] as $w) {
-            $state .= '<tr><td>' . bk_e(trim($w->LueFamilyName . ' ' . $w->LueName)) . ' <span class="bk-hint">' . bk_e($w->BwLicence)
-                . '</span></td><td>' . bk_e(bk_date_fr($w->BwDone)) . '</td><td>'
-                . bk_e(intval($w->BwStatus) === 1 ? bk_t('AcWaitRegOn', intval($w->BwSession)) : bk_t('AcWaitRemovedX', $w->BwNote))
-                . '</td></tr>';
-        }
-        $state .= '</table>';
-    }
-    $state .= '</div>';
-}
-
-// Check of the rules.
-$state .= '<div class="bk-sec">' . bk_title('h2', bk_t('TgRulesTitle'), $rules ? bk_e(bk_t('AcRulesHint')) : '');
-if (!$rules) {
-    $state .= '<p class="bk-hint">' . bk_e(bk_t('AcNoRules')) . '</p>';
-} else {
-    $state .= '<table class="bk-t"><tr><th>' . bk_e(bk_t('SsDeparture')) . '</th><th>' . bk_e(bk_t('TgRegistered')) . '</th><th>'
-        . bk_e(bk_t('TgClubs')) . '</th><th>' . bk_e(bk_t('AcRules')) . '</th></tr>';
-    foreach ($rules as $rc) {
-        $state .= '<tr><td>' . intval($rc['depart']) . ($rc['nom'] ? ' — ' . bk_e($rc['nom']) : '') . '</td><td>' . intval($rc['archers']) . '</td>'
-            . '<td>' . bk_e(bk_t('AcClubsMin', array('n' => intval($rc['clubs']), 'min' => intval($rc['minClubs'])))) . '</td><td>';
-        if ($rc['ok']) {
-            $state .= '<span style="color:#04ac0b;font-weight:600">' . bk_e(bk_t('AcCompliant')) . '</span>';
-        } else {
-            $li = '';
-            if (!$rc['clubsOk']) $li .= '<li>' . bk_e(bk_t('AcLessClubs', intval($rc['minClubs']))) . '</li>';
-            foreach ($rc['exces'] as $ex) {
-                $li .= '<li>' . bk_e(bk_t('AcTooManyLow', array('target' => intval($ex['cible']), 'n' => intval($ex['n']),
-                    'club' => $ex['club'], 'max' => intval($rc['max'])))) . '</li>';
-            }
-            if (intval($rc['nonPlaces']) > 0) $li .= '<li>' . bk_e(bk_t('AcUnplaced', intval($rc['nonPlaces']))) . '</li>';
-            if (!empty($rc['doublons'])) $li .= '<li>' . bk_e(bk_t('AcDupes')) . '</li>';
-            if (empty($rc['targetsOk'])) $li .= '<li>' . bk_e(bk_t('TgMinTargets', array('n' => intval($rc['remplies']), 'min' => intval($rc['minTargets'])))) . '</li>';
-            foreach ($rc['seuls'] ?? array() as $t) $li .= '<li>' . bk_e(bk_t('TgAlone', intval($t))) . '</li>';
-            foreach ($rc['paires'] ?? array() as $pr) $li .= '<li>' . bk_e(bk_t('TgSameClubPair', array('target' => intval($pr['cible']), 'club' => $pr['club']))) . '</li>';
-            foreach ($rc['fauteuil'] ?? array() as $t) $li .= '<li>' . bk_e(bk_t('TgWheelTarget', intval($t))) . '</li>';
-            foreach ($rc['blasons'] ?? array() as $t) $li .= '<li>' . bk_e(bk_t('TgFacesClash', intval($t))) . '</li>';
-            $state .= '<span style="color:#c0392b;font-weight:600">' . bk_e(bk_t('AcReview')) . '</span>'
-                . '<ul class="bk-hint" style="margin:4px 0 0; padding-left:18px; color:#a80000">' . $li . '</ul>';
-        }
-        $state .= '</td></tr>';
-    }
-    $state .= '</table>';
-}
-$state .= '</div>';
-$out .= $panel('2 3', 'state', $state);
 
 echo $out . '</div>' . aut_adm_close();
 

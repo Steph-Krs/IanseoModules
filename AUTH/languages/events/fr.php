@@ -138,3 +138,8 @@ $lang['A_ARCHER_LINK'] = 'Un archer a relié son espace au compte organisateur c
 $lang['A_ARCHER_UNLINK'] = 'Un archer a retiré le lien entre son espace et un compte organisateur.';
 $lang['A_DLG_ADD'] = 'Un archer a autorisé une personne d\'un autre club à l\'inscrire.';
 $lang['A_DLG_DEL'] = 'Un archer a retiré l\'autorisation de l\'inscrire donnée à une personne d\'un autre club.';
+
+// Waiting list decided by the organiser (1.25.0)
+$lang['A_WAIT_VALIDATE'] = 'Un organisateur a validé une demande de la liste d\'attente : l\'archer est inscrit.';
+$lang['A_WAIT_REFUSE'] = 'Un organisateur a refusé une demande de la liste d\'attente ; l\'archer peut en refaire une.';
+$lang['A_ORG_UNREGISTER'] = 'Un organisateur a désinscrit un archer inscrit en ligne ; l\'archer peut se réinscrire, la place va à la liste d\'attente.';

@@ -406,13 +406,13 @@
                 post({ action: 'clear' }, function () { sel = {}; flash(T('FjDepCleared')); });
             }
             if (a === 'copy') {
-                var to = document.getElementById('bkf-copyto').value;
+                var to = b.getAttribute('data-other') || document.getElementById('bkf-copyto').value;
                 if (!to) { flash(T('FjPickDest'), true); return; }
                 if (!confirm(T('FjCopyConfirm', to))) return;
                 post({ action: 'copy', to: to }, function (j) { flash(j.msg || T('FjCopied')); });
             }
             if (a === 'copyfrom') {
-                var from = document.getElementById('bkf-copyfrom').value;
+                var from = b.getAttribute('data-other') || document.getElementById('bkf-copyfrom').value;
                 if (!from) { flash(T('FjPickSrc'), true); return; }
                 if (!confirm(T('FjCopyFromConfirm', from))) return;
                 // the server sends back the capabilities of THIS departure → the grid refreshes

@@ -35,17 +35,48 @@ Page **Contraintes d'affectation du terrain**, section « Ordre de placement » 
 Un changement s'applique au prochain placement (nouvelle inscription, validation, ou
 « Réattribuer » sur la page Attribution des cibles).
 
-Qui est replacé :
+Quand le placement automatique a lieu : à chaque inscription en ligne (par l'archer, un camarade
+de club, un gestionnaire), modification ou annulation, validation par l'organisateur, place donnée
+depuis la liste d'attente, suspension ou retour d'une licence, changement de club du fichier
+fédéral, et sur les boutons « Réattribuer » et « Composition finale ». **Jamais depuis les écrans
+d'ianseo** : un archer saisi ou déplacé dans ianseo ne déclenche rien.
 
-- après chaque inscription, validation ou annulation en ligne, **les inscriptions en ligne** du
-  départ peuvent toutes être replacées ; un archer saisi dans ianseo (ou placé par un autre outil)
-  garde sa cible. Deux solutions sont comparées : tout replacer, ou laisser les archers placés où
-  ils sont et ne placer que les nouveaux. La retenue est celle qui laisse le moins d'archers sans
-  cible, puis qui occupe le moins de cibles, puis qui enfreint le moins de règles souples, puis qui
-  tient le plus de vœux ; à égalité complète, **personne ne bouge**. Une composition finale n'est
-  donc pas défaite par les inscriptions qui suivent ;
-- « **Réattribuer** » (un départ, ou tous) replace **tous les archers** du départ, quelle que soit
-  la provenance de leur inscription.
+Qui est replacé — case **« Bloquer »** de la colonne « Placements de l'organisateur », une par
+départ dans le tableau des départs de la page Attribution des cibles (décochée par défaut) :
+
+- **décochée** : le placement automatique et les boutons peuvent déplacer **tous les archers** du
+  départ, saisies de l'organisateur comprises. Le règlement passe avant les vœux des archers ; seules
+  les contraintes du terrain passent avant le règlement ;
+- **cochée** : les archers que l'organisateur a **ajoutés ou déplacés à la main** (dans ianseo,
+  inscription en ligne comprise) gardent leur cible, boutons compris ; les autres sont placés autour,
+  en remplissant d'abord les places libres à côté d'eux. Le tableau indique combien d'archers sont
+  ainsi tenus par départ ;
+- un archer placé à la main que le module a ensuite déplacé (case décochée à ce moment-là) redevient
+  un archer comme les autres : pour que le module ne le déplace plus, il faut le replacer à la main.
+  La case se coche et se décoche autant de fois qu'on veut.
+
+Le module reconnaît un placement à la main en notant chaque place qu'il donne : une place différente
+de sa note, ou une saisie de l'organisateur qu'il n'a jamais déplacée, est une place à la main.
+
+Après une inscription (ou tout autre événement ci-dessus), deux solutions sont comparées : tout
+replacer, ou laisser les archers où ils sont et ne placer que les nouveaux. Chacune est ensuite
+**améliorée localement** : un archer seul, une moitié de butte qui porterait deux dessins, une cible
+qui mélange des blasons sont corrigés en déplaçant le moins d'archers possible (un archer, deux
+archers échangés, ou les archers d'un même blason d'une cible échangés d'un bloc). La retenue est
+celle qui, dans l'ordre :
+
+1. laisse le moins d'archers sans cible ;
+2. n'a aucune cible impossible (dispositions, contraintes du terrain) ;
+3. enfreint le moins de règles du règlement (quota de club, archer seul, 2 archers d'un même club
+   seuls, place voisine d'un fauteuil occupée) ;
+4. occupe le moins de cibles ;
+5. a le moins de 40 avec un trispot, puis de cibles qui mélangent des blasons ;
+6. tient le plus de vœux ;
+7. déplace le moins d'archers — à égalité complète, **personne ne bouge**. Une composition finale
+   n'est donc pas défaite par les inscriptions qui suivent.
+
+« **Réattribuer** » (un départ, ou tous) refait le placement de tout le départ, dans la limite de la
+case « Bloquer », puis l'améliore de la même façon.
 
 ## La butte en salle
 
@@ -60,6 +91,11 @@ C, droite B). Une moitié porte **une seule famille** de blasons :
 | **40** | blason unique de 40 | deux par moitié, un par archer |
 | **trispot** | trispot de 40, classique ou poulies | deux par moitié, un par archer |
 | inconnu | blason non reconnu | seul sur sa cible (repli sûr) |
+
+Dans une moitié, **un seul dessin** de blason : un trispot classique et un trispot poulies, de même
+famille, vont sur deux moitiés différentes (A-C d'un côté, B-D de l'autre), jamais côte à côte. Sur le
+terrain, l'équipe qui pose les blasons ne peut ainsi pas se tromper. Quand une solution sans aucun
+mélange existe sans cible de plus, elle est prise.
 
 Exemple : un 60 en A peut côtoyer un 40 en B ou en D, **jamais en C**. Un 40 à côté d'un trispot
 est possible mais évité (une cible de plus si le terrain l'a), et signalé.
@@ -93,8 +129,8 @@ seulement prévenu). Au-delà de 4, ancienne règle : jamais 4 archers sur sa ci
   accepter les deux, on coche les deux. Une cible réservée qui accepte un groupe d'archers lui est
   donnée en priorité ;
 - la capacité de la butte et le rythme ;
-- un archer saisi dans ianseo (ou placé à la main, par un autre outil) ne bouge pas au placement
-  automatique ; seul « Réattribuer » le replace ;
+- sur un départ dont la case « Bloquer » est cochée, un archer ajouté ou déplacé à
+  la main par l'organisateur ne bouge pas, boutons compris ;
 - une inscription en attente de validation n'est pas placée.
 
 ## Souple, par ordre d'importance
@@ -181,6 +217,9 @@ sont pleines. La composition finale se fait donc de préférence une fois les in
    règle.
 7. S'il reste des archers sans cible : la même chose avec une découpe par blason (voir « Tout le
    monde a une cible »), gardée si elle en laisse moins.
+8. Si des archers qui ne bougent pas tiennent une partie d'une cible : second plan où leurs places
+   libres sont d'abord données à des archers du même profil, gardé s'il est meilleur.
+9. Amélioration locale (voir « Qui est replacé »).
 
 ## Tests
 

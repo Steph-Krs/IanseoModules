@@ -16,33 +16,216 @@ if (defined('BK_COMP_LOADED')) return;
 define('BK_COMP_LOADED', true);
 
 require_once __DIR__ . '/schema.php';
+require_once __DIR__ . '/agrements.php';
 
 // What an archer does on a departure (register, change, cancel) stops this long before it starts:
 // score sheets are printed and faces put up in that hour — after it, only the organiser, who is
 // then aware of every last-minute change (user's rule). Used by lib/sessionrules.php too.
 if (!defined('BK_ARCHER_CUTOFF_MIN')) define('BK_ARCHER_CUTOFF_MIN', 60);
 
-/** Geographic restriction scopes offered. */
-function bk_restrict_kinds()
+/*
+ * Early openings (level 3, "Registration period"; user's rule of 2026-12-20): each departure opens
+ * to everyone at its own opening (lib/sessionrules.php, bk_comp_period), and EARLIER to some archers.
+ * Each rule opens to more archers from its date on, and they add up: at a given time an archer may
+ * register on a departure when it has opened, or when one of the rules already open names their
+ * club. There is no end date of a rule: the closing of each departure is the same for all. They
+ * replaced the geographic restriction of the registrations (BcRestrictKind / Code / To, converted
+ * once by the schema, v53). Codes read and checked by lib/agrements.php.
+ * BcEarlyOpen = JSON [{"k": "C" | "CD" | "CR", "c": codes, "f": "Y-m-d H:i:s"}]:
+ *  - C:  approval numbers typed, separated by spaces — LLDDCCC a club, LLDD000 a whole department,
+ *        LL00000 a whole region;
+ *  - CD: the organiser's department ("LLDD" from its approval number), CR its region ("LL").
+ * A code with % or _ is a LIKE pattern (old expert setting, converted as is).
+ * BcEarlyFrom = the earliest date of the rules: what the SQL of the open state reads.
+ */
+
+/** Kinds of early opening offered: codes typed, the organiser's department and region (when it has an approval number). */
+function bk_early_kinds($tourId)
 {
-    return array(
-        ''   => bk_t('RestrictNone'),
-        'CD' => bk_t('RestrictDept'),
-        'CR' => bk_t('RestrictRegion'),
-    );
+    $out = array('C' => bk_t('AcEarlyKindC'));
+    $dept = bk_scope_code('CD', $tourId);
+    if ($dept !== '') {
+        $out['CD'] = bk_t('AcEarlyKindCD', $dept);
+        $out['CR'] = bk_t('AcEarlyKindCR', bk_region_name(bk_scope_code('CR', $tourId)));
+    }
+    return $out;
+}
+
+/** The early openings of a setup, as saved: [['k', 'c', 'f']] (only well-formed rules). */
+function bk_early_rules($cfg)
+{
+    $raw = is_object($cfg) ? ($cfg->BcEarlyOpen ?? '') : (is_array($cfg) ? ($cfg['BcEarlyOpen'] ?? '') : '');
+    $list = json_decode((string) $raw, true);
+    $out = array();
+    if (!is_array($list)) return $out;
+    foreach ($list as $r) {
+        if (!is_array($r) || !in_array($r['k'] ?? '', array('C', 'CD', 'CR'), true)) continue;
+        $f = (string) ($r['f'] ?? '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $f)) continue;
+        $out[] = array('k' => $r['k'], 'c' => strtoupper(trim((string) ($r['c'] ?? ''))), 'f' => $f);   // bytes: ASCII codes
+    }
+    return $out;
 }
 
 /**
- * LIKE pattern of the club agreement numbers covered by a restriction. Agreement number =
- * LLDDCCC (league 2 + department 2 + club 3), same convention as the AUTH module.
+ * What a rule opens, as area atoms: 'R:LL' a region, 'D:LLDD' a department, 'C:LLDDCCC' a club,
+ * 'P:pattern' an old LIKE pattern. Codes are ASCII.
  */
-function bk_scope_like($kind, $code)
+function bk_early_atoms($rule)
 {
-    $code = trim((string) $code);
-    if ($code === '') return '%';
-    if (preg_match('/[_%]/', $code)) return $code;      // expert pattern, as is
-    if ($kind === 'CD') return '__' . $code . '%';      // department in positions 3-4
-    return $code . '%';                                 // region: prefix
+    $out = array();
+    $codes = $rule['k'] === 'C' ? preg_split('/[\s,;]+/', $rule['c'], -1, PREG_SPLIT_NO_EMPTY) : array($rule['c']);
+    foreach ($codes as $c) {
+        if (strpbrk($c, '%_') !== false) $out[] = 'P:' . $c;
+        // bytes, below: approval numbers are ASCII letters and digits
+        elseif ($rule['k'] === 'CR' || preg_match('/^([0-9A-Z]{2})00000$/', $c, $m)) $out[] = 'R:' . ($rule['k'] === 'CR' ? substr($c, 0, 2) : $m[1]);
+        elseif ($rule['k'] === 'CD' || preg_match('/^([0-9A-Z]{4})000$/', $c, $m)) $out[] = 'D:' . ($rule['k'] === 'CD' ? substr($c, 0, 4) : $m[1]);
+        else $out[] = 'C:' . $c;
+    }
+    return $out;
+}
+
+/** An atom written as the organiser types it: a club, LLDD000 a department, LL00000 a region. */
+function bk_early_atom_code($atom)
+{
+    // bytes, in this function: atoms are ASCII
+    $v = substr($atom, 2);
+    switch (substr($atom, 0, 1)) {
+        case 'R': return $v . '00000';
+        case 'D': return $v . '000';
+    }
+    return $v;
+}
+
+/** Does atom $a open everything atom $b opens? (a region holds its departments and clubs, a department its clubs) */
+function bk_early_covers($a, $b)
+{
+    if ($a === $b) return true;
+    // bytes: atoms are ASCII
+    $ka = substr($a, 0, 1); $kb = substr($b, 0, 1);
+    $va = substr($a, 2);    $vb = substr($b, 2);
+    if ($ka === 'P' || $kb === 'P') return false;
+    if ($ka === 'R') return ($kb === 'D' || $kb === 'C') && strncmp($vb, $va, 2) === 0;
+    if ($ka === 'D') return $kb === 'C' && strncmp($vb, $va, 4) === 0;
+    return false;
+}
+
+/** Is a club (approval number) in an area atom? */
+function bk_early_atom_has($atom, $club)
+{
+    // bytes, in this whole function: atoms and approval numbers are ASCII
+    $v = substr($atom, 2);
+    switch (substr($atom, 0, 1)) {
+        case 'R': return strncmp($club, $v, 2) === 0;
+        case 'D': return strncmp($club, $v, 4) === 0;
+        case 'C': return $club === $v;
+    }
+    // Old expert pattern (overseas, unusual areas): LIKE → regular expression.
+    $re = '';
+    foreach (str_split($v) as $ch) {   // bytes: an ASCII pattern
+        if ($ch === '%')      $re .= '.*';
+        elseif ($ch === '_')  $re .= '.';
+        else                  $re .= preg_quote($ch, '/');
+    }
+    return (bool) preg_match('/^' . $re . '$/', $club);
+}
+
+/**
+ * When a club may register on a departure opening to everyone at $openAll (its opening, '' = as
+ * soon as published): that date, or the date of the earliest rule naming the club when it comes
+ * before. '' = open from now on.
+ */
+function bk_early_club_from($cfg, $club, $openAll)
+{
+    $best = trim((string) $openAll);
+    if ($best === '') return '';
+    $club = strtoupper(trim((string) $club));   // bytes: an ASCII approval number
+    foreach (bk_early_rules($cfg) as $r) {
+        if ($r['f'] >= $best) continue;
+        foreach (bk_early_atoms($r) as $a) {
+            if (bk_early_atom_has($a, $club)) { $best = $r['f']; break; }
+        }
+    }
+    return $best;
+}
+
+/** The registration's opening as the SQL of the open state reads it: the earliest early opening when it comes before the opening to everyone. */
+function bk_comp_from_sql($alias = '')
+{
+    $a = $alias !== '' ? "$alias." : '';
+    return "IF({$a}BcOpenFrom IS NOT NULL AND {$a}BcEarlyFrom IS NOT NULL AND {$a}BcEarlyFrom < {$a}BcOpenFrom, {$a}BcEarlyFrom, {$a}BcOpenFrom)";
+}
+
+/** Same in PHP, from a setup: '' = open from now on. (The departures: bk_session_states.) */
+function bk_comp_general_from($cfg)
+{
+    $from = trim((string) ($cfg->BcOpenFrom ?? ''));
+    $early = trim((string) ($cfg->BcEarlyFrom ?? ''));
+    return ($from !== '' && $early !== '' && $early < $from) ? $early : $from;
+}
+
+/**
+ * Early openings sent by the page — [i => ['k', 'c', 'f']] — checked: the JSON to save and its
+ * earliest date, or the errors (displayable). $openAll: the latest opening of the departures to
+ * everyone ('' = now), $close: their latest closing.
+ * Refused (user's rule: no contradiction between rules): a date missing, at or after the opening
+ * to everyone or the closing, a code that is not an approval number or that the federal data does
+ * not know, and a rule — or a code of it —
+ * that another rule already opens at the same date or earlier (it would open nothing more).
+ */
+function bk_early_clean($tourId, $in, $openAll, $close, &$errors)
+{
+    $errors = array();
+    $rules = array();
+    $kinds = bk_early_kinds($tourId);
+    $n = 0;
+    foreach ((array) $in as $r) {
+        if (!is_array($r)) continue;
+        $k = (string) ($r['k'] ?? '');
+        $f = str_replace('T', ' ', trim((string) ($r['f'] ?? '')));
+        $codes = strtoupper(trim((string) ($r['c'] ?? '')));   // bytes: approval numbers, checked ASCII below
+        if ($k === 'C' && $codes === '' && $f === '') continue;   // a row added and left empty
+        $n++;
+        if (!isset($kinds[$k])) { $errors[] = bk_t('AcGeoNoOrg'); continue; }
+        if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/', $f)) $f .= ':00';
+        if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $f)) { $errors[] = bk_t('AcEarlyErrDate', $n); continue; }
+        if ($k === 'C') {
+            // Format and existence of each code (lib/agrements.php); an old expert pattern (with %
+            // or _, converted from v52) is kept as is.
+            $before = count($errors);
+            $c = bk_agr_check($codes, $errors, bk_t('AcEarlyN', $n));
+            if (count($errors) > $before) continue;
+            if ($c === '') { $errors[] = bk_t('AcEarlyErrNoCode', $n); continue; }
+        } else {
+            // The organiser's own area, never typed: LLDD for its department, LL for its region.
+            $org = strtoupper(preg_replace('/[^0-9A-Za-z]/', '', bk_org_agrement($tourId)));   // ASCII: bytes are characters
+            // bytes: an ASCII approval number
+            $c = $k === 'CD' ? substr($org, 0, 4) : substr($org, 0, 2);
+        }
+        if (($openAll !== '' && $f >= $openAll) || ($close !== '' && $f >= $close)) { $errors[] = bk_t('AcEarlyErrAfter', $n); continue; }
+        $rules[] = array('n' => $n, 'k' => $k, 'c' => $c, 'f' => $f);
+    }
+    // A rule, or a code of it, that another opens at the same date or earlier.
+    foreach ($rules as $i => $r) {
+        foreach (bk_early_atoms($r) as $atom) {
+            foreach ($rules as $j => $o) {
+                if ($i === $j || $o['f'] > $r['f'] || ($o['f'] === $r['f'] && $j > $i)) continue;
+                foreach (bk_early_atoms($o) as $oa) {
+                    if (!bk_early_covers($oa, $atom)) continue;
+                    $errors[] = bk_t('AcEarlyErrUseless', array('n' => $r['n'], 'what' => bk_early_atom_code($atom), 'by' => $o['n']));
+                    continue 3;
+                }
+            }
+        }
+    }
+    if ($errors) return array('', '');
+    $first = '';
+    $save = array();
+    foreach ($rules as $r) {
+        $save[] = array('k' => $r['k'], 'c' => $r['c'], 'f' => $r['f']);
+        if ($first === '' || $r['f'] < $first) $first = $r['f'];
+    }
+    return array($save ? json_encode($save, JSON_UNESCAPED_SLASHES) : '', $first);
 }
 
 /**
@@ -61,17 +244,10 @@ function bk_scope_code($kind, $tourId)
     return $kind === 'CD' ? substr($org, 2, 2) : substr($org, 0, 2);
 }
 
-/** Check of a restriction before saving. Empty string = valid. */
-function bk_scope_error($kind, $tourId)
-{
-    if ($kind === '') return '';
-    return bk_scope_code($kind, $tourId) === '' ? bk_t('AcGeoNoOrg') : '';
-}
-
 /**
  * SQL fragment of the columns computed by MySQL. `o` = alias of BookingCompetitions.
  *  BcIsOpen  : registration is open right now
- *  BcAllOpen : the geographic restriction is lifted (none, or its opening date reached)
+ *  BcAllOpen : the registration is open to everyone (its opening reached: the early openings are over)
  */
 function bk_comp_calc_sql($alias = '')
 {
@@ -82,7 +258,10 @@ function bk_comp_calc_sql($alias = '')
     $win = function ($from, $to) use ($now) {
         return "($from IS NULL OR $from <= $now) AND ($to IS NULL OR $to >= $now)";
     };
-    $general = $win("{$a}BcOpenFrom", "{$a}BcOpenTo");
+    // Opening: the earliest early opening when it comes first (who may register then is checked
+    // archer by archer, bk_comp_archer_blocked).
+    $from = bk_comp_from_sql($alias);
+    $general = $win($from, "{$a}BcOpenTo");
     // Open = at least one departure open. At level 3 a departure may be closed or carry its own
     // dates (lib/sessionrules.php; "opens once the earlier ones are full" counts as open here,
     // the exact state is computed per departure). A competition without any departure yet
@@ -90,25 +269,32 @@ function bk_comp_calc_sql($alias = '')
     $open = $general;
     if (bk_session_rules_ready()) {
         $noSes = "NOT EXISTS (SELECT 1 FROM Session WHERE SesTournament = {$a}BcTournament AND SesType = 'Q')";
-        // A departure closes an hour before it starts at the latest, whatever the closing date — the
-        // time of distance 1, else SesDtStart, else the competition's first day at 00:00
-        // (bk_session_limit_at, same order; a day without a time = 00:00, i.e. until the eve).
-        $start = "COALESCE((SELECT CONCAT(DiDay, ' ', DiStart) FROM DistanceInformation
-                       WHERE DiTournament = SesTournament AND DiSession = SesOrder AND DiType = 'Q'
-                         AND DiDistance = 1 AND DiDay > '0000-00-00' LIMIT 1),
+        // Start of a departure: the time of distance 1, else SesDtStart, else the competition's first
+        // day at 00:00 (bk_session_start_at, same order).
+        // DistanceInformation is joined (one row at most: its primary key) — the start is read six
+        // times below.
+        $start = "COALESCE(IF(DiDay > '0000-00-00', CONCAT(DiDay, ' ', DiStart), NULL),
                     IF(YEAR(SesDtStart) > 1900, SesDtStart, NULL),
                     (SELECT CONCAT(ToWhenFrom, ' 00:00:00') FROM Tournament WHERE ToId = SesTournament))";
+        // Opening of the departure: its own, else the competition's (level 3: the earliest of its
+        // departures, bk_comp_period_sync), brought forward by the early openings. Closing: its own,
+        // else its default limit (an hour before it starts, the eve at 23:59 without a time) — below
+        // level 3 the period of the level when earlier. Never once it has started.
+        $sesFrom = "COALESCE(BdOpenFrom, {$a}BcOpenFrom)";
+        $sesFrom = "IF({$a}BcEarlyFrom IS NOT NULL AND $sesFrom IS NOT NULL AND {$a}BcEarlyFrom < $sesFrom, {$a}BcEarlyFrom, $sesFrom)";
+        $limit = "IF(TIME($start) <> '00:00:00', $start - INTERVAL " . intval(BK_ARCHER_CUTOFF_MIN) . " MINUTE, $start - INTERVAL 1 MINUTE)";
+        $sesTo = "IF(BdOpenTo IS NOT NULL, BdOpenTo, IF({$a}BcPublishLevel <> 3 AND {$a}BcOpenTo IS NOT NULL AND {$a}BcOpenTo < $limit, {$a}BcOpenTo, $limit))";
         $open = "EXISTS (SELECT 1 FROM Session
+                    LEFT JOIN DistanceInformation ON DiTournament = SesTournament AND DiSession = SesOrder
+                         AND DiType = 'Q' AND DiDistance = 1
                     LEFT JOIN BookingSessionRules ON {$a}BcPublishLevel = 3
                          AND BdTournament = SesTournament AND BdSession = SesOrder
                     WHERE SesTournament = {$a}BcTournament AND SesType = 'Q' AND COALESCE(BdState, 1) <> 0
-                      AND " . $win("COALESCE(BdOpenFrom, {$a}BcOpenFrom)", "COALESCE(BdOpenTo, {$a}BcOpenTo)") . "
-                      AND IF(TIME($start) <> '00:00:00', $start - INTERVAL " . intval(BK_ARCHER_CUTOFF_MIN) . " MINUTE, $start) > $now)
+                      AND ($sesFrom IS NULL OR $sesFrom <= $now) AND $sesTo >= $now AND $start > $now)
                  OR ($noSes AND $general)";
     }
     return "({$a}BcOpen = 1 AND ($open)) AS BcIsOpen,
-            ({$a}BcRestrictKind = ''
-              OR ({$a}BcRestrictTo IS NOT NULL AND {$a}BcRestrictTo <= $now)) AS BcAllOpen";
+            ({$a}BcOpenFrom IS NULL OR {$a}BcOpenFrom <= $now) AS BcAllOpen";
 }
 
 /**
@@ -133,11 +319,12 @@ function bk_comp_defaults($tourId)
     return (object) array(
         'BcTournament' => intval($tourId),
         'BcOpen' => 0, 'BcOpenFrom' => null, 'BcOpenTo' => null,
-        'BcRestrictKind' => '', 'BcRestrictCode' => '', 'BcRestrictTo' => null, 'BcCategories' => null,
+        'BcRestrictKind' => '', 'BcRestrictCode' => '', 'BcRestrictTo' => null, 'BcEarlyOpen' => null, 'BcEarlyFrom' => null, 'BcAllowClubs' => null,
+        'BcCategories' => null,
         'BcMaxPerClubPerTarget' => 2, 'BcMinClubsPerSession' => 3, 'BcMinTargetsPerSession' => 6,
-        'BcPlaceOrder' => null, 'BcPlaceReverse' => '',
+        'BcPlaceOrder' => null, 'BcPlaceReverse' => '', 'BcLockManual' => '',
         'BcShowAssignment' => 0, 'BcShowGauges' => 1, 'BcAllowScoresheet' => 0,
-        'BcWishLetter' => 1, 'BcWishWith' => 0, 'BcWishFree' => 0,
+        'BcWishLetter' => 1, 'BcWishWith' => 1, 'BcWishFree' => 1,
         'BcFee' => '0.00', 'BcPricing' => null, 'BcShopUntil' => null, 'BcExcludeStats' => 0,
         'BcPayInfo' => null, 'BcManualValidation' => 0, 'BcMandate' => null, 'BcShowMandate' => null,
         'BcIanseoUrl' => null, 'BcShowProgram' => 0, 'BcShowParticipants' => 0, 'BcShowResults' => 0,
@@ -158,7 +345,7 @@ function bk_comp_advanced_cols()
     // BcFee (base fee) is left out ON PURPOSE: a stable effective setting, also typed at level 2
     // ("To finish"), which the snapshot must not put back to its former value when going back
     // to level 3. Only the DETAILED tariff (BcPricing) is set aside by level 2, then restored.
-    return array('BcOpen', 'BcOpenFrom', 'BcOpenTo', 'BcRestrictKind', 'BcRestrictCode', 'BcRestrictTo', 'BcCategories',
+    return array('BcOpen', 'BcOpenFrom', 'BcOpenTo', 'BcRestrictKind', 'BcRestrictCode', 'BcRestrictTo', 'BcEarlyOpen', 'BcEarlyFrom', 'BcAllowClubs', 'BcCategories',
         'BcMaxPerClubPerTarget', 'BcMinClubsPerSession', 'BcMinTargetsPerSession', 'BcShowAssignment', 'BcShowGauges', 'BcAllowScoresheet',
         'BcWishLetter', 'BcWishWith', 'BcWishFree', 'BcPricing', 'BcManualValidation',
         'BcShowMandate', 'BcMandate', 'BcIanseoUrl', 'BcShowProgram', 'BcShowParticipants', 'BcShowResults',
@@ -176,9 +363,14 @@ function bk_comp_advanced_cols()
  */
 function bk_ianseo_url($tourId)
 {
-    $r = safe_fetch(safe_r_sql("SELECT ToOnlineId FROM Tournament WHERE ToId = " . intval($tourId)));
-    $id = $r ? intval($r->ToOnlineId) : 0;
-    return $id > 0 ? 'https://www.ianseo.net/Details.php?toId=' . $id : '';
+    static $memo = array();   // set by the core's publication, never during a request of the module
+    $tourId = intval($tourId);
+    if (!isset($memo[$tourId])) {
+        $r = safe_fetch(safe_r_sql("SELECT ToOnlineId FROM Tournament WHERE ToId = " . $tourId));
+        $id = $r ? intval($r->ToOnlineId) : 0;
+        $memo[$tourId] = $id > 0 ? 'https://www.ianseo.net/Details.php?toId=' . $id : '';
+    }
+    return $memo[$tourId];
 }
 
 /**
@@ -345,10 +537,9 @@ function bk_comp_copy_from($destTour, $srcTour, $staff = false)
     safe_w_sql("UPDATE BookingCompetitions d INNER JOIN BookingCompetitions s ON s.BcTournament = $srcTour SET
         d.BcOpen = s.BcOpen, d.BcPublishLevel = s.BcPublishLevel, d.BcAdvancedBackup = s.BcAdvancedBackup,
         d.BcOpenFrom = " . $remap('BcOpenFrom') . ", d.BcOpenTo = " . $remap('BcOpenTo') . ",
-        d.BcRestrictKind = s.BcRestrictKind, d.BcRestrictCode = s.BcRestrictCode,
-        d.BcRestrictTo = " . $remap('BcRestrictTo') . ",
+        d.BcRestrictKind = '', d.BcRestrictCode = '', d.BcRestrictTo = NULL, d.BcAllowClubs = s.BcAllowClubs,
         d.BcMaxPerClubPerTarget = s.BcMaxPerClubPerTarget, d.BcMinClubsPerSession = s.BcMinClubsPerSession,
-        d.BcMinTargetsPerSession = s.BcMinTargetsPerSession, d.BcPlaceOrder = s.BcPlaceOrder, d.BcPlaceReverse = s.BcPlaceReverse,
+        d.BcMinTargetsPerSession = s.BcMinTargetsPerSession, d.BcPlaceOrder = s.BcPlaceOrder, d.BcPlaceReverse = s.BcPlaceReverse, d.BcLockManual = s.BcLockManual,
         d.BcShowAssignment = s.BcShowAssignment, d.BcShowGauges = s.BcShowGauges, d.BcAllowScoresheet = s.BcAllowScoresheet,
         d.BcFee = s.BcFee, d.BcWishLetter = s.BcWishLetter, d.BcWishWith = s.BcWishWith, d.BcWishFree = s.BcWishFree,
         d.BcPricing = s.BcPricing, d.BcShopUntil = " . $remap('BcShopUntil') . ", d.BcExcludeStats = s.BcExcludeStats,
@@ -361,13 +552,32 @@ function bk_comp_copy_from($destTour, $srcTour, $staff = false)
         d.BcRankRules = s.BcRankRules
         WHERE d.BcTournament = $destTour");
 
-    // Opening of each departure, its own dates moved by the same offset.
+    // Early openings: their dates moved by the same offset (JSON, hence here).
+    $er = safe_fetch(safe_r_sql("SELECT BcEarlyOpen FROM BookingCompetitions WHERE BcTournament = $srcTour"));
+    $shift = strtotime((string) $dst->ToWhenFrom) - strtotime((string) $src->SrcStart);
+    $early = array();
+    $first = '';
+    foreach (bk_early_rules($er) as $r) {
+        $r['f'] = date('Y-m-d H:i:s', strtotime($r['f']) + $shift);
+        if ($first === '' || $r['f'] < $first) $first = $r['f'];
+        $early[] = $r;
+    }
+    safe_w_sql("UPDATE BookingCompetitions SET BcEarlyOpen = " . ($early ? StrSafe_DB(json_encode($early, JSON_UNESCAPED_SLASHES)) : 'NULL')
+        . ", BcEarlyFrom = " . ($first === '' ? 'NULL' : StrSafe_DB($first)) . " WHERE BcTournament = $destTour");
+
+    // Dates and waiting rules of each departure, its own dates moved by the same offset; then the
+    // competition's own period follows them (lib/sessionrules.php).
+    $shiftCol = function ($col) use ($ss, $ds) {
+        return "IF($col IS NULL, NULL, DATE_ADD($ds, INTERVAL TIMESTAMPDIFF(SECOND, $ss, $col) SECOND))";
+    };
     safe_w_sql("DELETE FROM BookingSessionRules WHERE BdTournament = $destTour");
-    safe_w_sql("INSERT INTO BookingSessionRules (BdTournament, BdSession, BdState, BdOpenFrom, BdOpenTo)
-        SELECT $destTour, BdSession, BdState,
-            IF(BdOpenFrom IS NULL, NULL, DATE_ADD($ds, INTERVAL TIMESTAMPDIFF(SECOND, $ss, BdOpenFrom) SECOND)),
-            IF(BdOpenTo IS NULL, NULL, DATE_ADD($ds, INTERVAL TIMESTAMPDIFF(SECOND, $ss, BdOpenTo) SECOND))
+    safe_w_sql("INSERT INTO BookingSessionRules (BdTournament, BdSession, BdState, BdOpenFrom, BdOpenTo, BdModUntil, BdCancelUntil, BdWaitAll, BdAutoAfter)
+        SELECT $destTour, BdSession, BdState, " . $shiftCol('BdOpenFrom') . ", " . $shiftCol('BdOpenTo') . ",
+            " . $shiftCol('BdModUntil') . ", " . $shiftCol('BdCancelUntil') . ", BdWaitAll, BdAutoAfter
         FROM BookingSessionRules WHERE BdTournament = $srcTour");
+    require_once __DIR__ . '/sessionrules.php';
+    bk_session_rules($destTour, true);
+    bk_comp_period_sync($destTour);
 
     bk_comp_copy_shop($destTour, $srcTour);
     bk_comp_copy_caps($destTour, $srcTour);
@@ -478,24 +688,27 @@ function bk_comp_save($tourId, $in)
     };
 
     $set = "BcOpen = "        . (empty($in['open']) ? 0 : 1)
-        . ", BcOpenFrom = "   . $dt($in['from'] ?? '')
-        . ", BcOpenTo = "     . $dt($in['to'] ?? '')
-        . ", BcRestrictKind = " . StrSafe_DB((string) ($in['kind'] ?? ''))
-        . ", BcRestrictCode = " . StrSafe_DB(trim((string) ($in['code'] ?? '')))
-        . ", BcRestrictTo = " . $dt($in['restrict_to'] ?? '')
+        . ", BcRestrictKind = '', BcRestrictCode = '', BcRestrictTo = NULL"
         . ", BcMaxPerClubPerTarget = " . max(1, min(20, intval($in['max_club'] ?? 2)))
         . ", BcMinClubsPerSession = "  . max(1, min(50, intval($in['min_clubs'] ?? 3)))
         . ", BcMinTargetsPerSession = " . max(0, min(50, intval($in['min_targets'] ?? 6)))
-        . ", BcShowAssignment = "  . (empty($in['show_assign']) ? 0 : 1)
         . ", BcShowGauges = "      . (empty($in['show_gauges']) ? 0 : 1)
         . ", BcAllowScoresheet = " . (empty($in['scoresheet']) ? 0 : 1)
-        . ", BcWishLetter = " . (empty($in['wish_letter']) ? 0 : 1)
-        . ", BcWishWith = "   . (empty($in['wish_with'])   ? 0 : 1)
-        . ", BcWishFree = "   . (empty($in['wish_free'])   ? 0 : 1)
         . ", BcExcludeStats = " . (empty($in['exclude_stats']) ? 0 : 1)
-        . ", BcManualValidation = " . (empty($in['manual_validation']) ? 0 : 1)
         . ", BcFee = " . StrSafe_DB(number_format((float) str_replace(',', '.', (string) ($in['fee'] ?? 0)), 2, '.', ''));
 
+    // The competition's own period: at level 3 it follows its departures (bk_comp_period_sync).
+    if (array_key_exists('from', $in)) $set .= ", BcOpenFrom = " . $dt($in['from']) . ", BcOpenTo = " . $dt($in['to'] ?? '');
+    // Registration limited to some clubs, departments or regions: codes checked by bk_agr_check().
+    if (array_key_exists('allow_clubs', $in)) {
+        $set .= ", BcAllowClubs = " . (trim((string) $in['allow_clubs']) === '' ? 'NULL' : StrSafe_DB(trim((string) $in['allow_clubs'])));
+    }
+    // Early openings: JSON already checked by bk_early_clean(), with their earliest date.
+    if (array_key_exists('early', $in)) {
+        $json = trim((string) $in['early']);
+        $set .= ", BcEarlyOpen = " . ($json === '' ? 'NULL' : StrSafe_DB($json))
+              . ", BcEarlyFrom = " . $dt($json === '' ? '' : ($in['early_from'] ?? ''));
+    }
     // Visibility of the mandate: an explicit value (0/1) only when the caller showed the box
     // (three states otherwise — NULL = "not chosen yet").
     if (array_key_exists('show_mandate', $in)) {
@@ -520,20 +733,9 @@ function bk_comp_save($tourId, $in)
     if (array_key_exists('survey', $in)) {
         $set .= ", BcSurvey = " . (empty($in['survey']) ? 0 : 1);
     }
-    // Waiting list: same rule, written only when the checkbox was shown (level 3).
-    if (array_key_exists('waitlist', $in)) {
-        $set .= ", BcWaitlist = " . (empty($in['waitlist']) ? 0 : 1);
-    }
     // One registration per archer: same rule.
     if (array_key_exists('single_reg', $in)) {
         $set .= ", BcSingleReg = " . (empty($in['single_reg']) ? 0 : 1);
-    }
-    // Changing and cancelling until the departure starts: same rule.
-    if (array_key_exists('mod_until_start', $in)) {
-        $set .= ", BcModUntilStart = " . (empty($in['mod_until_start']) ? 0 : 1);
-    }
-    if (array_key_exists('cancel_until_start', $in)) {
-        $set .= ", BcCancelUntilStart = " . (empty($in['cancel_until_start']) ? 0 : 1);
     }
 
     // Detailed tariff: JSON already normalised by the caller, or NULL (single fee).
@@ -777,7 +979,7 @@ function bk_comp_apply_auto($tourId)
     $set = "BcOpen = 1"
         . ", BcOpenFrom = " . StrSafe_DB($now)
         . ", BcOpenTo = " . ($end === '' ? 'NULL' : StrSafe_DB($end))
-        . ", BcRestrictKind = '', BcRestrictCode = '', BcRestrictTo = NULL, BcCategories = NULL"
+        . ", BcRestrictKind = '', BcRestrictCode = '', BcRestrictTo = NULL, BcEarlyOpen = NULL, BcEarlyFrom = NULL, BcAllowClubs = NULL, BcCategories = NULL"
         . ", BcManualValidation = 0"
         . ", BcMaxPerClubPerTarget = 2, BcMinClubsPerSession = 3, BcMinTargetsPerSession = 6"
         . ", BcShowGauges = 1, BcShowAssignment = 1, BcAllowScoresheet = 1"
@@ -789,7 +991,7 @@ function bk_comp_apply_auto($tourId)
         // ianseo.net link offered when the competition is published there; nothing to show
         // otherwise. Rebuilt, as everywhere, from ToOnlineId.
         . ", BcIanseoUrl = " . (($u = bk_ianseo_url($tourId)) === '' ? 'NULL' : StrSafe_DB($u))
-        . ", BcWishLetter = 1, BcWishWith = 0, BcWishFree = 0"
+        . ", BcWishLetter = 1, BcWishWith = 1, BcWishFree = 1"
         . ", BcPricing = NULL, BcExcludeStats = 0"
         . ", BcRankRules = NULL";  // minima: level 3 only
     safe_w_sql("UPDATE BookingCompetitions SET $set WHERE BcTournament = $tourId");
@@ -840,44 +1042,32 @@ function bk_comp_set_level($tourId, $level)
 }
 
 /**
- * May an archer of this club register? Returns '' if so, otherwise the reason (displayable).
+ * May an archer of this club register? Returns '' if so, otherwise the reason (displayable):
+ *  - the registration limited to some clubs, departments or regions (BcAllowClubs, Restrictions);
+ *  - before a departure opens to everyone, only the clubs an early opening already names
+ *    (bk_early_club_from). $session: that departure; 0 = any of them (blocked only when none is
+ *    open to the club yet).
  *
  * $cfg must carry the computed columns (BcAllOpen), so come from bk_comp_config() or
  * bk_comp_calendar().
  */
-function bk_comp_archer_blocked($cfg, $clubCode)
+function bk_comp_archer_blocked($cfg, $clubCode, $session = 0)
 {
-    if (!empty($cfg->BcAllOpen)) return '';
-
-    $kind = (string) $cfg->BcRestrictKind;
-    // bytes: licence numbers and club codes are ASCII letters and digits
-    $code = strtoupper(trim((string) $cfg->BcRestrictCode));
-    $club = strtoupper(trim((string) $clubCode));
-    if ($code === '') return '';          // incomplete restriction = no restriction
-
-    // bytes, in this whole block: an agreement number and a scope are ASCII codes.
-    if (strpbrk($code, '%_') !== false) {
-        // Expert pattern (overseas, unusual areas): LIKE → regular expression.
-        $re = '';
-        // bytes: licence numbers and club codes are ASCII letters and digits
-        foreach (str_split($code) as $ch) {
-            if ($ch === '%')      $re .= '.*';
-            elseif ($ch === '_')  $re .= '.';
-            else                  $re .= preg_quote($ch, '/');
-        }
-        $ok = (bool) preg_match('/^' . $re . '$/', $club);
-    } elseif ($kind === 'CD') {
-        // Agreement LLDDCCC: the department is in positions 3-4.
-        // bytes: licence numbers and club codes are ASCII letters and digits
-        $ok = (substr($club, 2, strlen($code)) === $code);
-    } else {
-        // Region (league): prefix of the agreement number.
-        // bytes: licence numbers and club codes are ASCII letters and digits
-        $ok = (strncmp($club, $code, strlen($code)) === 0);
+    $allow = trim((string) ($cfg->BcAllowClubs ?? ''));
+    if ($allow !== '' && !bk_agr_has($allow, $clubCode)) return bk_t('BlockedAgr');
+    if (!bk_early_rules($cfg) || (!$session && !empty($cfg->BcAllOpen))) return '';
+    require_once __DIR__ . '/sessionrules.php';   // bk_comp_now, bk_comp_period
+    $tourId = intval($cfg->BcTournament ?? 0);
+    $now = bk_comp_now($tourId);
+    if ($now === '') return '';
+    $soon = '';
+    foreach (bk_comp_period($tourId, $cfg)['ses'] as $o => $d) {
+        if ($session && intval($o) !== intval($session)) continue;
+        $from = bk_early_club_from($cfg, $clubCode, $d['from']);
+        if ($from === '' || $from <= $now) return '';
+        if ($soon === '' || $from < $soon) $soon = $from;
     }
-    if ($ok) return '';
-
-    return $kind === 'CD' ? bk_t('BlockedDept', $code) : bk_t('BlockedRegion', bk_region_name($code));
+    return $soon === '' ? '' : bk_t('BlockedEarly', bk_date_time($soon));
 }
 
 /**

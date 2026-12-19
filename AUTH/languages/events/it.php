@@ -138,3 +138,8 @@ $lang['A_ARCHER_LINK'] = 'Un arciere ha collegato la sua area all\'account organ
 $lang['A_ARCHER_UNLINK'] = 'Un arciere ha rimosso il collegamento tra la sua area e un account organizzatore.';
 $lang['A_DLG_ADD'] = 'Un arciere ha autorizzato una persona di un\'altra società a iscriverlo.';
 $lang['A_DLG_DEL'] = 'Un arciere ha ritirato l\'autorizzazione a iscriverlo data a una persona di un\'altra società.';
+
+// Waiting list decided by the organiser (1.25.0)
+$lang['A_WAIT_VALIDATE'] = 'Un organizzatore ha convalidato una richiesta della lista d\'attesa: l\'arciere è iscritto.';
+$lang['A_WAIT_REFUSE'] = 'Un organizzatore ha rifiutato una richiesta della lista d\'attesa; l\'arciere può chiedere di nuovo.';
+$lang['A_ORG_UNREGISTER'] = 'Un organizzatore ha cancellato l\'iscrizione di un arciere iscritto online; l\'arciere può iscriversi di nuovo, il posto va alla lista d\'attesa.';

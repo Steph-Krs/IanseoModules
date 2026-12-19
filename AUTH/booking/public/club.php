@@ -9,6 +9,7 @@ require_once __DIR__ . '/boot.php';
 require_once dirname(__DIR__) . '/lib/competition.php';
 require_once dirname(__DIR__) . '/lib/registration.php';
 require_once dirname(__DIR__) . '/lib/club.php';
+require_once dirname(__DIR__) . '/lib/waitlist.php';
 
 $archer = bk_require_archer();
 $scopes = bk_manager_scopes($archer);
@@ -61,12 +62,30 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['go'] ?? '') === '1
         } else {
             $err = bk_reg_blocked($tourId, $cfg, $licence, $lue->LueCountry,
                 $division, $class, $session, $lue);
-            if ($err === '') {
+            // Full departure, or one where every registration waits for the organiser: the archer
+            // joins the waiting list exactly as if they had asked themselves (bk_waitlist_join
+            // checks every rule again, capacity aside).
+            $rules = bk_session_rules($tourId);
+            $toWait = $session > 0 && (!empty($rules[$session]->BdWaitAll) || ($err !== ''
+                && bk_reg_blocked($tourId, $cfg, $licence, $lue->LueCountry, $division, $class, $session, $lue, true) === ''));
+            if ($toWait) {
+                $res = bk_waitlist_join($tourId, $cfg, $lue, $division, $class, 0, $session,
+                    array('role' => 'MANAGER', 'who' => $archer->BaLicence, 'archer' => 0),
+                    array('request' => $request));
+                if (!empty($res['ok'])) {
+                    bk_log('WAIT_JOIN', $licence);
+                    bk_waitlist_process($tourId);
+                    $err = '';
+                    $ok = bk_t('ClubWaitJoined', $lue->LueFamilyName . ' ' . $lue->LueName);
+                } else {
+                    $err = $res['msg'] ?? bk_t('RegFailed');
+                }
+            } elseif ($err === '') {
                 $res = bk_register($tourId, $lue, $division, $class, $session, $request, array(
                     'role' => 'MANAGER', 'who' => $archer->BaLicence, 'archer' => 0,
                 ));
                 if (!empty($res['ok'])) {
-                    bk_log('REG_CLUB', $archer->BaLicence);
+                    bk_log('REG_CLUB', $licence);
                     $ok = bk_t('ClubRegistered', $lue->LueFamilyName . ' ' . $lue->LueName);
                 } else {
                     $err = $res['msg'] ?? bk_t('RegFailed');
@@ -115,11 +134,18 @@ if (!$tourId) {
     foreach ($divs as $k => $lab) $divOpts .= '<option value="' . bk_e($k) . '">' . bk_e($lab) . '</option>';
     $sesOpts = '';
     $sesStates = bk_session_states($tourId, $cfg, $sessions);
+    $sesRules = bk_session_rules($tourId);
     foreach ($sessions as $s) {
+        $o = intval($s->SesOrder);
         $left = max(0, intval($s->Places) - intval($s->Pris));
-        $st = $sesStates[intval($s->SesOrder)] ?? array('open' => true);
-        $sesOpts .= '<option value="' . intval($s->SesOrder) . '"' . ($left === 0 || !$st['open'] ? ' disabled' : '') . '>'
-            . bk_e(bk_t('DepCap', intval($s->SesOrder)) . ' (' . ($st['open'] ? $left : bk_session_state_text($st)) . ')') . '</option>';
+        $st = $sesStates[$o] ?? array('open' => true);
+        // Open departure, full or waiting for the organiser: offered, the archer goes on its list.
+        if (!$st['open']) $txt = bk_session_state_text($st);
+        elseif (!empty($sesRules[$o]->BdWaitAll)) $txt = bk_t('StWaitAll');
+        elseif ($left === 0) $txt = bk_t('StFull') . ' · ' . bk_t('StWait');
+        else $txt = $left;
+        $sesOpts .= '<option value="' . $o . '"' . (!$st['open'] ? ' disabled' : '') . '>'
+            . bk_e(bk_t('DepCap', $o) . ' (' . $txt . ')') . '</option>';
     }
     $out .= '<div class="bk-list">';
     foreach ($members as $m) {

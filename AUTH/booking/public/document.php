@@ -23,8 +23,7 @@ $defs   = bk_doc_defs();
 if (!$tourId || !isset($defs[$doc])) { http_response_code(404); exit; }
 
 $cfg  = bk_comp_config($tourId);
-$flag = $defs[$doc]['flag'];
-if (intval(is_object($cfg) ? ($cfg->$flag ?? 0) : 0) !== 1) { http_response_code(404); exit; }
+if (!$cfg || !bk_doc_on($cfg, $defs[$doc]['flag'])) { http_response_code(404); exit; }
 // Same "has content" guard as the list: no empty document generated from a forged URL.
 $has = $defs[$doc]['has'] ?? '';
 if ($has !== '' && function_exists($has) && !call_user_func($has, $tourId)) { http_response_code(404); exit; }

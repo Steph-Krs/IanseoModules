@@ -35,17 +35,46 @@ Page **Field assignment constraints**, section "Order of the placement":
 A change applies to the next placement (a new registration, a validation, or "Reassign" on the
 Target assignment page).
 
-Who is placed again:
+When the automatic placement runs: at each online registration (by the archer, a clubmate, a club
+manager), change or cancellation, validation by the organiser, place given from the waiting list,
+licence suspended or back, change of club in the federal file, and on the "Reassign" and "Final
+layout" buttons. **Never from the ianseo screens**: an archer entered or moved in ianseo triggers
+nothing.
 
-- after each online registration, validation or cancellation, **the online registrations** of the
-  session may all be placed again; an archer entered in ianseo (or placed by another tool) keeps
-  their target. Two solutions are compared: placing them all again, or leaving the archers placed
-  where they are and placing only the new ones. The one kept leaves the fewest archers without a
-  target, then uses the fewest targets, then breaks the fewest soft rules, then keeps the most
-  wishes; on a full tie, **nobody moves**. A final layout is therefore not undone by the
-  registrations that follow;
-- "**Reassign**" (one session, or all) places **every archer** of the session again, whatever the
-  origin of their registration.
+Who is placed again — box **"Lock"** of the "Organiser's placements" column, one per session in
+the sessions table of the Target assignment page (unticked by default):
+
+- **unticked**: the automatic placement and the buttons may move **every archer** of the session,
+  the organiser's entries included. The regulations come before the archers' wishes; only the field
+  constraints come before the regulations;
+- **ticked**: the archers the organiser **added or moved by hand** (in ianseo, online registration
+  included) keep their target, buttons included; the others are placed around them, the free places
+  beside them filled first. The table shows how many archers are held so per session;
+- an archer placed by hand whom the module then moved (box unticked at that time) becomes an archer
+  like the others: for the module to stop moving them, place them by hand again. The box can be
+  ticked and unticked as many times as wanted.
+
+The module recognises a placement by hand by noting each place it gives: a place that differs from
+its note, or an organiser's entry it never moved, is a place by hand.
+
+After a registration (or any other event above), two solutions are compared: placing everyone again,
+or leaving the archers where they are and placing only the new ones. Each is then **improved
+locally**: an archer alone, a half of the buttress that would carry two drawings, a target mixing
+faces are fixed by moving as few archers as possible (one archer, two archers swapped, or the
+archers of one face on a target swapped as a block). The one kept, in order:
+
+1. leaves the fewest archers without a target;
+2. has no impossible target (layouts, field constraints);
+3. breaks the fewest rules of the regulations (club quota, archer alone, 2 archers of one club
+   alone, place beside a wheelchair taken);
+4. uses the fewest targets;
+5. has the fewest 40 with a triple face, then targets mixing faces;
+6. keeps the most wishes;
+7. moves the fewest archers — on a full tie, **nobody moves**. A final layout is therefore not
+   undone by the registrations that follow.
+
+"**Reassign**" (one session, or all) places the whole session again, within the "Lock"
+box, then improves it the same way.
 
 ## The indoor buttress
 
@@ -60,6 +89,11 @@ right B). A half carries **one family** of faces:
 | **40** | 40 cm single face | two per half, one per archer |
 | **triple** | 40 cm triple face, recurve or compound | two per half, one per archer |
 | unknown | face not recognised | alone on its target (safe fallback) |
+
+Within a half, **one drawing** of face only: a recurve triple face and a compound triple face, of
+the same family, go on two different halves (A-C on one side, B-D on the other), never side by side.
+The field team setting the faces cannot then make a mistake. When a solution without any mixing
+exists without one more target, it is taken.
 
 Example: a 60 in A may stand beside a 40 in B or in D, **never in C**. A 40 beside a triple face is
 possible but avoided (one more target when the field has it), and reported.
@@ -90,8 +124,8 @@ organiser is only told). Beyond 4, the former rule: never 4 archers on their tar
   reserved to compound triple faces never takes recurve triple faces; to accept both, tick both. A
   reserved target that accepts a group of archers is given to it first;
 - the capacity of the buttress and the rhythm;
-- an archer entered in ianseo (or placed by hand, by another tool) does not move at the automatic
-  placement; only "Reassign" places them again;
+- on a session whose "Lock" box is ticked, an archer added or moved by hand by the
+  organiser does not move, buttons included;
 - a registration waiting for validation is not placed.
 
 ## Soft, by priority
@@ -174,6 +208,9 @@ is therefore best done once registrations are closed.
 6. Letter wishes still unmet, from the oldest to the newest: swaps that make no rule worse.
 7. When archers are still without a target: the same with a cut per face (see "Everyone gets a
    target"), kept if it leaves fewer of them.
+8. When archers who do not move hold part of a target: a second plan where their free places go
+   first to archers of the same profile, kept when better.
+9. Local improvement (see "Who is placed again").
 
 ## Tests
 

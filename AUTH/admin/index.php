@@ -45,8 +45,33 @@ function aut_journal_explain($tab, $ev) {
     return (string) ($all[($tab === 'org' ? 'O_' : 'A_') . $ev] ?? '');
 }
 
+/**
+ * User cell of a log row. In the archers' log, an action done for someone else carries its author
+ * ($row->by): the author first, then for whom and, for a registration, in which quality.
+ * $people: licence => array(name, club), from the archers' accounts already loaded.
+ */
+function aut_journal_who($row, $people) {
+    $e = function ($s) { return htmlspecialchars((string) $s, ENT_QUOTES); };
+    $by = (string) ($row->by ?? '');
+    if ($by === '') return $e($row->u);
+    $label = function ($lic) use ($e, $people) {
+        $name = $people[strtoupper($lic)][0] ?? '';   // bytes: a licence number is ASCII
+        return $e($lic) . ($name !== '' ? ' ' . $e($name) : '');
+    };
+    // The same authors as on "My registrations": club manager, clubmate, authorised person.
+    $role = '';
+    if (preg_match('/^(REG_|WAIT_)/', (string) $row->ev)) {
+        $a = $people[strtoupper($by)][1] ?? '';        // bytes: a licence number is ASCII
+        $s = $people[strtoupper($row->u)][1] ?? '';    // bytes: a licence number is ASCII
+        if ($row->ev === 'REG_CLUB') $role = aut_t('UsLogByClub');
+        elseif ($a !== '' && $s !== '') $role = aut_t($a === $s ? 'UsLogByClubmate' : 'UsLogByDelegate');
+    }
+    return $label($by) . '<br><span class="aut-for">' . $e(aut_t('UsLogFor')) . ' ' . $label($row->u)
+        . ($role !== '' ? ' — ' . $e($role) : '') . '</span>';
+}
+
 /** Renders a log (filter by event + user search + "load more" paging). */
-function aut_journal_block($root, $title, $rows, $more, $events, $curEv, $curU, $off, $lim, $pEv, $pU, $pOff, $tab) {
+function aut_journal_block($root, $title, $rows, $more, $events, $curEv, $curU, $off, $lim, $pEv, $pU, $pOff, $tab, $people = array()) {
     $e = function ($s) { return htmlspecialchars((string) $s, ENT_QUOTES); };
     $url = function ($ev, $u, $o) use ($root, $tab, $pEv, $pU, $pOff) {
         $a = array('tab' => $tab);
@@ -76,7 +101,7 @@ function aut_journal_block($root, $title, $rows, $more, $events, $curEv, $curU, 
         . '</th><th class="Title w-20">IP</th><th class="Title w-40">' . $e(aut_t('UsLogEvent')) . "</th></tr>\n";
     foreach ($rows as $l) {
         $x = aut_journal_explain($tab, (string) $l->ev);
-        $out .= '<tr><td>' . $e($l->w) . '</td><td>' . $e($l->u) . '</td><td>' . $e($l->ip) . '</td><td>'
+        $out .= '<tr><td>' . $e($l->w) . '</td><td>' . aut_journal_who($l, $people) . '</td><td>' . $e($l->ip) . '</td><td>'
             . ($x !== '' ? '<span class="aut-ev" title="' . $e($x) . '">' . $e($l->ev) . '</span>' : $e($l->ev)) . "</td></tr>\n";
     }
     if (!count($rows)) $out .= '<tr><td colspan="4" class="Center">' . $e(aut_t('UsLogNone')) . "</td></tr>\n";
@@ -283,11 +308,15 @@ if ($hasArchers) {
 
 // Logs per audience: org = AuthLog, archer = BookingLog. Can be filtered (event + search) + paged.
 $LOG_LIM = 150;
-$logFetch = function ($table, $p, $ev, $user, $off, $lim) {
+$logFetch = function ($table, $p, $ev, $user, $off, $lim, $by = '') {
     $w = "1=1";
     if ($ev !== '')   $w .= " AND {$p}Event = " . StrSafe_DB($ev);
-    if ($user !== '') $w .= " AND {$p}User LIKE " . StrSafe_DB('%' . str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), $user) . '%');
-    $rs = safe_r_sql("SELECT {$p}When AS w, {$p}User AS u, {$p}IP AS ip, {$p}Event AS ev
+    if ($user !== '') {
+        // Searching a licence also finds what it did for others ($by: the author column).
+        $like = StrSafe_DB('%' . str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), $user) . '%');
+        $w .= $by !== '' ? " AND ({$p}User LIKE $like OR $by LIKE $like)" : " AND {$p}User LIKE $like";
+    }
+    $rs = safe_r_sql("SELECT {$p}When AS w, {$p}User AS u, {$p}IP AS ip, {$p}Event AS ev" . ($by !== '' ? ", $by AS `by`" : '') . "
         FROM $table WHERE $w ORDER BY {$p}Id DESC LIMIT " . (intval($lim) + 1) . " OFFSET " . intval($off));
     $out = array(); while ($r = safe_fetch($rs)) $out[] = $r; return $out;
 };
@@ -301,12 +330,19 @@ $orgLogs = $logFetch('AuthLog', 'Al', $oEv, $oU, $oOff, $LOG_LIM);
 $orgMore = count($orgLogs) > $LOG_LIM; if ($orgMore) array_pop($orgLogs);
 $orgEvents = $logEvents('AuthLog', 'Al');
 
-$hasBkLog = $hasArchers && (bool) safe_fetch(safe_r_sql("SELECT 1 AS x FROM information_schema.TABLES
-    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'BookingLog'"));
+// Columns rather than the table alone: BlBy (the author) only exists once the booking schema ran.
+$bkLogCols = $hasArchers ? safe_fetch(safe_r_sql("SELECT COUNT(*) AS n, SUM(COLUMN_NAME = 'BlBy') AS hasBy
+    FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'BookingLog'")) : null;
+$hasBkLog = $bkLogCols && intval($bkLogCols->n) > 0;
+$people = array();
+foreach ($archers as $a) {
+    // bytes: a licence number is ASCII
+    $people[strtoupper((string) $a->BaLicence)] = array(trim($a->BaFamilyName . ' ' . $a->BaName), (string) $a->BaClubCode);
+}
 $arcLogs = array(); $arcMore = false; $arcEvents = array();
 $aEv = trim((string) ($_GET['aev'] ?? '')); $aU = trim((string) ($_GET['au'] ?? '')); $aOff = max(0, intval($_GET['aoff'] ?? 0));
 if ($hasBkLog) {
-    $arcLogs = $logFetch('BookingLog', 'Bl', $aEv, $aU, $aOff, $LOG_LIM);
+    $arcLogs = $logFetch('BookingLog', 'Bl', $aEv, $aU, $aOff, $LOG_LIM, intval($bkLogCols->hasBy) ? 'BlBy' : '');
     $arcMore = count($arcLogs) > $LOG_LIM; if ($arcMore) array_pop($arcLogs);
     $arcEvents = $logEvents('BookingLog', 'Bl');
 }
@@ -326,6 +362,7 @@ echo aut_adm_open_plain('admin/index.php');
 .aut-pane { display:none; }
 .aut-pane.on { display:block; }
 .aut-ev { border-bottom:1px dotted currentColor; cursor:help; }
+.aut-for { color:#4c4e50; font-size:12px; }
 .aut-ev-legend { margin:8px 0 0; }
 .aut-ev-legend > summary { cursor:pointer; color:var(--header-dark, #01367c); }
 .aut-ev-legend table { margin-top:6px; }
@@ -492,7 +529,7 @@ if ($hasArchers) {
     echo "</tbody>\n</table>\n";
     if ($hasBkLog) {
         echo aut_journal_block($CFG->ROOT_DIR . 'Modules/Custom/AUTH/admin/', aut_t('UsLogArc'),
-            $arcLogs, $arcMore, $arcEvents, $aEv, $aU, $aOff, $LOG_LIM, 'aev', 'au', 'aoff', 'archers');
+            $arcLogs, $arcMore, $arcEvents, $aEv, $aU, $aOff, $LOG_LIM, 'aev', 'au', 'aoff', 'archers', $people);
     }
     // Pages of the licensee space where no licence could be read (READ_NO_LICENCE,
     // READ_ACTION_NEEDED): metadata only, so that a change of the federation's pages shows here.

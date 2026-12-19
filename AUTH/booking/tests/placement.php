@@ -99,16 +99,18 @@ final class Plan
                 'div' => $o['div'] ?? 'CL', 'cls' => $o['cls'] ?? 'S1H', 'age' => array_key_exists('age', $o) ? $o['age'] : 20,
                 'sex' => $o['sex'] ?? 0, 'face' => $o['face'] ?? 0, 'wheelchair' => !empty($o['wheelchair']),
                 'since' => $o['since'] ?? $id);
+            if (isset($o['phys'])) $this->in['archers'][count($this->in['archers']) - 1]['phys'] = $o['phys'];
             $ids[] = $id;
         }
         return $ids;
     }
 
     /** An archer already placed (by hand or by another tool). */
-    public function fixed($t, $l, $fam, $club = 'FIX', $dist = array(18, 18), $wheel = false)
+    public function fixed($t, $l, $fam, $club = 'FIX', $dist = array(18, 18), $wheel = false, $phys = null)
     {
         $id = ++$this->seq;
         $this->in['fixed'][] = array('id' => $id, 't' => $t, 'l' => $l, 'dist' => $dist, 'fam' => $fam, 'club' => $club, 'wheelchair' => $wheel);
+        if ($phys !== null) $this->in['fixed'][count($this->in['fixed']) - 1]['phys'] = $phys;
         return $id;
     }
 
@@ -204,9 +206,12 @@ function check_valid(Plan $p, $res)
         for ($d = 0; $d < $nDist; $d++) {
             $fams = array_map(function ($a) use ($d) { return $a['fams'][$d]; }, $byLetter);
             if ($in['disc'] === 'salle' && $in['rhythm'] <= 4) {
+                $phys = array_map(function ($a) use ($d) { return $a['phys'][$d]; }, $byLetter);
                 foreach (halves($in['rhythm']) as $side => $ls) {
                     $half = array_unique(array_values(array_intersect_key($fams, array_flip($ls))));
                     truthy(count($half) <= 1, "target $t, distance " . ($d + 1) . ", $side half: several families " . show(array_values($half)));
+                    $draw = array_unique(array_values(array_intersect_key($phys, array_flip($ls))));
+                    truthy(count($draw) <= 1, "target $t, distance " . ($d + 1) . ", $side half: several faces " . show(array_values($draw)));
                 }
             }
             truthy(bk_target_layout($in['disc'], $in['rhythm'], $fams)['ok'], "target $t impossible at distance " . ($d + 1) . ': ' . show($fams));
@@ -342,10 +347,10 @@ test_case('5 × 40 and 3 triple faces: 3 + 2 + 3, no 40 with a triple face', fun
     same(array(3, 2, 3), $p->counts($res));
     same(0, $res['mixed40tri']);
 });
-test_case('5 × 60 and 7 × 40: 4 targets of 3, a 60 beside the 40s on the same target', function () {
+test_case('5 × 60 and 7 × 40: 4 targets, no target mixing them when no target more is needed', function () {
     $p = new Plan(); $p->add(5, '60'); $p->add(7, '40');
     $res = $p->run();
-    same(array(3, 3, 3, 3), $p->counts($res));
+    same(array(3, 2, 4, 3), $p->counts($res));
 });
 test_case('71 archers of 7 clubs (7 × 60, 23 × 40, 41 triple): balanced, quota kept, no 40 with a triple face', function () {
     $p = new Plan('salle', 30, 4, 2);
@@ -766,6 +771,67 @@ test_case('full departure: a single barebow alone on its own target rather than 
     $res = $p->run();
     same(array(), $res['unplaced']);
     truthy(Plan::at($res, $bb[0])['t'] <= 3, 'the barebow on a barebow target');
+});
+
+section('One face per half, places beside fixed archers, regulations before targets (1.25.0)');
+
+test_case('2 recurve and 2 compound triple faces on one target: one drawing per half', function () {
+    $p = new Plan('salle', 1, 4, 4);
+    $cl = $p->add(2, 'tri', array('div' => 'CL', 'phys' => array('T2W40', 'T2W40')));
+    $co = $p->add(2, 'tri', array('div' => 'CO', 'phys' => array('T4W40', 'T4W40')));
+    $res = $p->run();
+    same(array(), $res['unplaced']);
+    $h = halves(4);
+    $side = function ($id) use ($res, $h) { return in_array(Plan::at($res, $id)['l'], $h['left'], true) ? 'left' : 'right'; };
+    same($side($cl[0]), $side($cl[1]), 'the recurve archers on one half');
+    same($side($co[0]), $side($co[1]), 'the compound archers on one half');
+    truthy($side($cl[0]) !== $side($co[0]), 'the two drawings on two halves');
+});
+test_case('3 recurve and 1 compound triple faces: never on one target', function () {
+    $p = new Plan('salle', 2, 4, 4);
+    $p->add(3, 'tri', array('div' => 'CL', 'phys' => array('T2W40', 'T2W40')));
+    $p->add(1, 'tri', array('div' => 'CO', 'phys' => array('T4W40', 'T4W40')));
+    $res = $p->run();
+    same(array(), $res['unplaced']);
+    same(2, count($p->byTarget($res)));
+});
+test_case('targets partly held by fixed archers: their free places filled first, no target more', function () {
+    $p = new Plan('salle', 4, 4, 4);
+    $p->fixed(1, 'A', 'tri', 'F1'); $p->fixed(1, 'C', 'tri', 'F2'); $p->fixed(2, 'A', 'tri', 'F3');
+    $p->add(5, 'tri');
+    $res = $p->run();
+    same(array(), $res['unplaced']);
+    same(array(4, 4), $p->counts($res));
+});
+test_case('local improvement: an archer alone joins the others, then the drawings are no longer mixed', function () {
+    $p = new Plan('salle', 3, 4, 4);
+    $cl = $p->add(3, 'tri', array('div' => 'CL', 'phys' => array('T2W40', 'T2W40')));
+    $co = $p->add(2, 'tri', array('div' => 'CO', 'phys' => array('T4W40', 'T4W40')));
+    $ctx = bk_plan_ctx($p->in);
+    $cur = array($cl[0] => array('t' => 1, 'l' => 'A'), $cl[1] => array('t' => 2, 'l' => 'A'), $cl[2] => array('t' => 2, 'l' => 'C'),
+                 $co[0] => array('t' => 2, 'l' => 'B'), $co[1] => array('t' => 2, 'l' => 'D'));
+    $after = bk_plan_improve($ctx, $cur, $cur);
+    $s = bk_plan_score($ctx, $after, $cur);
+    same(0, $s[2], 'no rule broken');
+    same(2, $s[3], 'two targets');
+    same(0, $s[5], 'no target with two drawings');
+    same($after[$co[0]], $cur[$co[0]], 'the compound archers stay');
+});
+test_case('local improvement: two compound archers beside a fixed recurve archer swap with two recurve archers as a block', function () {
+    $p = new Plan('salle', 2, 4, 4);
+    $p->fixed(1, 'A', 'tri', 'F1', array(18, 18), false, array('T2W40', 'T2W40'));
+    $cl = $p->add(2, 'tri', array('div' => 'CL', 'phys' => array('T2W40', 'T2W40')));
+    $co = $p->add(2, 'tri', array('div' => 'CO', 'phys' => array('T4W40', 'T4W40')));
+    $ctx = bk_plan_ctx($p->in);
+    $cur = array($co[0] => array('t' => 1, 'l' => 'B'), $co[1] => array('t' => 1, 'l' => 'D'),
+                 $cl[0] => array('t' => 2, 'l' => 'A'), $cl[1] => array('t' => 2, 'l' => 'B'));
+    same(1, bk_plan_score($ctx, $cur, $cur)[5], 'one target with two drawings before');
+    $after = bk_plan_improve($ctx, $cur, $cur);
+    $s = bk_plan_score($ctx, $after, $cur);
+    same(0, $s[5], 'no target with two drawings');
+    same(0, $s[2], 'no rule broken');
+    same(2, $s[3], 'two targets');
+    same(4, $s[7], 'four archers moved');
 });
 
 section('A large departure');

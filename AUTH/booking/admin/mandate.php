@@ -45,7 +45,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         header('Location: ' . $self . ($v ? '?vis=1' : '?vis=0'));
         exit;
     } else {
-        bk_mandate_save($TOUR, bk_mandate_from_post($_POST));
+        $data = bk_mandate_from_post($_POST);
+        // The picker shows the automatic colour: left as it is, nothing is chosen, and the
+        // invitation keeps following the club's logo.
+        $auto = bk_ct_one($TOUR)['auto'];
+        if ($auto !== '' && $data['color'] === $auto) $data['color'] = BK_CT_DEFAULT;
+        bk_mandate_save($TOUR, $data);
         $cfg = bk_comp_config($TOUR);
         $msg = bk_t('AmSaved');
     }
@@ -74,6 +79,8 @@ if (!empty($_GET['pdf']) && $data) {
     ));
 }
 if (!empty($_GET['print']) && $data) {
+    // The places of the events the preview could not show at once (gauges being recomputed).
+    if (!empty($_GET['places'])) bk_mandate_places_json($TOUR, $data);
     bk_mandate_document($data, $m, array(
         // Organiser: ianseo session open → logos through TourLogo.php.
         'logo'    => function ($type, $w) use ($CFG) {
@@ -81,6 +88,7 @@ if (!empty($_GET['print']) && $data) {
         },
         'regUrl'  => bk_share_url('competition.php?t=' . $TOUR),
         'shopUrl' => bk_mandate_shop_url($TOUR, $abs),
+        'placesUrl' => $self . '?print=1&places=1',
         'toolbar' => '<a class="mn-print" href="' . bk_e($self) . '?pdf=1" target="_blank" rel="noopener">' . $pdfIcon . bk_e(bk_t('PrintOrPdf')) . '</a>'
                    . '<a class="mn-close" href="' . bk_e($self) . '">' . bk_e(bk_t('AmBackSettings')) . '</a>',
     ));
@@ -168,12 +176,18 @@ $out .= '</div>';
 
 // Templates and colour.
 $swatches = '';
-foreach (array('#0254a8', '#c0392b', '#1a8a3f', '#7d3c98', '#d35400', '#00838f', '#e67e22', '#20263d') as $sw) {
-    $swatches .= '<span class="bk-swatch" style="background:' . bk_e($sw) . '" data-c="' . bk_e($sw) . '" title="' . bk_e($sw) . '"></span>';
+$auto = bk_ct_one($TOUR)['auto'];
+$proposed = array('#0254a8', '#c0392b', '#1a8a3f', '#7d3c98', '#d35400', '#00838f', '#e67e22', '#f1c40f', '#20263d');
+// With a logo colour, the first swatch is that colour ("automatic") and the blue stays offered,
+// one unit off the value that means "not chosen".
+if ($auto !== '') array_splice($proposed, 0, 1, array($auto, '#0254a9'));
+foreach ($proposed as $sw) {
+    $title = $sw === $auto ? bk_t('AmColourAuto') : $sw;
+    $swatches .= '<span class="bk-swatch" style="background:' . bk_e($sw) . '" data-c="' . bk_e($sw) . '" title="' . bk_e($title) . '"></span>';
 }
 list($qTpl, $hTpl) = aut_adm_help(bk_e(bk_t('AmTplMandateHint')));
 list($qShare, $hShare) = aut_adm_help(bk_e(bk_t('AmTplShareHint')));
-list($qCol, $hCol) = aut_adm_help(bk_e(bk_t('AmColourHint')));
+list($qCol, $hCol) = aut_adm_help(bk_e(bk_t('AmColourHint') . ' ' . bk_t('AmColourAutoHint')));
 $out .= '<form method="post" id="bk-mandate">' . bk_csrf_field()
     . '<div class="bk-sec"><h2>' . bk_e(bk_t('AmTplTitle')) . '</h2><div class="bk-two">'
     . '<div><label for="template">' . bk_e(bk_t('AmTplMandate')) . $qTpl . '</label>' . $select('template', bk_mandate_templates(), $m['template'])

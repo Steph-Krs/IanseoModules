@@ -21,8 +21,10 @@ require_once __DIR__ . '/competition.php';
 require_once __DIR__ . '/pricing.php';
 require_once __DIR__ . '/payment.php';
 require_once __DIR__ . '/ui.php';
+require_once __DIR__ . '/sessionrules.php';  // start of a departure (bk_sheet_mode)
 require_once __DIR__ . '/ffta-event.php';   // itinerary links
 require_once __DIR__ . '/field-events.php';  // what can really be shot (bk_field_possible)
+require_once __DIR__ . '/comptheme.php';     // colour of the club's logo, palette
 
 /** Available templates: key => readable label. */
 function bk_mandate_templates()
@@ -143,7 +145,7 @@ function bk_mandate_get($cfg)
     $d = array(
         'template'       => 'sobre',
         'share_template' => 'bandeau',                  // template of the shareable picture (share.php)
-        'color'          => '#0254a8',                  // default blue (shared by mandate and picture)
+        'color'          => '#0254a8',                  // default blue: not chosen (see below)
         'logos'          => array('L' => 1, 'R' => 1, 'B' => 1),
         'show'           => $show,
         'blocks'         => array(),                    // section key => free text
@@ -179,6 +181,12 @@ function bk_mandate_get($cfg)
                 }
             }
         }
+    }
+    // No colour chosen: that of the organising club's logo (shared by mandate, picture and pages).
+    if ($d['color'] === BK_CT_DEFAULT) {
+        $tourId = intval(is_object($cfg) ? ($cfg->BcTournament ?? 0) : (is_array($cfg) ? ($cfg['BcTournament'] ?? 0) : 0));
+        $auto = $tourId ? bk_ct_one($tourId)['auto'] : '';
+        if ($auto !== '') $d['color'] = $auto;
     }
     return $d;
 }
@@ -239,7 +247,9 @@ function bk_mandate_palette($hex)
     $b = hexdec(substr($hex, 5, 2));
     $mix = function ($c, $target, $ratio) { return (int) round($c + ($target - $c) * $ratio); };
     $light = sprintf('#%02x%02x%02x', $mix($r, 255, 0.90), $mix($g, 255, 0.90), $mix($b, 255, 0.90));
-    $dark  = sprintf('#%02x%02x%02x', $mix($r, 0, 0.30), $mix($g, 0, 0.30), $mix($b, 0, 0.30));
+    // The titles use the dark shade: the same readable one as on the pages (a yellow logo would
+    // otherwise give pale titles).
+    $dark  = bk_ct_palette($hex)['dark'];
     $lum   = 0.299 * $r + 0.587 * $g + 0.114 * $b;   // contrast of the text on the primary
     // bytes: a #rrggbb colour is ASCII
     return array('primary' => strtolower($hex), 'light' => $light, 'dark' => $dark,
@@ -366,14 +376,16 @@ function bk_mandate_fee_table($tourId, $base, $p, $sessions)
  * $team: the team events (their classes: every group of team members, EventClass.EcTeamEvent > 0);
  * their cells show the event's name, which says its format. $okCats / $okEvents: what can really be
  * shot ('DIV|CLS' => true, 'ind|CODE' / 'team|CODE' => true), or null for everything. $places
- * (individual events): each block also tells the places still open to it (bk_mandate_block_places).
+ * (individual events): each block also tells the places still open to it (bk_mandate_block_places);
+ * 'cache': only those the gauge cache already holds, the others marked 'wait' (and 'pending' set).
+ * $minima (individual events, bk_mn_invitation): each block tells the minimum of its event.
  * Returns null when there is no such event, else ['groups' => [['title' => label or '',
- * 'fh' => part|null, 'mx' => part|null]…], 'duels' => bool, 'at' => local time of the places or ''];
+ * 'fh' => part|null, 'mx' => part|null]…], 'duels' => bool, 'at' => local time of the places or '', 'pending' => bool];
  * a part: ['cols' => [ClId…], 'women' => count of the women columns (0 in the mixed part),
  * 'rows' => [['div' => label, 'lanes' => [[block…]…]]…]], a block: ['s', 'e' (columns, inclusive),
- * 'code' (EvCode), 'label', 'name', 'duels', 'places' (int or null)].
+ * 'code' (EvCode), 'label', 'name', 'duels', 'places' (int or null), 'wait' (bool), 'key' (code|bow|classes)].
  */
-function bk_mandate_event_grid($tourId, $team = false, $okCats = null, $okEvents = null, $places = false)
+function bk_mandate_event_grid($tourId, $team = false, $okCats = null, $okEvents = null, $places = false, $minima = null)
 {
     $tourId = intval($tourId);
     $tr = safe_fetch(safe_r_sql("SELECT ToLocRule, ToType FROM Tournament WHERE ToId = $tourId"));
@@ -419,7 +431,7 @@ function bk_mandate_event_grid($tourId, $team = false, $okCats = null, $okEvents
     unset($ev);
     if (!$events) return null;
 
-    $calc = $places && !$team ? bk_mandate_places_ctx($tourId) : null;
+    $calc = $places && !$team ? bk_mandate_places_ctx($tourId, $places === 'cache') : null;
     $out = array('groups' => array(), 'duels' => false, 'at' => $calc ? $calc['at'] : '');
     $titles = $tae ? array('I' => bk_t('MnTaeI'), 'N' => bk_t('MnTaeN'), 'O' => bk_t('MnEvOther')) : array('' => '');
     foreach ($titles as $grp => $title) {
@@ -427,9 +439,11 @@ function bk_mandate_event_grid($tourId, $team = false, $okCats = null, $okEvents
         foreach (array('fh', 'mx') as $part) {
             $mine = array_filter($events, function ($ev) use ($grp, $part) { return $ev['grp'] === (string) $grp && $ev['part'] === $part; });
             if ($mine) $g[$part] = bk_mandate_grid_part($mine, $part, $divs, $cls, $team, $calc, $out['duels']);
+            if ($g[$part] !== null && $minima && !$team) bk_mandate_grid_minima($g[$part], $minima, $out);
         }
         if ($g['fh'] || $g['mx']) $out['groups'][] = $g;
     }
+    $out['pending'] = $calc ? $calc['pending'] : false;
     return $out['groups'] ? $out : null;
 }
 
@@ -461,10 +475,11 @@ function bk_mandate_grid_part($events, $part, $divs, $cls, $team, &$calc, &$duel
             foreach (array_merge(array_slice($idx, 1), array(null)) as $x) {
                 if ($x !== null && $x === $prev + 1 && !($women && $x === $women)) { $prev = $x; continue; }
                 $run = array_slice($ids, $s, $prev - $s + 1);
+                $pl = $calc ? bk_mandate_block_places($calc, $d, $run) : null;
                 $blocks[] = array('s' => $s, 'e' => $prev, 'code' => (string) $code, 'name' => $ev['name'], 'duels' => $ev['duels'],
                     // A team event by its name (it says the format); an individual one by its classes.
                     'label' => $team ? $ev['name'] : implode('-', $run),
-                    'places' => $calc ? bk_mandate_block_places($calc, $d, $run) : null);
+                    'places' => $pl, 'wait' => $calc && $pl === null, 'key' => $code . '|' . $d . '|' . implode('-', $run));
                 if ($ev['duels']) $duels = true;
                 if ($x !== null) $s = $prev = $x;
             }
@@ -483,16 +498,32 @@ function bk_mandate_grid_part($events, $part, $divs, $cls, $team, &$calc, &$duel
     return $rows ? array('cols' => $ids, 'women' => $women, 'rows' => $rows) : null;
 }
 
+/** Writes its minimum on each block of a part, and keeps the note of the table when one has one. */
+function bk_mandate_grid_minima(&$part, $minima, &$out)
+{
+    foreach ($part['rows'] as &$row) {
+        foreach ($row['lanes'] as &$lane) {
+            foreach ($lane as &$b) {
+                if (!isset($minima['by'][$b['code']])) continue;
+                $b['min'] = $minima['by'][$b['code']];
+                $out['minNote'] = $minima['note'];
+            }
+        }
+    }
+    unset($row, $lane, $b);
+}
+
 /**
  * What the places of the event blocks need, read once: each departure (its places left, its
  * placement context) and the faces of the competition. See bk_mandate_block_places.
  */
-function bk_mandate_places_ctx($tourId)
+function bk_mandate_places_ctx($tourId, $cacheOnly = false)
 {
     require_once __DIR__ . '/places.php';
     $tourId = intval($tourId);
     $at = safe_fetch(safe_r_sql("SELECT " . bk_local_now_sql() . " AS n FROM Tournament WHERE ToId = $tourId"));
-    $c = array('tour' => $tourId, 'at' => $at ? (string) $at->n : '', 'faces' => bk_caps_faces($tourId), 'choices' => array(), 'ses' => array());
+    $c = array('tour' => $tourId, 'at' => $at ? (string) $at->n : '', 'faces' => bk_caps_faces($tourId), 'choices' => array(), 'ses' => array(),
+               'cacheOnly' => $cacheOnly, 'pending' => false);
     foreach (bk_comp_sessions($tourId) as $s) {
         $o = intval($s->SesOrder);
         $c['ses'][$o] = array('left' => max(0, intval($s->Places) - intval($s->Pris)), 'ctx' => bk_profile_ctx($tourId, $o));
@@ -504,11 +535,13 @@ function bk_mandate_places_ctx($tourId)
  * Places still open to one block of an event (bow $div, classes $classes), all departures together:
  * on each departure where one of these classes is admitted, the places of their profiles (class ×
  * face it may choose) taken together (bk_profile_left_multi, the registration gauge), never more
- * than the places left on the departure.
+ * than the places left on the departure. Null when $c['cacheOnly'] and a gauge is not known yet
+ * ($c['pending'] then set).
  */
 function bk_mandate_block_places(&$c, $div, $classes)
 {
     $total = 0;
+    $wait = false;
     foreach ($c['ses'] as $o => &$s) {
         $profiles = array();
         foreach ($classes as $cl) {
@@ -519,10 +552,76 @@ function bk_mandate_block_places(&$c, $div, $classes)
         }
         if (!$profiles) continue;
         if ($s['ctx'] === null) { $total += $s['left']; continue; }
-        $total += min($s['left'], bk_profile_left_multi($s['ctx'], $div, $profiles));
+        $n = bk_profile_left_multi($s['ctx'], $div, $profiles, !empty($c['cacheOnly']));
+        if ($n === null) { $wait = true; continue; }
+        $total += min($s['left'], $n);
     }
     unset($s);
+    if ($wait) { $c['pending'] = true; return null; }
     return $total;
+}
+
+/**
+ * Answer to the invitation asking for the places of its events (?places=1 of the page that shows
+ * it, behind the same guard): computes what the gauge cache does not hold yet, then JsonOut with
+ * 'places' => [block key => ['n' => places, 't' => text]] and 'at' => when. One request computes
+ * at a time for a competition: the others wait for it, then read what it left in the cache.
+ */
+function bk_mandate_places_json($tourId, $data)
+{
+    global $CFG;
+    $tourId = intval($tourId);
+    $out = array('error' => 0, 'msg' => '', 'at' => '', 'places' => array());
+    if (!$data || empty($data['cfg']->BcOpen) || !$data['eventGrid']) JsonOut($out);
+    // Reads only from here: the session is released so the other pages of this browser go on.
+    if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+    // bytes: a hexadecimal digest is ASCII
+    $lock = @fopen(rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'ianseo-gauge-'
+        . substr(md5(__DIR__ . '|' . ($CFG->DB_NAME ?? '')), 0, 12) . '-' . $tourId . '.lock', 'c');
+    if ($lock) flock($lock, LOCK_EX);
+    $g = bk_mandate_event_grid($tourId, false, $data['poss'][0], $data['poss'][1], true, $data['minima']);
+    if ($lock) { flock($lock, LOCK_UN); fclose($lock); }
+    if ($g) {
+        foreach ($g['groups'] as $grp) foreach (array('fh', 'mx') as $part) {
+            if (!$grp[$part]) continue;
+            foreach ($grp[$part]['rows'] as $row) foreach ($row['lanes'] as $lane) foreach ($lane as $b) {
+                if (!isset($b['places']) || $b['places'] === null) continue;
+                $pl = intval($b['places']);
+                $out['places'][$b['key']] = array('n' => $pl, 't' => $pl > 0 ? bk_t($pl > 1 ? 'PlacesMany' : 'PlacesOne', $pl) : bk_t('StFull'));
+            }
+        }
+        if ($g['at'] !== '') $out['at'] = bk_t('AcPlacesAt', bk_date_time($g['at']));
+    }
+    JsonOut($out);
+}
+
+/** The script of the invitation that asks once for every place still to compute (bk_mandate_places_json). */
+function bk_mandate_places_script()
+{
+    return <<<'JS'
+<script>
+(function () {
+    var note = document.querySelector('.mn-pl-note');
+    if (!note || !window.fetch) return;
+    var cells = document.querySelectorAll('.mn-evg-wait');
+    function fill(j) {
+        for (var i = 0; i < cells.length; i++) {
+            var c = cells[i], p = j && j.places ? j.places[c.getAttribute('data-pl')] : null;
+            c.classList.remove('mn-evg-wait');
+            if (!p) { c.textContent = ''; continue; }
+            c.textContent = c.getAttribute('data-narrow') ? String(p.n) : p.t;
+            if (p.n <= 0) c.classList.add('mn-evg-full');
+        }
+        var at = note.querySelector('.mn-pl-at');
+        if (at && j && j.at) at.textContent = j.at;
+    }
+    fetch(note.getAttribute('data-url'), { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { fill(j && j.error === 0 ? j : null); })
+        .catch(function () { fill(null); });
+})();
+</script>
+JS;
 }
 
 /**
@@ -575,12 +674,24 @@ function bk_mandate_event_grid_html($g, $st)
                     // A long label in a single narrow column: a smaller font rather than a word cut anywhere.
                     $lab = bk_e($b['label']);
                     if ($w * $span < 9 && mb_strlen($b['label']) > 5) $lab = '<span class="mn-evg-s" style="font-size:' . ($pdf ? '6pt' : '9px;white-space:nowrap;letter-spacing:-.2px') . '">' . $lab . '</span>';
+                    // Minimum asked of the archers of the event (lib/minima.php).
+                    if (!empty($b['min'])) {
+                        $min = bk_e($b['min']);
+                        // The PDF core font has no "≥": written in DejaVu (bk_mandate_pdf_glyphs).
+                        if ($pdf && function_exists('bk_mandate_pdf_glyphs')) $min = bk_mandate_pdf_glyphs($min);
+                        $lab .= '<br><span class="mn-evg-min">' . $min . '</span>';
+                    }
                     // Places still open to the event (online invitation, registration open).
                     if (isset($b['places']) && $b['places'] !== null) {
                         $pl = intval($b['places']);
                         // A narrow cell: the number alone (the note under the table says what it is).
                         $txt = $w * $span < 9 ? (string) $pl : ($pl > 0 ? bk_t($pl > 1 ? 'PlacesMany' : 'PlacesOne', $pl) : bk_t('StFull'));
                         $lab .= '<br><span class="mn-evg-p' . ($pl > 0 ? '' : ' mn-evg-full') . '">' . bk_e($txt) . '</span>';
+                    } elseif (!empty($b['wait'])) {
+                        // Not known yet: filled by the page once computed (bk_mandate_places_json).
+                        $narrow = $w * $span < 9;
+                        $lab .= '<br><span class="mn-evg-p mn-evg-wait" data-pl="' . bk_e($b['key']) . '"' . ($narrow ? ' data-narrow="1"' : '') . '>'
+                            . bk_e($narrow ? '…' : bk_t('MnPlacesWait')) . '</span>';
                     }
                     // Something added to each block by the caller (the minima of the organiser's page).
                     if (isset($st['extra']) && is_callable($st['extra'])) $lab .= $st['extra']($b);
@@ -599,6 +710,11 @@ function bk_mandate_event_grid_html($g, $st)
         $out .= '<p class="mn-evg-legend" style="margin:4px 0 0;font-size:' . ($pdf ? '7.5pt' : '12px') . ';color:#4c4e50">'
             . '<span style="' . ($pdf ? 'background-color:' : 'background:') . $st['duel'] . ';color:' . $st['on'] . ';">&nbsp;' . bk_e(bk_t('MnDuels')) . '&nbsp;</span> '
             . bk_e(bk_t('MnEvDuelsLegend')) . '</p>';
+    }
+    if (!empty($g['minNote'])) {
+        $note = bk_e($g['minNote']);
+        if ($pdf && function_exists('bk_mandate_pdf_glyphs')) $note = bk_mandate_pdf_glyphs($note);
+        $out .= '<p class="mn-evg-legend" style="margin:4px 0 0;font-size:' . ($pdf ? '7.5pt' : '12px') . ';color:#4c4e50">' . $note . '</p>';
     }
     return $out;
 }
@@ -666,6 +782,13 @@ function bk_mandate_data($tourId)
     if ($town === '') $town = trim((string) $t->ToWhere);
     $mailSubject = implode(' - ', array_filter(array(trim((string) $t->ToCode), $town, bk_date_fr($t->ToWhenFrom)), 'strlen'));
 
+    // Minima asked of the archers (lib/minima.php), read once for both event tables.
+    $minima = null;
+    if (trim((string) ($cfg->BcRankRules ?? '')) !== '') {
+        require_once __DIR__ . '/minima.php';
+        $minima = bk_mn_invitation($cfg);
+    }
+
     return array(
         'tour'        => $t,
         'cfg'         => $cfg,
@@ -679,7 +802,8 @@ function bk_mandate_data($tourId)
         'format'      => implode(' — ', $format),
         'duels'       => $duels,
         'events'      => $events,
-        'eventGrid'   => bk_mandate_event_grid($tourId, false, $filter ? $poss['cats'] : null, $filter ? $poss['events'] : null),
+        'eventGrid'   => bk_mandate_event_grid($tourId, false, $filter ? $poss['cats'] : null, $filter ? $poss['events'] : null, false, $minima),
+        'minima'      => $minima,
         'teamGrid'    => bk_mandate_event_grid($tourId, true, $filter ? $poss['cats'] : null, $filter ? $poss['events'] : null),
         'poss'        => $filter ? array($poss['cats'], $poss['events']) : array(null, null),
         'faces'       => $faces,
@@ -918,6 +1042,19 @@ function bk_final_events($tourId, $team)
 }
 
 /**
+ * Is an official document offered to the archers? Programme, participants and results always are
+ * on a published competition (level 2 or 3, user's rule of 2026-12-20: the organiser no longer
+ * chooses); the dossard stays an option, and an unpublished competition reads its columns.
+ */
+function bk_doc_on($cfg, $flag)
+{
+    $get = function ($k) use ($cfg) { return is_object($cfg) ? ($cfg->$k ?? null) : (is_array($cfg) ? ($cfg[$k] ?? null) : null); };
+    if (in_array($flag, array('BcShowProgram', 'BcShowParticipants', 'BcShowResults'), true)
+        && intval($get('BcPublishLevel') ?? 0) >= 2) return true;
+    return intval($get($flag) ?? 0) === 1;
+}
+
+/**
  * Documents of the competition the archers may read. Returns a list of
  * ['key', 'label', 'icon', 'url', 'external'?]: mandate (when visible) + ianseo.net link (when
  * set) + the official ianseo documents whose box the organiser ticked.
@@ -931,9 +1068,7 @@ function bk_docs_list($cfg, $tourId)
             'url' => bk_public_url('mandate.php?t=' . $tourId));
     }
     foreach (bk_doc_defs() as $key => $d) {
-        $flag = $d['flag'];
-        $on = is_object($cfg) ? ($cfg->$flag ?? 0) : (is_array($cfg) ? ($cfg[$flag] ?? 0) : 0);
-        if (intval($on) !== 1) continue;
+        if (!bk_doc_on($cfg, $d['flag'])) continue;
         // A document only makes sense with content (bk_has_* of the def): no programme
         // without times, no participants without entries, no results without scores, no
         // matches without a generated bracket.
@@ -942,6 +1077,9 @@ function bk_docs_list($cfg, $tourId)
             'url' => bk_public_url('document.php?t=' . $tourId . '&doc=' . $key));
     }
     $url = trim((string) (is_object($cfg) ? ($cfg->BcIanseoUrl ?? '') : ($cfg['BcIanseoUrl'] ?? '')));
+    // Published competition: its ianseo.net page as soon as it has one (rebuilt, never typed).
+    $level = intval(is_object($cfg) ? ($cfg->BcPublishLevel ?? 0) : ($cfg['BcPublishLevel'] ?? 0));
+    if ($level >= 2) $url = bk_ianseo_url($tourId);
     if ($url !== '' && preg_match('#^https?://#i', $url)) {
         $out[] = array('key' => 'ianseo', 'icon' => '🔗', 'label' => bk_t('DocIanseo'),
             'url' => $url, 'external' => true);
@@ -1027,6 +1165,39 @@ function bk_dossard_available($cfg, $tourId)
     return bk_dossard_visible($cfg) && bk_dossard_card($tourId) !== null;
 }
 
+/** SQL column: has this registration scored anything yet? (Qualifications in the FROM clause) */
+function bk_sheet_score_sql()
+{
+    return "(QuScore > 0 OR QuHits > 0) AS BkHasScore";
+}
+
+/**
+ * Which official score sheet may the archer open for a registration on departure $order?
+ * 'results' from their first score, whatever the organiser chose; else 'blank' until the departure
+ * starts, when the organiser lets the archers print it in advance; else ''. $first / $last are the
+ * competition's days: outside them the answer needs no query. A departure without a time takes the
+ * blank sheet until the end of its day.
+ */
+function bk_sheet_mode($tourId, $order, $allow, $hasScore, $first, $last)
+{
+    $order = intval($order);
+    if ($order <= 0) return '';
+    if ($hasScore) return 'results';
+    if (!$allow) return '';
+    $today = bk_today();
+    // bytes: ASCII dates
+    if (substr((string) $last, 0, 10) < $today) return '';
+    if (substr((string) $first, 0, 10) > $today) return 'blank';
+    static $starts = array();   // several registrations of a list share a departure
+    $k = intval($tourId) . '|' . $order;
+    if (!isset($starts[$k])) $starts[$k] = bk_session_start_at($tourId, $order);
+    $start = $starts[$k];
+    if ($start === '') return 'blank';
+    // bytes: an ASCII date and time
+    if (substr($start, 11, 8) === '00:00:00') $start = substr($start, 0, 10) . ' 23:59:59';
+    return bk_comp_now($tourId) < $start ? 'blank' : '';
+}
+
 /**
  * Joins + condition of the archer's OWN participations entered by the organiser in ianseo itself
  * (participants list, import), read live from Entries: same rule as the 'IMPORT' rows of
@@ -1052,7 +1223,7 @@ function bk_dossard_entries($tourId, $archer)
     $tourId = intval($tourId);
     $lic  = StrSafe_DB($archer->BaLicence);
     $baid = intval($archer->BaId);
-    $cols = "EnFirstName, EnName, QuSession, QuTarget, QuLetter, DivDescription, ClDescription";
+    $cols = "EnFirstName, EnName, QuSession, QuTarget, QuLetter, DivDescription, ClDescription, " . bk_sheet_score_sql();
     $joins = "INNER JOIN Qualifications ON QuId = EnId
         LEFT  JOIN Divisions      ON DivTournament = $tourId AND DivId = EnDivision
         LEFT  JOIN Classes        ON ClTournament = $tourId AND ClId = EnClass";
@@ -1163,6 +1334,9 @@ function bk_mandate_document($data, $m, $ctx)
     $regUrl  = (string) ($ctx['regUrl'] ?? '');
     $shopUrl = (string) ($ctx['shopUrl'] ?? '');
     $toolbar = (string) ($ctx['toolbar'] ?? '');
+    // Where the page asks for the places of the events not computed yet (bk_mandate_places_json);
+    // without it, they are computed before the page is sent.
+    $placesUrl = (string) ($ctx['placesUrl'] ?? '');
 
     $text = function ($key) use ($m, $data) {
         if (empty($m['blocks'][$key])) return '';
@@ -1245,6 +1419,8 @@ ul.mn-list li{ margin:3px 0; }
 .mn-evg-wrap td[title]{ cursor:help; }
 .mn-evg-p{ font-size:10px; color:#4c4e50; white-space:nowrap; }
 .mn-evg-full{ color:#b3261e; font-weight:600; }
+.mn-evg-wait{ color:#7d8183; font-style:italic; }
+.mn-evg-min{ font-size:10px; font-weight:600; white-space:nowrap; }
 /* An event with matches is drawn in the invitation's colour: its places take the cell's own text colour. */
 .mn-evg-d .mn-evg-p, .mn-evg-d .mn-evg-full{ color:inherit; }
 .mn-evg-d .mn-evg-full{ text-decoration:underline; }
@@ -1468,18 +1644,23 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
     // Events of the competition, last of the invitation (user's choice, 2026-11-15: it can be long):
     // the tables by bow and class, individual then team (bk_mandate_event_grid), with
     // the places still open to each individual event while the registration is open, then faces.
-    $items['events'] = function () use ($m, $data, $chips, $tourId) {
+    $items['events'] = function () use ($m, $data, $chips, $tourId, $placesUrl) {
         if (empty($m['show']['events'])) return '';
         $st = array('head' => 'var(--light)', 'cell' => '#fff', 'line' => '#c9ced6', 'duel' => 'var(--pri)', 'on' => 'var(--on)', 'pdf' => false);
         $ind = $data['eventGrid'];
         if ($ind && !empty($data['cfg']->BcOpen)) {
-            $ind = bk_mandate_event_grid($tourId, false, $data['poss'][0], $data['poss'][1], true) ?: $ind;
+            // With an address to ask them from, the places not computed yet do not hold the page:
+            // a placement simulation per event and departure (seconds after each registration).
+            $ind = bk_mandate_event_grid($tourId, false, $data['poss'][0], $data['poss'][1], $placesUrl !== '' ? 'cache' : true, $data['minima']) ?: $ind;
         }
         $ev = '';
         $sub = function ($key) { return '<p style="margin:8px 0 4px"><b>' . bk_e(bk_t($key)) . '</b></p>'; };
         if ($ind) {
             $ev .= $sub('MnEventsInd') . '<div class="mn-evg-wrap">' . bk_mandate_event_grid_html($ind, $st) . '</div>';
-            if ($ind['at'] !== '') {
+            if (!empty($ind['pending'])) {
+                $ev .= '<p class="mn-text mn-pl-note" style="margin:4px 0 0; color:#4c4e50; font-size:12px" data-url="' . bk_e($placesUrl) . '">'
+                    . bk_e(bk_t('MnPlacesNote')) . ' <span class="mn-pl-at"></span></p>' . bk_mandate_places_script();
+            } elseif ($ind['at'] !== '') {
                 $ev .= '<p class="mn-text" style="margin:4px 0 0; color:#4c4e50; font-size:12px">' . bk_e(bk_t('MnPlacesNote'))
                     . ' ' . bk_e(bk_t('AcPlacesAt', bk_date_time($ind['at']))) . '</p>';
             }

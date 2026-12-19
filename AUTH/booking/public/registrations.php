@@ -3,10 +3,8 @@
  * public/registrations.php — "My registrations": consultation and cancellation, waiting lists,
  * balance of each competition, registrations made for clubmates.
  *
- * ?t=<competition>: the same for ONE competition (button "My registrations" of its page) —
- * each registration (departure, category, target, cancellation), the waiting list, the
- * registrations made for clubmates and the sharing of the participation. Its balance, means of
- * payment, receipt, shop and documents stay on the competition's page.
+ * ?t=<competition>: the same for ONE competition (button "My registrations" of its page), with
+ * the very same cards (rg_card, rg_mates_card) kept open instead of folding.
  */
 require_once __DIR__ . '/boot.php';
 require_once dirname(__DIR__) . '/lib/competition.php';
@@ -17,10 +15,40 @@ require_once dirname(__DIR__) . '/lib/mandate.php';   // bk_mandate_visible
 require_once dirname(__DIR__) . '/lib/waitlist.php';
 require_once dirname(__DIR__) . '/lib/events.php';   // tags of the events chosen
 require_once dirname(__DIR__, 2) . '/shop/lib/link.php';   // shop of a competition
+require_once dirname(__DIR__) . '/lib/comptheme.php';   // look of each competition
 
 $archer = bk_require_archer();
 
-/** The tags of one registration: category, departure, events, validation, target, author. */
+/**
+ * The departure of one registration, its main information: "Departure 1 - 5D" once a target is
+ * given (a registration waiting for validation, or held, has none to show).
+ */
+function rg_dep($r)
+{
+    $held = !empty($r->BrLicHold);
+    $h = '<span class="bk-reg-dep"><span>' . bk_e(bk_t('DepCap', intval($held ? $r->BrHoldSession : $r->QuSession))) . '</span>';
+    if (!$held && intval($r->BrValidated ?? 1) !== 0 && intval($r->QuTarget) > 0) {
+        $tgt = intval($r->QuTarget) . $r->QuLetter;
+        $h .= '<span class="bk-reg-tgt" title="' . bk_e(bk_t('TargetX', $tgt)) . '"><span class="bk-reg-sep">-</span>' . bk_e($tgt) . '</span>';
+    }
+    return $h . '</span>';
+}
+
+/** Who entered the registration (when not the archer) and when, in a small corner block. */
+function rg_when($r, $withPerson)
+{
+    $by = '';
+    if (!$withPerson) {
+        $keys = array('MANAGER' => 'ByClub', 'CLUB' => 'ByClubmate', 'DELEG' => 'ByDelegate', 'IMPORT' => 'ByOrganiser');
+        if (isset($keys[$r->BrByRole])) $by = '<span class="bk-reg-by">' . bk_e(bk_t($keys[$r->BrByRole])) . '</span>';
+    }
+    $ts = strtotime((string) ($r->BrCreated ?? ''));
+    $date = $ts ? '<span class="bk-reg-date" title="' . bk_e(bk_t('RegDateTip')) . '"><span>' . bk_e(date(bk_t('HomeDepDateFmt'), $ts))
+        . '</span><span>' . date('H:i', $ts) . '</span></span>' : '';
+    return ($by . $date) === '' ? '' : '<span class="bk-reg-when">' . $by . $date . '</span>';
+}
+
+/** The tags of one registration: person (club tab), category, events, validation. */
 function rg_tags($r, $withPerson = false)
 {
     $h = '<p class="bk-tags">';
@@ -28,13 +56,11 @@ function rg_tags($r, $withPerson = false)
         $h .= '<span class="bk-tag bk-tag-on">' . bk_e(trim($r->EnFirstName . ' ' . $r->EnName)) . '</span>'
             . '<span class="bk-tag">' . bk_e($r->EnCode) . '</span>';
     }
+    $h .= '<span class="bk-tag">' . bk_e($r->DivDescription ?: $r->EnDivision) . '</span>'
+        . '<span class="bk-tag">' . bk_e($r->ClDescription ?: $r->EnClass) . '</span>';
     // Registration suspended by the daily licence check (lib/licences.php): out of its departure
     // until the licence is in the federation file again.
-    $held = !empty($r->BrLicHold);
-    $h .= '<span class="bk-tag">' . bk_e($r->DivDescription ?: $r->EnDivision) . '</span>'
-        . '<span class="bk-tag">' . bk_e($r->ClDescription ?: $r->EnClass) . '</span>'
-        . '<span class="bk-tag">' . bk_e(bk_t('DepCap', intval($held ? $r->BrHoldSession : $r->QuSession))) . '</span>';
-    if ($held) {
+    if (!empty($r->BrLicHold)) {
         // Its licence is missing, or its new club cannot be placed within the rule (lib/clubmoves.php).
         $club = (string) ($r->BrHoldReason ?? '') === 'club';
         return $h . '<span class="bk-tag bk-tag-wait" title="' . bk_e(bk_t($club ? 'ClubHeldTip' : 'LicHeldTip')) . '">'
@@ -47,25 +73,32 @@ function rg_tags($r, $withPerson = false)
     foreach (bk_ev_tags($r) as $evTag) $h .= '<span class="bk-tag">' . bk_e($evTag) . '</span>';
     if (isset($r->BrValidated) && intval($r->BrValidated) === 0) {
         $h .= '<span class="bk-tag bk-tag-wait">' . bk_e(bk_t('PendingVal')) . '</span>';
-    } elseif (!empty($r->BcShowAssignment) && intval($r->QuTarget) > 0) {
-        $h .= '<span class="bk-tag bk-tag-on">' . bk_e(bk_t('TargetX', intval($r->QuTarget) . $r->QuLetter)) . '</span>';
-    } elseif (!empty($r->BcShowAssignment) && !$withPerson) {
-        $h .= '<span class="bk-tag">' . bk_e(bk_t('TargetNone')) . '</span>';
-    }
-    if (!$withPerson) {
-        $by = array('MANAGER' => 'ByClub', 'CLUB' => 'ByClubmate', 'DELEG' => 'ByDelegate', 'IMPORT' => 'ByOrganiser');
-        if (isset($by[$r->BrByRole])) $h .= '<span class="bk-tag">' . bk_e(bk_t($by[$r->BrByRole])) . '</span>';
     }
     return $h . '</p>';
+}
+
+/**
+ * One registration: departure, author and date, tags, then $mid (request, balance) and the
+ * buttons $act. The places of these parts change with the width (bk.css).
+ */
+function rg_row($r, $withPerson, $act, $mid = '')
+{
+    return '<div class="bk-reg bk-reg-row">' . rg_dep($r) . rg_when($r, $withPerson) . rg_tags($r, $withPerson) . $mid
+        . ($act !== '' ? '<div class="bk-reg-act">' . $act . '</div>' : '') . '</div>';
+}
+
+/** The archer's request to the organiser, when they wrote one. */
+function rg_request($r)
+{
+    return trim((string) $r->BrRequest) !== '' ? '<p class="bk-org">' . bk_e(bk_t('RequestX', $r->BrRequest)) . '</p>' : '';
 }
 
 /** Link to change a registration (lib/modify.php), while the registration is open. */
 function rg_modify_link($enId)
 {
-    return '<a class="bk-btn" href="' . bk_e(bk_public_url('register-comp.php?edit=' . intval($enId))) . '">' . bk_e(bk_t('RegModBtn')) . '</a>';
+    return '<a class="bk-btn bk-reg-mod" href="' . bk_e(bk_public_url('register-comp.php?edit=' . intval($enId))) . '">' . bk_e(bk_t('RegModBtn')) . '</a>';
 }
 
-/** Cancellation form of a registration. */
 /**
  * Address the forms of this page post to: explicit, since posting back to "?ok=1…" would show
  * the registration confirmation again.
@@ -81,13 +114,6 @@ function rg_action()
  * (bk_change_window: by default until the registration closes / the eve of the competition, or
  * until the departure starts when the organiser allows it). '' when neither applies.
  */
-function rg_actions($r, $confirmKey, $labelKey)
-{
-    $h = rg_action_buttons($r, $confirmKey, $labelKey);
-    return $h === '' ? '' : '<div class="bk-reg-act">' . $h . '</div>';
-}
-
-/** Same buttons, without their box (put next to other buttons). */
 function rg_action_buttons($r, $confirmKey, $labelKey)
 {
     static $cfgs = array();
@@ -98,11 +124,127 @@ function rg_action_buttons($r, $confirmKey, $labelKey)
          . ($w['cancel']['ok'] ? rg_cancel_form($r->BrEnId, $confirmKey, $labelKey) : '');
 }
 
+/** Cancellation form of a registration. */
 function rg_cancel_form($enId, $confirmKey, $labelKey)
 {
-    return '<form method="post" action="' . rg_action() . '" onsubmit="return confirm(' . bk_e(json_encode(bk_t($confirmKey), JSON_UNESCAPED_UNICODE)) . ')">'
+    return '<form class="bk-reg-cancel" method="post" action="' . rg_action() . '" onsubmit="return confirm(' . bk_e(json_encode(bk_t($confirmKey), JSON_UNESCAPED_UNICODE)) . ')">'
         . bk_csrf_field() . '<input type="hidden" name="action" value="cancel"><input type="hidden" name="enid" value="' . intval($enId) . '">'
         . '<button type="submit" class="bk-btn bk-btn-danger">' . bk_e(bk_t($labelKey)) . '</button></form>';
+}
+
+/** Score sheet (when the organiser allows it) and, for one's own shoot with arrows, its statistics. */
+function rg_doc_buttons($r, $own)
+{
+    $h = '';
+    // Official score sheet: blank in advance when the organiser allows it, with the results from
+    // the first score (bk_sheet_mode). A suspended registration has no departure.
+    if (!empty($r->BrLicHold) ? '' : bk_sheet_mode($r->BrTournament, $r->QuSession, !empty($r->BcAllowScoresheet),
+            !empty($r->BkHasScore), $r->ToWhenFrom, $r->ToWhenTo)) {
+        $h .= '<a class="bk-btn" href="' . bk_e(bk_public_url('scoresheet-official.php?enid=' . intval($r->BrEnId)))
+            . '" target="_blank" rel="noopener">' . bk_e(bk_t('Scoresheet')) . '</a>';
+    }
+    // Arrows scored: the statistics of this shoot (lib/compstats.php).
+    if ($own && !empty($r->BkHasArrows)) {
+        $h .= '<a class="bk-btn" href="' . bk_e(bk_public_url('stats-comp.php?e=' . intval($r->BrEnId))) . '">' . bk_e(bk_t('CsBtn')) . '</a>';
+    }
+    return $h;
+}
+
+/**
+ * All the buttons of a registration, as two groups (documents, then change and cancel): each group
+ * takes a line of its own on phones, where its buttons share the width and the height (bk.css).
+ */
+function rg_buttons($r, $own, $confirmKey, $labelKey)
+{
+    $h = '';
+    foreach (array(rg_doc_buttons($r, $own), rg_action_buttons($r, $confirmKey, $labelKey)) as $grp) {
+        if ($grp !== '') $h .= '<div class="bk-reg-grp">' . $grp . '</div>';
+    }
+    return $h;
+}
+
+/** Share the participation: the icon on phones, the icon and a short label on computers. */
+function rg_share($tourId)
+{
+    $tip = bk_e(bk_t('ShareTip'));
+    return '<a class="bk-btn bk-share" href="' . bk_e(bk_public_url('share.php?t=' . intval($tourId))) . '" title="' . $tip . '" aria-label="' . $tip . '">'
+        . '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">'
+        . '<path d="M17 6 7 11.5M7 12.5 17 18" fill="none" stroke="currentColor" stroke-width="2.4"/>'
+        . '<circle cx="18" cy="5" r="3.2" fill="currentColor"/><circle cx="6" cy="12" r="3.2" fill="currentColor"/>'
+        . '<circle cx="18" cy="19" r="3.2" fill="currentColor"/></svg><span>' . bk_e(bk_t('ShareShort')) . '</span></a>';
+}
+
+/** Is the signed-in archer of age? (registering clubmates when one registration is the limit) */
+function rg_adult()
+{
+    global $archer;
+    static $adult = null;
+    if ($adult === null) {
+        $lue = bk_lookup_licence($archer->BaLicence);
+        $adult = $lue ? bk_is_major($lue->LueCtrlCode) : false;
+    }
+    return $adult;
+}
+
+/**
+ * Above the registrations of a competition: its documents, its survey and a new registration —
+ * the latter while one may still be added (registration open; with one registration per
+ * archer, only for clubmates, by an adult).
+ */
+function rg_top($t, $c, $regs, $svOpen)
+{
+    $h = '';
+    $withArrows = false;   // arrows or a score: a statistics page or a score sheet to open
+    foreach ($regs as $r0) if (!empty($r0->BkHasArrows) || !empty($r0->BkHasScore)) $withArrows = true;
+    if (bk_docs_list($c, $t) || bk_dossard_available($c, $t) || !empty($c->BcAllowScoresheet) || $withArrows) {
+        $h .= '<a class="bk-btn" href="' . bk_e(bk_public_url('documents.php?t=' . $t)) . '">' . bk_e(bk_t('DocsBtn')) . '</a>';
+    }
+    if (isset($svOpen[$t])) {
+        $h .= '<a class="bk-btn bk-btn-primary" href="' . bk_e(bk_public_url('survey.php?t=' . $t)) . '">'
+            . bk_e(bk_t(intval($svOpen[$t]->Answered) ? 'SurveyEditIcon' : 'SurveyGiveIcon')) . '</a>';
+    }
+    if (!empty($c->BcIsOpen) && !bk_is_finished($c->ToWhenTo)) {
+        $single = !empty(bk_comp_config($t)->BcSingleReg);
+        if (!$single || rg_adult()) {
+            $h .= '<a class="bk-btn bk-btn-primary" href="' . bk_e(bk_public_url('register-comp.php?t=' . $t)) . '">'
+                . bk_e(bk_t($single ? 'RegisterMate' : 'NewReg')) . '</a>';
+        }
+    }
+    return $h === '' ? '' : '<div class="bk-reg-top">' . $h . '</div>';
+}
+
+/**
+ * Below the registrations of a competition: what the archer owes, paid and has left, their
+ * account and receipt, the shop, then the means of payment while something is to be paid.
+ */
+function rg_pay($t, $c, $archer)
+{
+    $lic   = bk_clean_licence($archer->BaLicence);
+    $due   = bk_due_total($t, $lic);
+    $paid  = $due['remaining'] <= 0.005;
+    $free  = $due['total'] <= 0 && abs($due['paid']) < 0.005;
+    $pastG = bk_is_finished($c->ToWhenTo);
+    $known = !$pastG || bk_ledger_tracked($t);   // over and not recorded here: nothing is claimed
+    $pay   = (!$free && !$paid && $known) ? bk_payinfo_get(bk_comp_config($t)) : array();
+    $decl  = (!$free && !$paid) ? bk_payment_get($t, $archer->BaLicence) : null;
+
+    $bal = '';
+    if (!$free) {
+        if ($known) {
+            $p = bk_balance_parts($due, $t);
+            $bal = '<p class="bk-due bk-reg-bal"><span>' . $p['due'] . '</span><span class="bk-bal-paid">' . $p['paid'] . '</span>'
+                . '<span class="bk-bal-state">' . $p['state'] . '</span></p>';
+        } else {
+            $bal = '<p class="bk-due bk-reg-bal">' . bk_balance_line($due, false, $t) . '</p>';
+        }
+    }
+    $btn = '<a class="bk-btn" href="' . bk_e(bk_public_url('receipt.php?comp=' . $t)) . '">' . bk_e(bk_t('AccountReceipt')) . '</a>';
+    // Food & shop of the competition, as on its page.
+    if (!$pastG && ($shpUrl = shp_public_links($t)['shop']) !== '') {
+        $btn .= '<a class="bk-btn" href="' . bk_e($shpUrl) . '">' . bk_e(shp_t('ShCusBookingBtn')) . '</a>';
+    }
+    return '<div class="bk-reg-pay"><div class="bk-reg-paytop">' . $bal . '<div class="bk-reg-payact">' . $btn . '</div></div>'
+        . bk_payinfo_box($pay, $decl) . '</div>';
 }
 
 /** Waiting lists of the archer (and of the clubmates they put on one). */
@@ -134,68 +276,122 @@ function rg_waits($waits, $archer)
     echo '</section>';
 }
 
-/**
- * The registrations of ONE competition: those of the archer (departure, category, target,
- * request, cancellation), their waiting rows, the registrations they made for clubmates, and
- * the sharing of the participation.
- */
-function rg_one_competition($tourId, $archer, $regs, $authored, $waits)
+/** Opening tag of a competition card ($hidden: a past one, shown by the filter of the list). */
+function rg_article($t, $c, $hidden)
 {
-    $mine = array_values(array_filter($regs, function ($r) use ($tourId) { return intval($r->BrTournament) === $tourId; }));
-    $mates = array_values(array_filter($authored, function ($r) use ($tourId) { return intval($r->BrTournament) === $tourId; }));
+    $dd = bk_comp_discipline($c->ToType, $c->ToTypeSubRule, $c->ToTypeName);
+    return '<article' . bk_ct_attrs($t, 'bk-item', true, $hidden ? 'display:none' : '')
+        . ' data-past="' . (bk_is_finished($c->ToWhenTo) ? 1 : 0) . '" data-disc="' . bk_e($dd['key']) . '"><div class="bk-item-main">';
+}
+
+/** Title of a competition card. */
+function rg_title($tag, $c, $iconSize)
+{
+    $dd = bk_comp_discipline($c->ToType, $c->ToTypeSubRule, $c->ToTypeName);
+    return '<' . $tag . ' class="bk-item-h"><span class="bk-item-ic">' . bk_disc_icon($dd['key'], $iconSize) . '</span>'
+        . bk_e($c->ToName) . '</' . $tag . '>';
+}
+
+/** Dates, place and, when given, number of departures of a competition. */
+function rg_meta($c, $nb = 0)
+{
+    return '<p class="bk-meta"><span>' . bk_e(bk_date_range($c->ToWhenFrom, $c->ToWhenTo)) . '</span>'
+        . ($c->ToWhere ? '<span>' . bk_e($c->ToWhere) . '</span>' : '')
+        . ($nb ? '<span class="bk-code">' . bk_e(bk_t($nb > 1 ? 'DepCountMany' : 'DepCountOne', $nb)) . '</span>' : '') . '</p>';
+}
+
+/**
+ * The archer's card of one competition — the same in "My registrations", where it folds ($folds),
+ * and on registrations.php?t=, where it stays open. Sharing, documents and new registration, each
+ * registration, balance and means of payment. $regs may be empty on ?t= (an account without an
+ * online registration: entered by the organiser, or orders of the shop).
+ */
+function rg_card($t, $c, $regs, $archer, $svOpen, $folds)
+{
+    $nb = count($regs);
+    $past = bk_is_finished($c->ToWhenTo);
+    $h = rg_article($t, $c, $folds && $past) . rg_title('h2', $c, 24)
+        . '<div class="bk-meta-row">' . ($nb ? rg_share($t) : '') . rg_meta($c, $nb) . '</div><div class="bk-item-body">';
+    if ($nb) {
+        $h .= rg_top($t, $c, $regs, $svOpen) . '<div class="bk-reg-list">';
+        foreach ($regs as $r) $h .= rg_row($r, false, rg_buttons($r, true, 'CancelDepConfirm', 'CancelDepBtn'), rg_request($r));
+        $h .= '</div>';
+        if (empty($c->BcIsOpen) && !$past) $h .= '<p class="bk-hint">' . bk_e(bk_t('RegsClosed')) . '</p>';
+        $h .= rg_pay($t, $c, $archer);
+    } else {
+        $due = bk_due_total($t, bk_clean_licence($archer->BaLicence));
+        $h .= '<p class="bk-empty">' . bk_e(bk_t('NoRegsComp')) . '</p>';
+        if ($due['total'] > 0 || abs($due['paid']) >= 0.005) $h .= rg_pay($t, $c, $archer);
+    }
+    return $h . '</div></div></article>';
+}
+
+/** The card of the registrations made for clubmates on one competition ("My club"). */
+function rg_mates_card($t, $c, $regs)
+{
+    $unpaid = false;
+    $h = rg_article($t, $c, false) . rg_title('h3', $c, 22) . rg_meta($c) . '<div class="bk-item-body"><div class="bk-reg-list">';
+    foreach ($regs as $r) {
+        $h .= rg_row($r, true, rg_buttons($r, false, 'CancelRegConfirm', 'CancelBtn'), rg_mate_balance($t, $r, $unpaid));
+    }
+    $h .= '</div>';
+    $pay = $unpaid ? bk_payinfo_get(bk_comp_config($t)) : array();   // means accepted (competition level)
+    if ($pay) $h .= '<div class="bk-payinfo"><b>' . bk_e(bk_t('PayMeansTitle')) . '</b>' . bk_paylist_html($pay) . '</div>';
+    return $h . '</div></div></article>';
+}
+
+/** The cards of "My club" ($byTour: competition => registrations), with their explanation. */
+function rg_mates($byTour)
+{
+    $h = '<section class="bk-authored"><p class="bk-hint" style="margin-top:0">' . bk_e(bk_t('ClubTabHint')) . '</p>'
+        . '<div class="bk-authored-list">';
+    foreach ($byTour as $t => $regs) $h .= rg_mates_card($t, $regs[0], $regs);
+    return $h . '</div></section>';
+}
+
+/** Registrations grouped by competition: id => rows, in the order received. */
+function rg_by_competition($rows)
+{
+    $out = array();
+    foreach ($rows as $r) $out[intval($r->BrTournament)][] = $r;
+    return $out;
+}
+
+/**
+ * Page of ONE competition: its waiting rows, the archer's card and the card of the registrations
+ * they made for clubmates, as in "My registrations".
+ */
+function rg_one_competition($tourId, $archer, $regs, $authored, $waits, $svOpen)
+{
+    $mine = rg_by_competition($regs)[$tourId] ?? array();
+    $mates = rg_by_competition($authored)[$tourId] ?? array();
     $waits = array_values(array_filter($waits, function ($w) use ($tourId) { return intval($w->BwTournament) === $tourId; }));
     $c = $mine ? $mine[0] : ($mates ? $mates[0] : null);
     if (!$c) $c = safe_fetch(safe_r_sql("SELECT ToName, ToWhere, ToWhenFrom, ToWhenTo, ToType, ToTypeSubRule, ToTypeName
         FROM Tournament WHERE ToId = $tourId"));
 
     if ($c) {
-        $dd = bk_comp_discipline($c->ToType, $c->ToTypeSubRule, $c->ToTypeName);
         echo '<p class="bk-back"><a href="' . bk_e(bk_public_url('competition.php?t=' . $tourId)) . '">← '
-            . bk_e($c->ToName . ' - ' . bk_t('CompInfoSuffix')) . '</a></p>'
-            . '<div class="bk-detail"><div class="bk-detail-head"><span class="bk-detail-ic">' . bk_disc_icon($dd['key'], 34) . '</span><div>'
-            . '<h1>' . bk_e(bk_t('NavMyRegs')) . '</h1><p class="bk-detail-sub"><span>' . bk_e($c->ToName) . '</span>'
-            . '<span>' . bk_e(bk_date_range($c->ToWhenFrom, $c->ToWhenTo)) . '</span>'
-            . ($c->ToWhere ? '<span>' . bk_e($c->ToWhere) . '</span>' : '') . '</p></div></div>';
+            . bk_e($c->ToName . ' - ' . bk_t('CompInfoSuffix')) . '</a></p>';
     }
-    if (!$c) echo '<div class="bk-detail">';
     if ($waits) rg_waits($waits, $archer);
-
-    if ($mine) {
-        echo '<div class="bk-reg-list">';
-        foreach ($mine as $r) {
-            echo '<div class="bk-reg">' . rg_tags($r)
-                . (trim((string) $r->BrRequest) !== '' ? '<p class="bk-org">' . bk_e(bk_t('RequestX', $r->BrRequest)) . '</p>' : '')
-                . rg_actions($r, 'CancelDepConfirm', 'CancelDepBtn')
-                . '</div>';
-        }
-        echo '</div>';
-        if (empty($mine[0]->BcIsOpen)) echo '<p class="bk-hint">' . bk_e(bk_t('RegsClosed')) . '</p>';
-        if (empty($_GET['ok'])) {   // after a registration, the big share button is already above
-            echo '<p><a class="bk-btn bk-btn-primary" href="' . bk_e(bk_public_url('share.php?t=' . $tourId)) . '">' . bk_e(bk_t('ShareBtn')) . '</a></p>';
-        }
-    } elseif (!$mates && !$waits) {
-        echo '<p class="bk-empty">' . bk_e(bk_t('NoRegsComp')) . '</p>';
-    }
-
-    if ($mates) {
-        echo '<section class="bk-comp-acc"><h2>' . bk_e(bk_t('NavClub')) . '</h2>'
-            . '<p class="bk-hint" style="margin-top:0">' . bk_e(bk_t('ClubTabHint')) . '</p><div class="bk-reg-list">';
-        foreach ($mates as $r) {
-            $dueA = bk_due_total($tourId, $r->BrLicence);
-            $pyA  = bk_payment_get($tourId, $r->BrLicence);
-            $declA = $pyA ? bk_payment_decl_label($pyA->PyDeclMethod ?? '', $pyA->PyDeclWhen ?? '') : '';
-            echo '<div class="bk-reg">' . rg_tags($r, true);
-            if ($dueA['total'] > 0 || abs($dueA['paid']) >= 0.005) {
-                echo '<p class="bk-org">' . bk_balance_line($dueA, !bk_is_finished($r->ToWhenTo) || bk_ledger_tracked($tourId), $tourId)
-                    . ($declA ? '&nbsp;·&nbsp; ' . bk_t('ChoiceX', bk_e($declA)) : '') . '</p>';
-            }
-            echo rg_actions($r, 'CancelRegConfirm', 'CancelBtn');
-            echo '</div>';
-        }
-        echo '</div></section>';
-    }
-    echo '</div><p class="bk-alt" style="margin-top:18px"><a href="' . bk_e(bk_public_url('registrations.php')) . '">'
+    if ($c && ($mine || (!$mates && !$waits))) echo '<div class="bk-list">' . rg_card($tourId, $c, $mine, $archer, $svOpen, false) . '</div>';
+    elseif (!$c) echo '<p class="bk-empty">' . bk_e(bk_t('NoRegsComp')) . '</p>';
+    if ($mates) echo '<h2>' . bk_e(bk_t('NavClub')) . '</h2>' . rg_mates(array($tourId => $mates));
+    echo '<p class="bk-alt" style="margin-top:18px"><a href="' . bk_e(bk_public_url('registrations.php')) . '">'
         . bk_e(bk_t('AllMyRegs')) . '</a></p>';
+}
+
+/** Balance of a registration made for a clubmate, with the means they declared; flags $unpaid. */
+function rg_mate_balance($tourId, $r, &$unpaid)
+{
+    $dueA = bk_due_total($tourId, $r->BrLicence);
+    if ($dueA['total'] > 0 && $dueA['remaining'] > 0.005) $unpaid = true;
+    if ($dueA['total'] <= 0 && abs($dueA['paid']) < 0.005) return '';
+    $pyA = bk_payment_get($tourId, $r->BrLicence);
+    $declA = $pyA ? bk_payment_decl_label($pyA->PyDeclMethod ?? '', $pyA->PyDeclWhen ?? '') : '';
+    return '<p class="bk-org">' . bk_balance_line($dueA, !bk_is_finished($r->ToWhenTo) || bk_ledger_tracked($tourId), $tourId)
+        . ($declA ? '&nbsp;·&nbsp; ' . bk_t('ChoiceX', bk_e($declA)) : '') . '</p>';
 }
 
 $onlyTour = intval($_GET['t'] ?? 0);   // one competition only (see the head of this file)
@@ -234,11 +430,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } elseif (($_POST['action'] ?? '') === 'cancel') {
         $enid = intval($_POST['enid'] ?? 0);
         // Keep the competition BEFORE the removal: the row is gone afterwards.
-        $rsT = safe_r_sql("SELECT EnTournament AS BrTournament FROM Entries WHERE EnId = $enid");
+        $rsT = safe_r_sql("SELECT EnTournament AS BrTournament, EnCode FROM Entries WHERE EnId = $enid");
         $rT  = safe_fetch($rsT);
         $res = bk_unregister($enid, $archer->BaId, $archer->BaLicence);
         if (!empty($res['ok'])) {
-            bk_log('REG_CANCEL', $archer->BaLicence);
+            bk_log('REG_CANCEL', $rT ? bk_clean_licence($rT->EnCode) : $archer->BaLicence);
             if ($rT) {
                 bk_replan_all(intval($rT->BrTournament), bk_comp_config(intval($rT->BrTournament)));
                 bk_waitlist_process(intval($rT->BrTournament));   // the place goes to the waiting list
@@ -248,8 +444,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $err = $res['msg'] ?? bk_t('CancelFailed');
         }
     } elseif (($_POST['action'] ?? '') === 'leave_wait') {
-        if (bk_waitlist_leave(intval($_POST['w'] ?? 0), $archer->BaId, $archer->BaLicence)) {
-            bk_log('WAIT_LEAVE', $archer->BaLicence);
+        $wid = intval($_POST['w'] ?? 0);
+        // Read before leaving: whose place it is (the journal names the archer concerned).
+        $rW = safe_fetch(safe_r_sql("SELECT BwLicence FROM BookingWaitlist WHERE BwId = $wid"));
+        if (bk_waitlist_leave($wid, $archer->BaId, $archer->BaLicence)) {
+            bk_log('WAIT_LEAVE', $rW ? $rW->BwLicence : $archer->BaLicence);
             $ok = bk_t('WaitLeft');
         } else {
             $err = bk_t('WaitGone');
@@ -298,7 +497,7 @@ foreach (bk_club_notices($archer->BaLicence, true) as $n) {
 }
 
 if ($onlyTour > 0) {
-    rg_one_competition($onlyTour, $archer, $regs, $authored, $waits);
+    rg_one_competition($onlyTour, $archer, $regs, $authored, $waits, $svOpen);
     bk_foot();
     exit;
 }
@@ -331,11 +530,7 @@ if (!$regs && $authored) echo '<p class="bk-empty">' . bk_e(bk_t('NoOwnRegs')) .
 if ($regs) {
     // One card per competition, one block per departure.
     $groups = array();
-    foreach ($regs as $r) {
-        $t = intval($r->BrTournament);
-        if (!isset($groups[$t])) $groups[$t] = array('c' => $r, 'regs' => array());
-        $groups[$t]['regs'][] = $r;
-    }
+    foreach (rg_by_competition($regs) as $t => $rows) $groups[$t] = array('c' => $rows[0], 'regs' => $rows);
     // From the nearest date to the furthest, whatever the filter shown: upcoming ones (the one
     // under way included, it is not over) from the soonest, past ones from the latest.
     $upG = array(); $pastGroups = array();
@@ -345,6 +540,7 @@ if ($regs) {
     uasort($upG, function ($a, $b) { return strcmp($a['c']->ToWhenFrom, $b['c']->ToWhenFrom); });
     uasort($pastGroups, function ($a, $b) { return strcmp($b['c']->ToWhenFrom, $a['c']->ToWhenFrom); });
     $groups = $upG + $pastGroups;
+    bk_ct_get(array_keys($groups));   // looks of all the cards, read at once
     // Disciplines present, for the filter.
     $labels = bk_disc_labels();
     $discList = array();
@@ -365,61 +561,7 @@ if ($regs) {
     }
     echo '</div><div class="bk-list">';
 
-    foreach ($groups as $t => $g) {
-        $c = $g['c'];
-        $nb = count($g['regs']);
-        $due  = bk_due_total($t, bk_clean_licence($archer->BaLicence));
-        $paid = $due['remaining'] <= 0.005;
-        $free = $due['total'] <= 0 && abs($due['paid']) < 0.005;
-        $pastG = bk_is_finished($c->ToWhenTo) ? 1 : 0;
-        $known = !$pastG || bk_ledger_tracked($t);   // over and not recorded here: nothing is claimed
-        $pay  = (!$free && !$paid && $known) ? bk_payinfo_get(bk_comp_config($t)) : array();
-        $ddG  = bk_comp_discipline($c->ToType, $c->ToTypeSubRule, $c->ToTypeName);
-        $declRow = (!$free && !$paid) ? bk_payment_get($t, $archer->BaLicence) : null;
-
-        echo '<article class="bk-item" data-past="' . $pastG . '" data-disc="' . bk_e($ddG['key']) . '"'
-            . ($pastG ? ' style="display:none"' : '') . '><div class="bk-item-main">'
-            . '<h2 class="bk-item-h"><span class="bk-item-ic">' . bk_disc_icon($ddG['key'], 24) . '</span>' . bk_e($c->ToName) . '</h2>'
-            . '<p class="bk-meta"><span>' . bk_e(bk_date_range($c->ToWhenFrom, $c->ToWhenTo)) . '</span>'
-            . ($c->ToWhere ? '<span>' . bk_e($c->ToWhere) . '</span>' : '')
-            . '<span class="bk-code">' . bk_e(bk_t($nb > 1 ? 'DepCountMany' : 'DepCountOne', $nb)) . '</span></p>'
-            . '<div class="bk-reg-list">';
-        foreach ($g['regs'] as $r) {
-            echo '<div class="bk-reg">' . rg_tags($r)
-                . (trim((string) $r->BrRequest) !== '' ? '<p class="bk-org">' . bk_e(bk_t('RequestX', $r->BrRequest)) . '</p>' : '')
-                . '<div class="bk-reg-act">'
-                . (!empty($r->BcAllowScoresheet) ? '<a class="bk-btn" href="' . bk_e(bk_public_url('scoresheet-official.php?enid=' . intval($r->BrEnId)))
-                    . '" target="_blank" rel="noopener">' . bk_e(bk_t('Scoresheet')) . '</a>' : '')
-                // Arrows scored: the statistics of this shoot (lib/compstats.php).
-                . (!empty($r->BkHasArrows) ? '<a class="bk-btn" href="' . bk_e(bk_public_url('stats-comp.php?e=' . intval($r->BrEnId))) . '">' . bk_e(bk_t('CsBtn')) . '</a>' : '')
-                . rg_action_buttons($r, 'CancelDepConfirm', 'CancelDepBtn')
-                . '</div></div>';
-        }
-        echo '</div>';
-
-        echo bk_payinfo_box($pay, $declRow);
-        echo '</div><div class="bk-item-act">';
-        if (isset($svOpen[$t])) {
-            echo '<p><a class="bk-btn bk-btn-primary" href="' . bk_e(bk_public_url('survey.php?t=' . $t)) . '">'
-                . bk_e(bk_t(intval($svOpen[$t]->Answered) ? 'SurveyEditIcon' : 'SurveyGiveIcon')) . '</a></p>';
-        }
-        echo ($free ? '' : '<p class="bk-due">' . bk_balance_line($due, $known, $t) . '</p>')
-            . '<p><a class="bk-btn" href="' . bk_e(bk_public_url('receipt.php?comp=' . $t)) . '">' . bk_e(bk_t('AccountReceipt')) . '</a></p>';
-        // Food & shop of the competition, as on its page.
-        if (!$pastG && ($shpUrl = shp_public_links($t)['shop']) !== '') {
-            echo '<p><a class="bk-btn" href="' . bk_e($shpUrl) . '">' . bk_e(shp_t('ShCusBookingBtn')) . '</a></p>';
-        }
-        $withArrows = false;
-        foreach ($g['regs'] as $r0) if (!empty($r0->BkHasArrows)) $withArrows = true;
-        if (bk_docs_list($c, $t) || bk_dossard_available($c, $t) || !empty($c->BcAllowScoresheet) || $withArrows) {
-            echo '<p><a class="bk-btn" href="' . bk_e(bk_public_url('documents.php?t=' . $t)) . '">' . bk_e(bk_t('DocsBtn')) . '</a></p>';
-        }
-        echo '<p><a class="bk-btn" href="' . bk_e(bk_public_url('share.php?t=' . $t)) . '">' . bk_e(bk_t('ShareBtn')) . '</a></p>'
-            . (!empty($c->BcIsOpen)
-                ? '<p><a class="bk-btn" href="' . bk_e(bk_public_url('register-comp.php?t=' . $t)) . '">' . bk_e(bk_t('AddReg')) . '</a></p>'
-                : '<p class="bk-hint">' . bk_e(bk_t('RegsClosed')) . '</p>')
-            . '</div></article>';
-    }
+    foreach ($groups as $t => $g) echo rg_card($t, $g['c'], $g['regs'], $archer, $svOpen, true);
     echo '</div><p class="bk-empty" id="bk-reg-none"' . ($upG ? ' hidden' : '') . '>' . bk_e(bk_t('NoRegMatch')) . '</p>';
     ?>
   <script>
@@ -454,9 +596,7 @@ if ($regs) {
 // organiser in ianseo, shop only): their balance and receipt belong here too.
 $regTours = array();
 foreach ($regs as $r) $regTours[intval($r->BrTournament)] = true;
-$others = array_filter(bk_archer_accounts(bk_clean_licence($archer->BaLicence)), function ($x) use ($regTours) {
-    return !isset($regTours[$x['ToId']]);
-});
+$others = bk_archer_accounts(bk_clean_licence($archer->BaLicence), $regTours);
 if ($others) {
     echo '<section class="bk-block" style="margin-top:16px"><h2>' . bk_e(bk_t('OtherComps')) . '</h2>'
         . '<p class="bk-hint">' . bk_e(bk_t('OtherCompsHint')) . '</p>';
@@ -482,48 +622,9 @@ echo '</div>';   // panel "mine"
 
 if ($authored) {
     // Registrations made for clubmates — grouped by competition.
-    $ag = array();
-    foreach ($authored as $r) {
-        $t = intval($r->BrTournament);
-        if (!isset($ag[$t])) $ag[$t] = array('c' => $r, 'regs' => array());
-        $ag[$t]['regs'][] = $r;
-    }
-    echo '<div class="bk-tabpanel" data-panel="club" hidden><section class="bk-authored">'
-        . '<p class="bk-hint" style="margin-top:0">' . bk_e(bk_t('ClubTabHint')) . '</p><div class="bk-authored-list">';
-    foreach ($ag as $t => $g) {
-        $c = $g['c'];
-        $ddC = bk_comp_discipline($c->ToType, $c->ToTypeSubRule, $c->ToTypeName);
-        $payC = bk_payinfo_get(bk_comp_config($t));   // means accepted (competition level)
-        $anyUnpaid = false;
-        echo '<article class="bk-item"><div class="bk-item-main">'
-            . '<h3 class="bk-item-h"><span class="bk-item-ic">' . bk_disc_icon($ddC['key'], 22) . '</span>' . bk_e($c->ToName) . '</h3>'
-            . '<p class="bk-meta"><span>' . bk_e(bk_date_range($c->ToWhenFrom, $c->ToWhenTo)) . '</span>'
-            . ($c->ToWhere ? '<span>' . bk_e($c->ToWhere) . '</span>' : '') . '</p><div class="bk-reg-list">';
-        foreach ($g['regs'] as $r) {
-            $dueA  = bk_due_total($t, $r->BrLicence);
-            $pyA   = bk_payment_get($t, $r->BrLicence);
-            $paidA = $dueA['remaining'] <= 0.005;
-            $declA = $pyA ? bk_payment_decl_label($pyA->PyDeclMethod ?? '', $pyA->PyDeclWhen ?? '') : '';
-            if ($dueA['total'] > 0 && !$paidA) $anyUnpaid = true;
-            echo '<div class="bk-reg">' . rg_tags($r, true);
-            if ($dueA['total'] > 0 || abs($dueA['paid']) >= 0.005) {
-                echo '<p class="bk-org">' . bk_balance_line($dueA, !bk_is_finished($c->ToWhenTo) || bk_ledger_tracked($t), $t)
-                    . ($declA ? '&nbsp;·&nbsp; ' . bk_t('ChoiceX', bk_e($declA)) : '') . '</p>';
-            }
-            if (!empty($r->BcAllowScoresheet) || !empty($c->BcIsOpen)) {
-                echo '<div class="bk-reg-act">'
-                    . (!empty($r->BcAllowScoresheet) ? '<a class="bk-btn" href="' . bk_e(bk_public_url('scoresheet-official.php?enid=' . intval($r->BrEnId)))
-                        . '" target="_blank" rel="noopener">' . bk_e(bk_t('Scoresheet')) . '</a>' : '')
-                    . rg_action_buttons($r, 'CancelRegConfirm', 'CancelBtn')
-                    . '</div>';
-            }
-            echo '</div>';
-        }
-        echo '</div>';
-        if ($payC && $anyUnpaid) echo '<div class="bk-payinfo"><b>' . bk_e(bk_t('PayMeansTitle')) . '</b>' . bk_paylist_html($payC) . '</div>';
-        echo '</div></article>';
-    }
-    echo '</div></section></div>';
+    $ag = rg_by_competition($authored);
+    bk_ct_get(array_keys($ag));
+    echo '<div class="bk-tabpanel" data-panel="club" hidden>' . rg_mates($ag) . '</div>';
     ?>
   <script>
   (function () {

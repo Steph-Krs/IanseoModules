@@ -138,3 +138,8 @@ $lang['A_ARCHER_LINK'] = 'Un arquero vinculó su espacio a la cuenta de organiza
 $lang['A_ARCHER_UNLINK'] = 'Un arquero retiró el vínculo entre su espacio y una cuenta de organizador.';
 $lang['A_DLG_ADD'] = 'Un arquero autorizó a una persona de otro club a inscribirlo.';
 $lang['A_DLG_DEL'] = 'Un arquero retiró la autorización de inscribirlo dada a una persona de otro club.';
+
+// Waiting list decided by the organiser (1.25.0)
+$lang['A_WAIT_VALIDATE'] = 'Un organizador ha validado una solicitud de la lista de espera: el arquero está inscrito.';
+$lang['A_WAIT_REFUSE'] = 'Un organizador ha rechazado una solicitud de la lista de espera; el arquero puede volver a pedirlo.';
+$lang['A_ORG_UNREGISTER'] = 'Un organizador ha dado de baja a un arquero inscrito en línea; el arquero puede volver a inscribirse, la plaza va a la lista de espera.';

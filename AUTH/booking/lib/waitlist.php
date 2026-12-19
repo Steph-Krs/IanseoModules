@@ -21,8 +21,15 @@
  * Places are looked for after an online cancellation, on the registration page, on the
  * archer's home page (lists they are on), on the organiser's page, after a removal in ianseo's
  * screens, and every 10 minutes by cron/waitlist.php (targets added in ianseo, anything else).
- * Once registrations close the list is frozen: the organiser keeps it and can register or
- * remove by hand.
+ *
+ * Per departure (user's rules of 2026-12-21, lib/sessionrules.php, bk_waitlist_auto): the list
+ * is always offered. While the departure takes registrations, a freed place goes to the list in
+ * order of arrival. Once it has closed, the list is validated automatically until the change
+ * limit of the departure when "automatic validation after the registration" is ticked
+ * (BdAutoAfter, the default); otherwise the organiser validates by hand. A departure with
+ * "waiting list for every registration" (BdWaitAll) puts every registration on the list and
+ * never validates on its own: the organiser decides each one (bk_wait_validate / bk_wait_refuse,
+ * the registration state page).
  */
 
 if (defined('BK_WAITLIST_LOADED')) return;
@@ -34,10 +41,10 @@ require_once __DIR__ . '/registration.php';
 require_once __DIR__ . '/targets.php';
 require_once __DIR__ . '/payment.php';   // bk_payment_declare
 
-/** Is the waiting list offered? Always at level 2, a checkbox at level 3 (BcWaitlist). */
+/** Is the waiting list offered? Always, once the registration is published (rule of 2026-12-21). */
 function bk_waitlist_on($cfg)
 {
-    return !empty($cfg->BcOpen) && (!isset($cfg->BcWaitlist) || !empty($cfg->BcWaitlist));
+    return !empty($cfg->BcOpen);
 }
 
 /**
@@ -121,6 +128,7 @@ function bk_waitlist_join($tourId, $cfg, $lue, $division, $class, $face, $sessio
                                 ? (string) $wishes['pay'] : '') . ",
         BwEvOpts = "     . (isset($wishes['events']) && $wishes['events'] !== null ? intval($wishes['events']) : 'NULL') . ",
         BwCreated = "    . bk_waitlist_now_sql($tourId));
+    bk_attention_dirty($tourId);   // all waiting with places left: the organiser decides
     return array('ok' => true, 'msg' => '');
 }
 
@@ -135,6 +143,7 @@ function bk_waitlist_close($id, $tourId, $note)
 {
     safe_w_sql("UPDATE BookingWaitlist SET BwStatus = 2, BwSeen = 0, BwNote = " . StrSafe_DB(mb_substr($note, 0, 120))
         . ", BwDone = " . bk_waitlist_now_sql($tourId) . " WHERE BwId = " . intval($id));
+    bk_attention_dirty($tourId);
 }
 
 /**
@@ -158,14 +167,31 @@ function bk_waitlist_pending($tourId, $session, $division, $class, $face)
  */
 function bk_waitlist_process($tourId)
 {
+    $done = bk_waitlist_process_run($tourId);
+    // The organiser's flags (menu ⚠️ / ⌛): again after a registration, and on a passing look
+    // once they are older than BK_ATT_TTL — what changed in ianseo's own screens, a cancellation.
+    if ($done > 0 || bk_attention_old(bk_comp_config($tourId))) bk_attention_dirty($tourId);
+    return $done;
+}
+
+/** bk_waitlist_process() without the organiser's flags. */
+function bk_waitlist_process_run($tourId)
+{
     $tourId = intval($tourId);
     $rs = safe_r_sql("SELECT BwId FROM BookingWaitlist WHERE BwTournament = $tourId AND BwStatus = 0 LIMIT 1", false, true);
     if (!$rs || !safe_fetch($rs)) return 0;
     $cfg = bk_comp_config($tourId);
-    if (empty($cfg->BcIsOpen) || bk_comp_finished($tourId)) return 0;
-    // List switched off by the organiser: only the registrations coming back after their licence
-    // (BwReturn, lib/licences.php) are still served — they are registrations, not requests.
-    $onlyReturns = !bk_waitlist_on($cfg);
+    if (empty($cfg->BcOpen) || bk_comp_finished($tourId)) return 0;
+    // Departures whose list is served now: requests ($auto), registrations coming back after
+    // their licence ($autoRet, lib/licences.php — they are registrations, not requests, so a
+    // departure where everything waits for the organiser still takes them back).
+    $auto = $autoRet = array();
+    foreach (bk_session_states($tourId, $cfg) as $o => $st) {
+        if (bk_waitlist_auto($tourId, $st)) $auto[$o] = true;
+        if (bk_waitlist_auto($tourId, $st, true)) $autoRet[$o] = true;
+    }
+    if (!$autoRet) return 0;
+    $onlyReturns = !$auto;
 
     if (!bk_reg_lock($tourId)) return 0;   // a request held it for 15 s: the next look will do
 
@@ -184,6 +210,7 @@ function bk_waitlist_process($tourId)
 
         foreach ($rows as $w) {
             if (intval($w->BwReturn)) {
+                if (intval($w->BwSession) > 0 && !isset($autoRet[intval($w->BwSession)])) continue;
                 if (bk_waitlist_serve_return($tourId, $cfg, $w, $rem)) { $rem = array(); $done++; }
                 continue;
             }
@@ -208,6 +235,7 @@ function bk_waitlist_process($tourId)
                 continue;
             }
             foreach ($cands as $o) {
+                if (!isset($auto[$o])) continue;   // closed, or validated by the organiser
                 if (bk_reg_session_left($tourId, $o) < 1) continue;
                 $k = $o . '|' . $w->BwDivision . '|' . $w->BwClass . '|' . intval($w->BwFace);
                 if (!array_key_exists($k, $rem)) {
@@ -218,7 +246,7 @@ function bk_waitlist_process($tourId)
                         : intval($left) - bk_waitlist_pending($tourId, $o, $w->BwDivision, $w->BwClass, $w->BwFace);
                 }
                 if ($rem[$k] !== null && $rem[$k] < 1) continue;
-                if (bk_reg_blocked($tourId, $cfg, $w->BwLicence, $lue->LueCountry, $w->BwDivision, $w->BwClass, $o, $lue) !== '') continue;
+                if (bk_reg_blocked($tourId, $cfg, $w->BwLicence, $lue->LueCountry, $w->BwDivision, $w->BwClass, $o, $lue, false, 0, true) !== '') continue;
 
                 $res = bk_register($tourId, $lue, $w->BwDivision, $w->BwClass, $o, (string) $w->BwRequest,
                     array('role' => $w->BwByRole, 'who' => $w->BwBy, 'archer' => intval($w->BwArcher)),
@@ -397,9 +425,12 @@ function bk_waitlist_mark_seen($archerId, $licence)
 /** Leaves the list: only the archer concerned, or the one who put them on it. */
 function bk_waitlist_leave($id, $archerId, $licence)
 {
+    $t = safe_fetch(safe_r_sql("SELECT BwTournament FROM BookingWaitlist WHERE BwId = " . intval($id)));
     safe_w_sql("DELETE FROM BookingWaitlist WHERE BwId = " . intval($id) . " AND BwStatus = 0
         AND " . bk_waitlist_who_sql($archerId, $licence));
-    return safe_w_affected_rows() > 0;
+    $ok = safe_w_affected_rows() > 0;
+    if ($ok && $t) bk_attention_dirty($t->BwTournament);
+    return $ok;
 }
 
 /** Organiser view: waiting rows in order, then the latest registered or closed ones. */
@@ -419,6 +450,7 @@ function bk_waitlist_of_tournament($tourId)
 function bk_waitlist_remove($tourId, $id)
 {
     safe_w_sql("DELETE FROM BookingWaitlist WHERE BwId = " . intval($id) . " AND BwTournament = " . intval($tourId) . " AND BwStatus = 0");
+    bk_attention_dirty($tourId);
 }
 
 /**
@@ -471,6 +503,92 @@ function bk_waitlist_register_now($tourId, $id, $session)
     bk_waitlist_declare_payment($tourId, $w);
     if (!empty($res['validated'])) bk_replan_session($tourId, $session, $cfg);
     return array('ok' => true, 'msg' => '');
+}
+
+/* ------------------------------------------------------------------ */
+/* Organiser's decisions (registration state page)                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Validates a waiting registration: the archer is registered on the departure ($session; 0 = the
+ * one of the row, or the first one the row accepts) and placed by the automatic placement, even
+ * if the departure is full — the organiser's decision. ['ok' => bool, 'msg' => …].
+ */
+function bk_wait_validate($tourId, $bwId, $session = 0)
+{
+    $tourId = intval($tourId);
+    $session = intval($session);
+    if (!$session) {
+        $w = safe_fetch(safe_r_sql("SELECT BwSession FROM BookingWaitlist WHERE BwId = " . intval($bwId) . "
+            AND BwTournament = $tourId AND BwStatus = 0"));
+        if (!$w) return array('ok' => false, 'msg' => bk_t('WlNotOnList'));
+        $session = intval($w->BwSession);
+        if (!$session) {
+            $s = bk_comp_sessions($tourId);
+            $session = $s ? intval($s[0]->SesOrder) : 0;
+        }
+    }
+    $res = bk_waitlist_register_now($tourId, $bwId, $session);
+    if (!empty($res['ok'])) bk_log('WAIT_VALIDATE', '');
+    return $res;
+}
+
+/**
+ * Refuses a waiting registration: the row is closed, the archer sees why in "My registrations"
+ * and may ask again (one open row per weapon only). ['ok' => bool, 'msg' => …].
+ */
+function bk_wait_refuse($tourId, $bwId)
+{
+    $tourId = intval($tourId);
+    $w = safe_fetch(safe_r_sql("SELECT BwId, BwLicence, BwReturn FROM BookingWaitlist WHERE BwId = " . intval($bwId) . "
+        AND BwTournament = $tourId AND BwStatus = 0"));
+    if (!$w) return array('ok' => false, 'msg' => bk_t('WlNotOnList'));
+    // A suspended registration coming back is not a request: the organiser removes it from the
+    // participants instead (bk_reg_org_unregister).
+    if (intval($w->BwReturn)) return array('ok' => false, 'msg' => bk_t('WlRefuseReturn'));
+    bk_waitlist_close($w->BwId, $tourId, bk_t('WlRefused'));
+    bk_log('WAIT_REFUSE', $w->BwLicence);
+    return array('ok' => true, 'msg' => '');
+}
+
+/**
+ * Is there a place right now for each waiting row of a departure? [BwId => bool], for the rows
+ * asking this departure or any (BwSession 0). Each row is looked at on its own (the place it would
+ * take if the organiser chose it), not in the order of the list. One read of the departure: its
+ * places, then every profile measured against one context (bk_profile_ctx).
+ */
+function bk_wait_places($tourId, $session)
+{
+    $tourId = intval($tourId);
+    $session = intval($session);
+    $rows = array();
+    $rs = safe_r_sql("SELECT BwId, BwDivision, BwClass, BwFace FROM BookingWaitlist
+        WHERE BwTournament = $tourId AND BwStatus = 0 AND BwSession IN (0, $session)", false, true);
+    while ($rs && ($r = safe_fetch($rs))) $rows[] = $r;
+    if (!$rows) return array();
+    $left = bk_reg_session_left($tourId, $session);
+    $out = array();
+    if ($left < 1) {
+        foreach ($rows as $r) $out[intval($r->BwId)] = false;
+        return $out;
+    }
+    $per = bk_with_tournament($tourId, function () use ($tourId, $session, $rows) {
+        $ctx = bk_profile_ctx($tourId, $session);
+        $memo = $res = array();
+        foreach ($rows as $r) {
+            $k = $r->BwDivision . '|' . $r->BwClass . '|' . intval($r->BwFace);
+            if (!array_key_exists($k, $memo)) {
+                $memo[$k] = $ctx === null ? null : bk_profile_left($ctx, $r->BwDivision, $r->BwClass, intval($r->BwFace));
+            }
+            $res[intval($r->BwId)] = $memo[$k];
+        }
+        return $res;
+    });
+    foreach ($rows as $r) {
+        $p = $per[intval($r->BwId)] ?? null;
+        $out[intval($r->BwId)] = $p === null || intval($p) > 0;
+    }
+    return $out;
 }
 
 // The lists of competitions over are dropped every night by aut_log_purge() (AUTH lib.php).

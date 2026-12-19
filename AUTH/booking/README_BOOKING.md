@@ -48,14 +48,17 @@ in a few clicks. Designed for ianseo servers reachable online.
 - 📝 **Registration in a few clicks**: name, club and date of birth taken from the licence
   file; bows, categories, target faces and sessions offered from the configuration of the
   competition.
-- 🙋 **Wishes taken into account automatically**: position on the target and "on the same
-  target as" (among the archers of their club already registered). The placement is computed
-  again at each registration to meet as many requests as possible, without ever breaking the
-  rules nor the field assignment constraints.
+- 🙋 **Wishes taken into account automatically**: position on the target, "on the same target
+  as" (archers of their club registered on that session, and those of other clubs who allowed it
+  in their profile) and a free request, always offered. The placement is computed again at each
+  registration to meet as many requests as possible, without ever breaking the rules nor the
+  field constraints.
 - ➕ **Several sessions possible**: with the same bow, only the first registration counts for
   the events, the next ones are extra shoots; a different bow opens its own event.
-- 📋 **My registrations**: viewing, cancelling while the registrations are open, target
-  assigned when the organiser allowed it — for all competitions, or for one from its page.
+- 📋 **My registrations**: viewing, changing and cancelling up to the limits of the session, target
+  shown as soon as it is assigned — for all competitions, or for one from its page.
+- ⏳ **Waiting list**, always offered: from the usual form when a session is full, or for every
+  registration of a session the organiser validates by hand.
 - 📈 **Statistics**: every round shot on this server, by discipline and by combination of bow,
   distance and target face (or peg) — scores only compare within one. For each: a chart of every
   score with the thresholds of the national distinctions, the personal record, the distinctions
@@ -108,38 +111,42 @@ in a few clicks. Designed for ianseo servers reachable online.
 
 Everything is in the **Online registration** tab of the menu (beside **Modules**), with the competition open.
 
-- ⚙️ **Open / configure the registrations**: opening period, restriction to the archers of the
-  organiser's department or region (read from its approval number, nothing to type) with a
-  **later opening to everyone**, fee, and what the archers are
-  allowed to see.
+- ⚙️ **Open / configure the registrations**: one table of the sessions carrying the opening, the
+  closing and the limits for changes and cancellations (bulk entry for all sessions, inconsistent
+  dates refused); earlier openings or registration reserved to some clubs, departments or regions
+  (approval numbers checked against the licence file), fee, and what the archers are allowed to see.
 - 🏆 **Departmental or regional championship**: individual events and, separately, team events
   kept to the archers of the clubs of the organiser's department or region; the others register and
   shoot without taking part in them, their scores still count for the national ranking. Set in
   the same block as the geographic restriction, which explains the difference.
-- ⏱️ **Changes and cancellations**: by default until the registration closes (changes) and until the eve of the competition (cancellations), or until 1 hour before the session when the organiser allows it; the archer is told the limits. Each session closes 1 hour before it starts at the latest (the eve when no time is entered): the last hour belongs to the organiser (score sheets, faces).
-- 🗓️ **Opening session by session**: open, closed, or open by itself once the earlier sessions
-  are full, with dates of its own when needed. Option **one registration per archer**, whatever
-  the session.
+- ⏱️ **Changes and cancellations**: up to the dates of each session, by default 1 hour before it
+  starts (the eve when no time is entered): the last hour belongs to the organiser (score sheets,
+  faces). The archer is told the limits.
+- 🗓️ **Session by session**: open, closed, or open by itself once the earlier sessions are full;
+  waiting list for every registration (the organiser validates), and automatic validation of the
+  waiting list after the closing. Option **one registration per archer**, whatever the session.
 - 🪪 **Licences checked every night**: before the competition, a registration whose licence is no
   longer in the federation file is suspended (no target), then gets its place back as soon as the
   licence is taken; afterwards, the organiser is simply told.
 - 📄 **Invitation** that meets the rules, filled from the competition: competition format (with
   or without matches), events, target faces, the **full ianseo programme** and the **competition
   officials**; on screen and as PDF.
-- 🏹 **Field assignment constraints**: graphical editor of what each target allows, session by
+- 🏹 **Field constraints**: graphical editor of what each target allows, session by
   session. Each target is a **vertical box** on a shared distance axis: the minimum, maximum and
   default distance are set by dragging the handles. The allowed target faces are dragged from
   the palette. Multiple selection by click-and-drag to handle a row at once, copy from one
   session to another, and a size slider to show 50 to 70 targets at a glance. A target without
   settings accepts everything. ("Field plan" means the visual target plan of the DragDropTarget
   module.)
-- 🎯 **Target assignment**: automatic placement by face then by category — distance, face
-  from the largest, bow, age, sex, an order the organiser can change (direction per session,
-  advanced settings), rules in [REGLES_PLACEMENT.md](REGLES_PLACEMENT.md) — following the field
-  assignment constraints and the halves of the buttress, clubs spread, target plan, and **rule
-  checks** on the targets as they are — archers of the same club per target, different clubs and
-  targets in use per session, archer alone, 2 archers of one club alone, wheelchair, faces that
-  cannot share their target, duplicates on a same session, archers not placed.
+- 🎯 **Registration status** page: target assignment (automatic placement by face then by category —
+  distance, face from the largest, bow, age, sex, an order the organiser can change —, rules in
+  [REGLES_PLACEMENT.md](REGLES_PLACEMENT.md), following the field constraints and the halves of the
+  buttress, clubs spread, plan of each session), **rule checks** on the targets as they are,
+  the registrations with the waiting requests (accept, refuse, unregister), and the places left per
+  category. The menu flags a session to correct or a request that can be accepted.
+- 📦 **Export and import with AUTH**: one file holds the competition and all its online
+  registration data (settings, registrations, waiting lists, payments, shop, volunteers), to move
+  from a server to another. Reserved to the administrator and the owner of the competition.
 - 🏛️ **Club managers**: a designated licensee can register the archers of their club (or of
   their department / region). Works with an accounts module as well as without.
 

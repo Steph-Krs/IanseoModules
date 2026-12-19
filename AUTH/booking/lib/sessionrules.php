@@ -1,26 +1,26 @@
 <?php
 /**
- * lib/sessionrules.php — opening of each departure (ianseo Session) to the online registration.
+ * lib/sessionrules.php — the registration dates, all carried by the departures (ianseo Session).
  *
- * At level 3 the organiser may, departure by departure:
- *  - open it (default), close it, or let it open by itself once every earlier departure still
- *    offered is full — all the departures can be planned in ianseo and on the programme, the
- *    later ones only taking archers when needed;
- *  - give it its own opening and/or closing date, each one replacing the general period of the
- *    competition (BcOpenFrom / BcOpenTo) for this departure; empty = the general one.
+ * Rules of 2026-12-21: ONE source of dates, the departures' table. At level 3, per departure:
+ *  - its state: open (default), closed, or opening by itself once every earlier departure still
+ *    offered is full;
+ *  - four dates — opening, closing, change limit, cancel limit — with
+ *    opening < closing <= change limit <= cancel limit < start (bk_session_dates_check). Empty:
+ *    opening = as soon as published, the three others = the departure's limit
+ *    (bk_session_limit_at: 1 h before it starts, or the eve at 23:59 when it has no time);
+ *  - its waiting list: "waiting list for every registration" (BdWaitAll: the organiser validates
+ *    each one) and "automatic validation after the registration closes" (BdAutoAfter, default on;
+ *    always off with BdWaitAll) — lib/waitlist.php, bk_waitlist_auto.
  *
- * BookingSessionRules holds one row per departure set up. A departure without a row is open over
- * the general period, and so is every departure below level 3: a competition never set up here
- * behaves as before the table existed.
+ * bk_comp_period() is the single reader: the dates of each departure, the competition's opening
+ * (the earliest) and closing (the latest), cached per competition in the request. The competition's
+ * own BcOpenFrom / BcOpenTo only follow the departures at level 3 (bk_comp_period_sync), for the
+ * readers that compare in SQL (calendar, rankings, mandate deadline, shop). Below level 3 a
+ * departure takes the general period, capped at its limit.
  *
  * The competition counts as open when at least one departure is (bk_comp_calc_sql, BcIsOpen);
  * bk_reg_blocked() refuses a registration or a waiting row on a departure that is not.
- *
- * A departure closes BK_ARCHER_CUTOFF_MIN before it starts at the latest, whatever its closing
- * date (or without one) — bk_session_limit_at: its time minus one hour, else its day at 00:00 when
- * no time is typed, else the competition's first day at 00:00 (until the eve when the time is
- * unknown). The archer may still register in the morning for the afternoon departure; nothing is
- * possible any more for them once the last one is that close.
  *
  * Until when a registration is changed or cancelled by the archer: bk_change_window().
  */
@@ -41,64 +41,183 @@ function bk_session_rules($tourId, $fresh = false)
 {
     static $cache = array();
     $tourId = intval($tourId);
+    if ($fresh) bk_period_forget($tourId);
     if (!$fresh && isset($cache[$tourId])) return $cache[$tourId];
     $out = array();
     if (bk_session_rules_ready()) {
-        $rs = safe_r_sql("SELECT BdSession, BdState, BdOpenFrom, BdOpenTo
+        $rs = safe_r_sql("SELECT BdSession, BdState, BdOpenFrom, BdOpenTo, BdModUntil, BdCancelUntil, BdWaitAll, BdAutoAfter
             FROM BookingSessionRules WHERE BdTournament = $tourId", false, true);
         while ($rs && ($r = safe_fetch($rs))) $out[intval($r->BdSession)] = $r;
     }
     return $cache[$tourId] = $out;
 }
 
+/** Forgets the dates computed for a competition (bk_comp_period), after a save. */
+function bk_period_forget($tourId)
+{
+    foreach (array_keys($GLOBALS['_bk_period'] ?? array()) as $k) {
+        if (strpos($k, intval($tourId) . '|') === 0) unset($GLOBALS['_bk_period'][$k]);
+    }
+}
+
+/**
+ * THE dates of the registration, departure by departure — the only source (user's rule of
+ * 2026-12-21: no general period any more, the competition opens with its first departure and closes
+ * with its last). Every reader of "open / closed", of the change limits, of the waiting list rules
+ * goes through here, the SQL of BcIsOpen (bk_comp_calc_sql) following the same rules.
+ *
+ * Returns ['from' => earliest opening ('' = open as soon as published), 'to' => latest closing,
+ * 'ses' => [SesOrder => [
+ *   'from'   => opening ('' = as soon as published; early openings not included),
+ *   'to'     => closing, 'mod' => last change, 'cancel' => last cancellation ('Y-m-d H:i:s'),
+ *   'start'  => its start, 'limit' => the default of the three limits (an hour before it starts,
+ *               the eve at 23:59 without a time), 'own' => [key => true] for the dates typed,
+ *   'state'  => BK_SES_*, 'waitAll' => every registration waits for the organiser,
+ *   'autoAfter' => the list is still served on its own between the closing and the change limit,
+ * ]]].
+ * Level 3: the dates of BookingSessionRules, NULL = the default (opening: the competition's, i.e. as
+ * soon as published). Below: the period set by the level (BcOpenFrom / BcOpenTo), the limits at
+ * their default. Dates are cut a minute before the departure starts. Cached per request.
+ */
+function bk_comp_period($tourId, $cfg = null, $sessions = null)
+{
+    $tourId = intval($tourId);
+    if ($cfg === null) $cfg = bk_comp_config($tourId);
+    $lvl3 = intval($cfg->BcPublishLevel ?? 1) === 3;
+    $genFrom = trim((string) ($cfg->BcOpenFrom ?? ''));
+    $genTo = trim((string) ($cfg->BcOpenTo ?? ''));
+    $key = $tourId . '|' . ($lvl3 ? 3 : 0) . '|' . $genFrom . '|' . $genTo;
+    if (isset($GLOBALS['_bk_period'][$key])) return $GLOBALS['_bk_period'][$key];
+    if ($sessions === null) $sessions = bk_comp_sessions($tourId);
+    $rules = $lvl3 ? bk_session_rules($tourId) : array();
+    $out = array('from' => null, 'to' => '', 'ses' => array());
+    foreach ($sessions as $s) {
+        $o = intval($s->SesOrder);
+        $r = $rules[$o] ?? null;
+        $start = bk_session_start_at($tourId, $o, $s);
+        $limit = bk_session_limit_at($tourId, $o, $s);
+        $last = $start === '' ? '' : date('Y-m-d H:i:s', strtotime($start) - 60);
+        $cap = function ($v) use ($last) { return ($v !== '' && $last !== '' && $v > $last) ? $last : $v; };
+        $own = array();
+        $val = function ($col) use ($r, &$own) {
+            $v = $r ? trim((string) ($r->$col ?? '')) : '';
+            if ($v !== '') $own[$col] = true;
+            return $v;
+        };
+        if ($lvl3) {
+            $from = $val('BdOpenFrom');
+            if ($from === '') $from = $genFrom;
+            $to = $val('BdOpenTo');
+            $mod = $val('BdModUntil');
+            $cancel = $val('BdCancelUntil');
+        } else {
+            $from = $genFrom;
+            $to = ($genTo !== '' && $genTo < $limit) ? $genTo : '';
+            $mod = $cancel = '';
+        }
+        $to = $cap($to !== '' ? $to : $limit);
+        $mod = max($to, $cap($mod !== '' ? $mod : $limit));
+        $cancel = max($mod, $cap($cancel !== '' ? $cancel : $limit));
+        $out['ses'][$o] = array('from' => $from, 'to' => $to, 'mod' => $mod, 'cancel' => $cancel,
+            'start' => $start, 'limit' => $limit,
+            'own' => array('from' => isset($own['BdOpenFrom']), 'to' => isset($own['BdOpenTo']),
+                           'mod' => isset($own['BdModUntil']), 'cancel' => isset($own['BdCancelUntil'])),
+            'state' => $r ? intval($r->BdState) : BK_SES_OPEN,
+            'waitAll' => $r && intval($r->BdWaitAll ?? 0) === 1,
+            'autoAfter' => !$r || intval($r->BdAutoAfter ?? 1) === 1);
+        if ($out['from'] === null || $from === '' || ($out['from'] !== '' && $from < $out['from'])) $out['from'] = $from;
+        if ($to > $out['to']) $out['to'] = $to;
+    }
+    if ($out['from'] === null) $out['from'] = $genFrom;
+    if ($out['to'] === '') $out['to'] = $genTo;
+    return $GLOBALS['_bk_period'][$key] = $out;
+}
+
+/**
+ * Writes the competition's own period from its departures (level 3): BcOpenFrom = the earliest
+ * opening typed (NULL when a departure opens as soon as published), BcOpenTo = the latest closing.
+ * They are what the SQL readers of the competition read (calendar, minima, shop, invitation): a
+ * departure without dates of its own follows BcOpenFrom. Written only when it changed.
+ */
+function bk_comp_period_sync($tourId)
+{
+    $tourId = intval($tourId);
+    $c = safe_fetch(safe_r_sql("SELECT BcPublishLevel, BcOpenFrom, BcOpenTo FROM BookingCompetitions WHERE BcTournament = $tourId"));
+    if (!$c || intval($c->BcPublishLevel) !== 3) return;
+    $rules = bk_session_rules($tourId);
+    $sessions = bk_comp_sessions_read($tourId);
+    if (!$sessions) return;
+    $from = '';
+    $typed = true;
+    foreach ($sessions as $s) {
+        $f = trim((string) ($rules[intval($s->SesOrder)]->BdOpenFrom ?? ''));
+        if ($f === '') { $typed = false; break; }
+        if ($from === '' || $f < $from) $from = $f;
+    }
+    if (!$typed) $from = '';
+    $p = bk_comp_period($tourId, (object) array('BcPublishLevel' => 3, 'BcOpenFrom' => $from, 'BcOpenTo' => ''), $sessions);
+    $to = (string) $p['to'];
+    if ($from === trim((string) $c->BcOpenFrom) && $to === trim((string) $c->BcOpenTo)) return;
+    safe_w_sql("UPDATE BookingCompetitions SET BcOpenFrom = " . ($from === '' ? 'NULL' : StrSafe_DB($from))
+        . ", BcOpenTo = " . ($to === '' ? 'NULL' : StrSafe_DB($to)) . " WHERE BcTournament = $tourId");
+    bk_period_forget($tourId);
+}
+
 /**
  * State of every departure for the archers, now. $cfg: bk_comp_config(); $sessions:
- * bk_comp_sessions() when the caller has them. Returns [SesOrder => [
+ * bk_comp_sessions() when the caller has them. Returns [SesOrder => the dates of bk_comp_period +
  *   'open'  => bool,
- *   'state' => BK_SES_*,
- *   'from'  => opening applied ('Y-m-d H:i:s' or null), 'to' => closing applied,
- *   'own'   => true when the departure has dates of its own,
+ *   'from'  => opening applied, early openings comprised ('Y-m-d H:i:s' or null),
  *   'why'   => '' (open) | 'comp' (competition not published) | 'closed' | 'after_full'
  *              (waits for the earlier departures) | 'soon' (opens at 'from') | 'ended'
- * ]]
+ * ]
  */
 function bk_session_states($tourId, $cfg, $sessions = null)
 {
     $tourId = intval($tourId);
     if ($sessions === null) $sessions = bk_comp_sessions($tourId);
-    $rules = intval($cfg->BcPublishLevel ?? 1) === 3 ? bk_session_rules($tourId) : array();
+    $per = bk_comp_period($tourId, $cfg, $sessions);
     $now = bk_comp_now($tourId);
     $published = intval($cfg->BcOpen ?? 0) === 1;
+    $early = trim((string) ($cfg->BcEarlyFrom ?? ''));
 
     $out = array();
     $earlierFull = true;   // every earlier departure still offered is full
     foreach ($sessions as $s) {
         $o = intval($s->SesOrder);
-        $r = $rules[$o] ?? null;
-        $state = $r ? intval($r->BdState) : BK_SES_OPEN;
-        $ownFrom = $r ? trim((string) $r->BdOpenFrom) : '';
-        $ownTo   = $r ? trim((string) $r->BdOpenTo) : '';
-        $from = $ownFrom !== '' ? $ownFrom : (trim((string) ($cfg->BcOpenFrom ?? '')) ?: null);
-        $to   = $ownTo !== ''   ? $ownTo   : (trim((string) ($cfg->BcOpenTo ?? '')) ?: null);
-        $start = bk_session_limit_at($tourId, $o, $s);
-        // Closed an hour before it starts at the latest (user's rule): a later closing date, or
-        // none, gives way.
-        $atStart = $start !== '' && ($to === null || $to >= $start);
-        if ($atStart) $to = $start;
-
+        $d = $per['ses'][$o] ?? null;
+        if (!$d) continue;
+        $from = $d['from'];
+        if ($from !== '' && $early !== '' && $early < $from) $from = $early;   // early openings comprised
+        $state = $d['state'];
         $why = '';
         if (!$published) $why = 'comp';
         elseif ($state === BK_SES_CLOSED) $why = 'closed';
         elseif ($state === BK_SES_AFTER_FULL && !$earlierFull) $why = 'after_full';
-        elseif ($from !== null && $from > $now) $why = 'soon';
-        elseif ($to !== null && ($atStart ? $to <= $now : $to < $now)) $why = 'ended';
-        $out[$o] = array('open' => $why === '', 'state' => $state, 'from' => $from, 'to' => $to,
-                         'own' => ($ownFrom !== '' || $ownTo !== ''), 'why' => $why,
-                         'start' => $start, 'atStart' => $atStart);
+        elseif ($from !== '' && $from > $now) $why = 'soon';
+        elseif ($d['to'] < $now || ($d['start'] !== '' && $d['start'] <= $now)) $why = 'ended';
+        $out[$o] = array_merge($d, array('open' => $why === '', 'from' => $from === '' ? null : $from, 'why' => $why,
+                         'atStart' => !$d['own']['to']));
 
         if ($state !== BK_SES_CLOSED && intval($s->Places) - intval($s->Pris) > 0) $earlierFull = false;
     }
     return $out;
+}
+
+/**
+ * May the waiting list of a departure be served on its own now? $st: a row of bk_session_states().
+ * While its registration is open; after its closing until its change limit when the organiser left
+ * "automatic validation after the closing" on; never when every registration waits for the
+ * organiser ($ignoreWaitAll: the registrations coming back after their licence, which are not
+ * requests). User's rule of 2026-12-21.
+ */
+function bk_waitlist_auto($tourId, $st, $ignoreWaitAll = false)
+{
+    if (!$st || (!$ignoreWaitAll && !empty($st['waitAll']))) return false;
+    if ($st['open']) return true;
+    if ($st['why'] !== 'ended' || empty($st['autoAfter'])) return false;
+    $now = bk_comp_now($tourId);
+    return $now <= $st['mod'] && ($st['start'] === '' || $now < $st['start']);
 }
 
 /**
@@ -154,83 +273,63 @@ function bk_session_start_at($tourId, $order, $s = null)
 }
 
 /**
- * Last moment an archer acts on departure $order: its start minus BK_ARCHER_CUTOFF_MIN when its
- * time is typed; its day at 00:00 (the eve) when it is not — a start at exactly 00:00 counts as
- * "no time", as everywhere in the module.
+ * Default of the closing, change and cancel limits of departure $order: its start minus
+ * BK_ARCHER_CUTOFF_MIN when its time is typed; the eve at 23:59 when it is not — a start at exactly
+ * 00:00 counts as "no time", as everywhere in the module.
  */
 function bk_session_limit_at($tourId, $order, $s = null)
 {
     $start = bk_session_start_at($tourId, $order, $s);
+    if ($start === '') return '';
     // bytes: an ASCII date and time
-    if ($start === '' || substr($start, 11, 8) === '00:00:00') return $start;
+    if (substr($start, 11, 8) === '00:00:00') return date('Y-m-d H:i:s', strtotime($start) - 60);
     return date('Y-m-d H:i:s', strtotime($start) - 60 * BK_ARCHER_CUTOFF_MIN);
 }
 
 /**
- * Until when the archer may change and cancel a registration on departure $order:
- *  - change: by default until the registration of that departure closes (its own or general
- *    closing date, its start at the latest) and never once the competition has started; with
- *    BcModUntilStart, until the departure starts, even after the registration closed;
- *  - cancel: by default until the eve of the competition (its first day at 00:00); with
- *    BcCancelUntilStart, until the departure starts.
- * Every limit is at most an hour before the departure starts (bk_session_limit_at; its day at
- * 00:00 when no time is typed), so the archer does nothing any more once the last one is that close;
- * the organiser does what they want in ianseo.
- * Returns ['modify' => ['ok' => bool, 'until' => 'Y-m-d H:i:s'], 'cancel' => [...], 'now' => …].
+ * Until when the archer may change and cancel a registration on departure $order: its change and
+ * cancel limits (bk_comp_period; by default an hour before it starts, the eve at 23:59 without a
+ * time), whatever the closing of the registration. A departure closed by the organiser takes no
+ * change. Returns ['modify' => ['ok' => bool, 'until' => 'Y-m-d H:i:s'], 'cancel' => [...], 'now' => …].
  * Locked participants, imports and suspended registrations are the callers' business.
  */
 function bk_change_window($tourId, $cfg, $order)
 {
     $tourId = intval($tourId);
     $now = bk_comp_now($tourId);
-    $start = bk_session_limit_at($tourId, $order);
-    $t = bk_tour_row_when_from($tourId);
-    $firstDay = $t ? substr((string) $t->ToWhenFrom, 0, 10) . ' 00:00:00' : '';   // bytes: ASCII date
+    $st = bk_session_states($tourId, $cfg)[intval($order)] ?? null;
+    if (!$st) return array('modify' => array('ok' => false, 'until' => ''), 'cancel' => array('ok' => false, 'until' => ''), 'now' => $now);
+    $before = $st['start'] === '' || $now < $st['start'];
     $published = intval($cfg->BcOpen ?? 0) === 1;
-
-    if (!empty($cfg->BcModUntilStart)) {
-        $mod = array('ok' => $published && $start !== '' && $now < $start, 'until' => $start);
-    } else {
-        $st = bk_session_states($tourId, $cfg);
-        $s = $st[intval($order)] ?? null;
-        $until = $s && $s['to'] !== null ? (string) $s['to'] : $firstDay;
-        if ($firstDay !== '' && $firstDay < $until) $until = $firstDay;
-        $mod = array('ok' => $published && $s && in_array($s['why'], array('', 'after_full', 'soon'), true) && $now < $until,
-                     'until' => $until);
-    }
-    $cUntil = !empty($cfg->BcCancelUntilStart) ? $start : $firstDay;
-    if ($start !== '' && $cUntil > $start) $cUntil = $start;
-    return array('modify' => $mod, 'cancel' => array('ok' => $cUntil !== '' && $now < $cUntil, 'until' => $cUntil), 'now' => $now);
+    return array(
+        'modify' => array('ok' => $published && $before && $st['state'] !== BK_SES_CLOSED && $now <= $st['mod'], 'until' => $st['mod']),
+        'cancel' => array('ok' => $before && $now <= $st['cancel'], 'until' => $st['cancel']),
+        'now' => $now);
 }
 
 /**
  * May a registration being changed move to departure $order? The departure must be open as for a
- * new registration — or, with BcModUntilStart, only closed by its dates while it has not started.
+ * new registration — or only closed by its dates while its change limit is not reached.
  */
 function bk_session_open_for_change($tourId, $cfg, $st)
 {
     if (!empty($st['open'])) return true;
-    return !empty($cfg->BcModUntilStart) && ($st['why'] ?? '') === 'ended'
-        && ($st['start'] ?? '') !== '' && bk_comp_now($tourId) < $st['start'];
+    if (($st['why'] ?? '') !== 'ended') return false;
+    $now = bk_comp_now($tourId);
+    return $now <= ($st['mod'] ?? '') && (($st['start'] ?? '') === '' || $now < $st['start']);
 }
 
 /**
  * The line under the registration button: until when the archer will be able to change and cancel
- * this registration. Plain text.
+ * a registration on departure $order (the first one when 0). Plain text.
  */
-function bk_change_note($tourId, $cfg)
+function bk_change_note($tourId, $cfg, $order = 0)
 {
-    $t = bk_tour_row_when_from($tourId);
-    $eve = $t ? bk_date_fr(date('Y-m-d', strtotime(substr((string) $t->ToWhenFrom, 0, 10) . ' -1 day'))) : '';   // bytes: ASCII date
-    $close = trim((string) ($cfg->BcOpenTo ?? ''));
-    if (!empty($cfg->BcModUntilStart)) {
-        $mod = bk_t('ChgUntilStart');
-    } elseif ($close !== '' && $t && substr($close, 0, 10) < substr((string) $t->ToWhenFrom, 0, 10)) {   // bytes: ASCII dates
-        $mod = bk_t('ChgUntilClose', bk_date_fr($close) . ' ' . date(bk_t('TimeFormat'), strtotime($close)));
-    } else {
-        $mod = bk_t('ChgUntilEve', $eve);
-    }
-    $cancel = !empty($cfg->BcCancelUntilStart) ? bk_t('ChgUntilStart') : bk_t('ChgUntilEve', $eve);
+    $per = bk_comp_period($tourId, $cfg);
+    $d = $order ? ($per['ses'][intval($order)] ?? null) : (reset($per['ses']) ?: null);
+    if (!$d) return '';
+    $mod = bk_t('ChgUntilAt', bk_date_time($d['mod']));
+    $cancel = bk_t('ChgUntilAt', bk_date_time($d['cancel']));
     return $mod === $cancel ? bk_t('RegChangeNoteSame', $mod) : bk_t('RegChangeNote', array('mod' => $mod, 'cancel' => $cancel));
 }
 
@@ -255,9 +354,9 @@ function bk_session_state_text($st)
 }
 
 /**
- * Saves the rules posted by the settings page: $rows = [SesOrder => ['state', 'from', 'to']].
- * A departure open without dates of its own needs no row: it is removed, so the table only holds
- * what differs from the general period.
+ * Saves the departures' rules: $rows = [SesOrder => ['state', 'from', 'to', 'mod', 'cancel',
+ * 'wait_all', 'auto_after']], dates 'Y-m-d H:i(:s)' or '' for the default. A departure with
+ * nothing of its own needs no row. Then the competition's own period follows (bk_comp_period_sync).
  */
 function bk_session_rules_save($tourId, $rows)
 {
@@ -271,15 +370,69 @@ function bk_session_rules_save($tourId, $rows)
         if ($o < 1 || $o > 255) continue;
         $state = intval($r['state'] ?? BK_SES_OPEN);
         if (!in_array($state, array(BK_SES_CLOSED, BK_SES_OPEN, BK_SES_AFTER_FULL), true)) $state = BK_SES_OPEN;
-        $from = $dt($r['from'] ?? '');
-        $to   = $dt($r['to'] ?? '');
-        if ($state === BK_SES_OPEN && $from === 'NULL' && $to === 'NULL') {
+        $d = array();
+        foreach (array('from' => 'BdOpenFrom', 'to' => 'BdOpenTo', 'mod' => 'BdModUntil', 'cancel' => 'BdCancelUntil') as $k => $col) {
+            $d[$col] = $dt($r[$k] ?? '');
+        }
+        $all = empty($r['wait_all']) ? 0 : 1;
+        $auto = ($all || (array_key_exists('auto_after', $r) && empty($r['auto_after']))) ? 0 : 1;
+        if ($state === BK_SES_OPEN && !$all && $auto && count(array_unique($d)) === 1 && reset($d) === 'NULL') {
             safe_w_sql("DELETE FROM BookingSessionRules WHERE BdTournament = $tourId AND BdSession = $o");
             continue;
         }
-        safe_w_sql("INSERT INTO BookingSessionRules SET BdTournament = $tourId, BdSession = $o,
-                BdState = $state, BdOpenFrom = $from, BdOpenTo = $to
-            ON DUPLICATE KEY UPDATE BdState = $state, BdOpenFrom = $from, BdOpenTo = $to");
+        $set = "BdState = $state, BdWaitAll = $all, BdAutoAfter = $auto";
+        foreach ($d as $col => $v) $set .= ", $col = $v";
+        safe_w_sql("INSERT INTO BookingSessionRules SET BdTournament = $tourId, BdSession = $o, $set
+            ON DUPLICATE KEY UPDATE $set");
     }
     bk_session_rules($tourId, true);
+    bk_comp_period_sync($tourId);
+}
+
+/**
+ * Checks the dates of the departures table (A3, user's rule): opening < closing <= change limit <=
+ * cancel limit < start of the departure. $rows as bk_session_rules_save, '' = the default. Returns
+ * the errors, each naming the departure and the rule broken (displayable).
+ */
+function bk_session_dates_check($tourId, $rows)
+{
+    $tourId = intval($tourId);
+    $errors = array();
+    $norm = function ($v) {
+        $v = trim(str_replace('T', ' ', (string) $v));
+        if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/', $v)) $v .= ':00';
+        return preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $v) ? $v : '';
+    };
+    foreach (bk_comp_sessions($tourId) as $s) {
+        $o = intval($s->SesOrder);
+        if (!isset($rows[$o])) continue;
+        $r = $rows[$o];
+        $start = bk_session_start_at($tourId, $o, $s);
+        $limit = bk_session_limit_at($tourId, $o, $s);
+        $v = array();
+        foreach (array('from', 'to', 'mod', 'cancel') as $k) {
+            $raw = trim((string) ($r[$k] ?? ''));
+            $v[$k] = $norm($raw);
+            if ($raw !== '' && $v[$k] === '') $errors[] = bk_t('AcDatesErrBad', bk_t('DepCap', $o));
+            if ($k !== 'from' && $v[$k] === '') $v[$k] = $limit;
+        }
+        $dep = bk_t('DepCap', $o);
+        $show = function ($x) { return bk_date_time($x); };
+        if ($v['from'] !== '' && $v['to'] !== '' && $v['from'] >= $v['to']) {
+            $errors[] = bk_t('AcDatesErrOpen', array('dep' => $dep, 'a' => $show($v['from']), 'b' => $show($v['to'])));
+        }
+        if ($v['to'] !== '' && $v['mod'] !== '' && $v['to'] > $v['mod']) {
+            $errors[] = bk_t('AcDatesErrMod', array('dep' => $dep, 'a' => $show($v['to']), 'b' => $show($v['mod'])));
+        }
+        if ($v['mod'] !== '' && $v['cancel'] !== '' && $v['mod'] > $v['cancel']) {
+            $errors[] = bk_t('AcDatesErrCancel', array('dep' => $dep, 'a' => $show($v['mod']), 'b' => $show($v['cancel'])));
+        }
+        foreach (array('to', 'mod', 'cancel') as $k) {   // bytes: ASCII keys, for ucfirst() below
+            if ($start !== '' && $v[$k] !== '' && $v[$k] >= $start) {
+                $errors[] = bk_t('AcDatesErrStart', array('dep' => $dep, 'what' => bk_t('AcDatesCol' . ucfirst($k)), 'b' => $show($start)));
+                break;
+            }
+        }
+    }
+    return $errors;
 }

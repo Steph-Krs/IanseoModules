@@ -61,6 +61,45 @@ if (!empty($ret['COMP']) && is_array($ret['COMP']) && aut_sfa_create_only() && !
     }));
 }
 
+/* ---- Export and import of a competition WITH the module's data (booking/lib/transfer.php):
+       "Export with AUTH" right after the Set's "Export for FFTA" (end of the Exports sub-menu
+       otherwise), "Import of a competition with AUTH" right after the core's import. The sub-menu
+       is found by its links: a module before may have renumbered the menu. Menu keys kept. ---- */
+if (!$_aut_vol && !empty($ret['COMP']) && is_array($ret['COMP'])) {
+    $_aut_xdir = $CFG->ROOT_DIR . 'Modules/Custom/AUTH/booking/admin/';
+    if (!empty($on) && empty($_SESSION['AUTH_RO']) && isset($acl)
+        && subFeatureAcl($acl, AclCompetition, 'cExport') >= AclReadWrite) {
+        foreach ($ret['COMP'] as $_aut_k => $_aut_v) {
+            if (!is_array($_aut_v)) continue;
+            $_aut_at = -1;
+            $_aut_is = false;
+            foreach ($_aut_v as $_aut_i => $_aut_item) {
+                if (!is_string($_aut_item)) continue;
+                if (strpos($_aut_item, 'Tournament/TournamentExport.php') !== false) $_aut_is = true;
+                if (strpos($_aut_item, 'Modules/Sets/FR/exports/') !== false) $_aut_at = $_aut_i;
+            }
+            if (!$_aut_is) continue;
+            $_aut_entry = aut_t('XferMenuExport') . '|' . $_aut_xdir . 'transfer-export.php';
+            if ($_aut_at >= 0) {
+                array_splice($_aut_v, $_aut_at + 1, 0, array($_aut_entry));
+            } else {
+                $_aut_v[] = $_aut_entry;
+            }
+            $ret['COMP'][$_aut_k] = $_aut_v;
+            break;
+        }
+    }
+    $_aut_new = array();
+    foreach ($ret['COMP'] as $_aut_k => $_aut_v) {
+        if (is_int($_aut_k)) $_aut_new[] = $_aut_v; else $_aut_new[$_aut_k] = $_aut_v;
+        if (is_string($_aut_v) && strpos($_aut_v, 'Tournament/TournamentImport.php') !== false) {
+            $_aut_new[] = aut_t('XferMenuImport') . '|' . $_aut_xdir . 'transfer-import.php';
+        }
+    }
+    $ret['COMP'] = $_aut_new;
+    unset($_aut_xdir, $_aut_k, $_aut_v, $_aut_at, $_aut_is, $_aut_i, $_aut_item, $_aut_entry, $_aut_new);
+}
+
 /* ---- User bar (once per page) ---- */
 if (!empty($GLOBALS['_aut_bar_done'])) return;
 $GLOBALS['_aut_bar_done'] = true;
@@ -332,7 +371,10 @@ JS;
        up outside this server is not guaranteed to work. The ISK Pro/Live case is reported AFTER
        the import (flash of aut_isk_enforce, "when detected"). ---- */
 if ($_aut_on && strcasecmp(aut_script_rel(), '/Tournament/TournamentImport.php') === 0) {
-    echo '<script>var AUT_IMPORT_WARN = ' . json_encode(aut_t('ImportWarn')) . ";</script>\n";
+    // A file of "Export with AUTH" imported here would lose the module's data: the way to the
+    // module's import is given just under the warning.
+    echo '<script>var AUT_IMPORT_WARN = ' . json_encode(aut_t('ImportWarn') . '<br><br>'
+        . aut_t('XferImportNote', $CFG->ROOT_DIR . 'Modules/Custom/AUTH/booking/admin/transfer-import.php')) . ";</script>\n";
     echo <<<'JS'
 <script>
 document.addEventListener('DOMContentLoaded', function () {

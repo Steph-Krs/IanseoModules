@@ -28,6 +28,7 @@
 
 require_once __DIR__ . '/schema.php';
 require_once __DIR__ . '/rank-source.php';
+require_once __DIR__ . '/competition.php';   // bk_comp_from_sql
 
 /** Settings with their defaults. */
 function bk_rk_cfg()
@@ -257,9 +258,11 @@ function bk_rk_competitions($all = false)
     bk_schema();
     $lead = (int) bk_rk_cfg()['lead_hours'];
     $now = bk_local_now_sql('ToTimeZone');
-    $rs = safe_r_sql("SELECT BcTournament, BcRankRules, BcOpenFrom, ToName, ToCode, ToWhenFrom, ToWhenTo,
+    // The first archers registering are those of an early opening.
+    $from = bk_comp_from_sql();
+    $rs = safe_r_sql("SELECT BcTournament, BcRankRules, $from AS BcOpenFrom, ToName, ToCode, ToWhenFrom, ToWhenTo,
             ToType, ToTypeSubRule, ToTypeName,
-            (BcOpenFrom IS NULL OR BcOpenFrom <= DATE_ADD($now, INTERVAL $lead HOUR)) AS Due
+            ($from IS NULL OR $from <= DATE_ADD($now, INTERVAL $lead HOUR)) AS Due
         FROM BookingCompetitions INNER JOIN Tournament ON ToId = BcTournament
         WHERE BcOpen = 1 AND BcRankRules IS NOT NULL AND BcRankRules <> ''
           AND ToWhenTo >= DATE($now)");
@@ -288,7 +291,7 @@ function bk_rk_comp_one($tourId)
 {
     bk_schema();
     $tourId = (int) $tourId;
-    $r = safe_fetch(safe_r_sql("SELECT BcTournament, BcRankRules, BcOpenFrom, ToName, ToCode, ToWhenFrom, ToWhenTo,
+    $r = safe_fetch(safe_r_sql("SELECT BcTournament, BcRankRules, " . bk_comp_from_sql() . " AS BcOpenFrom, ToName, ToCode, ToWhenFrom, ToWhenTo,
             ToType, ToTypeSubRule, ToTypeName
         FROM BookingCompetitions INNER JOIN Tournament ON ToId = BcTournament WHERE BcTournament = $tourId", false, true));
     if (!$r) return null;

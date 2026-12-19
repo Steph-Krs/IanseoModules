@@ -138,3 +138,8 @@ $lang['A_ARCHER_LINK'] = 'An archer linked their space to the organiser account 
 $lang['A_ARCHER_UNLINK'] = 'An archer removed the link between their space and an organiser account.';
 $lang['A_DLG_ADD'] = 'An archer allowed someone from another club to register them.';
 $lang['A_DLG_DEL'] = 'An archer took back the permission to register them given to someone from another club.';
+
+// Waiting list decided by the organiser (1.25.0)
+$lang['A_WAIT_VALIDATE'] = 'An organiser validated a request of the waiting list: the archer is registered.';
+$lang['A_WAIT_REFUSE'] = 'An organiser refused a request of the waiting list; the archer may ask again.';
+$lang['A_ORG_UNREGISTER'] = 'An organiser unregistered an archer registered online; the archer may register again, the place goes to the waiting list.';

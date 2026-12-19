@@ -11,6 +11,7 @@ require_once __DIR__ . '/boot.php';
 require_once dirname(__DIR__) . '/lib/competition.php';
 require_once dirname(__DIR__) . '/lib/mandate.php';
 require_once dirname(__DIR__) . '/lib/compstats.php';
+require_once dirname(__DIR__) . '/lib/comptheme.php';   // look of each competition
 
 $archer = bk_require_archer();
 
@@ -22,15 +23,21 @@ $docs   = $cfg ? bk_docs_list($cfg, $tourId) : array();
 // Bibs THIS archer may print (their own and those of the licensees they registered), when the
 // option is on and the competition has a bib template.
 $bibs   = ($cfg && bk_dossard_available($cfg, $tourId)) ? bk_dossard_entries($tourId, $archer) : array();
-// Official score sheets, same registrations as the bibs, when the organiser allows them.
-$sheets = ($cfg && !empty($cfg->BcAllowScoresheet)) ? bk_dossard_entries($tourId, $archer) : array();
+// Official score sheets, same registrations as the bibs: those bk_sheet_mode() gives.
+$sheets = array();
+if ($cfg && $tour) {
+    foreach (bk_dossard_entries($tourId, $archer) as $b) {
+        if (bk_sheet_mode($tourId, $b->QuSession, !empty($cfg->BcAllowScoresheet), !empty($b->BkHasScore),
+                $tour->ToWhenFrom, $tour->ToWhenTo) !== '') $sheets[] = $b;
+    }
+}
 // The archer's own shoots scored arrow by arrow: their statistics of the competition.
 $stats  = $tour ? bk_cs_mine($tourId, $archer->BaLicence) : array();
 
 bk_head(bk_t('Documents'));
 echo '<h1>' . bk_e(bk_t('DocsTitle')) . '</h1>';
 if ($tour) {
-    echo '<div class="bk-block" style="margin-bottom:16px"><h2>' . bk_e($tour->ToName) . '</h2><p class="bk-meta">'
+    echo '<div' . bk_ct_attrs($tourId, 'bk-block', true, 'margin-bottom:16px') . '><h2>' . bk_e($tour->ToName) . '</h2><p class="bk-meta">'
         . '<span>' . bk_e(bk_date_range($tour->ToWhenFrom, $tour->ToWhenTo)) . '</span>'
         . ($tour->ToWhere ? '<span>' . bk_e($tour->ToWhere) . '</span>' : '') . '</p></div>';
 }
@@ -42,19 +49,21 @@ if (!$docs && !$bibs && !$sheets && !$stats) {
     exit;
 }
 
+// One column on a phone, side by side on a computer.
+echo '<div class="bk-docs-grid">';
 if ($docs) {
-    echo '<div class="bk-doclist">';
+    echo '<div class="bk-block"><h2>' . bk_e(bk_t('Documents')) . '</h2><div class="bk-doclist">';
     foreach ($docs as $d) {
         echo '<a class="bk-doc" href="' . bk_e($d['url']) . '" target="_blank" rel="noopener">'
             . '<span class="bk-doc-ic">' . $d['icon'] . '</span><span class="bk-doc-lab">' . bk_e($d['label'])
             . (!empty($d['external']) ? ' <span class="bk-doc-ext">' . bk_e(bk_t('ExternalSite')) . '</span>' : '')
             . '</span></a>';
     }
-    echo '</div>';
+    echo '</div></div>';
 }
 
 if ($stats) {
-    echo '<div class="bk-block" style="margin-top:16px"><h2>' . bk_e(bk_t('CsTitle')) . '</h2><div class="bk-doclist">';
+    echo '<div class="bk-block"><h2>' . bk_e(bk_t('CsTitle')) . '</h2><div class="bk-doclist">';
     foreach ($stats as $st) {
         $cat = trim(($st->DivDescription ?: '') . ' ' . ($st->ClDescription ?: ''));
         echo '<a class="bk-doc" href="' . bk_e(bk_public_url('stats-comp.php?e=' . intval($st->EnId))) . '">'
@@ -65,7 +74,7 @@ if ($stats) {
 }
 
 if ($bibs) {
-    echo '<div class="bk-block" style="margin-top:16px"><h2>' . bk_e(bk_t('BibsTitle')) . '</h2>'
+    echo '<div class="bk-block"><h2>' . bk_e(bk_t('BibsTitle')) . '</h2>'
         . '<p class="bk-hint" style="margin-top:0">' . bk_e(bk_t(count($bibs) > 1 ? 'BibsHintMany' : 'BibsHintOne')) . '</p>'
         . '<div class="bk-doclist">';
     foreach ($bibs as $b) {
@@ -86,7 +95,7 @@ if ($bibs) {
 }
 
 if ($sheets) {
-    echo '<div class="bk-block" style="margin-top:16px"><h2>' . bk_e(bk_t('ScoresheetsTitle')) . '</h2><div class="bk-doclist">';
+    echo '<div class="bk-block"><h2>' . bk_e(bk_t('ScoresheetsTitle')) . '</h2><div class="bk-doclist">';
     foreach ($sheets as $b) {
         $name = trim($b->EnFirstName . ' ' . $b->EnName);   // EnFirstName = FAMILY name, EnName = given name (FFTA import)
         $mate = ((string) $b->BrLicence !== (string) $archer->BaLicence);
@@ -98,4 +107,5 @@ if ($sheets) {
     }
     echo '</div></div>';
 }
+echo '</div>';
 bk_foot();

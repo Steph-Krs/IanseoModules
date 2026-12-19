@@ -7,10 +7,12 @@
  * before any elevation:
  *   1. connected archer (bk_require_archer);
  *   2. the registration (EnId) is theirs (Entries.EnCode = their licence);
- *   3. the organiser allows the score sheet (BcAllowScoresheet).
+ *   3. there is a sheet to give (bk_sheet_mode): with the results from the first score, else blank
+ *      until the departure starts when the organiser allows it (BcAllowScoresheet).
  *
- * Rendering: ianseo header + footer (ScorePageHeaderFooter), every distance on one filled sheet
- * (PersonalScore); NO QR code or barcode (ScoreBarcode / ScoreQrPersonal left out on purpose).
+ * Rendering: ianseo header + footer (ScorePageHeaderFooter), every distance on one sheet
+ * (PersonalScore), filled with the results or blank; NO QR code or barcode (ScoreBarcode /
+ * ScoreQrPersonal left out on purpose).
  */
 require_once __DIR__ . '/boot.php';
 require_once dirname(__DIR__) . '/lib/competition.php';
@@ -24,7 +26,7 @@ if (!$enid) { http_response_code(404); exit; }
 // Allowed when the registration is the archer's OWN (Entries.EnCode = their licence) OR when
 // they made it for a club mate (group registration: BookingRegistrations.BrArcher = their account).
 // Nothing else.
-$row = safe_fetch(safe_r_sql("SELECT EnTournament, QuSession, QuTarget
+$row = safe_fetch(safe_r_sql("SELECT EnTournament, QuSession, QuTarget, " . bk_sheet_score_sql() . "
     FROM Entries
     INNER JOIN Qualifications ON QuId = EnId
     LEFT  JOIN BookingRegistrations ON BrEnId = EnId
@@ -35,11 +37,14 @@ if (!$row) { http_response_code(404); exit; }
 
 $tourId = intval($row->EnTournament);
 $cfg    = bk_comp_config($tourId);
-if (empty($cfg->BcAllowScoresheet)) { http_response_code(404); exit; }   // the organiser's choice
-
-$t = safe_fetch(safe_r_sql("SELECT ToCode, ToNumDist, ToType, ToCategory
+$t = safe_fetch(safe_r_sql("SELECT ToCode, ToNumDist, ToType, ToCategory, ToWhenFrom, ToWhenTo
     FROM Tournament WHERE ToId = $tourId"));
 if (!$t || (string) $t->ToCode === '') { http_response_code(404); exit; }
+
+$mode = bk_sheet_mode($tourId, $row->QuSession, !empty($cfg->BcAllowScoresheet), !empty($row->BkHasScore),
+    $t->ToWhenFrom, $t->ToWhenTo);
+if ($mode === '') { http_response_code(404); exit; }
+$filled = $mode === 'results' ? array('ScoreFilled' => '1') : array();
 
 $session = intval($row->QuSession);
 $target  = intval($row->QuTarget);
@@ -58,23 +63,22 @@ if ($toType == 50) {
         'script' => 'Modules/Sets/FR/pdf/PDFScore.php',
         'params' => array(
             'x_Session' => $session, 'x_From' => $from, 'x_To' => $to,
-            'noEmpty' => '1', 'ScoreFilled' => '1',
+            'noEmpty' => '1',
             'ScoreHeader' => '1', 'ScoreLogos' => '1', 'ScoreFlags' => '1',
             // No code: ScoreBarcode / ScoreQrPersonal / QRCode left out on purpose.
-        ),
+        ) + $filled,
     );
 } else {
     // Outdoor, indoor, field, 3D: generic generator, AIMED at the archer (Entry), every
-    // distance on one sheet, filled with the results.
+    // distance on one sheet.
     $params = array(
         'x_Session' => $session, 'x_From' => $from, 'x_To' => $to,
         'Entry'         => $enid,               // filter: THIS archer only
         'ScoreDist'     => range(1, $numDist),  // every distance (otherwise the first only)
-        'ScoreFilled'   => '1',                 // with the results (otherwise a blank sheet)
         'PersonalScore' => '1',                 // every distance on one sheet
         'ScoreDraw'     => 'Complete',
         'ScorePageHeaderFooter' => '1',         // ianseo header + footer
-    );
+    ) + $filled;                                // results, otherwise a blank sheet
     if ($field3D != 0) {
         // COURSE (field or 3D): tick the discipline box. ianseo then forces the "inline"
         // header/logo (not the full-page header) — same as its form (optionField3d).

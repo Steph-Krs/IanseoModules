@@ -28,8 +28,8 @@ require_once __DIR__ . '/targets.php';   // bk_profile_remaining
  * one they made for a clubmate (BrArcher), or a participation the organiser entered in ianseo for
  * their licence (bk_reg_org_row) — same rules for all. Returns [row, ''] or [null, refusal
  * message]. Until when:
- * bk_change_window() (lib/sessionrules.php) — by default while the registration of its departure is
- * open and the competition has not started; with BcModUntilStart, until the departure starts.
+ * bk_change_window() (lib/sessionrules.php) — until the change limit of its departure (by default
+ * 1 h before it starts, or the eve at 23:59 for a departure without a time).
  */
 function bk_reg_modifiable($enId, $archer)
 {
@@ -83,6 +83,11 @@ function bk_reg_modify($enId, $archer, $new)
         // Full departure: 'full' lets the page offer the waiting list instead of a plain refusal.
         if ($session !== intval($r->QuSession) && bk_reg_session_left($tourId, $session) === 0) {
             return array('ok' => false, 'full' => true, 'msg' => bk_t('RgDepFull'));
+        }
+        // A departure where every registration waits for the organiser: only through its list.
+        $rules = bk_session_rules($tourId);
+        if ($session !== intval($r->QuSession) && !empty($rules[$session]->BdWaitAll)) {
+            return array('ok' => false, 'full' => true, 'msg' => bk_t('RgDepWaitAll'));
         }
 
         return bk_with_tournament($tourId, function () use ($tourId, $enId, $r, $cfg, $lue, $division, $class, $session, $wheel, $new) {
@@ -155,11 +160,11 @@ function bk_reg_modify($enId, $archer, $new)
             MakeIndAbs();
             checkAgainstLUE($enId);
 
-            // Wishes: only those the organiser offers (as bk_register_write).
+            // Wishes: offered to every archer (as bk_register_write).
             // bytes: target letters and numbers are ASCII
-            $wLetter = empty($cfg->BcWishLetter) ? '' : strtoupper(substr(trim((string) ($new['letter'] ?? '')), 0, 2));
-            $wWith   = empty($cfg->BcWishWith) ? '' : bk_clean_licence($new['with'] ?? '');
-            $wReq    = empty($cfg->BcWishFree) ? '' : mb_substr(trim((string) ($new['request'] ?? '')), 0, 2000);
+            $wLetter = strtoupper(substr(trim((string) ($new['letter'] ?? '')), 0, 2));
+            $wWith   = bk_clean_licence($new['with'] ?? '');
+            $wReq    = mb_substr(trim((string) ($new['request'] ?? '')), 0, 2000);
             if ($wWith === bk_clean_licence($r->BrLicence)) $wWith = '';
             // A change with an effect on the field dates from now: NOW() inside bk_with_tournament,
             // the clock BrCreated is written with by bk_register.
@@ -193,7 +198,8 @@ function bk_reg_modify_wait_blocked($r, $new)
     require_once __DIR__ . '/waitlist.php';
     $tourId = intval($r->BrTournament);
     $cfg = bk_comp_config($tourId);
-    if (!bk_waitlist_on($cfg) || empty($cfg->BcIsOpen)) return bk_t('RgProfileFull');
+    $st = bk_session_states($tourId, $cfg);
+    if (!bk_waitlist_on($cfg) || empty($st[intval($new['session'] ?? 0)]['open'])) return bk_t('RgProfileFull');
     $lue = bk_lookup_licence($r->BrLicence);
     if (!$lue) return bk_t('RgModNoLicence');
     $division = (string) ($new['division'] ?? '');

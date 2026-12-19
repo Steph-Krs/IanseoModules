@@ -207,7 +207,15 @@ if (!$sessions) {
         . '<button type="button" class="bkf-btn" data-act="none">' . bk_e(bk_t('FldSelNone')) . '</button> '
         . '<button type="button" class="bkf-btn" data-act="clearsel">' . bk_e(bk_t('FldClearSel')) . '</button>'
         . '<span class="bkf-sep"></span>';
-    if (count($sessions) > 1) {
+    // With two departures there is nothing to choose: the buttons name the other one.
+    if (count($sessions) === 2) {
+        $other = 0;
+        foreach ($sessions as $s) if (intval($s->SesOrder) !== $ses) $other = intval($s->SesOrder);
+        $out .= '<button type="button" class="bkf-btn" data-act="copyfrom" data-other="' . $other . '" title="' . bk_e(bk_t('FldCopyFromTip')) . '">'
+            . bk_e(bk_t('FldCopyFromOne', $other)) . '</button><span class="bkf-sep"></span>'
+            . '<button type="button" class="bkf-btn" data-act="copy" data-other="' . $other . '" title="' . bk_e(bk_t('FldCopyToTip')) . '">'
+            . bk_e(bk_t('FldCopyToOne', $other)) . '</button>';
+    } elseif (count($sessions) > 2) {
         $depOpts = '<option value="">' . bk_e(bk_t('FldDepPh')) . '</option>';
         foreach ($sessions as $s) {
             $o = intval($s->SesOrder);

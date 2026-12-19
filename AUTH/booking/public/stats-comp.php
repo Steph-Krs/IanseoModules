@@ -15,6 +15,7 @@
 require_once __DIR__ . '/boot.php';
 require_once dirname(__DIR__) . '/lib/compstats.php';
 require_once dirname(__DIR__) . '/lib/wahistory.php';
+require_once dirname(__DIR__) . '/lib/comptheme.php';   // look of each competition
 
 $archer = bk_require_archer();
 $num = function ($v, $dec = 1) {
@@ -139,7 +140,7 @@ foreach ($me['ends'] as $d => $ends) {
 bk_head(bk_t('CsTitle'));
 $out = '<link rel="stylesheet" href="' . bk_e(bk_public_url('assets/stats.css')) . '?v=' . bk_e(bk_version()) . '">'
     . '<p class="bk-back"><a href="' . bk_e($V['back']) . '">← ' . bk_e(bk_t($V['wa'] ? 'WhTitle' : 'NavStatsTitle')) . '</a></p>'
-    . '<div class="bk-detail"><div class="bk-detail-head"><span class="bk-detail-ic">' . bk_disc_icon($V['icon'], 34) . '</span><div>'
+    . '<div' . ($V['wa'] || empty($tourId) ? ' class="bk-detail"' : bk_ct_attrs($tourId, 'bk-detail')) . '><div class="bk-detail-head"><span class="bk-detail-ic">' . bk_disc_icon($V['icon'], 34) . '</span><div>'
     . '<h1>' . bk_e(bk_t('CsTitle')) . '</h1><p class="bk-detail-sub"><span>' . bk_e($V['title']) . '</span>'
     . '<span>' . bk_e($V['dates']) . '</span><span>' . bk_e($V['catLabel']) . '</span></p></div></div>';
 

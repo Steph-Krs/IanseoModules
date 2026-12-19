@@ -1612,7 +1612,7 @@ function aut_acl_check($authEnabled, $checkCompAcl, $feature, $subFeature, $leve
     if (empty($toCode) && in_array(AclRoot, (array)$feature, true)) return false;
     if (empty($toCode)) return $grant;   // pages outside a competition (choice, language…)
     if (aut_code_allowed($toCode)) return $grant;
-    if (stripos(aut_script_rel(), '/Tournament/TournamentImport.php') === 0) {
+    if (aut_is_import_script()) {
         // import of a backup whose code belongs to a competition of another club: explain the
         // refusal (shown by menu.php)
         aut_flash_set(aut_t('ImportRefusedCode', htmlspecialchars($toCode)));
@@ -1643,7 +1643,7 @@ function aut_acl_possible($feature, $level, $toCode = null) {
     $role = $_SESSION['AUTH_ROLE'] ?? '';
     if (!in_array($role, array('CLUB', 'CD', 'CR', 'FED'))) return false;
     if (is_null($toCode)) return true;
-    $isImport = stripos(aut_script_rel(), '/Tournament/TournamentImport.php') === 0;
+    $isImport = aut_is_import_script();
     $reason = '';
     $ok = aut_can_use_code($toCode, $role, $_SESSION['AUTH_SCOPE'] ?? '', $_SESSION['AUTH_User'], $isImport, $reason);
     if (!$ok && $isImport && $reason !== '') {
@@ -1651,6 +1651,16 @@ function aut_acl_possible($feature, $level, $toCode = null) {
         aut_flash_set(aut_t('ImportRefused', $reason));
     }
     return $ok;
+}
+
+/**
+ * Is this request an import of a competition: the core's page, or the module's import with its
+ * data (booking/admin/transfer-import.php)? Both go through the same guards (aut_can_use_code).
+ */
+function aut_is_import_script() {
+    $s = aut_script_rel();
+    return stripos($s, '/Tournament/TournamentImport.php') === 0
+        || stripos($s, '/Modules/Custom/AUTH/booking/admin/transfer-import.php') === 0;
 }
 
 /** Does a competition code match the session's rights? */

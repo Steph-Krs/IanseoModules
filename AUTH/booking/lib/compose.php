@@ -137,6 +137,19 @@ function bk_compose_undo_info($tourId, $sessionOrder)
     return $r ? array('mode' => (string) $r->BuMode, 'when' => (string) $r->BuWhen) : null;
 }
 
+/** Places the module noted for the archers of a departure (BookingAutoPlaces): [EnId => QuTargetNo]. */
+function bk_compose_notes($tourId, $sessionOrder)
+{
+    $tourId = intval($tourId);
+    $out = array();
+    $rs = safe_r_sql("SELECT BoEnId, BoTargetNo FROM BookingAutoPlaces
+        INNER JOIN Qualifications ON QuId = BoEnId
+        INNER JOIN Entries ON EnId = QuId AND EnTournament = $tourId
+        WHERE BoTournament = $tourId AND QuSession = " . intval($sessionOrder));
+    while ($r = safe_fetch($rs)) $out[intval($r->BoEnId)] = (string) $r->BoTargetNo;
+    return $out;
+}
+
 /** Writes the places of a departure: frees $free (EnIds), then writes $places [EnId => ['t','l']]. */
 function bk_compose_write_places($tourId, $sessionOrder, $free, $places)
 {
@@ -182,7 +195,7 @@ function bk_compose_apply($tourId, $sessionOrder, $cfg, $mode, $first, $hash)
     if ($read === null || !hash_equals(bk_compose_hash($read, $mode, $first), (string) $hash)) return array('changed' => true);
     $plan = bk_compose_plan($read, $mode, $first);
 
-    $snap = array('caps' => $read['caps'], 'places' => $read['before']);
+    $snap = array('caps' => $read['caps'], 'places' => $read['before'], 'auto' => bk_compose_notes($tourId, $sessionOrder));
     $ids = array();
     foreach ($read['in']['archers'] as $a) $ids[] = intval($a['id']);
     $moved = array_intersect_key($plan['res']['places'], array_flip($ids));
@@ -192,7 +205,7 @@ function bk_compose_apply($tourId, $sessionOrder, $cfg, $mode, $first, $hash)
         SELECT $tourId, $sessionOrder, " . StrSafe_DB($mode) . ", " . bk_local_now_sql() . ", "
         . StrSafe_DB(json_encode($snap)) . " FROM Tournament WHERE ToId = $tourId");
     if ($mode === 'free') bk_compose_write_caps($tourId, $sessionOrder, $plan['caps']);
-    bk_compose_write_places($tourId, $sessionOrder, $ids, $moved);
+    bk_place_write($tourId, $sessionOrder, $ids, $moved, array_intersect_key($read['before'], array_flip($ids)));
     safe_w_sql("COMMIT");
     return array('places' => count($moved), 'unplaced' => count($plan['unplaced']));
 }
@@ -223,6 +236,14 @@ function bk_compose_undo($tourId, $sessionOrder, $cfg)
     // A fixed field kept its settings: changed since by hand, they stay.
     if ($r->BuMode === 'free') bk_compose_write_caps($tourId, $sessionOrder, $caps);
     bk_compose_write_places($tourId, $sessionOrder, $all, $back);
+    // Who the module had placed comes back too (a composition kept before 1.25.0 has no such
+    // list: the archers are then read as never placed by the module).
+    if ($all) safe_w_sql("DELETE FROM BookingAutoPlaces WHERE BoTournament = $tourId AND BoEnId IN (" . implode(',', $all) . ")");
+    $notes = array();
+    foreach ((array) ($snap['auto'] ?? array()) as $id => $no) {
+        if (isset($back[intval($id)])) $notes[] = '(' . intval($id) . ", $tourId, " . StrSafe_DB((string) $no) . ')';
+    }
+    if ($notes) safe_w_sql("REPLACE INTO BookingAutoPlaces (BoEnId, BoTournament, BoTargetNo) VALUES " . implode(',', $notes));
     safe_w_sql("DELETE FROM BookingFieldUndo WHERE BuTournament = $tourId AND BuSession = $sessionOrder");
     safe_w_sql("COMMIT");
     // Archers registered after the composition: placed around the places restored.

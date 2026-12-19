@@ -86,7 +86,8 @@ function bk_ics_build($licence, $host)
         if (!isset($byComp[$tid])) $byComp[$tid] = array('c' => $r, 'ses' => array());
         $so = intval($r->QuSession);
         $cat = trim(($r->DivDescription ?: $r->EnDivision) . ' ' . ($r->ClDescription ?: $r->EnClass));
-        $tgt = (!empty($r->BcShowAssignment) && intval($r->QuTarget) > 0) ? intval($r->QuTarget) . $r->QuLetter : '';
+        // The target as soon as it is given (always shown since 1.25.0), not while the registration waits for validation.
+        $tgt = (intval($r->QuTarget) > 0 && intval($r->BrValidated ?? 1) !== 0) ? intval($r->QuTarget) . $r->QuLetter : '';
         $byComp[$tid]['ses'][$so][] = array('cat' => $cat, 'tgt' => $tgt);
     }
 

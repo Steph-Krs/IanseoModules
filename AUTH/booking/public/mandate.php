@@ -26,6 +26,9 @@ if (!$cfg || !bk_mandate_visible($cfg) || !($data = bk_mandate_data($tourId))) {
 
 $m = bk_mandate_get($cfg);
 
+// The places of the events the page could not show at once (gauges being recomputed).
+if (!empty($_GET['places'])) bk_mandate_places_json($tourId, $data);
+
 // bytes: an ASCII server variable
 $scheme = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off') ? 'https' : 'http';
 $abs    = ($_SERVER['HTTP_HOST'] ?? '') ? $scheme . '://' . $_SERVER['HTTP_HOST'] : '';
@@ -45,6 +48,7 @@ bk_mandate_document($data, $m, array(
     },
     'regUrl'  => $regUrl,
     'shopUrl' => $shopUrl,
+    'placesUrl' => bk_public_url('mandate.php?t=' . $tourId . '&places=1'),
     'toolbar' => '<a class="mn-print" href="' . bk_e(bk_public_url('mandate.php?t=' . $tourId . '&pdf=1')) . '" target="_blank" rel="noopener">'
                . '<img src="' . bk_e($CFG->ROOT_DIR . 'Common/Images/pdf.gif') . '" alt=""> ' . bk_e(bk_t('PrintOrPdf')) . '</a>'
                . '<a class="mn-close" href="' . bk_e(bk_public_url('competition.php?t=' . $tourId)) . '">' . bk_e(bk_t('Close')) . '</a>',

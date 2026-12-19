@@ -10,6 +10,7 @@ require_once dirname(__DIR__) . '/lib/competition.php';
 require_once dirname(__DIR__) . '/lib/registration.php';
 require_once dirname(__DIR__) . '/lib/geo.php';
 require_once dirname(__DIR__) . '/lib/ffta-event.php';   // venue read on the FFTA extranet
+require_once dirname(__DIR__) . '/lib/comptheme.php';    // look of each competition
 
 $archer = bk_require_archer();
 
@@ -65,6 +66,7 @@ foreach ($comps as $c) {
 
 $mine = array();
 foreach (bk_my_registrations($archer->BaLicence) as $r) $mine[intval($r->BrTournament)] = true;
+$looks = bk_ct_get(array_map(function ($c) { return intval($c->ToId); }, $comps));
 
 // Grouped by POINT (same place → one marker). The "unofficial" rendering (charcoal) EXISTS
 // (bk_disc_color) but no data tells an unofficial competition apart today → all official for
@@ -92,6 +94,7 @@ foreach ($comps as $c) {
         'para' => (bool) $dd['para'],
         'past' => (substr((string) $c->ToWhenTo, 0, 10) < $today),   // bytes: ASCII date
         'in'   => isset($mine[intval($c->ToId)]),
+        'ct'   => bk_ct_map_item($looks[intval($c->ToId)] ?? null),
         'icon' => bk_disc_icon($dd['key'], 18) . ((bool) $dd['para'] ? bk_disc_icon_para(14) : '')
             . (($butt = bk_butt_of($c)) !== '' ? bk_butt_icon($butt, 16, bk_t(bk_butt_kinds()[$butt])) : ''),
     );

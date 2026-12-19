@@ -206,7 +206,8 @@ function bk_authored_registrations($archerId, $selfLicence)
                 DivDescription, ClDescription,
                 ToName, ToWhere, ToVenue, ToWhenFrom, ToWhenTo,
                 ToType, ToTypeName, ToTypeSubRule,
-                BcShowAssignment, BcAllowScoresheet, " . bk_comp_calc_sql() . "
+                BcShowAssignment, BcAllowScoresheet, " . bk_comp_calc_sql() . ",
+                (QuScore > 0 OR QuHits > 0) AS BkHasScore
         FROM BookingRegistrations
         INNER JOIN Entries        ON EnId = BrEnId
         INNER JOIN Qualifications ON QuId = EnId
@@ -257,10 +258,13 @@ function bk_reg_session_left($tourId, $order)
  *
  * Checked again by the server when writing: the calendar informs, it does not authorise.
  */
-function bk_reg_blocked($tourId, $cfg, $licence, $clubCode, $division, $class, $sessionOrder, $lue = null, $ignoreFull = false, $except = 0)
+function bk_reg_blocked($tourId, $cfg, $licence, $clubCode, $division, $class, $sessionOrder, $lue = null, $ignoreFull = false, $except = 0, $fromWait = false)
 {
     // $ignoreFull: every rule but "this departure is full" — used to join the waiting list.
     // $except: the registration being changed (bk_reg_modify), which does not count against itself.
+    // $fromWait: the waiting list serving a row (bk_waitlist_process) — a departure whose
+    // registration has closed still takes it while its list is validated automatically
+    // (bk_waitlist_auto, until its change limit).
     $except = intval($except);
     $others = array_values(array_filter(bk_reg_existing($tourId, $licence), function ($e) use ($except) {
         return intval($e->EnId) !== $except;
@@ -271,9 +275,9 @@ function bk_reg_blocked($tourId, $cfg, $licence, $clubCode, $division, $class, $
             if (intval($e->EnId) === $except && intval($e->QuSession) === intval($sessionOrder)) $stayOn = true;
         }
     }
-    // A registration being changed after the registration closed, when the organiser allows it
-    // until the departure starts (BcModUntilStart): bk_reg_modifiable() already decided.
-    if (empty($cfg->BcIsOpen) && !($except && !empty($cfg->BcModUntilStart))) return bk_t('ClubRegsNotOpen');
+    // A registration being changed after its departure closed, until its change limit:
+    // bk_reg_modifiable() already decided; the departure itself is checked below.
+    if (empty($cfg->BcIsOpen) && !$except && !$fromWait) return bk_t('ClubRegsNotOpen');
 
     // A finished competition can no longer be registered for, even if the registration window
     // was left open past its date.
@@ -287,7 +291,7 @@ function bk_reg_blocked($tourId, $cfg, $licence, $clubCode, $division, $class, $
         return bk_t('RgNoPractice');
     }
 
-    $geo = bk_comp_archer_blocked($cfg, $clubCode);
+    $geo = bk_comp_archer_blocked($cfg, $clubCode, intval($sessionOrder));
     if ($geo !== '') return $geo;
 
     // A category closed to online registration by the organiser (Restrictions, level 3), on
@@ -333,7 +337,8 @@ function bk_reg_blocked($tourId, $cfg, $licence, $clubCode, $division, $class, $
     // the waiting list included.
     $st = bk_session_states($tourId, $cfg);
     if (isset($st[intval($sessionOrder)]) && !$st[intval($sessionOrder)]['open']
-        && !($except && bk_session_open_for_change($tourId, $cfg, $st[intval($sessionOrder)]))) {
+        && !($except && bk_session_open_for_change($tourId, $cfg, $st[intval($sessionOrder)]))
+        && !($fromWait && bk_waitlist_auto($tourId, $st[intval($sessionOrder)], true))) {
         return bk_t('RgDepClosed') . ' ' . bk_session_state_text($st[intval($sessionOrder)]);
     }
 
@@ -495,6 +500,32 @@ function bk_wheelchair_set($licence, $on)
 }
 
 /**
+ * Removal by the organiser of an online registration (registration state page): the participant
+ * goes, its online trace too — the archer may register again — and the waiting list takes the
+ * place. Not bound by the archer's limits. ['ok' => bool, 'msg' => …].
+ */
+function bk_reg_org_unregister($tourId, $enId)
+{
+    $tourId = intval($tourId);
+    $enId = intval($enId);
+    $r = safe_fetch(safe_r_sql("SELECT BrLicence FROM BookingRegistrations
+        INNER JOIN Entries ON EnId = BrEnId AND EnTournament = $tourId
+        WHERE BrEnId = $enId AND BrTournament = $tourId"));
+    if (!$r) return array('ok' => false, 'msg' => bk_t('RgModMissing'));
+    if (!bk_reg_lock($tourId)) return array('ok' => false, 'msg' => bk_t('RegBusy'));
+    try {
+        if (!bk_reg_remove($tourId, $enId)) return array('ok' => false, 'msg' => bk_t('RgLocked'));
+        safe_w_sql("DELETE FROM BookingRegistrations WHERE BrEnId = $enId AND BrTournament = $tourId");
+    } finally {
+        bk_reg_unlock($tourId);
+    }
+    bk_log('ORG_UNREGISTER', $r->BrLicence);
+    require_once __DIR__ . '/waitlist.php';
+    bk_waitlist_process($tourId);
+    return array('ok' => true, 'msg' => '');
+}
+
+/**
  * Registers an archer. Returns ['ok'=>true, 'enid'=>N] or ['ok'=>false, 'msg'=>…].
  *
  * $lue     : LookUpEntries record (federation identity)
@@ -551,6 +582,12 @@ function bk_register($tourId, $lue, $division, $class, $sessionOrder, $request, 
         if ($mineOn()) {
             // The waiting list has just given this archer the place they came for.
             return array('ok' => false, 'msg' => bk_t($wasOn ? 'RgAlreadyDep' : 'RgFromWait'));
+        }
+        // A departure where every registration waits for the organiser (BdWaitAll): only the
+        // waiting list registers on it — the form puts the archer on it (register-comp.php).
+        if (empty($opts['from_wait']) && empty($opts['skip_capacity'])) {
+            $rules = bk_session_rules($tourId);
+            if (!empty($rules[intval($sessionOrder)]->BdWaitAll)) return array('ok' => false, 'msg' => bk_t('RgDepWaitAll'));
         }
         if (empty($opts['skip_capacity']) && bk_reg_session_left($tourId, $sessionOrder) < 1) {
             return array('ok' => false, 'msg' => bk_t('RgDepFull'));
@@ -694,24 +731,16 @@ function bk_register_write($tourId, $lue, $division, $class, $sessionOrder, $req
         MakeIndAbs();
         checkAgainstLUE($enId);
 
-        // Wishes: only those the organiser offers are honoured. Checked again here (write side):
-        // a forged POST must not turn on a disabled wish, whoever calls (archer or club
-        // manager).
+        // Wishes (position, same target as, other request): offered to every archer.
         // bytes: target letters and numbers are ASCII
         $wLetter = strtoupper(substr(trim((string) ($opts['letter'] ?? '')), 0, 2));
         $wWith   = bk_clean_licence($opts['with'] ?? '');
         $wReq    = mb_substr(trim((string) $request), 0, 2000);
-        if (function_exists('bk_comp_config')) {
-            $wc = bk_comp_config($tourId);
-            if (empty($wc->BcWishLetter)) $wLetter = '';
-            if (empty($wc->BcWishWith))   $wWith   = '';
-            if (empty($wc->BcWishFree))   $wReq    = '';
-        }
 
-        // Manual validation: in manual mode the registration arrives "pending" (BrValidated=0)
-        // and is not placed until the organiser validates it.
-        $mv = safe_fetch(safe_r_sql("SELECT BcManualValidation FROM BookingCompetitions WHERE BcTournament = $tourId"));
-        $validated = ($mv && intval($mv->BcManualValidation) === 1) ? 0 : 1;
+        // Validation by the organiser goes through the waiting list (BdWaitAll, lib/waitlist.php):
+        // a registration written is always validated. BrValidated = 0 is left only by the former
+        // "validate each registration by hand" option (schema v55), handled on the organiser's page.
+        $validated = 1;
 
         // Booking tracking (author, special requests).
         safe_w_sql("INSERT INTO BookingRegistrations SET
@@ -774,8 +803,8 @@ function bk_unregister($enId, $archerId, $licence, $force = false)
     }
 
     $tourId = intval($r->BrTournament);
-    // Until when (bk_change_window): by default the eve of the competition, with
-    // BcCancelUntilStart until the departure starts — whatever the registration window says.
+    // Until when (bk_change_window): the cancel limit of the departure (by default 1 h before it
+    // starts, or the eve at 23:59 for a departure without a time) — whatever its closing says.
     // Deleting one's account follows the same limit: what has started stays.
     $cfg    = bk_comp_config($tourId);
     $ses    = safe_fetch(safe_r_sql("SELECT QuSession FROM Qualifications WHERE QuId = $enId"));
@@ -799,7 +828,7 @@ function bk_reg_remove($tourId, $enId)
 {
     $tourId = intval($tourId);
     $enId = intval($enId);
-    return (bool) bk_with_tournament($tourId, function () use ($enId, $tourId) {
+    $ok = (bool) bk_with_tournament($tourId, function () use ($enId, $tourId) {
         if (IsBlocked(BIT_BLOCK_PARTICIPANT)) return false;
 
         // Keep the bow and the event flags BEFORE deletion: when the registration carrying the
@@ -826,6 +855,12 @@ function bk_reg_remove($tourId, $enId)
         }
         return true;
     });
+    if ($ok) {
+        // The organiser's flags (menu ⚠️ / ⌛): a target may now hold an archer alone, a place is free.
+        require_once __DIR__ . '/targets.php';
+        bk_attention_dirty($tourId);
+    }
+    return $ok;
 }
 
 /**
@@ -886,6 +921,7 @@ function bk_my_registrations_read($licence)
                 ToName, ToWhere, ToVenue, ToWhenFrom, ToWhenTo,
                 ToType, ToTypeName, ToTypeSubRule,
                 BcShowAssignment, BcAllowScoresheet, BcFee, BcMandate, BcShowMandate, BcIanseoUrl,
+                (QuScore > 0 OR QuHits > 0) AS BkHasScore,
                 BcShowProgram, BcShowParticipants, BcShowResults, BcPublishLevel,
                 (TRIM(QuD1Arrowstring) <> '' OR TRIM(QuD2Arrowstring) <> '' OR TRIM(QuD3Arrowstring) <> ''
                     OR TRIM(QuD4Arrowstring) <> '' OR TRIM(QuD5Arrowstring) <> '' OR TRIM(QuD6Arrowstring) <> ''
