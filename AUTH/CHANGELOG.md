@@ -2,6 +2,9 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.25.1 — 2026-12-22
+- Documents d'une compétition dans l'espace archer : la page s'arrêtait sur « Error 1271: Illegal mix of collations for operation 'UNION' » sur un serveur dont les tables du cœur et celles du module n'ont pas la même collation (liste des dossards et des feuilles de marque).
+
 ## 1.25.0 — 2026-12-22
 - **Pages d'une compétition à ses couleurs**, discrètement, pour un rendu institutionnel : la couleur choisie pour l'invitation trace une bande à gauche du bloc de la compétition, son titre prend une nuance foncée de cette couleur (contraste vérifié : une couleur trop claire, un jaune par exemple, est foncée d'office), et le coin supérieur droit est légèrement teinté avec le **logo du club organisateur en filigrane**. Le logo est celui du fichier fédéral des clubs ; à défaut, le logo de droite de la compétition, sauf s'il est partagé par plusieurs organisateurs (logo fédéral ou d'événement) ou si l'organisateur l'a décoché dans l'invitation. Le blanc du logo devient transparent. Boutons, étiquettes et liens gardent le bleu du site ; une compétition sans invitation garde le bleu.
 - Pages concernées : fiche de la compétition (et son aperçu dans le calendrier), bulle de la carte, formulaire d'inscription, documents, compte et reçu, statistiques de la compétition, cartes de « Mes inscriptions ».

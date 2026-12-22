@@ -303,7 +303,7 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `UPDATE` | `Entries` | `booking/lib/licences.php:105` | review scope by hand |
 | `UPDATE` | `Qualifications` | `booking/lib/licences.php:142` | — |
 | `UPDATE` | `Entries` | `booking/lib/licences.php:145` | review scope by hand |
-| `UPDATE` | `IdCards` | `booking/lib/mandate.php:1314` | review scope by hand |
+| `UPDATE` | `IdCards` | `booking/lib/mandate.php:1316` | review scope by hand |
 | `UPDATE` | `Entries` | `booking/lib/modify.php:126` | review scope by hand |
 | `UPDATE` | `Qualifications` | `booking/lib/modify.php:137` | — |
 | `DELETE FROM` | `LookUpEntries` | `booking/lib/other.php:215` | review scope by hand |

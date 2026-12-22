@@ -1227,7 +1227,9 @@ function bk_dossard_entries($tourId, $archer)
     $joins = "INNER JOIN Qualifications ON QuId = EnId
         LEFT  JOIN Divisions      ON DivTournament = $tourId AND DivId = EnDivision
         LEFT  JOIN Classes        ON ClTournament = $tourId AND ClId = EnClass";
-    $rs = safe_r_sql("(SELECT BrEnId, BrLicence, (BrLicence = $lic) AS BkOwn, $cols
+    // BrLicence (module table) and EnCode (core table) share a UNION column: their collations can
+    // differ on a server (error 1271), the explicit one on the module side settles it.
+    $rs = safe_r_sql("(SELECT BrEnId, BrLicence COLLATE utf8mb4_unicode_ci AS BrLicence, (BrLicence = $lic) AS BkOwn, $cols
         FROM BookingRegistrations
         INNER JOIN Entries        ON EnId = BrEnId
         $joins
