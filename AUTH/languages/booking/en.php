@@ -623,9 +623,9 @@ $lang['SvUpdate']         = 'Update my opinion';
 $lang['SvSend']           = 'Send my opinion';
 
 /* Statistics */
-$lang['StatNote']     = '<b>⚠ Unofficial data.</b> This information comes from this server and, if you imported it, from your federation record. Not every score reaches the federation, and test competitions may exist — those flagged as such by the organiser are not counted here. For your official results, refer to the federation.';
+$lang['StatNote']     = '<b>⚠ Unofficial data.</b> This information comes from this server and, if you imported it, from your federation record. Not every score reaches the federation, and only the official competitions of this server are counted here. For your official results, refer to the federation.';
 $lang['StatNoteHide'] = 'Hide (moved to the foot of the page)';
-$lang['StatNone']     = 'No participation recorded on this server for your licence.';
+$lang['StatNone']     = 'No participation in an official competition recorded on this server for your licence.';
 $lang['StatComp']     = 'competition';
 $lang['StatComps']    = 'competitions';
 $lang['StatPart']     = 'participation';
@@ -1420,6 +1420,11 @@ $lang['AcCopyBtn']           = 'Copy the settings';
 $lang['AcCopyNone']          = 'No other configured competition can be reached for now.';
 $lang['AcCopySrc']           = 'Source competition';
 $lang['AcOpenTitle']         = 'Opening of the registration on this server';
+$lang['AcOffLabel'] = 'Status of the competition';
+$lang['AcOffYes'] = 'Official FFTA competition';
+$lang['AcOffNo'] = 'Not official';
+$lang['AcOffHint'] = 'An official competition counts in the archers\' statistics: scores, records, distinctions and goals. A competition that is not official stays in the calendar and in the archers\' registrations, with its documents, but counts in no statistics.';
+$lang['AcOffLocked'] = 'This competition is in the FFTA calendar: the information comes from there and cannot be changed here. A leisure event (“Loisirs”) is not official.';
 $lang['AcCopySummary']       = '📋 Copy from…';
 $lang['AcCopyHint']          = 'Take the settings of <b>another competition</b>: publication level, registration, visibility, tariff, invitation, field constraints, and the food & shop (settings, points of sale, catalogue). The <b>dates</b> keep the same offset from the start date. The logos and the ianseo.net link are not copied; the food & shop, the check-in and the judges stay <b>closed</b> (to be opened from their pages). Licensed volunteers are taken only when the box is ticked. <b>The current settings will be replaced.</b>';
 $lang['AcCopyConfirm']       = 'Copy all the settings of the source competition? The current settings (registration, tariff, invitation, food & shop, field constraints) will be REPLACED.';

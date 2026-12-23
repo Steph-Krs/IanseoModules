@@ -7,12 +7,14 @@
  * face or peg — since scores shot at different distances or on different faces do not compare;
  * and the national distinctions they earn (lib/distinctions.php).
  *
- * Read only. Left out: competitions with "No publication" (level 1, private to the organiser)
- * and those not started yet. A "shot" is one official round: a 25 m + 18 m competition gives two,
- * and so does a youth national or a championship ranked on two rounds (bk_stats_groups).
+ * Read only. Left out: competitions that are not official (bk_official_only, lib/ffta-event.php),
+ * those with "No publication" (level 1, private to the organiser) and those not started yet. A
+ * "shot" is one official round: a 25 m + 18 m competition gives two, and so does a youth national or
+ * a championship ranked on two rounds (bk_stats_groups).
  */
 require_once __DIR__ . '/distinctions.php';
 require_once __DIR__ . '/competition.php';
+require_once __DIR__ . '/ffta-event.php';   // official competitions
 require_once __DIR__ . '/palmares.php';
 require_once __DIR__ . '/wahistory.php';
 require_once __DIR__ . '/wadist.php';
@@ -173,9 +175,10 @@ function bk_stats_arrow_max($type)
 }
 
 /**
- * Entries of a licence, with what a round needs, oldest first. $upcoming = false: competitions
- * already started and published (not level 1, private to the organiser); true: those not over,
- * whatever their publication — the archer is registered, they know them.
+ * Entries of a licence in the official competitions, with what a round needs, oldest first.
+ * $upcoming = false: competitions already started and published (not level 1, private to the
+ * organiser); true: those not over, whatever their publication — the archer is registered, they
+ * know them.
  */
 function bk_stats_entries($licence, $upcoming = false)
 {
@@ -184,7 +187,7 @@ function bk_stats_entries($licence, $upcoming = false)
     // Distances by category: the same LIKE match as the core (Common/Lib/Fun_Scheduler.php).
     $rs = safe_r_sql("SELECT ToId, ToCode, ToName, ToWhere, ToWhenFrom, ToWhenTo, ToType, ToTypeName, ToTypeSubRule,
                 ToNumDist, ToMaxDistScore, EnId, EnDivision, EnClass, EnSex, DivDescription, ClDescription,
-                QuSession, QuScore, QuHits, QuClRank, QuIrmType, QuArrow, QuD1Arrowstring, TdClasses, TfName, " . implode(', ', $sel) . "
+                QuSession, QuScore, QuHits, QuClRank, QuIrmType, QuArrow, QuD1Arrowstring, TdClasses, TfName, BcOfficial, " . implode(', ', $sel) . "
         FROM Entries
         INNER JOIN Tournament ON ToId = EnTournament
         /* Qualifications is 1:1 with Entries (the core repairs the relation at the top of
@@ -211,7 +214,7 @@ function bk_stats_entries($licence, $upcoming = false)
         $id = intval($r->EnId);
         if (!isset($rows[$id]) || $spec > $rows[$id][0]) $rows[$id] = array($spec, $r);
     }
-    $rows = array_map(function ($x) { return $x[1]; }, array_values($rows));
+    $rows = bk_official_only(array_map(function ($x) { return $x[1]; }, array_values($rows)));
     if (!$upcoming) bk_stats_flag_no_score($rows);
     return $rows;
 }

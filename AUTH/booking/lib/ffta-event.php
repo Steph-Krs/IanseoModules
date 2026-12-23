@@ -11,6 +11,8 @@
  *    ianseo is caught here, the street and the town of the extranet having to be in « Lieu ».
  *    Otherwise everything works as before: town geocoded by lib/geo.php, address as typed.
  *  - Matches announced on the extranet (bk_ffta_duels_check): compared with the events set up.
+ *  - Official competition or not (bk_official_state): only the official ones count in the archers'
+ *    statistics (lib/stats.php). The calendar decides for the competitions it knows.
  */
 
 if (defined('BK_FFTA_EVENT_LOADED')) return;
@@ -51,6 +53,61 @@ function bk_ffta_row($tourId)
     $rs = safe_r_sql("SELECT ToWhere, ToVenue, " . bk_ffta_cols_sql() . "
         FROM Tournament" . bk_ffta_join_sql() . " WHERE ToId = " . intval($tourId), false, true);
     return $rs ? (safe_fetch($rs) ?: null) : null;
+}
+
+/**
+ * What the FFTA calendar says of some competition codes: [upper-case code => official]. A code absent
+ * from the answer is not in the calendar. Everything in it is official, except the leisure events:
+ * « Loisir » is written in the discipline (« Loisirs Débutant ») or in the format (« Loisir Beursault »).
+ * Asked by the codes themselves, never by a join: the collations differ, and a COLLATE on FeCode
+ * would read the whole calendar for each competition.
+ */
+function bk_official_calendar(array $codes)
+{
+    $in = array();
+    foreach ($codes as $c) if (trim((string) $c) !== '') $in[mb_strtoupper(trim((string) $c), 'UTF-8')] = StrSafe_DB(trim((string) $c));
+    if (!$in || !bk_ffta_ready()) return array();
+    $out = array();
+    $rs = safe_r_sql("SELECT FeCode, FeDiscipline, FeFormat FROM FftaEvents WHERE FeCode IN (" . implode(',', $in) . ")", false, true);
+    while ($rs && ($r = safe_fetch($rs))) {
+        $out[mb_strtoupper((string) $r->FeCode, 'UTF-8')] = mb_stripos($r->FeDiscipline . ' ' . $r->FeFormat, 'loisir') === false;
+    }
+    return $out;
+}
+
+/**
+ * The official competitions among some rows carrying ToCode and BcOfficial (NULL without a setup):
+ * the FFTA calendar first, else the organiser's choice, else not official.
+ */
+function bk_official_only(array $rows)
+{
+    if (!$rows) return array();
+    $cal = bk_official_calendar(array_unique(array_map(function ($r) { return (string) $r->ToCode; }, $rows)));
+    return array_values(array_filter($rows, function ($r) use ($cal) {
+        return $cal[mb_strtoupper(trim((string) $r->ToCode), 'UTF-8')] ?? intval($r->BcOfficial) === 1;
+    }));
+}
+
+/** Is a competition official: ['on' => bool, 'locked' => bool]; locked = said by the FFTA calendar. */
+function bk_official_state($tourId)
+{
+    $r = safe_fetch(safe_r_sql("SELECT ToCode, BcOfficial FROM Tournament
+        LEFT JOIN BookingCompetitions ON BcTournament = ToId WHERE ToId = " . intval($tourId)));
+    if (!$r) return array('on' => false, 'locked' => false);
+    $cal = array_values(bk_official_calendar(array($r->ToCode)));
+    return $cal ? array('on' => $cal[0], 'locked' => true) : array('on' => intval($r->BcOfficial) === 1, 'locked' => false);
+}
+
+/**
+ * Saves the organiser's choice. For a competition of the FFTA calendar, what the calendar says is
+ * written whatever was posted: the setup keeps it when it moves to a server without that calendar.
+ */
+function bk_official_save($tourId, $posted)
+{
+    $st = bk_official_state($tourId);
+    $v = $st['locked'] ? $st['on'] : (string) $posted === '1';
+    safe_w_sql("INSERT INTO BookingCompetitions (BcTournament, BcOfficial) VALUES (" . intval($tourId) . ", " . ($v ? 1 : 0) . ")
+        ON DUPLICATE KEY UPDATE BcOfficial = VALUES(BcOfficial)");
 }
 
 /** Upper case without accents nor repeated spaces, to compare addresses typed differently. */

@@ -342,6 +342,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $err = $saveLevel($newLevel);
         }
         if ($err === '') {
+            bk_official_save($TOUR, $_POST['official'] ?? '');
             header('Location: ' . $SELF . '?saved=1');
             exit;
         }
@@ -667,6 +668,11 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 #bkadm .bk-pay-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:4px 0; }
 #bkadm .bk-pay-name { min-width:150px; margin:0; }
 #bkadm .bk-pay-info { flex:1 1 240px; }
+#bkadm .bk-sec-top { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:center; justify-content:space-between; margin:0 0 6px; }
+#bkadm .bk-sec-top h2 { margin:0; }
+#bkadm .bk-offi { display:flex; align-items:center; gap:4px; font-size:13px; }
+#bkadm .bk-offi b { padding:2px 12px; border:1px solid #d2d4d6; border-radius:12px; background:#f7f7f7; color:#4c4e50; }
+#bkadm .bk-offi b.on { border-color:#0254a8; background:#eaf1fb; color:#01367c; }
 #bkadm .bk-levels { display:flex; gap:8px; flex-wrap:wrap; align-items:flex-start; }
 #bkadm .bk-lvl { flex:1 1 200px; margin:0; text-align:left; cursor:pointer; display:block;
     border:1px solid #d2d4d6; border-radius:8px; background:#fff; padding:6px 10px; font:inherit; }
@@ -877,9 +883,18 @@ foreach (array(1 => 'AcLvl1', 2 => 'AcLvl2', 3 => 'AcLvl3') as $n => $key) {
 }
 list($qLink, $hLink) = bk_help(bk_e(bk_t('AcLinkHint')));
 list($qInv, $hInv) = bk_help(bk_e(bk_t('AcInvLinkHint')));
+// Official competition or not (lib/ffta-event.php), at the right of the title: a choice, or what the
+// FFTA calendar says.
+$offi = bk_official_state($TOUR);
+if ($err !== '' && !$offi['locked'] && isset($_POST['official'])) $offi['on'] = $_POST['official'] === '1';
+$offLab = array(1 => bk_t('AcOffYes'), 0 => bk_t('AcOffNo'));
+list($qOff, $hOff) = bk_help(bk_e(bk_t('AcOffHint')) . ($offi['locked'] ? '<br>' . bk_e(bk_t('AcOffLocked')) : ''));
+$offBox = '<div class="bk-offi">' . ($offi['locked']
+    ? '<b' . ($offi['on'] ? ' class="on"' : '') . '>' . bk_e($offLab[$offi['on'] ? 1 : 0]) . '</b>'
+    : '<select name="official" aria-label="' . bk_e(bk_t('AcOffLabel')) . '">' . bk_opts($offLab, $offi['on'] ? 1 : 0) . '</select>') . $qOff . '</div>';
 $out .= '<form method="post" id="bk-cfg" data-level="' . $level . '">' . aut_adm_default_submit() . bk_csrf_field()
     . '<input type="hidden" name="save_all" value="1">'
-    . '<div class="bk-sec"><h2>' . bk_e(bk_t('AcOpenTitle')) . $qPub . '</h2>' . $hPub
+    . '<div class="bk-sec"><div class="bk-sec-top"><h2>' . bk_e(bk_t('AcOpenTitle')) . $qPub . '</h2>' . $offBox . '</div>' . $hPub . $hOff
     . '<div class="bk-levels">' . $levels . '</div>'
     . '<div class="bk-link" data-lvl="2 3"' . ($level >= 2 ? '' : ' hidden') . '>' . bk_e(bk_t('AcRegLink'))
     . ' <a href="' . bk_e($publicUrl) . '" target="_blank" rel="noopener">' . bk_e($publicUrl) . '</a>' . $qLink . $hLink . '</div>'

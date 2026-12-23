@@ -2,6 +2,12 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.27.0 — 2026-12-23
+- **Compétition officielle ou non** : un choix « Compétition officielle FFTA » / « Non officiel » en haut à droite du bloc « Ouverture des inscriptions sur ce serveur ». Une compétition non officielle reste dans le calendrier et dans les inscriptions des archers, avec ses documents, mais ne compte plus dans leurs statistiques : scores, records, distinctions, objectifs, nombre de compétitions.
+- **Compétitions du calendrier de la FFTA** (créées avec le module SYNCHRO_FFTA, reconnues à leur code) : officielles d'office, sauf celles dont la discipline ou le format porte la mention « Loisir ». L'information vient de l'extranet et ne se modifie pas.
+- **Toutes les autres compétitions sont « Non officiel » par défaut**, y compris celles déjà présentes sur le serveur. **À faire après la mise à jour** : ouvrir chaque compétition officielle importée ou créée à la main (championnats, tournois nationaux…), choisir « Compétition officielle FFTA » et enregistrer. D'ici là, elles n'apparaissent pas dans les statistiques des archers ; aucune donnée n'est perdue.
+- Le choix n'est pas recopié par « Copier depuis… » ; il est conservé après un réimport et suit la compétition transférée vers un autre serveur.
+
 ## 1.26.0 — 2026-12-23
 - **Invitation de compétition toujours publique aux niveaux de publication 2 et 3** : le réglage de visibilité et la case « Rendre l'invitation consultable » disparaissent ; une invitation qui avait été masquée redevient visible. Au niveau 1, seul l'organisateur peut la voir et l'imprimer.
 - **Logos de la compétition toujours affichés** dans l'invitation et le visuel de partage : pour en changer ou en retirer un, passer par Compétition › Logos.

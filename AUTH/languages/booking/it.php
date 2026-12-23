@@ -622,9 +622,9 @@ $lang['SvUpdate']         = 'Aggiorna il mio parere';
 $lang['SvSend']           = 'Invia il mio parere';
 
 /* Statistics */
-$lang['StatNote']     = '<b>⚠ Dati non ufficiali.</b> Queste informazioni provengono da questo server e, se lo ha importato, dal suo palmarès federale. Non tutti i punteggi arrivano alla FFTA, e possono esistere competizioni di prova — quelle segnalate come tali dall\'organizzatore non sono conteggiate qui. Per i suoi risultati ufficiali, faccia riferimento alla FFTA.';
+$lang['StatNote']     = '<b>⚠ Dati non ufficiali.</b> Queste informazioni provengono da questo server e, se lo ha importato, dal suo palmarès federale. Non tutti i punteggi arrivano alla FFTA, e qui sono conteggiate solo le competizioni ufficiali di questo server. Per i suoi risultati ufficiali, faccia riferimento alla FFTA.';
 $lang['StatNoteHide'] = 'Nascondi (spostato in fondo alla pagina)';
-$lang['StatNone']     = 'Nessuna partecipazione registrata su questo server per la sua licenza.';
+$lang['StatNone']     = 'Nessuna partecipazione a una competizione ufficiale registrata su questo server per la sua licenza.';
 $lang['StatComp']     = 'competizione';
 $lang['StatComps']    = 'competizioni';
 $lang['StatPart']     = 'partecipazione';
@@ -1419,6 +1419,11 @@ $lang['AcCopyBtn']           = 'Copia la configurazione';
 $lang['AcCopyNone']          = 'Nessun\'altra competizione configurata è accessibile per ora.';
 $lang['AcCopySrc']           = 'Competizione di origine';
 $lang['AcOpenTitle']         = 'Apertura delle iscrizioni su questo server';
+$lang['AcOffLabel'] = 'Stato della competizione';
+$lang['AcOffYes'] = 'Competizione ufficiale FFTA';
+$lang['AcOffNo'] = 'Non ufficiale';
+$lang['AcOffHint'] = 'Una competizione ufficiale conta nelle statistiche degli arcieri: punteggi, record, distinzioni e obiettivi. Una competizione non ufficiale resta nel calendario e nelle iscrizioni degli arcieri, con i suoi documenti, ma non conta in nessuna statistica.';
+$lang['AcOffLocked'] = 'Questa competizione figura nel calendario della FFTA: l\'informazione proviene da lì e non si modifica qui. Una gara amatoriale («Loisirs») non è ufficiale.';
 $lang['AcCopySummary']       = '📋 Copia da…';
 $lang['AcCopyHint']          = 'Riprendere la configurazione di <b>un\'altra competizione</b>: livello di pubblicazione, iscrizioni, visibilità, tariffa, invito, vincoli del campo, e bar e negozio (impostazioni, punti vendita, catalogo). Le <b>date</b> mantengono lo stesso scarto rispetto alla data di inizio. I loghi e il link a ianseo.net non vengono copiati; bar e negozio, accrediti e giudici restano <b>chiusi</b> (da aprire dalle loro pagine). I volontari tesserati vengono ripresi solo se la casella è spuntata. <b>Le impostazioni attuali saranno sostituite.</b>';
 $lang['AcCopyConfirm']       = 'Copiare tutta la configurazione della competizione di origine? Le impostazioni attuali (iscrizioni, tariffa, invito, bar e negozio, vincoli del campo) saranno SOSTITUITE.';

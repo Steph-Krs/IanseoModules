@@ -64,7 +64,12 @@ quelques clics. Pensé pour les serveurs ianseo accessibles en ligne.
   sa page.
 - ⏳ **Liste d'attente**, toujours proposée : depuis le formulaire habituel quand un départ est
   complet, ou pour toute inscription d'un départ que l'organisateur valide à la main.
-- 📈 **Statistiques** : tous les tirs réalisés sur ce serveur, par discipline et par combinaison
+- 🏷️ **Compétition officielle ou non** : un choix de l'organisateur, en haut à droite de la page des
+  réglages. Une compétition non officielle reste dans le calendrier et dans les inscriptions des
+  archers, avec ses documents, mais ne compte dans aucune statistique. Celles du calendrier de la
+  FFTA (lu par SYNCHRO_FFTA) sont officielles d'office, sauf les épreuves « Loisir » ; toute autre
+  est non officielle tant que l'organisateur ne dit pas le contraire.
+- 📈 **Statistiques** : tous les tirs des compétitions officielles de ce serveur, par discipline et par combinaison
   arme, distance et blason (ou piquet) — les scores ne se comparent qu'à l'intérieur d'une même
   combinaison. Pour chacune : graphique de tous les scores avec les paliers des distinctions
   nationales, record personnel, distinctions obtenues et prochaine à atteindre avec l'écart

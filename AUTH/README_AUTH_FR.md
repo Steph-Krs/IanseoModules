@@ -501,6 +501,7 @@ les règles d'accès.
 | `DELETE FROM` | `BookingFedLicences` | `booking/lib/fedlic.php:334` | — |
 | `DELETE FROM` | `BookingFedSources` | `booking/lib/fedlic.php:335` | — |
 | `UPDATE` | `BookingArchers` | `booking/lib/fedlic.php:376` | — |
+| `INSERT INTO` | `BookingCompetitions` | `booking/lib/ffta-event.php:109` | — |
 | `UPDATE` | `BookingArchers` | `booking/lib/ffta.php:116` | — |
 | `INSERT INTO` | `BookingCompetitions` | `booking/lib/geo.php:198` | — |
 | `INSERT INTO` | `BookingCompetitions` | `booking/lib/geo.php:202` | — |
@@ -568,9 +569,9 @@ les règles d'accès.
 | `UPDATE` | `BookingLedger` | `booking/lib/schema.php:744` | — |
 | `UPDATE` | `BookingLedger` | `booking/lib/schema.php:748` | — |
 | `ALTER TABLE` | `BookingCompetitions` | `booking/lib/schema.php:963` | — |
-| `UPDATE` | `BookingSessionRules` | `booking/lib/schema.php:1011` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/schema.php:1029` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/schema.php:1099` | — |
+| `UPDATE` | `BookingSessionRules` | `booking/lib/schema.php:1016` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/schema.php:1034` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/schema.php:1104` | — |
 | `UPDATE` | `BookingCompetitions` | `booking/lib/sessionrules.php:166` | — |
 | `UPDATE` | `BookingSessionRules` | `booking/lib/sessionrules.php:196` | — |
 | `DELETE FROM` | `BookingSessionRules` | `booking/lib/sessionrules.php:454` | — |

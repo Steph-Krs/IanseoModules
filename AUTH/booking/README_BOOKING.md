@@ -59,7 +59,12 @@ in a few clicks. Designed for ianseo servers reachable online.
   shown as soon as it is assigned — for all competitions, or for one from its page.
 - ⏳ **Waiting list**, always offered: from the usual form when a session is full, or for every
   registration of a session the organiser validates by hand.
-- 📈 **Statistics**: every round shot on this server, by discipline and by combination of bow,
+- 🏷️ **Official competition or not**: a choice of the organiser, at the top right of the settings page.
+  A competition that is not official stays in the calendar and in the archers' registrations, with
+  its documents, but counts in no statistics. Those of the FFTA calendar (read by SYNCHRO_FFTA) are
+  official without a choice, except the leisure events (« Loisir »); every other one is not
+  official until the organiser says so.
+- 📈 **Statistics**: every round shot in the official competitions of this server, by discipline and by combination of bow,
   distance and target face (or peg) — scores only compare within one. For each: a chart of every
   score with the thresholds of the national distinctions, the personal record, the distinctions
   earned and the next one with how far it is (worked out from the federation rules, as a guide),

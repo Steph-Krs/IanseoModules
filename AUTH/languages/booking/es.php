@@ -622,9 +622,9 @@ $lang['SvUpdate']         = 'Actualizar mi opinión';
 $lang['SvSend']           = 'Enviar mi opinión';
 
 /* Statistics */
-$lang['StatNote']     = '<b>⚠ Datos no oficiales.</b> Esta información procede de este servidor y, si lo ha importado, de su palmarés federativo. No todas las puntuaciones llegan a la FFTA, y pueden existir competiciones de prueba — las señaladas como tales por el organizador no se cuentan aquí. Para sus resultados oficiales, consulte la FFTA.';
+$lang['StatNote']     = '<b>⚠ Datos no oficiales.</b> Esta información procede de este servidor y, si lo ha importado, de su palmarés federativo. No todas las puntuaciones llegan a la FFTA, y aquí solo se cuentan las competiciones oficiales de este servidor. Para sus resultados oficiales, consulte la FFTA.';
 $lang['StatNoteHide'] = 'Ocultar (se mueve al pie de la página)';
-$lang['StatNone']     = 'Ninguna participación registrada en este servidor para su licencia.';
+$lang['StatNone']     = 'Ninguna participación en una competición oficial registrada en este servidor para su licencia.';
 $lang['StatComp']     = 'competición';
 $lang['StatComps']    = 'competiciones';
 $lang['StatPart']     = 'participación';
@@ -1419,6 +1419,11 @@ $lang['AcCopyBtn']           = 'Copiar la configuración';
 $lang['AcCopyNone']          = 'Ninguna otra competición configurada es accesible por ahora.';
 $lang['AcCopySrc']           = 'Competición de origen';
 $lang['AcOpenTitle']         = 'Apertura de las inscripciones en este servidor';
+$lang['AcOffLabel'] = 'Estado de la competición';
+$lang['AcOffYes'] = 'Competición oficial FFTA';
+$lang['AcOffNo'] = 'No oficial';
+$lang['AcOffHint'] = 'Una competición oficial cuenta en las estadísticas de los arqueros: puntuaciones, récords, distinciones y objetivos. Una competición no oficial permanece en el calendario y en las inscripciones de los arqueros, con sus documentos, pero no cuenta en ninguna estadística.';
+$lang['AcOffLocked'] = 'Esta competición figura en el calendario de la FFTA: la información procede de él y no se modifica aquí. Una prueba de ocio («Loisirs») no es oficial.';
 $lang['AcCopySummary']       = '📋 Copiar desde…';
 $lang['AcCopyHint']          = 'Tomar la configuración de <b>otra competición</b>: nivel de publicación, inscripciones, visibilidad, tarifa, invitación, restricciones del campo, y el bar y tienda (ajustes, puntos de venta, catálogo). Las <b>fechas</b> mantienen el mismo desfase respecto a la fecha de inicio. Los logotipos y el enlace de ianseo.net no se copian; el bar y tienda, la acreditación y los jueces quedan <b>cerrados</b> (se abren desde sus páginas). Los voluntarios licenciados solo se toman si la casilla está marcada. <b>Los ajustes actuales se sustituirán.</b>';
 $lang['AcCopyConfirm']       = '¿Copiar toda la configuración de la competición de origen? Los ajustes actuales (inscripciones, tarifa, invitación, bar y tienda, restricciones del campo) se SUSTITUIRÁN.';

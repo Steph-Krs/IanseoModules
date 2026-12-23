@@ -330,7 +330,7 @@ function bk_comp_defaults($tourId)
         'BcIanseoUrl' => null, 'BcShowProgram' => 0, 'BcShowParticipants' => 0, 'BcShowResults' => 0,
         'BcShowDossard' => 0, 'BcSurvey' => 1, 'BcWaitlist' => 1, 'BcSingleReg' => 0,
         'BcModUntilStart' => 0, 'BcCancelUntilStart' => 0,
-        'BcPublishLevel' => 1, 'BcAdvancedBackup' => null, 'BcPayments' => 0,
+        'BcPublishLevel' => 1, 'BcAdvancedBackup' => null, 'BcPayments' => 0, 'BcOfficial' => null,
         'BcIsOpen' => 0, 'BcAllOpen' => 1,
     );
 }
@@ -509,7 +509,7 @@ function bk_copy_resolve($input, $currentTour)
  * Copies the booking setup of $srcTour to $destTour. REPLACES the settings (publication
  * level, registration, visibility, tariff, mandate, food & shop, field constraints). DATES keep
  * the same OFFSET from the start date. Not copied: identity (BcCode), geocoding (by venue), the
- * ianseo.net link (each competition's own), the LOGOS — only the mandate's "which logos"
+ * ianseo.net link and the official mark (each competition's own), the LOGOS — only the mandate's "which logos"
  * boxes are —, the openings of the food & shop, the registry and the judges (opened by hand).
  * $staff: also the licensed volunteers with their rights (shp_copy_staff), decided by this organiser.
  * Returns false, or the number of volunteers added (0 included: compare with === false).

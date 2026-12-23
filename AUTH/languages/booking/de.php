@@ -622,9 +622,9 @@ $lang['SvUpdate']         = 'Meine Meinung aktualisieren';
 $lang['SvSend']           = 'Meine Meinung senden';
 
 /* Statistics */
-$lang['StatNote']     = '<b>⚠ Inoffizielle Daten.</b> Diese Informationen stammen von diesem Server und, falls Sie sie importiert haben, aus Ihrer Ergebnisliste beim Verband. Nicht alle Ergebnisse gelangen an die FFTA, und es kann Testturniere geben — vom Veranstalter als solche gekennzeichnete werden hier nicht gezählt. Für Ihre offiziellen Ergebnisse wenden Sie sich an die FFTA.';
+$lang['StatNote']     = '<b>⚠ Inoffizielle Daten.</b> Diese Informationen stammen von diesem Server und, falls Sie sie importiert haben, aus Ihrer Ergebnisliste beim Verband. Nicht alle Ergebnisse gelangen an die FFTA, und hier werden nur die offiziellen Turniere dieses Servers gezählt. Für Ihre offiziellen Ergebnisse wenden Sie sich an die FFTA.';
 $lang['StatNoteHide'] = 'Ausblenden (ans Seitenende verschoben)';
-$lang['StatNone']     = 'Auf diesem Server ist für Ihre Lizenz keine Teilnahme erfasst.';
+$lang['StatNone']     = 'Auf diesem Server ist für Ihre Lizenz keine Teilnahme an einem offiziellen Turnier erfasst.';
 $lang['StatComp']     = 'Turnier';
 $lang['StatComps']    = 'Turniere';
 $lang['StatPart']     = 'Teilnahme';
@@ -1419,6 +1419,11 @@ $lang['AcCopyBtn']           = 'Konfiguration kopieren';
 $lang['AcCopyNone']          = 'Derzeit ist kein anderes konfiguriertes Turnier zugänglich.';
 $lang['AcCopySrc']           = 'Quellturnier';
 $lang['AcOpenTitle']         = 'Öffnung der Anmeldungen auf diesem Server';
+$lang['AcOffLabel'] = 'Status des Turniers';
+$lang['AcOffYes'] = 'Offizielles FFTA-Turnier';
+$lang['AcOffNo'] = 'Nicht offiziell';
+$lang['AcOffHint'] = 'Ein offizielles Turnier zählt in den Statistiken der Schützen: Ergebnisse, Rekorde, Auszeichnungen und Ziele. Ein nicht offizielles Turnier bleibt mit seinen Dokumenten im Kalender und in den Anmeldungen der Schützen, zählt aber in keiner Statistik.';
+$lang['AcOffLocked'] = 'Dieses Turnier steht im Kalender der FFTA: Die Angabe stammt von dort und kann hier nicht geändert werden. Ein Freizeitturnier („Loisirs“) ist nicht offiziell.';
 $lang['AcCopySummary']       = '📋 Kopieren von…';
 $lang['AcCopyHint']          = 'Die Konfiguration eines <b>anderen Turniers</b> übernehmen: Veröffentlichungsstufe, Anmeldungen, Sichtbarkeit, Gebühr, Einladung, Einschränkungen des Platzes sowie Bewirtung & Shop (Einstellungen, Verkaufsstellen, Katalog). Die <b>Daten</b> behalten denselben Abstand zum Startdatum. Logos und der Link zu ianseo.net werden nicht kopiert; Bewirtung & Shop, Akkreditierung und Kampfrichter bleiben <b>geschlossen</b> (auf ihren Seiten zu öffnen). Helfer mit Lizenz werden nur übernommen, wenn das Kästchen angekreuzt ist. <b>Die aktuellen Einstellungen werden ersetzt.</b>';
 $lang['AcCopyConfirm']       = 'Die gesamte Konfiguration des Quellturniers kopieren? Die aktuellen Einstellungen (Anmeldungen, Gebühr, Einladung, Bewirtung & Shop, Einschränkungen des Platzes) werden ERSETZT.';

@@ -11,7 +11,7 @@
  * already" — otherwise the ALTER fails on a new installation and stops the whole function.
  */
 
-if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 57);
+if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 58);
 
 // Every library of the module loads this file: the right "now" and the texts come with it.
 require_once __DIR__ . '/clock.php';
@@ -981,6 +981,11 @@ function bk_schema()
         bk_session_after_migrate();
     }
     if ($v55) bk_period_migrate();
+
+    // v58 — official competition or not (lib/ffta-event.php): 1 / 0 as chosen by the organiser, NULL =
+    // never chosen (not official). Only the official ones count in the archers' statistics. The
+    // FFTA calendar, when it knows the competition, decides instead.
+    bk_colonne('BookingCompetitions', 'BcOfficial', "TINYINT NULL");
 
     // v56 — what the organiser should look at, for the menu (lib/targets.php, bk_attention_*): a
     // departure to fix (1), a waiting registration that can be validated now (2), and when it was
