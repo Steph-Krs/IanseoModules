@@ -363,11 +363,13 @@ window.addEventListener('load', function () {
     function show(list) {
         var table = document.querySelector('#Content table.Tabella');
         if (!table || !table.rows.length) return;
+        // As wide as the title: 6 columns, 7 since ianseo rev 127.
+        var span = table.rows[0].cells.length ? table.rows[0].cells[0].colSpan : 6;
         list.forEach(function (n) {
             var divider = document.createElement('tr'), row = document.createElement('tr'), cell = document.createElement('td');
             divider.className = 'Divider';
-            divider.appendChild(document.createElement('td')).colSpan = 6;
-            cell.colSpan = 6;
+            divider.appendChild(document.createElement('td')).colSpan = span;
+            cell.colSpan = span;
             cell.className = 'Bold Center';
             cell.appendChild(document.createTextNode(n.text + ' '));
             if (n.url) {
