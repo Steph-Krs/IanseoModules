@@ -48,7 +48,7 @@ if ($isAdmin && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
  * @return string
  */
 function thm_preview($vars, $label, $dark) {
-    $style = '--p-page:' . $vars['header-light'] . ';--p-bar:' . $vars['header-dark']
+    $style = '--p-page:' . $vars['header-light'] . ';--p-bar:' . ($vars['header-td'] ?? $vars['header-dark'])
         . ';--p-bar-text:' . $vars['row-main-text'] . ';--p-th:' . $vars['bg-cell-header']
         . ';--p-row:' . $vars['row-background'] . ';--p-grid:' . $vars['table-background']
         . ';--p-text:' . ($dark ? $vars['thm-text'] : $vars['header-dark']);
@@ -95,7 +95,7 @@ foreach (thm_palette_ids() as $id) {
         . ' href="' . thm_esc($setUrl . '?palette=' . $id) . '">'
         . '<span class="thm-card-name">' . thm_t('Palette_' . $id) . '</span>'
         . '<span class="thm-previews">'
-        . thm_preview($palettes[$id]['light'], thm_t('Mode_light'), false)
+        . thm_preview($id === 'ianseo' ? thm_core_light() : $palettes[$id]['light'], thm_t('Mode_light'), false)
         . thm_preview($palettes[$id]['dark'], thm_t('Mode_dark'), true)
         . '</span></a>';
 }

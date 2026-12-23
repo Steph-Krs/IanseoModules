@@ -1,5 +1,13 @@
 # Changelog — THEME
 
+## 0.1.3 — 2026-12-23
+
+Follows the new look ianseo took with its rev 127; earlier versions are drawn as before. In dark
+mode, the competition page, the anomaly box, the participants, the badges, the quick setup and the
+buttons are readable again. The eight colours reach the title bars, the menu, the links and the
+cards, which had stayed blue. The preview of ianseo's blue shows the blue of the installed version.
+In automatic mode on a computer set to light, ianseo's own blue is left exactly as ianseo draws it.
+
 ## 0.1.2 — 2026-12-10
 
 The "Update" entry of the Modules menu shows only when that page can work: it gives way when an

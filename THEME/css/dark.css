@@ -75,9 +75,9 @@ select[disabled] { background: #262A2F !important; color: #8E949A; }
 input.unsaved { background-color: #3A2A33; }
 .blue { background-color: #1B6A87; }
 .green { background-color: #2D6127; }
-.rowHover:hover { background-color: #2D5A24 !important; }
+.rowHover:hover { background-color: var(--bg-cell-header) !important; }
 .rowHover:hover input,
-.rowHover:hover select { background-color: #243D1F !important; }
+.rowHover:hover select { background-color: var(--table-background) !important; }
 
 table.Content { border-color: var(--input-border); }
 table.Griglia td.Top,
@@ -96,6 +96,26 @@ table.Griglia td.wLeft { border-color: var(--text-white); }
 .WhatIanseoDoes { background-color: rgba(255, 255, 255, .05); border-color: var(--table-background); }
 #NoAccess { color: #F1AEB5; background: #3A1C20; border-color: #7A2E38; }
 .modal { background-color: rgba(0, 0, 0, .6); }
+
+/* Same file since ianseo rev 127: --row-background and --text-white are the
+   light text of title bars and buttons there, and are dark here */
+table.Tabella th.Main,
+#GrdDiv div.Main { color: var(--row-main-text); }
+.Button { color: var(--thm-text); }
+.Button:focus { outline-color: var(--input-border); }
+.TourStatus.current { background: #2D6127; }
+
+/* Same file: the cards. The accent is a light text here, too light to carry white */
+.ti-wrap { --ti-accent-soft: var(--bg-cell-header); --ti-muted: var(--text-secondary); }
+.ti-num,
+.ti-btn:hover,
+.ev-card .ev-para { background: var(--header-dark); }
+.ti-alert { background: #3A1C20; border-color: #7A2E38; border-left-color: #C8505C; }
+.ti-alert li { border-top-color: #7A2E38; }
+.ti-alert h3,
+.ti-alert a,
+.ev-card .ev-delete { color: #F1AEB5; }
+.ev-card.no-rules { border-left-color: #C8505C; }
 
 /* Common/Styles/Menu.css */
 #navigation { background-color: var(--row-background); }
@@ -162,6 +182,7 @@ table.Griglia td.wLeft { border-color: var(--text-white); }
 /* Participants/index.css, Final/PhaseDetails.css */
 .updated { background-color: #224E23; }
 #PhotoFrame { background-color: #25475B; }
+dialog#PhotoFrame { background: none; }
 
 /* Modules/Barcodes/barcode.css */
 .selected td { background-color: #343637; }
@@ -259,6 +280,23 @@ td.sort-asc .x-grid3-hd-inner, td.x-grid3-hd-menu-open .x-grid3-hd-inner { backg
 .detached,
 #DialogUpdate,
 tr.odd { background-color: var(--text-white); }
+
+/* Common/Styles/QS.css (quick setup, since rev 127). Its variables are set again
+   on the block that uses them: the page links the file after this one */
+#qs-wrap {
+    --qs-card: var(--row-background); --qs-blue: var(--thm-link); --qs-blue-dark: var(--thm-link);
+    --qs-blue-pale: var(--bg-cell-header); --qs-border: var(--input-border);
+    --qs-label: var(--black); --qs-muted: var(--text-secondary);
+    --qs-error-bg: #3A1C20; --qs-error: #3A1C20; --qs-error-bdr: #7A2E38;
+    --qs-green-bg: #1F3D27; --qs-green: #1F3D27; --qs-green-bdr: #3E7A4E;
+}
+#qs-wrap .qs-badge,
+#qs-wrap .qs-field input,
+#qs-wrap .qs-field textarea,
+#qs-wrap .qs-field select { background: var(--text-white); }
+#qs-wrap .qs-footer { background: var(--header-light); }
+#qs-wrap .qs-btn-primary { background: var(--header-dark); }
+#qs-wrap .qs-alert { color: var(--black); }
 
 /*
  * Safety net for colours written straight into the HTML or set by a script,

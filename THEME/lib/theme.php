@@ -112,6 +112,47 @@ function thm_vars_css($vars) {
 }
 
 /**
+ * A palette's variables, with the ones worked out from it.
+ *
+ * Since its rev 127, ianseo draws its title bars with two variables of their own
+ * (--header-background, a gradient, and --header-td) and its menu and links with
+ * --text-primary; --header-dark, which used to be the bar, is left with the text
+ * of rows. Earlier versions ignore the first two.
+ *
+ * @param array $vars A palette's variables for one mode.
+ * @return array The same, completed.
+ */
+function thm_complete($vars) {
+    $bar = $vars['header-dark'];
+    $deep = '#';
+    // bytes: "#RRGGBB" is ASCII. Same step as the core's own gradient.
+    foreach (str_split(substr($bar, 1), 2) as $c) $deep .= sprintf('%02X', (int)round(hexdec($c) * 0.58));
+    return $vars + [
+        'header-background' => 'linear-gradient(135deg,' . $deep . ' 0%,' . $bar . ' 100%)',
+        'header-td' => $bar,
+        'text-primary' => $vars['thm-link'] ?? $bar,
+        'text-primary-hover' => $vars['main-text'],
+    ];
+}
+
+/**
+ * ianseo's own light colours, for the preview of its blue: they changed with its
+ * rev 127, so they are read from its stylesheet, over the former ones.
+ *
+ * @return array Variable name (without the dashes) => colour, 'header-td' being the title bar.
+ */
+function thm_core_light() {
+    global $CFG;
+    $vars = thm_palettes()['ianseo']['light'];
+    $css = (string)@file_get_contents($CFG->DOCUMENT_PATH . 'Common/Styles/Blue_screen.css');
+    if (preg_match('/:root\s*\{([^}]*)\}/', $css, $root)) {
+        preg_match_all('/--([a-z-]+)\s*:\s*(#[0-9a-f]{6})\b/i', $root[1], $m, PREG_SET_ORDER);
+        foreach ($m as $v) $vars[$v[1]] = $v[2];
+    }
+    return $vars + ['header-td' => $vars['header-dark']];
+}
+
+/**
  * The elements to add to the page for a choice.
  *
  * @param array $choice As returned by thm_choice().
@@ -126,12 +167,13 @@ function thm_markup($choice, $debug) {
     if (!$light && $darkMedia === '') return '';
 
     $html = '';
-    if ($light) $html .= '<style media="screen">' . thm_vars_css($light) . '</style>';
-    $html .= '<link href="' . thm_asset('css/theme.css') . '" media="screen" rel="stylesheet" type="text/css">';
+    if ($light) $html .= '<style media="screen">' . thm_vars_css(thm_complete($light)) . '</style>';
+    // ianseo's blue in light stays exactly as the core draws it.
+    $html .= '<link href="' . thm_asset('css/theme.css') . '" media="' . ($light ? 'screen' : $darkMedia) . '" rel="stylesheet" type="text/css">';
     if ($darkMedia !== '') {
         $dark = $palettes[$debug ? 'debug' : $choice['palette']]['dark'];
         $html .= '<link href="' . thm_asset('css/dark.css') . '" media="' . $darkMedia . '" rel="stylesheet" type="text/css">';
-        $html .= '<style media="' . $darkMedia . '">' . thm_vars_css($dark) . '</style>';
+        $html .= '<style media="' . $darkMedia . '">' . thm_vars_css(thm_complete($dark)) . '</style>';
     }
     return $html;
 }
