@@ -249,7 +249,7 @@ if (!$comps) {
                     . ' href="' . bk_e(bk_public_url('competition.php?t=' . intval($c->ToId))) . '"'
                     . ' title="' . bk_e($c->ToName . ' — ' . $c->ToWhere) . '">'
                     . '<span class="bk-cal-ic">' . bk_disc_icon($dd['key'], 16) . ($dd['para'] ? bk_disc_icon_para(12) : '')
-                    . (($butt = bk_butt_of($c)) !== '' ? bk_butt_icon($butt, 13, bk_t(bk_butt_kinds()[$butt])) : '') . '</span>'
+                    . (($butt = bk_butt_of($c)) ? bk_butt_icons($butt, 13, bk_butt_name($butt)) : '') . '</span>'
                     . '<span class="bk-cal-loc">' . bk_e($lab) . '</span></a>';
             }
             echo '</div>';

@@ -76,7 +76,7 @@ if (!$embed) {
 
 echo '<div' . bk_ct_attrs($tourId, 'bk-detail') . '><div class="bk-detail-head">'
     . '<span class="bk-detail-ic">' . bk_disc_icon($dd['key'], 34) . ($dd['para'] ? bk_disc_icon_para(18) : '')
-    . (($butt = bk_butt_of($c)) !== '' ? bk_butt_icon($butt, 26, bk_t('ButtsLabel') . ' ' . bk_t(bk_butt_kinds()[$butt])) : '') . '</span><div>'
+    . (($butt = bk_butt_of($c)) ? bk_butt_icons($butt, 26, bk_t('ButtsLabel') . ' ' . bk_butt_name($butt)) : '') . '</span><div>'
     . '<h1>' . bk_e($c->ToName) . '</h1><p class="bk-detail-sub">'
     . '<span>' . bk_e(($labels[$dd['key']] ?? '') . ($dd['para'] ? ' — ' . bk_t('Para') : '')) . '</span>'
     . '<span>' . bk_e(bk_date_range($c->ToWhenFrom, $c->ToWhenTo)) . '</span>'

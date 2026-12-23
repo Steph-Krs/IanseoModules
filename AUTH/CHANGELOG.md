@@ -7,6 +7,16 @@ Une entrée par version publiée, la plus récente en haut. Les notes de `versio
 - **Compétitions du calendrier de la FFTA** (créées avec le module SYNCHRO_FFTA, reconnues à leur code) : officielles d'office, sauf celles dont la discipline ou le format porte la mention « Loisir ». L'information vient de l'extranet et ne se modifie pas.
 - **Toutes les autres compétitions sont « Non officiel » par défaut**, y compris celles déjà présentes sur le serveur. **À faire après la mise à jour** : ouvrir chaque compétition officielle importée ou créée à la main (championnats, tournois nationaux…), choisir « Compétition officielle FFTA » et enregistrer. D'ici là, elles n'apparaissent pas dans les statistiques des archers ; aucune donnée n'est perdue.
 - Le choix n'est pas recopié par « Copier depuis… » ; il est conservé après un réimport et suit la compétition transférée vers un autre serveur.
+- **Documents d'une compétition** : « Résultats — Autres tirs », l'impression ianseo des archers classés hors épreuve, absents de l'impression des qualifications. Le bouton n'apparaît que s'il y en a.
+- **Invitation, inscriptions en ligne** : un tableau donne pour chaque départ l'ouverture, la clôture, la fin des modifications et la fin des annulations. Les ouvertures disparaissent une fois toutes passées ; après la compétition, seule la date de clôture reste. Le code QR est plus grand.
+- **Invitation, ciblerie** : deux types possibles, « Ciblerie 1 » et « Ciblerie 2 ». Le pictogramme prend alors une moitié de chacun, dans l'invitation, le calendrier, la carte et la fiche de la compétition.
+- **Dates d'inscription des départs** : dans la liste, « Ouvert » devient « Dates actives » (le départ suit ses dates, choix par défaut) et « Fermé » devient « Verrouillé », qui passe par-dessus les dates. Les dates non prises en compte sont grisées, tout en restant modifiables : les quatre quand le départ est verrouillé, la seule ouverture tant qu'il attend qu'un autre départ soit complet.
+- **Un départ verrouillé n'accepte plus ni modification ni annulation** par les archers ; jusqu'ici, une annulation y restait possible. « Copier depuis… » ne recopie plus le verrouillage.
+- Correction : un départ ouvert par anticipation à certains clubs s'affichait « ouvert » dans « En ce moment » et « État actuel », alors que son ouverture à tous était à venir. L'écran indique maintenant la date d'ouverture et, à part, l'ouverture anticipée.
+- **Sécurité, mise à jour conseillée** :
+  - un archer connecté pouvait, avec une adresse modifiée, faire écrire le PDF d'un document dans un dossier du serveur. Plus rien de l'adresse demandée n'atteint l'impression de ianseo ;
+  - le nom ou le lieu d'une compétition pouvait faire exécuter un script dans la page de partage « J'y serai » d'un archer inscrit ;
+  - la page « Configuration du serveur » vérifie que le serveur web ne donne pas `config.local.json`, en http comme en https. **À faire sur un serveur en ligne** : installer `serveur/apache/ianseo-files.conf` (SERVEUR.md, § 5.2).
 
 ## 1.26.0 — 2026-12-23
 - **Invitation de compétition toujours publique aux niveaux de publication 2 et 3** : le réglage de visibilité et la case « Rendre l'invitation consultable » disparaissent ; une invitation qui avait été masquée redevient visible. Au niveau 1, seul l'organisateur peut la voir et l'imprimer.

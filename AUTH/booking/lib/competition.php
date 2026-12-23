@@ -567,13 +567,14 @@ function bk_comp_copy_from($destTour, $srcTour, $staff = false)
         . ", BcEarlyFrom = " . ($first === '' ? 'NULL' : StrSafe_DB($first)) . " WHERE BcTournament = $destTour");
 
     // Dates and waiting rules of each departure, its own dates moved by the same offset; then the
-    // competition's own period follows them (lib/sessionrules.php).
+    // competition's own period follows them (lib/sessionrules.php). A departure locked on the source
+    // is not on the new competition (user's rule: a new one starts by following its dates).
     $shiftCol = function ($col) use ($ss, $ds) {
         return "IF($col IS NULL, NULL, DATE_ADD($ds, INTERVAL TIMESTAMPDIFF(SECOND, $ss, $col) SECOND))";
     };
     safe_w_sql("DELETE FROM BookingSessionRules WHERE BdTournament = $destTour");
     safe_w_sql("INSERT INTO BookingSessionRules (BdTournament, BdSession, BdState, BdAfterSes, BdOpenFrom, BdOpenTo, BdModUntil, BdCancelUntil, BdWaitAll, BdAutoAfter)
-        SELECT $destTour, BdSession, BdState, BdAfterSes, " . $shiftCol('BdOpenFrom') . ", " . $shiftCol('BdOpenTo') . ",
+        SELECT $destTour, BdSession, IF(BdState = 0, 1, BdState), BdAfterSes, " . $shiftCol('BdOpenFrom') . ", " . $shiftCol('BdOpenTo') . ",
             " . $shiftCol('BdModUntil') . ", " . $shiftCol('BdCancelUntil') . ", BdWaitAll, BdAutoAfter
         FROM BookingSessionRules WHERE BdTournament = $srcTour");
     require_once __DIR__ . '/sessionrules.php';
@@ -1355,8 +1356,8 @@ function bk_disc_icon_para($size = 16)
 }
 
 /**
- * Target butts the organiser may name in the invitation (BcMandate 'butts', user's request of
- * 2026-12-18): key => language key. Foam or straw, or one of their kinds.
+ * Target butts the organiser may name in the invitation (BcMandate 'butts' and 'butts2', user's
+ * requests of 2026-12-18 and 2026-12-23): key => language key. Foam or straw, or one of their kinds.
  */
 function bk_butt_kinds()
 {
@@ -1372,6 +1373,10 @@ function bk_butt_kinds()
     );
 }
 
+// Halves of the picture of two kinds of butts: above and below the diagonal.
+define('BK_BUTT_CLIP_1', 'clip-path:polygon(0 0,100% 0,0 100%)');
+define('BK_BUTT_CLIP_2', 'clip-path:polygon(100% 0,100% 100%,0 100%)');
+
 /** Kinds of butts by family, for the organiser's list: family language key => kinds. */
 function bk_butt_groups()
 {
@@ -1381,14 +1386,53 @@ function bk_butt_groups()
     );
 }
 
-/** Butts of a competition row (BookingCompetitions.BcMandate, already read): a kind or ''. */
+/** The kinds of butts really chosen, in order, each once: [], [kind] or [kind, kind]. */
+function bk_butt_list($first, $second)
+{
+    $out = array();
+    foreach (array((string) $first, (string) $second) as $k) {
+        if (isset(bk_butt_kinds()[$k]) && !in_array($k, $out, true)) $out[] = $k;
+    }
+    return $out;
+}
+
+/** Name of a list of kinds: "Foam", "Foam + Straw". */
+function bk_butt_name($kinds)
+{
+    return implode(' + ', array_map(function ($k) { return bk_t(bk_butt_kinds()[$k]); }, $kinds));
+}
+
+/** Butts of a competition row (BookingCompetitions.BcMandate, already read): bk_butt_list(). */
 function bk_butt_of($row)
 {
     $raw = is_object($row) ? (string) ($row->BcMandate ?? '') : (string) $row;
-    if ($raw === '' || strpos($raw, '"butts"') === false) return '';
+    if ($raw === '' || strpos($raw, '"butts"') === false) return array();
     $m = json_decode($raw, true);
-    $k = is_array($m) ? (string) ($m['butts'] ?? '') : '';
-    return isset(bk_butt_kinds()[$k]) ? $k : '';
+    return is_array($m) ? bk_butt_list($m['butts'] ?? '', $m['butts2'] ?? '') : array();
+}
+
+/**
+ * Picture of the butts of a competition (bk_butt_list): that of its kind, or half of each, cut along
+ * the diagonal. The halves are whole pictures laid on each other and clipped by CSS: a clip path of
+ * SVG needs an id, which the pages showing several pictures would repeat.
+ */
+function bk_butt_icons($kinds, $size = 22, $title = '')
+{
+    if (count($kinds) < 2) return $kinds ? bk_butt_icon($kinds[0], $size, $title) : '';
+    $half = function ($svg, $clip) {
+        return str_replace('<svg class="bk-butt-ic"', '<svg style="grid-area:1/1;' . $clip . '"', $svg);
+    };
+    return '<span class="bk-butt-ic" style="display:inline-grid;line-height:0"'
+        . ($title !== '' ? ' role="img" aria-label="' . htmlspecialchars($title, ENT_QUOTES) . '" title="' . htmlspecialchars($title, ENT_QUOTES) . '">' : ' aria-hidden="true">')
+        . $half(bk_butt_icon($kinds[0], $size), BK_BUTT_CLIP_1) . $half(bk_butt_icon($kinds[1], $size), BK_BUTT_CLIP_2)
+        . bk_butt_cut($size) . '</span>';
+}
+
+/** The line between the two halves of bk_butt_icons(). */
+function bk_butt_cut($size, $attr = '')
+{
+    return '<svg style="grid-area:1/1"' . $attr . ' width="' . intval($size) . '" height="' . intval($size) . '" viewBox="0 0 24 24" aria-hidden="true">'
+        . '<path d="M22.6 1.4L1.4 22.6" stroke="#fff" stroke-width="1.6"/></svg>';
 }
 
 /**

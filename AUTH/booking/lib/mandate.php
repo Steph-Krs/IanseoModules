@@ -203,6 +203,7 @@ function bk_mandate_get($cfg)
         'show'           => $show,
         'blocks'         => array(),                    // section key => free text
         'butts'          => '',                         // target butts (bk_butt_kinds), '' = not said
+        'butts2'         => '',                         // second kind, when the field mixes two
     );
     $raw = is_object($cfg) ? ($cfg->BcMandate ?? null) : (is_array($cfg) ? ($cfg['BcMandate'] ?? null) : null);
     if ($raw) {
@@ -222,7 +223,9 @@ function bk_mandate_get($cfg)
             foreach (bk_mandate_optional() as $k) {
                 if (isset($j['show'][$k])) $d['show'][$k] = empty($j['show'][$k]) ? 0 : 1;
             }
-            if (isset(bk_butt_kinds()[(string) ($j['butts'] ?? '')])) $d['butts'] = (string) $j['butts'];
+            $butts = bk_butt_list($j['butts'] ?? '', $j['butts2'] ?? '');
+            $d['butts'] = $butts[0] ?? '';
+            $d['butts2'] = $butts[1] ?? '';
             if (!empty($j['blocks']) && is_array($j['blocks'])) {
                 foreach (bk_mandate_sections() as $sk => $_l) {
                     $t = trim((string) ($j['blocks'][$sk] ?? ''));
@@ -261,10 +264,9 @@ function bk_mandate_from_post($post)
         $t = trim((string) ($post['block_' . $sk] ?? ''));
         if ($t !== '') $blocks[$sk] = mb_substr($t, 0, 4000);
     }
-    $butts = (string) ($post['butts'] ?? '');
-    if (!isset(bk_butt_kinds()[$butts])) $butts = '';
+    $butts = bk_butt_list($post['butts'] ?? '', $post['butts2'] ?? '');
     return array('template' => $tpl, 'share_template' => $stpl, 'color' => $color,
-                 'show' => $show, 'blocks' => $blocks, 'butts' => $butts);
+                 'show' => $show, 'blocks' => $blocks, 'butts' => $butts[0] ?? '', 'butts2' => $butts[1] ?? '');
 }
 
 /** Saves the mandate's settings (JSON in BcMandate), leaving the rest of the row alone. */
@@ -859,9 +861,47 @@ function bk_mandate_data($tourId)
         'pricing'     => $pricing,
         'feeTable'    => bk_mandate_fee_table($tourId, (float) $cfg->BcFee, $pricing, $sessions),
         'deadline'    => $cfg->BcOpenTo ?? null,
+        'regDates'    => bk_mandate_reg_dates($tourId, $cfg, $sessions, $t->ToWhenTo),
         'shop'        => bk_mandate_shop($tourId),
         'mailSubject' => $mailSubject,
     );
+}
+
+/**
+ * Dates of the registration, departure by departure (bk_comp_period), for the registration box:
+ * ['cols' => ['from' | 'to' | 'mod' | 'cancel' => heading], 'rows' => [['label', 'note', 'cells' =>
+ * [column => [date, time] or a text]]]]. The openings are left out once they are all past. null
+ * without departures, and once the competition is over: the latest closing is then enough.
+ */
+function bk_mandate_reg_dates($tourId, $cfg, $sessions, $lastDay)
+{
+    $now = bk_comp_now($tourId);
+    // bytes: ASCII dates
+    if (!$sessions || substr((string) $lastDay, 0, 10) < substr($now, 0, 10)) return null;
+    $when = function ($dt) {
+        $ts = strtotime((string) $dt);
+        return $ts ? array(date('d/m/Y', $ts), date(bk_t('TimeFormat'), $ts)) : '';
+    };
+    $period = bk_comp_period($tourId, $cfg, $sessions);
+    $rows = array();
+    $opening = false;
+    foreach ($period['ses'] as $o => $d) {
+        $row = array('label' => bk_t('DepCap', $o), 'note' => '', 'cells' => array());
+        if ($d['state'] === BK_SES_CLOSED) {
+            $row['note'] = bk_t('SesStClosed');
+        } else {
+            if ($d['state'] === BK_SES_AFTER_FULL) $from = bk_t('AcSesAfterFull', $d['after']);
+            else $from = $d['from'] !== '' && $d['from'] > $now ? $when($d['from']) : null;
+            if ($from !== null) $opening = true;
+            $row['cells'] = array('from' => $from ?? bk_t('MnDatesOpened'), 'to' => $when($d['to']),
+                'mod' => $when($d['mod']), 'cancel' => $when($d['cancel']));
+        }
+        $rows[] = $row;
+    }
+    $cols = array('from' => bk_t('MnDatesOpen'), 'to' => bk_t('MnDatesClose'),
+        'mod' => bk_t('MnDatesMod'), 'cancel' => bk_t('MnDatesCancel'));
+    if (!$opening) unset($cols['from']);
+    return array('cols' => $cols, 'rows' => $rows);
 }
 
 /**
@@ -973,6 +1013,12 @@ function bk_doc_defs()
             'flag' => 'BcShowResults', 'has' => 'bk_has_results',
             'script' => 'Qualification/PrnCompleteAbs.php', 'params' => array(),
         ),
+        // The core's printout of the shots out of the events, which the one above leaves out.
+        'other_shots' => array(
+            'label' => bk_t('DocResOther'), 'icon' => '📝',
+            'flag' => 'BcShowResults', 'has' => 'bk_has_other_shots',
+            'script' => 'Modules/Sets/FR/Modules/AutresTirs/PrnAutresTirs.php', 'params' => array(),
+        ),
         // Round robin, with the options ticked by default on Modules/RoundRobin/PrintOut.php. Its
         // "all events" (".") prints nothing: the relay passes every event (bk_robin_events).
         'pools_ind' => array(
@@ -1024,6 +1070,24 @@ function bk_has_results($tourId)
     $r = safe_fetch(safe_r_sql("SELECT 1
         FROM Qualifications INNER JOIN Entries ON EnId = QuId
         WHERE EnTournament = " . intval($tourId) . " AND QuScore > 0 LIMIT 1"));
+    return (bool) $r;
+}
+
+/**
+ * At least one shot out of the events? Same archers as the core's printout (French rules only):
+ * those of the ranking by class who do not take part in the individual event.
+ */
+function bk_has_other_shots($tourId)
+{
+    global $CFG;
+    // An older ianseo does not have this printout.
+    if (!is_file($CFG->DOCUMENT_PATH . 'Modules/Sets/FR/Modules/AutresTirs/PrnAutresTirs.php')) return false;
+    $r = safe_fetch(safe_r_sql("SELECT 1
+        FROM Entries
+        INNER JOIN Qualifications ON QuId = EnId
+        INNER JOIN Tournament ON ToId = EnTournament
+        WHERE EnTournament = " . intval($tourId) . " AND ToLocRule = 'FR' AND EnAthlete = 1
+          AND EnIndClEvent = 1 AND EnIndFEvent = 0 AND EnStatus <= 1 AND QuScore > 0 LIMIT 1"));
     return (bool) $r;
 }
 
@@ -1195,6 +1259,9 @@ function bk_doc_relay($tourId, $code, $spec)
         unset($_SESSION['AUTH_ROOT']);              // NEVER admin
         $_SESSION['AUTH_COMP']   = array((string) $code);   // limits the right to THIS competition
 
+        // Nothing of the visitor's own request reaches the core's script: most of them take a file
+        // name and a destination from it (ToFitarco, Dest) and would write the PDF on the server.
+        $_GET = $_POST = $_REQUEST = array();
         foreach ((array) ($spec['params'] ?? array()) as $k => $v) { $_GET[$k] = $v; $_REQUEST[$k] = $v; }
 
         // Matches and round robin: explicit list of the events (never "all", which would also
@@ -1378,7 +1445,7 @@ function bk_dossard_normalize_layout($tourId, $card)
     $r = safe_fetch(safe_r_sql("SELECT IcSettings FROM IdCards
         WHERE IcTournament = $tourId AND IcType = 'Q' AND IcNumber = $card"));
     if (!$r || (string) $r->IcSettings === '') return;
-    $o = @unserialize((string) $r->IcSettings);
+    $o = @unserialize((string) $r->IcSettings, array('allowed_classes' => false));
     if (!is_array($o) || !isset($o['OffsetX'], $o['OffsetY'])) return;
 
     $sortAxis = function ($csv) {
@@ -1514,6 +1581,15 @@ ul.mn-list li{ margin:3px 0; }
 .mn-reg-txt{ flex:1; min-width:0; }
 .mn-reg-qr{ flex:none; width:92px; height:92px; line-height:0; }
 .mn-reg-qr svg{ width:100%; height:100%; }
+.mn-reg-big{ display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:8px 14px; }
+.mn-reg-big .mn-reg-qr{ grid-column:2; grid-row:1 / span 2; width:132px; height:132px; }
+.mn-reg-dates{ grid-column:1; grid-row:2; min-width:0; }
+.mn-reg-dates table{ border-collapse:collapse; margin:4px 0 0; }
+.mn-reg-dates th,.mn-reg-dates td{ padding:3px 8px; font-size:13px; text-align:center; border-bottom:1px solid #c9ced6; }
+.mn-reg-dates th{ color:var(--dark); white-space:nowrap; }
+.mn-reg-dates th:first-child{ text-align:left; padding-left:0; }
+.mn-reg-dates .mn-when, .mn-when span{ white-space:nowrap; }
+.mn-reg-dates tr:last-child th,.mn-reg-dates tr:last-child td{ border-bottom:0; }
 .mn-bottom{ text-align:center; margin-top:26px; padding-top:14px; border-top:1px solid #e3e6ea; }
 .mn-bottom img{ max-height:70px; max-width:100%; object-fit:contain; }
 
@@ -1557,6 +1633,11 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
   .mn-inner{ padding:18px 16px 24px; }
   .mn-title h1{ font-size:21px; }
   body.tpl-bandeau .mn-head{ margin:0 -16px 16px; padding:16px; }
+  .mn-reg-big .mn-reg-qr{ grid-row:1; width:104px; height:104px; }
+  .mn-reg-dates{ grid-column:1 / span 2; }
+  .mn-reg-dates table{ width:100%; }
+  .mn-reg-dates th,.mn-reg-dates td{ padding:3px 2px; font-size:11px; }
+  .mn-reg-dates .mn-when{ white-space:normal; }
 }
 
 @media print{
@@ -1622,9 +1703,8 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
             $body .= '</ul>';
         }
         // Target butts, when the organiser named them.
-        if (($m['butts'] ?? '') !== '') {
-            $bn = bk_t(bk_butt_kinds()[$m['butts']]);
-            $body .= '<p class="mn-butts">' . bk_butt_icon($m['butts'], 20) . ' <b>' . bk_e(bk_t('ButtsLabel')) . '</b> ' . bk_e($bn) . '</p>';
+        if ($butts = bk_butt_list($m['butts'] ?? '', $m['butts2'] ?? '')) {
+            $body .= '<p class="mn-butts">' . bk_butt_icons($butts, 20) . ' <b>' . bk_e(bk_t('ButtsLabel')) . '</b> ' . bk_e(bk_butt_name($butts)) . '</p>';
         }
         return $body !== '' ? $h2('format') . $body : '';
     };
@@ -1710,17 +1790,35 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
 
     $items['register'] = function () use ($data, $h2, $regUrl) {
         if (!bk_mandate_has($data, 'register') || $regUrl === '') return '';
-        // QR code of the same address, beside the text: the box keeps the height of the text.
+        // QR code of the same address, beside the text and its table of dates; on a phone the table
+        // goes below them, over the whole width.
         require_once __DIR__ . '/totp.php';
-        $qr = bk_qr_svg($regUrl, 92, 'QR code — ' . bk_t('Brand'));
-        $o = $h2('register') . '<div class="mn-reg"><div class="mn-reg-in"><div class="mn-reg-txt">'
+        $dates = $data['regDates'];
+        $qr = bk_qr_svg($regUrl, $dates ? 132 : 92, 'QR code — ' . bk_t('Brand'));
+        $o = $h2('register') . '<div class="mn-reg"><div class="mn-reg-in' . ($dates ? ' mn-reg-big' : '') . '"><div class="mn-reg-txt">'
             . '<p style="margin:0 0 4px">' . bk_e(bk_t('MnRegOnline')) . '</p>'
             . '<p style="margin:0"><a href="' . bk_e($regUrl) . '">' . bk_e($regUrl) . '</a></p>';
-        if (!empty($data['deadline']) && bk_date_fr($data['deadline']) !== '') {
+        if (!$dates && !empty($data['deadline']) && bk_date_fr($data['deadline']) !== '') {
             $o .= '<p style="margin:6px 0 0"><b>' . bk_e(bk_t('MnDeadline')) . '</b> '
                 . bk_e(bk_t('DateOn', bk_date_fr($data['deadline']))) . '</p>';
         }
-        return $o . '</div>' . ($qr !== '' ? '<div class="mn-reg-qr">' . $qr . '</div>' : '') . '</div></div>';
+        $o .= '</div>' . ($qr !== '' ? '<div class="mn-reg-qr">' . $qr . '</div>' : '');
+        if ($dates) {
+            $o .= '<div class="mn-reg-dates"><b>' . bk_e(bk_t('MnDatesTitle')) . '</b><table><tr><th></th>';
+            foreach ($dates['cols'] as $lab) $o .= '<th>' . bk_e($lab) . '</th>';
+            $o .= '</tr>';
+            foreach ($dates['rows'] as $r) {
+                $o .= '<tr><th>' . bk_e($r['label']) . '</th>';
+                if ($r['note'] !== '') $o .= '<td colspan="' . count($dates['cols']) . '">' . bk_e($r['note']) . '</td>';
+                else foreach ($dates['cols'] as $c => $_l) {
+                    $v = $r['cells'][$c];
+                    $o .= '<td' . (is_array($v) ? ' class="mn-when"' : '') . '>' . (is_array($v) ? '<span>' . bk_e($v[0]) . '</span> <span>' . bk_e($v[1]) . '</span>' : bk_e($v)) . '</td>';
+                }
+                $o .= '</tr>';
+            }
+            $o .= '</table></div>';
+        }
+        return $o . '</div></div>';
     };
 
     // Events of the competition, last of the invitation (user's choice, 2026-11-15: it can be long):

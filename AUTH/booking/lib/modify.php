@@ -51,6 +51,7 @@ function bk_reg_modifiable($enId, $archer)
     if (!empty($r->BrLicHold)) return array(null, bk_t('RgModHeld'));
     $tourId = intval($r->BrTournament);
     $w = bk_change_window($tourId, bk_comp_config($tourId), intval($r->QuSession));
+    if ($w['locked']) return array(null, bk_t('RgDepLocked'));
     if (!$w['modify']['ok']) return array(null, bk_t($w['now'] >= $w['cancel']['until'] && bk_comp_started($tourId) ? 'RgStarted' : 'RgModClosed'));
     return array($r, '');
 }

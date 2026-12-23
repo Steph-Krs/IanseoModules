@@ -339,7 +339,7 @@ function bk_mandate_pdf_draw($pdf, $data, $m, $ctx)
     $items['format'] = function () use ($pdf, $m, $data, $h2, $html, $bullet, $esc) {
         $form = bk_mandate_has($data, 'categories');
         $ses = bk_mandate_has($data, 'sessions');
-        $butts = (string) ($m['butts'] ?? '');
+        $butts = bk_butt_name(bk_butt_list($m['butts'] ?? '', $m['butts2'] ?? ''));
         if (!$form && !$ses && $butts === '') return;
         $h2(bk_mandate_item_title('format'));
         if ($form) {
@@ -356,7 +356,7 @@ function bk_mandate_pdf_draw($pdf, $data, $m, $ctx)
             }
             if ($butts !== '') $pdf->Ln(1);
         }
-        if ($butts !== '') $html('<b>' . $esc(bk_t('ButtsLabel')) . '</b> ' . $esc(bk_t(bk_butt_kinds()[$butts])));
+        if ($butts !== '') $html('<b>' . $esc(bk_t('ButtsLabel')) . '</b> ' . $esc($butts));
     };
 
     // Full programme: the core's table (already filtered), flowing over the pages.
@@ -458,14 +458,32 @@ function bk_mandate_pdf_draw($pdf, $data, $m, $ctx)
 
     $items['register'] = function () use ($pdf, $data, $h2, $esc, $hex, $light, $dark, $pri, $fs, $left, $W, $regUrl) {
         if (!bk_mandate_has($data, 'register') || $regUrl === '') return;
-        $h2(bk_mandate_item_title('register'), 60);
+        $dates = $data['regDates'];
+        $h2(bk_mandate_item_title('register'), 60 + ($dates ? 6 * count($dates['rows']) : 0));
         $box = $esc(bk_t('MnRegOnline')) . '<br><b><a href="' . $esc($regUrl) . '" style="color:' . $hex($dark) . '">' . $esc($regUrl) . '</a></b>';
-        if (!empty($data['deadline']) && bk_date_fr($data['deadline']) !== '') {
+        if ($dates) {
+            // Columns of a fixed width: the table is narrower without the openings.
+            $cw = 20.5;
+            $lw = 18;
+            $box .= '<br><br><b>' . $esc(bk_t('MnDatesTitle')) . '</b><br><table cellpadding="1.5" style="font-size:' . ($fs - 1) . 'pt"><tr><th width="' . $lw . '%"></th>';
+            foreach ($dates['cols'] as $lab) $box .= '<th width="' . $cw . '%" align="center" style="color:' . $hex($dark) . '"><b>' . $esc($lab) . '</b></th>';
+            $box .= '</tr>';
+            foreach ($dates['rows'] as $r) {
+                $box .= '<tr><td width="' . $lw . '%" style="color:' . $hex($dark) . '"><b>' . $esc($r['label']) . '</b></td>';
+                if ($r['note'] !== '') $box .= '<td width="' . ($cw * count($dates['cols'])) . '%" colspan="' . count($dates['cols']) . '">' . $esc($r['note']) . '</td>';
+                else foreach ($dates['cols'] as $c => $_l) {
+                    $v = $r['cells'][$c];
+                    $box .= '<td width="' . $cw . '%" align="center">' . $esc(is_array($v) ? implode(' ', $v) : $v) . '</td>';
+                }
+                $box .= '</tr>';
+            }
+            $box .= '</table>';
+        } elseif (!empty($data['deadline']) && bk_date_fr($data['deadline']) !== '') {
             $box .= '<br><b>' . $esc(bk_t('MnDeadline')) . '</b> ' . $esc(bk_t('DateOn', bk_date_fr($data['deadline'])));
         }
         // QR code of the same address in the right of the box: the text keeps the rest of the width
         // and the box is just tall enough for the code (taller only if the text needs it).
-        $qr = 20;
+        $qr = $dates ? 28 : 20;
         $pdf->SetFillColorArray($light);
         $pdf->SetDrawColorArray($pri);
         $pdf->SetLineWidth(0.3);

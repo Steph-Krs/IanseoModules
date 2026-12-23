@@ -733,6 +733,10 @@ $lang['HlModsecFix']     = '(in /etc/modsecurity/modsecurity.conf, danach Apache
 $lang['HlOpcacheOffT']   = 'OPcache inaktiv';
 $lang['HlOpcacheOff']    = 'Jede Seite kompiliert den ianseo-Code neu: drei- bis fünfmal mehr Prozessorlast bei gleichem Datenverkehr.';
 $lang['HlOpcacheFix']    = '(opcache.enable = 1 in {$a}, danach Apache neu starten)';
+$lang['HlFilesT'] = 'Konfigurationsdateien';
+$lang['HlFilesOpen'] = 'Der Webserver gibt die Datei config.local.json (Dienstkonten, Schlüssel) über {$a} an jeden heraus, der danach fragt. Die Regel, die das verbietet, fehlt oder steht nur in der HTTPS-Konfiguration: Eine Anfrage an die IP-Adresse des Servers umgeht sie.';
+$lang['HlFilesFix'] = 'Danach die in dieser Datei enthaltenen Passwörter und Schlüssel ändern. Einzelheiten: SERVEUR.md, § 5.2.';
+$lang['HlFilesOk'] = 'config.local.json wird vom Webserver weder über http noch über https herausgegeben.';
 $lang['HlExecOffT'] = 'Systembefehle ausgeschaltet';
 $lang['HlExecOff']  = '{$a} für die Website ausgeschaltet, wie SERVEUR.md empfiehlt (§ 6.1). Im Gegenzug brechen zwei Bildschirme des ianseo-Kerns mit einem Fehler ab: ODS-Export/-Import und Hochladen einer SVG-Flagge; der Test der Onlinekopie ist von dieser Seite aus nicht möglich. Sicherungen und die nächtliche Wartung sind nicht betroffen (Kommandozeile).';
 $lang['HlExecOnT']  = 'Systembefehle aktiv';

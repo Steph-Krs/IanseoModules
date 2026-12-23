@@ -473,8 +473,8 @@ function bk_adm_session_rules($tourId, $cfg, $sessions, $typed = null)
     $orders = array_map(function ($x) { return intval($x->SesOrder); }, $sessions);
     $now    = bk_comp_now($tourId);
     $labels = array(BK_SES_OPEN => bk_t('AcSesOpen'), BK_SES_CLOSED => bk_t('AcSesClosed'));
-    // State of departure $o ($cur: bk_session_state_key): open, closed, or once one of the others is
-    // full. 0 = the quick entry, which offers every departure.
+    // State of departure $o ($cur: bk_session_state_key): its dates, locked, or once one of the others
+    // is full. 0 = the quick entry, which offers every departure.
     $stateOpts = function ($o, $cur) use ($labels, $sessions) {
         $l = $labels;
         foreach ($sessions as $x) {
@@ -484,6 +484,20 @@ function bk_adm_session_rules($tourId, $cfg, $sessions, $typed = null)
         $h = '';
         foreach ($l as $k => $lab) $h .= '<option value="' . bk_e($k) . '"' . ((string) $k === $cur ? ' selected' : '') . '>' . bk_e($lab) . '</option>';
         return $h;
+    };
+    // What the archers meet right now. An early opening opens the departure to some clubs only: the
+    // opening to everyone comes first (user's report: "open" next to an opening still to come).
+    $nowText = function ($st) use ($now) {
+        $off = function ($t) { return '<span class="bk-ses-off">' . bk_e($t) . '</span>'; };
+        if (($st['why'] ?? '') === 'closed') return $off(bk_t('AcSesIsLocked'));
+        $all = (string) ($st['fromAll'] ?? '');
+        if (in_array($st['why'] ?? '', array('', 'soon'), true) && $all > $now) {
+            $h = $off(bk_session_state_text(array('why' => 'soon', 'from' => $all)));
+            if ($st['open']) $h .= '<br><span class="bk-hint">' . bk_e(bk_t('AcSesEarlyNow')) . '</span>';
+            elseif ($st['from'] < $all) $h .= '<br><span class="bk-hint">' . bk_e(bk_t('AcSesEarlyFrom', bk_date_time($st['from']))) . '</span>';
+            return $h;
+        }
+        return $st['open'] ? '<span class="bk-ses-on">' . bk_e(bk_t('AcSesIsOpen')) . '</span>' : $off(bk_session_state_text($st) ?: bk_t('AcSesIsClosed'));
     };
     $cols = array('from' => 'AcDatesColFrom', 'to' => 'AcDatesColTo', 'mod' => 'AcDatesColMod', 'cancel' => 'AcDatesColCancel');
     $own  = array('from' => 'BdOpenFrom', 'to' => 'BdOpenTo', 'mod' => 'BdModUntil', 'cancel' => 'BdCancelUntil');
@@ -567,10 +581,25 @@ function bk_adm_session_rules($tourId, $cfg, $sessions, $typed = null)
             . '<td>' . $dates($date) . '</td>'
             . '<td class="bk-ses-wait"><input type="hidden" name="ses[' . $o . '][auto_after]" value="0">'
             . $boxes($all, $auto, function ($c) use ($o) { return ' name="ses[' . $o . '][' . $c . ']" value="1" data-ses-col="' . $c . '"'; }) . '</td>'
-            . '<td>' . ($st['open'] ? '<span class="bk-ses-on">' . bk_e(bk_t('AcSesIsOpen')) . '</span>'
-                : '<span class="bk-ses-off">' . bk_e(bk_session_state_text($st) ?: bk_t('AcSesIsClosed')) . '</span>') . '</td></tr>';
+            . '<td>' . $nowText($st) . '</td></tr>';
     }
     return $h . '</table></div>' . $hW . $hA . '<p class="bk-ses-err" data-ses-err hidden></p>';
+}
+
+/** State of the registration at level 3, a language key: open to everyone, to some clubs only (early openings), or not. */
+function bk_adm_state($tourId, $cfg)
+{
+    if (empty($cfg->BcIsOpen)) return 'AcStateOut';
+    $now = bk_comp_now($tourId);
+    $states = bk_session_states($tourId, $cfg);
+    if (!$states) return 'AcStateOpen';
+    $key = 'AcStateOut';
+    foreach ($states as $st) {
+        if (!$st['open']) continue;
+        if ($st['fromAll'] <= $now) return 'AcStateOpen';
+        $key = 'AcStateEarly';
+    }
+    return $key;
 }
 
 /** A checkbox line; $label is markup from the language file or escaped by the caller; $help: its
@@ -641,6 +670,9 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 #bkadm .bk-ses-dates { display:grid; grid-template-columns:auto auto; gap:2px 8px; align-items:center; }
 #bkadm .bk-ses-dates label { display:contents; }
 #bkadm .bk-ses-dates span { font-size:12px; color:#4c4e50; }
+/* Dates the state leaves aside, still editable: all of them when locked, the opening while waiting. */
+#bkadm .bk-ses-lock .bk-ses-dates label > *, #bkadm .bk-ses-wait1 .bk-ses-dates label:first-child > * { color:#a2a6a9; }
+#bkadm .bk-ses-lock .bk-ses-dates input, #bkadm .bk-ses-wait1 .bk-ses-dates label:first-child input { background:#eceef1; }
 #bkadm .bk-ses-quick { background:#f7f9fc; }
 #bkadm .bk-ses-go { display:block; margin:4px auto 0; }
 #bkadm .bk-ses-err { color:crimson; font-size:13px; margin:6px 0 0; }
@@ -948,7 +980,7 @@ foreach ($earlyRules as $i => $r) {
     $earlyRows .= bk_adm_early_row($i, $earlyKinds, $r);
 }
 $out .= $panel('3', 'period', '<div class="bk-sec">'
-    . ($level === 3 ? '<p class="bk-state">' . bk_e(bk_t('AcGeoState')) . ' <b>' . bk_e(bk_t($cfg->BcIsOpen ? 'AcStateOpen' : 'AcStateOut')) . '</b></p>' : '')
+    . ($level === 3 ? '<p class="bk-state">' . bk_e(bk_t('AcGeoState')) . ' <b>' . bk_e(bk_t(bk_adm_state($TOUR, $cfg))) . '</b></p>' : '')
     . bk_adm_session_rules($TOUR, $cfg, $sessions, $sesTyped)
     // Early openings (lib/competition.php): some clubs, departments or regions before everyone.
     . '<div id="bk-early">' . bk_title('h3', bk_t('AcEarlyTitle'), bk_t('AcEarlyHint'))

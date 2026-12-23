@@ -87,8 +87,8 @@ echo '<div class="bk-share"><h1 class="bk-share-h">' . bk_e(bk_t('ShTitle')) . '
 
 <script>
 (function () {
-  var CONF = <?= json_encode($conf, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
-  var SHARE_TEXT = <?= json_encode($shareText, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
+  var CONF = <?= json_encode($conf, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
+  var SHARE_TEXT = <?= json_encode($shareText, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
   var HINT = <?= json_encode(bk_t('ShHint'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
   var FILE_NAME = <?= json_encode(bk_t('ShFileName') . '.png', JSON_UNESCAPED_UNICODE) ?>;
   var FORMATS = { square: [1080, 1080], story: [1080, 1920], wide: [1200, 630] };

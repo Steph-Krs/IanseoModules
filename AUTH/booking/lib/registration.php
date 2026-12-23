@@ -811,7 +811,10 @@ function bk_unregister($enId, $archerId, $licence, $force = false)
     $cfg    = bk_comp_config($tourId);
     $ses    = safe_fetch(safe_r_sql("SELECT QuSession FROM Qualifications WHERE QuId = $enId"));
     $w      = bk_change_window($tourId, $cfg, $ses ? intval($ses->QuSession) : 0);
-    if (!$w['cancel']['ok']) {
+    // $force: the account goes, a locked departure does not hold its registration.
+    $held = $w['locked'] && !($force && $w['now'] <= $w['cancel']['until']);
+    if ($held) return array('ok' => false, 'msg' => bk_t('RgDepLocked'));
+    if (!$w['locked'] && !$w['cancel']['ok']) {
         return array('ok' => false, 'msg' => bk_t(bk_comp_started($tourId) ? 'RgStarted' : 'RgCancelClosed'));
     }
 

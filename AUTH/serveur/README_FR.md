@@ -22,6 +22,7 @@ et ne peut pas les modifier. Vous les copiez une fois, à la main.
 | `bin/ianseo-restart-services` | `/usr/local/bin/ianseo-restart-services` | `root:root 0750` |
 | `apache/ianseo.conf` | `/etc/apache2/sites-available/ianseo.conf` | `root:root 0644` |
 | `apache/ianseo-ssl.conf` | `/etc/apache2/sites-available/ianseo-ssl.conf` | `root:root 0644` |
+| `apache/ianseo-files.conf` | `/etc/apache2/conf-available/ianseo-files.conf`, `a2enconf ianseo-files` | `root:root 0644` |
 | `apache/maintenance.html` | `/var/www/maintenance/index.html` | `root:root 0644` |
 | `cron/ianseo-nightly` | `/etc/cron.d/ianseo-nightly` | `root:root 0644` |
 | `cron/ianseo-backup-live` | `/etc/cron.d/ianseo-backup-live` | `root:root 0644` |
@@ -66,6 +67,8 @@ sudo install -m 0644 -o root -g root apache/maintenance.html /var/www/maintenanc
 # Apache (adapter YOUR-DOMAIN AVANT d'activer)
 sudo install -m 0644 -o root -g root apache/ianseo.conf     /etc/apache2/sites-available/
 sudo install -m 0644 -o root -g root apache/ianseo-ssl.conf /etc/apache2/sites-available/
+sudo install -m 0644 -o root -g root apache/ianseo-files.conf /etc/apache2/conf-available/
+sudo a2enconf ianseo-files
 sudo a2enmod ssl rewrite headers
 sudo apache2ctl configtest && sudo systemctl reload apache2
 

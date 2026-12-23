@@ -127,7 +127,8 @@ Everything is in the **Online registration** tab of the menu (beside **Modules**
 - ⏱️ **Changes and cancellations**: up to the dates of each session, by default 1 hour before it
   starts (the eve when no time is entered): the last hour belongs to the organiser (score sheets,
   faces). The archer is told the limits.
-- 🗓️ **Session by session**: open, closed, or open by itself once the session you choose is full (it then stays open);
+- 🗓️ **Session by session**: following its dates, locked (whatever the dates: no registration, change or cancellation),
+  or open by itself once the session you choose is full (it then follows its dates);
   waiting list for every registration (the organiser validates), and automatic validation of the
   waiting list after the closing. Option **one registration per archer**, whatever the session.
 - 🪪 **Licences checked every night**: before the competition, a registration whose licence is no
@@ -135,7 +136,8 @@ Everything is in the **Online registration** tab of the menu (beside **Modules**
   licence is taken; afterwards, the organiser is simply told.
 - 📄 **Invitation** that meets the rules, filled from the competition: competition format (with
   or without matches), events, target faces, the **full ianseo programme** and the **competition
-  officials**; on screen and as PDF.
+  officials**; registration dates session by session (opening, closing, changes, cancellation), one or
+  two kinds of target butts; on screen and as PDF.
 - 🏹 **Field constraints**: graphical editor of what each target allows, session by
   session. Each target is a **vertical box** on a shared distance axis: the minimum, maximum and
   default distance are set by dragging the handles. The allowed target faces are dragged from

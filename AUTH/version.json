@@ -1,7 +1,7 @@
 {
     "version": "1.27.0",
     "date": "2026-12-23",
-    "notes": "1.27.0 : Competition officielle ou non : un choix Competition officielle FFTA / Non officiel en haut a droite de la page Parametres d activation. Une competition non officielle reste dans le calendrier et dans les inscriptions des archers, avec ses documents, mais ne compte plus dans leurs statistiques (scores, records, distinctions, objectifs). Les competitions du calendrier de la FFTA (module SYNCHRO_FFTA) sont officielles d office, sauf les epreuves Loisirs, et ce statut ne se modifie pas. A FAIRE APRES LA MISE A JOUR : toutes les autres competitions, y compris celles deja presentes, sont Non officiel par defaut ; ouvrir chaque competition officielle importee ou creee a la main, choisir Competition officielle FFTA et enregistrer, sinon elle n apparait pas dans les statistiques des archers. Aucune donnee n est perdue.",
+    "notes": "1.27.0 : Competition officielle ou non : un choix Competition officielle FFTA / Non officiel en haut a droite de la page Parametres d activation. Une competition non officielle reste dans le calendrier et dans les inscriptions des archers, avec ses documents, mais ne compte plus dans leurs statistiques (scores, records, distinctions, objectifs). Les competitions du calendrier de la FFTA (module SYNCHRO_FFTA) sont officielles d office, sauf les epreuves Loisirs, et ce statut ne se modifie pas. A FAIRE APRES LA MISE A JOUR : toutes les autres competitions, y compris celles deja presentes, sont Non officiel par defaut ; ouvrir chaque competition officielle importee ou creee a la main, choisir Competition officielle FFTA et enregistrer, sinon elle n apparait pas dans les statistiques des archers. Aucune donnee n est perdue. Documents d une competition : Resultats - Autres tirs (archers classes hors epreuve). Invitation : tableau des dates d inscription depart par depart, code QR plus grand, deux types de ciblerie possibles avec un pictogramme moitie-moitie. Dates d inscription des departs : Ouvert devient Dates actives (le depart suit ses dates) et Ferme devient Verrouille, qui passe par-dessus les dates ; les dates non prises en compte sont grisees. Un depart verrouille n accepte plus ni modification ni annulation par les archers. Un depart ouvert par anticipation a certains clubs ne s affiche plus comme ouvert a tous. Securite, mise a jour conseillee : un archer connecte pouvait faire ecrire le PDF d un document dans un dossier du serveur avec une adresse modifiee, et le nom d une competition pouvait faire executer un script dans la page de partage J y serai ; corrige. Serveur en ligne : la page Configuration du serveur verifie que le serveur web ne donne pas config.local.json ; installer serveur/apache/ianseo-files.conf (SERVEUR.md, 5.2).",
     "files": [
         "menu.php",
         "lib.php",
@@ -71,6 +71,7 @@
         "serveur/bin/ianseo-restart-services",
         "serveur/apache/ianseo.conf",
         "serveur/apache/ianseo-ssl.conf",
+        "serveur/apache/ianseo-files.conf",
         "serveur/apache/maintenance.html",
         "serveur/cron/ianseo-nightly",
         "serveur/cron/ianseo-backup-live",

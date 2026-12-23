@@ -124,6 +124,11 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 #bkadm .bk-two { display:flex; flex-wrap:wrap; gap:2px 28px; }
 #bkadm .bk-two > div { flex:1 1 240px; min-width:0; }
 #bkadm .bk-color-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+#bkadm .bk-butts { display:grid; grid-template-columns:minmax(0, 1fr) 28px minmax(0, 1fr); gap:2px 8px; align-items:end; max-width:660px; }
+#bkadm .bk-butts select:last-of-type { grid-column:3; }
+#bkadm #bk-butt-pic { display:grid; width:28px; height:28px; line-height:0; }
+#bkadm #bk-butt-pic > span { grid-area:1/1; }
+#bkadm #bk-butt-pic > [hidden] { display:none; }
 #bkadm input[type=color] { width:48px; height:34px; padding:0; border:1px solid #cfd3d6; border-radius:6px; cursor:pointer; }
 #bkadm .bk-swatch { width:26px; height:26px; border-radius:6px; border:1px solid rgba(0,0,0,.15); cursor:pointer; }
 /* The settings and, at the right, the summary: it stays in view down to the end of the page, hence
@@ -338,21 +343,30 @@ foreach (bk_mandate_layout() as $item => $it) {
     foreach ($it['auto'] as $k) $out .= $fact($k) . ($k === 'events' ? $fact('events2') : '');
     // Target butts (optional), with their picture next to the list.
     if ($item === 'format') {
-        $opts = '<option value="">' . bk_e(bk_t('ButtsNone')) . '</option>';
-        $pics = '';
-        foreach (bk_butt_groups() as $gKey => $kinds) {
-            $opts .= '<optgroup label="' . bk_e(bk_t($gKey)) . '">';
-            foreach ($kinds as $bk) {
-                $opts .= '<option value="' . bk_e($bk) . '"' . ($m['butts'] === $bk ? ' selected' : '') . '>' . bk_e(bk_t(bk_butt_kinds()[$bk])) . '</option>';
-                $pics .= '<span data-butt="' . bk_e($bk) . '"' . ($m['butts'] === $bk ? '' : ' hidden') . '>' . bk_butt_icon($bk, 26) . '</span>';
+        // One kind or two: the picture between the labels then takes half of each (bk_butt_icons).
+        $select = function ($name) use ($m) {
+            $opts = '<option value="">' . bk_e(bk_t('ButtsNone')) . '</option>';
+            foreach (bk_butt_groups() as $gKey => $kinds) {
+                $opts .= '<optgroup label="' . bk_e(bk_t($gKey)) . '">';
+                foreach ($kinds as $bk) {
+                    $opts .= '<option value="' . bk_e($bk) . '"' . ($m[$name] === $bk ? ' selected' : '') . '>' . bk_e(bk_t(bk_butt_kinds()[$bk])) . '</option>';
+                }
+                $opts .= '</optgroup>';
             }
-            $opts .= '</optgroup>';
-        }
-        $out .= '<label for="butts">' . bk_e(bk_t('ButtsTitle')) . '</label><div class="bk-color-row">'
-            . '<select id="butts" name="butts" style="max-width:320px">' . $opts . '</select><span id="bk-butt-pic">' . $pics . '</span></div>'
-            . '<script>(function () { var s = document.getElementById("butts"), p = document.getElementById("bk-butt-pic");'
-            . ' s.addEventListener("change", function () { [].forEach.call(p.querySelectorAll("[data-butt]"), function (e) {'
-            . ' e.hidden = e.getAttribute("data-butt") !== s.value; }); }); })();</script>';
+            return '<select id="' . $name . '" name="' . $name . '">' . $opts . '</select>';
+        };
+        $pics = '';
+        foreach (array_keys(bk_butt_kinds()) as $bk) $pics .= '<span data-butt="' . bk_e($bk) . '" hidden>' . bk_butt_icon($bk, 28) . '</span>';
+        $out .= '<div class="bk-butts"><label for="butts">' . bk_e(bk_t('ButtsN', 1)) . '</label>'
+            . '<span id="bk-butt-pic">' . $pics . '<span data-cut hidden>' . bk_butt_cut(28) . '</span></span>'
+            . '<label for="butts2">' . bk_e(bk_t('ButtsN', 2)) . '</label>' . $select('butts') . $select('butts2') . '</div>'
+            . '<script>(function () { var a = document.getElementById("butts"), b = document.getElementById("butts2"), p = document.getElementById("bk-butt-pic");'
+            . ' function show() { var mix = a.value && b.value && a.value !== b.value, one = a.value || b.value;'
+            . ' p.querySelector("[data-cut]").hidden = !mix;'
+            . ' [].forEach.call(p.querySelectorAll("[data-butt]"), function (e) { var k = e.getAttribute("data-butt");'
+            . ' e.hidden = k !== one && !(mix && k === b.value);'
+            . ' e.style.cssText = !mix || e.hidden ? "" : k === a.value ? "' . BK_BUTT_CLIP_1 . '" : "' . BK_BUTT_CLIP_2 . '"; }); }'
+            . ' a.addEventListener("change", show); b.addEventListener("change", show); show(); })();</script>';
     }
     $out .= '</div>';
 
@@ -363,7 +377,7 @@ foreach (bk_mandate_layout() as $item => $it) {
         $subs .= $line('ms-i', bk_t('AmWords'), '#block_' . $it['free'], ($m['blocks'][$it['free']] ?? '') !== '', false, 'block_' . $it['free']);
     }
     if ($item === 'format') {
-        $subs .= $autoLine('ms-i', 'categories') . $autoLine('ms-i', 'sessions') . $line('ms-i', bk_t('ButtsTitle'), '#butts', $m['butts'] !== '', false, 'butts');
+        $subs .= $autoLine('ms-i', 'categories') . $autoLine('ms-i', 'sessions') . $line('ms-i', bk_t('ButtsTitle'), '#butts', $m['butts'] !== '', false, 'butts butts2');
     } elseif ($item === 'staff' || $item === 'catering') {
         foreach ($it['auto'] as $k) $subs .= $autoLine('ms-i', $k);
     } elseif ($item === 'events') {
@@ -424,7 +438,8 @@ echo $out;
       ms.className = 'ms tpl-' + form.elements.template.value;
     }
     function used(a) {
-      var f = form.elements[a.getAttribute('data-field') || ''];
+      var names = (a.getAttribute('data-field') || '').split(' '), f = form.elements[names[0]];
+      if (names[1]) return names.some(function (n) { return form.elements[n].value !== ''; });
       if (!f) return a.getAttribute('data-on') === '1';
       if (a.hasAttribute('data-none')) return false;
       return f.type === 'checkbox' ? f.checked : f.value.trim() !== '';

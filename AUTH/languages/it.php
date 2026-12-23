@@ -733,6 +733,10 @@ $lang['HlModsecFix']     = '(in /etc/modsecurity/modsecurity.conf, poi ricaricar
 $lang['HlOpcacheOffT']   = 'OPcache inattivo';
 $lang['HlOpcacheOff']    = 'Ogni pagina ricompila il codice di ianseo: da tre a cinque volte più processore a parità di traffico.';
 $lang['HlOpcacheFix']    = '(opcache.enable = 1 in {$a}, poi riavviare Apache)';
+$lang['HlFilesT'] = 'File di configurazione';
+$lang['HlFilesOpen'] = 'Il server web consegna il file config.local.json (account di servizio, chiavi) a chi lo chiede, tramite {$a}. La regola che lo vieta manca, oppure si trova solo nella configurazione HTTPS: una richiesta all\'indirizzo IP del server le sfugge.';
+$lang['HlFilesFix'] = 'Poi cambiare le password e le chiavi contenute in quel file. Dettagli: SERVEUR.md, § 5.2.';
+$lang['HlFilesOk'] = 'config.local.json non è consegnato dal server web né in http né in https.';
 $lang['HlExecOffT'] = 'Comandi di sistema disattivati';
 $lang['HlExecOff']  = '{$a} disattivate per il sito, come raccomanda SERVEUR.md (§ 6.1). In cambio, due schermate del nucleo di ianseo si fermano con un errore: esportazione/importazione ODS e invio di una bandiera SVG; il test della copia online non è possibile da questa pagina. I backup e la manutenzione notturna non sono toccati (riga di comando).';
 $lang['HlExecOnT']  = 'Comandi di sistema attivi';

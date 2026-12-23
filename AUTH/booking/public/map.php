@@ -96,7 +96,7 @@ foreach ($comps as $c) {
         'in'   => isset($mine[intval($c->ToId)]),
         'ct'   => bk_ct_map_item($looks[intval($c->ToId)] ?? null),
         'icon' => bk_disc_icon($dd['key'], 18) . ((bool) $dd['para'] ? bk_disc_icon_para(14) : '')
-            . (($butt = bk_butt_of($c)) !== '' ? bk_butt_icon($butt, 16, bk_t(bk_butt_kinds()[$butt])) : ''),
+            . (($butt = bk_butt_of($c)) ? bk_butt_icons($butt, 16, bk_butt_name($butt)) : ''),
     );
 }
 // Marker of a point: colour of its discipline (grey when several are mixed); para outline and

@@ -136,8 +136,9 @@ Tout se trouve dans l'onglet **Inscriptions en ligne** du menu (à côté de **M
 - ⏱️ **Modification et annulation** : jusqu'aux dates de chaque départ, par défaut 1 h avant son
   début (la veille si l'heure n'est pas saisie) : la dernière heure appartient à l'organisateur
   (feuilles de marque, blasonnage). Les délais sont rappelés à l'archer.
-- 🗓️ **Départ par départ** : ouvert, fermé, ou ouvert tout seul quand le départ de votre choix est
-  complet (il reste ensuite ouvert) ; liste d'attente pour toutes les inscriptions (l'organisateur valide) et validation
+- 🗓️ **Départ par départ** : selon ses dates, verrouillé (quelles que soient les dates : ni inscription, ni
+  modification, ni annulation), ou ouvert tout seul quand le départ de votre choix est complet
+  (il suit ensuite ses dates) ; liste d'attente pour toutes les inscriptions (l'organisateur valide) et validation
   automatique de la liste après la clôture. Option **une seule inscription par archer**, tous
   départs confondus.
 - 🪪 **Contrôle des licences chaque nuit** : avant la compétition, une inscription dont la licence
@@ -145,7 +146,8 @@ Tout se trouve dans l'onglet **Inscriptions en ligne** du menu (à côté de **M
   licence est prise ; ensuite, l'organisateur est simplement prévenu.
 - 📄 **Invitation** conforme au règlement, remplie depuis la compétition : forme du concours
   (avec ou sans duels), épreuves, blasons, **programme complet** et **équipe de terrain** de ianseo ;
-  à l'écran et en PDF.
+  dates d'inscription départ par départ (ouverture, clôture, modification, annulation), un ou deux
+  types de ciblerie ; à l'écran et en PDF.
 - 🏹 **Contraintes du terrain** : éditeur graphique des possibilités de chaque cible, départ par
   départ. Chaque cible est une **boîte verticale** sur un axe de distances partagé : on y règle
   la distance mini, maxi et par défaut en glissant les poignées. Les blasons autorisés se

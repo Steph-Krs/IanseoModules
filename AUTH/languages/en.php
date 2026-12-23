@@ -735,6 +735,10 @@ $lang['HlModsecFix']     = '(in /etc/modsecurity/modsecurity.conf, then reload A
 $lang['HlOpcacheOffT']   = 'OPcache off';
 $lang['HlOpcacheOff']    = 'Each page compiles the ianseo code again: three to five times more processor for the same traffic.';
 $lang['HlOpcacheFix']    = '(opcache.enable = 1 in {$a}, then restart Apache)';
+$lang['HlFilesT'] = 'Configuration files';
+$lang['HlFilesOpen'] = 'The web server hands out the file config.local.json (service accounts, keys) to anyone asking for it, over {$a}. The rule forbidding it is missing, or only present in the HTTPS configuration: a request on the server\'s IP address escapes it.';
+$lang['HlFilesFix'] = 'Then change the passwords and keys held in that file. Details: SERVEUR.md, § 5.2.';
+$lang['HlFilesOk'] = 'config.local.json is handed out by the web server neither over http nor over https.';
 $lang['HlExecOffT'] = 'System commands turned off';
 $lang['HlExecOff']  = '{$a} turned off for the site, as SERVEUR.md recommends (§ 6.1). In return, two screens of the ianseo core stop on an error: ODS export/import and SVG flag upload; the test of the online copy cannot be run from this page. Backups and the nightly maintenance are not affected (command line).';
 $lang['HlExecOnT']  = 'System commands active';

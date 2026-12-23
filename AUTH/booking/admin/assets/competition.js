@@ -237,7 +237,8 @@
 // Departures of the registration period (admin/competition.php, bk_adm_session_rules):
 //  - quick entry: each block of the first row (filled from the first departure by the server) goes
 //    to every departure; an emptied date is not applied;
-//  - a state "if session N is full" shows its note above the list;
+//  - a state "if session N is full" shows its note above the list and greys the opening date, "locked"
+//    greys the four dates: they do not count for now, and stay editable;
 //  - "waiting list for every registration" ticked greys and unticks "automatic validation after";
 //    unticked, it ticks it again (the default; the organiser unticks it to validate by hand);
 //  - the order of the dates is checked before sending (opening < closing <= change limit <=
@@ -262,10 +263,13 @@
     auto.disabled = all.checked;
   }
   function grey(row, retick) { link(cell(row, 'wait_all'), cell(row, 'auto_after'), retick); }
-  // "This session will open automatically", above a state "if session N is full" ("2:N").
-  function auto(row) {
-    var note = row.querySelector('[data-ses-auto]');
-    if (note) note.hidden = cell(row, 'state').value.indexOf('2:') !== 0;
+  // "This session will open automatically", above a state "if session N is full" ("2:N"); dates that
+  // do not count in the state chosen ("0": locked).
+  function auto(row, sel) {
+    var note = row.querySelector('[data-ses-auto]'), wait = sel.value.indexOf('2:') === 0;
+    if (note) note.hidden = !wait;
+    row.classList.toggle('bk-ses-lock', sel.value === '0');
+    row.classList.toggle('bk-ses-wait1', wait);
   }
   function changed(el) { el.dispatchEvent(new Event('change', { bubbles: true })); }
 
@@ -274,9 +278,10 @@
       link(e.target, src('auto_after'), true);
       return;
     }
+    if (e.target.matches('[data-ses-src="state"]')) { auto(e.target.closest('tr'), e.target); return; }
     var row = e.target.closest('[data-ses-row]');
     if (row && e.target.matches('[data-ses-col="wait_all"]')) grey(row, true);
-    if (row && e.target.matches('[data-ses-col="state"]')) auto(row);
+    if (row && e.target.matches('[data-ses-col="state"]')) auto(row, e.target);
   });
   table.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-ses-apply]');
@@ -302,7 +307,8 @@
       });
     });
   });
-  rows.forEach(function (r) { grey(r, false); });
+  rows.forEach(function (r) { grey(r, false); auto(r, cell(r, 'state')); });
+  if (src('state')) auto(src('state').closest('tr'), src('state'));
 
   function fill(t, v) {
     return String(t || '').replace('%dep%', v.dep || '').replace('%a%', v.a || '').replace('%b%', v.b || '').replace('%what%', v.what || '');

@@ -3,7 +3,8 @@
  * lib/sessionrules.php — the registration dates, all carried by the departures (ianseo Session).
  *
  * Rules of 2026-12-21: ONE source of dates, the departures' table. At level 3, per departure:
- *  - its state: open (default), closed, or opening by itself once ONE other departure is full
+ *  - its state: following its dates (default; "open" below), locked — whatever its dates, the archers
+ *    can neither register, change nor cancel —, or opening by itself once ONE other departure is full
  *    (BdAfterSes). That opening is WRITTEN (bk_session_autoopen: the state becomes "open"): a
  *    cancellation on the other departure never closes it again, only the organiser does;
  *  - four dates — opening, closing, change limit, cancel limit — with
@@ -202,8 +203,9 @@ function bk_session_autoopen($tourId, $sessions = null)
 /**
  * State of every departure for the archers, now. $cfg: bk_comp_config(); $sessions:
  * bk_comp_sessions() when the caller has them. Returns [SesOrder => the dates of bk_comp_period +
- *   'open'  => bool,
+ *   'open'  => bool: to someone at least (an early opening is enough),
  *   'from'  => opening applied, early openings comprised ('Y-m-d H:i:s' or null),
+ *   'fromAll' => opening to everyone ('' = as soon as published),
  *   'why'   => '' (open) | 'comp' (competition not published) | 'closed' | 'after_full'
  *              (waits for departure 'after' to be full) | 'soon' (opens at 'from') | 'ended'
  * ]
@@ -234,7 +236,7 @@ function bk_session_states($tourId, $cfg, $sessions = null)
         elseif ($state === BK_SES_AFTER_FULL) $why = 'after_full';
         elseif ($from !== '' && $from > $now) $why = 'soon';
         elseif ($d['to'] < $now || ($d['start'] !== '' && $d['start'] <= $now)) $why = 'ended';
-        $out[$o] = array_merge($d, array('open' => $why === '', 'from' => $from === '' ? null : $from, 'why' => $why,
+        $out[$o] = array_merge($d, array('open' => $why === '', 'from' => $from === '' ? null : $from, 'fromAll' => $d['from'], 'why' => $why,
                          'atStart' => !$d['own']['to']));
     }
     return $out;
@@ -325,8 +327,9 @@ function bk_session_limit_at($tourId, $order, $s = null)
 /**
  * Until when the archer may change and cancel a registration on departure $order: its change and
  * cancel limits (bk_comp_period; by default an hour before it starts, the eve at 23:59 without a
- * time), whatever the closing of the registration. A departure closed by the organiser takes no
- * change. Returns ['modify' => ['ok' => bool, 'until' => 'Y-m-d H:i:s'], 'cancel' => [...], 'now' => …].
+ * time), whatever the closing of the registration. A departure locked by the organiser takes
+ * neither. Returns ['modify' => ['ok' => bool, 'until' => 'Y-m-d H:i:s'], 'cancel' => [...],
+ * 'locked' => bool, 'now' => …].
  * Locked participants, imports and suspended registrations are the callers' business.
  */
 function bk_change_window($tourId, $cfg, $order)
@@ -334,13 +337,14 @@ function bk_change_window($tourId, $cfg, $order)
     $tourId = intval($tourId);
     $now = bk_comp_now($tourId);
     $st = bk_session_states($tourId, $cfg)[intval($order)] ?? null;
-    if (!$st) return array('modify' => array('ok' => false, 'until' => ''), 'cancel' => array('ok' => false, 'until' => ''), 'now' => $now);
+    if (!$st) return array('modify' => array('ok' => false, 'until' => ''), 'cancel' => array('ok' => false, 'until' => ''), 'locked' => false, 'now' => $now);
+    $locked = $st['state'] === BK_SES_CLOSED;
     $before = $st['start'] === '' || $now < $st['start'];
     $published = intval($cfg->BcOpen ?? 0) === 1;
     return array(
-        'modify' => array('ok' => $published && $before && $st['state'] !== BK_SES_CLOSED && $now <= $st['mod'], 'until' => $st['mod']),
-        'cancel' => array('ok' => $before && $now <= $st['cancel'], 'until' => $st['cancel']),
-        'now' => $now);
+        'modify' => array('ok' => $published && $before && !$locked && $now <= $st['mod'], 'until' => $st['mod']),
+        'cancel' => array('ok' => $before && !$locked && $now <= $st['cancel'], 'until' => $st['cancel']),
+        'locked' => $locked, 'now' => $now);
 }
 
 /**

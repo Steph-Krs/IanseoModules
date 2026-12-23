@@ -298,6 +298,35 @@ puis `sudo apachectl configtest && sudo systemctl reload apache2`.
 - Vérifier : `curl -sI https://YOUR-DOMAIN/competition.php?t=1` doit répondre `302` avec
   `Location: …/Modules/Custom/AUTH/booking/public/competition.php?t=1`.
 
+### 5.2 Fichiers jamais servis, sur tous les vhosts
+
+Le `FilesMatch` du vhost HTTPS ne protège que **ce** vhost. Certbot écrit un vhost pour le port 80
+qui ne redirige que les noms déclarés : `http://<adresse IP du serveur>/…` reçoit alors une réponse
+en clair, sans aucune règle du vhost HTTPS — `config.local.json` (comptes de service, clés)
+compris. Cas rencontré sur un vrai serveur en décembre 2026. Deux protections, toutes deux
+nécessaires :
+
+**1. La règle sur tous les vhosts** (`serveur/apache/ianseo-files.conf`) :
+
+```bash
+sudo cp /var/www/ianseo/Modules/Custom/AUTH/serveur/apache/ianseo-files.conf /etc/apache2/conf-available/
+sudo a2enconf ianseo-files && sudo apachectl configtest && sudo systemctl reload apache2
+```
+
+**2. Aucune réponse en clair vers l'extérieur** : le vhost du port 80 de ce dossier redirige tout.
+Avec celui écrit par certbot, ajouter après son dernier `RewriteRule`, avant `</VirtualHost>` (le
+réseau local garde http ; retirer la première ligne si ce n'est pas voulu) :
+
+```apache
+    RewriteCond %{REMOTE_ADDR} !^(127\.|192\.168\.|10\.|::1$)
+    RewriteRule ^ https://VOTRE-DOMAINE%{REQUEST_URI} [END,NE,R=permanent]
+```
+
+Contrôle : `curl -sI http://<adresse IP>/Modules/Custom/AUTH/config.local.json` doit répondre `403`,
+ou `301` depuis l'extérieur. La page *Multi-comptes › Configuration du serveur* le vérifie aussi
+(« Fichiers de configuration »). Si le fichier a pu être lu, changer les mots de passe et les clés
+qu'il contient.
+
 ## 6. PHP & MySQL durcis
 
 ### 6.1 php.ini

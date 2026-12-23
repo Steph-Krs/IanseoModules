@@ -311,6 +311,7 @@ function aut_health_template_list()
         $bin('ianseo-lock'), $bin('ianseo-unlock'), $bin('ianseo-maintenance-on'), $bin('ianseo-maintenance-off'),
         $bin('ianseo-restart-services'), $bin('ianseo-restore', false),
         $file('apache/maintenance.html', '/var/www/maintenance/index.html', true),
+        $file('apache/ianseo-files.conf', '/etc/apache2/conf-available/ianseo-files.conf', true),
         $file('cron/ianseo-nightly', '/etc/cron.d/ianseo-nightly', true),
         $file('cron/ianseo-restart', '/etc/cron.d/ianseo-restart', true),
         $file('cron/ianseo-backup-live', '/etc/cron.d/ianseo-backup-live', false),
@@ -327,6 +328,43 @@ function aut_health_template_list()
         $file('fail2ban/jail-ianseo.conf', '/etc/fail2ban/jail.d/ianseo.conf', false, false),
         $file('mysql/ianseo.cnf', '/etc/mysql/mariadb.conf.d/99-ianseo.cnf|/etc/mysql/mysql.conf.d/99-ianseo.cnf', false, false),
     );
+}
+
+/**
+ * Do the web server's doors hand out the module's local settings? A rule written in the HTTPS vhost
+ * does not cover the port 80 one: with certbot, a request on the bare address of the server is
+ * answered in clear, without that rule (case met on a real server, December 2026).
+ * Asks this server itself for the headers of the file, never its content, on ports 80 and 443.
+ * $status: function ($url) => HTTP code, 0 = nobody answers (tests).
+ * Returns null when nothing can be concluded, else the addresses that hand the file out.
+ */
+function aut_health_open_files($status = null)
+{
+    global $CFG;
+    if (!is_file(__DIR__ . '/config.local.json')) return null;
+    if ($status === null) {
+        if (!function_exists('curl_init')) return null;
+        $status = function ($url) {
+            $c = curl_init($url);
+            // The certificate is made out to the site's name, not to 127.0.0.1: not checked, on
+            // this machine's own loopback.
+            curl_setopt_array($c, array(CURLOPT_NOBODY => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_CONNECTTIMEOUT_MS => 500, CURLOPT_TIMEOUT_MS => 1500, CURLOPT_PROXY => '',
+                CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0));
+            curl_exec($c);
+            $code = intval(curl_getinfo($c, CURLINFO_RESPONSE_CODE));
+            curl_close($c);
+            return $code;
+        };
+    }
+    $open = array();
+    $answered = false;
+    foreach (array('http', 'https') as $scheme) {
+        $code = $status($scheme . '://127.0.0.1' . $CFG->ROOT_DIR . 'Modules/Custom/AUTH/config.local.json');
+        if ($code > 0) $answered = true;
+        if ($code === 200) $open[] = $scheme . '://';
+    }
+    return $answered ? $open : null;
 }
 
 /**
@@ -461,6 +499,16 @@ function aut_health_checks()
     $out = array();
     $mb  = function ($b) { return aut_t('CfMb', round($b / 1048576)); };
     $ini = php_ini_loaded_file() ?: 'php.ini';
+
+    // Local settings (service accounts, keys) handed out by the web server: before anything else.
+    $open = aut_health_open_files();
+    if ($open) {
+        $out[] = aut_health_item('warn', aut_t('HlFilesT'), aut_t('HlFilesOpen', implode(', ', $open)),
+            "sudo cp serveur/apache/ianseo-files.conf /etc/apache2/conf-available/\n"
+            . "sudo a2enconf ianseo-files && sudo apachectl configtest && sudo systemctl reload apache2\n" . aut_t('HlFilesFix'));
+    } elseif ($open !== null) {
+        $out[] = aut_health_item('ok', aut_t('HlFilesT'), aut_t('HlFilesOk'));
+    }
 
     // Database engine — MySQL 8.0.22+ pushes the outer filter into each branch of the core's
     // createAvailableTargetSQL() (one UNION per place): quadratic on big departures.
