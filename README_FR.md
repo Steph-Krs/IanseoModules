@@ -70,6 +70,11 @@ Modules pour le projet I@nseo :
   selon la description de la fédération, archers écartés avec la raison, chaque archer comparé au
   fichier des licences (étrangers en 999999, catégorie d'âge, surclassements). Pour chaque problème,
   comment le corriger et l'écran d'ianseo où le faire. Ne modifie rien. Aucune table.
+- [TXT international](TXT_INTER/README_TXT_INTER_FR.md) — Fichier de résultats FFTA des archers
+  français d'une compétition internationale, à partir des résultats publiés par World Archery :
+  choisir la compétition, vérifier les archers dont la licence n'est pas certaine, télécharger le
+  fichier produit par l'export d'ianseo lui-même. Extérieur, salle, campagne et 3D, para compris.
+  Une table.
 - [Thème](THEME/README_THEME_FR.md) — Mode sombre (automatique, clair ou sombre) et huit couleurs
   pour distinguer ses installations d'un coup d'œil, chaque couleur en version claire et sombre.
   Réglage propre à chaque navigateur, impressions inchangées, aucune modification du cœur. Aucune

@@ -65,6 +65,10 @@ Modules for the I@nseo project:
   federation's description, archers left out with the reason, each archer against the licence file
   (foreigners as 999999, age category, promotions). For each problem, how to fix it and the ianseo
   screen where to do it. Changes nothing. No table.
+- [International TXT](TXT_INTER/README_TXT_INTER.md) — FFTA results file of the French archers of an
+  international competition, from the results World Archery publishes: choose the competition, check
+  the archers whose licence is uncertain, download the file made by ianseo's own export. Outdoor,
+  indoor, field and 3D, para included. One table.
 - [Theme](THEME/README_THEME.md) — Dark mode (automatic, light or dark) and eight colours to tell
   your installations apart at a glance, each colour in a light and a dark version. Set per browser,
   printouts unchanged, no change to the core. No table.
