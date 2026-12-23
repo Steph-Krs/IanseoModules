@@ -12,11 +12,16 @@ d'ianseo aux règles françaises, puis c'est l'export FFTA d'ianseo lui-même
 ## Fonctionnalités
 
 - 🌍 **Choisir** : les compétitions de la saison dont World Archery publie les résultats, avec le
-  nombre d'archers français ; celles qui n'en ont pas sont masquées. Ou coller l'adresse de la
+  nombre d'archers français ; celles qui n'en ont pas sont masquées, sauf si on coche la case qui les affiche. Ou coller l'adresse de la
   compétition sur le site de World Archery.
 - 🪪 **Vérifier** : chaque archer est rapproché de sa licence par le nom, le sexe et la date de naissance.
   Seuls les cas incertains sont demandés, avec les licences ressemblantes ; le choix est retenu
   pour les compétitions suivantes.
+- 🟠 **Différences en orange** : nom, prénom, sexe ou date de naissance qui ne sont pas les mêmes chez
+  World Archery et dans le fichier des licences, y compris pour les archers déjà reconnus.
+- 🌐 **Archers étrangers licenciés en France** : un archer qui représente un autre pays est proposé
+  dès qu'un licencié a le même nom, le même sexe et la même date de naissance. Il n'est ajouté au
+  fichier que si sa licence est cochée.
 - 📄 **Télécharger** : le fichier, son contenu à l'écran, et ce qu'il faut savoir avant de le
   déposer (archers écartés, information absente chez World Archery).
 - 🎯 **Disciplines** : tir à l'arc extérieur, en salle, en campagne et 3D. Archers valides et para
@@ -73,15 +78,15 @@ Mise à jour module**. Les compétitions `WA…` ne sont pas supprimées par la 
 | `INSERT INTO` | `Countries` | `lib/build.php:134` | — |
 | `INSERT INTO` | `Entries` | `lib/build.php:148` | — |
 | `INSERT INTO` | `Qualifications` | `lib/build.php:157` | — |
-| `INSERT INTO` | `Tournament` | `lib/build.php:222` | — |
-| `INSERT INTO` | `TargetFaces` | `lib/build.php:297` | — |
-| `INSERT INTO` | `TournamentDistances` | `lib/build.php:308` | — |
-| `INSERT INTO` | `Individuals` | `lib/build.php:324` | — |
-| `INSERT INTO` | `Events` | `lib/build.php:334` | — |
-| `INSERT INTO` | `EventClass` | `lib/build.php:339` | — |
-| `REPLACE INTO` | `DistanceInformation` | `lib/build.php:352` | — |
-| `UPDATE` | `Tournament` | `lib/build.php:356` | review scope by hand |
-| `REPLACE INTO` | `Finals` | `lib/build.php:415` | — |
+| `INSERT INTO` | `Tournament` | `lib/build.php:224` | — |
+| `INSERT INTO` | `TargetFaces` | `lib/build.php:299` | — |
+| `INSERT INTO` | `TournamentDistances` | `lib/build.php:310` | — |
+| `INSERT INTO` | `Individuals` | `lib/build.php:326` | — |
+| `INSERT INTO` | `Events` | `lib/build.php:336` | — |
+| `INSERT INTO` | `EventClass` | `lib/build.php:341` | — |
+| `REPLACE INTO` | `DistanceInformation` | `lib/build.php:354` | — |
+| `UPDATE` | `Tournament` | `lib/build.php:358` | review scope by hand |
+| `REPLACE INTO` | `Finals` | `lib/build.php:417` | — |
 | `DELETE FROM` | `LookUpEntries` | `lib/licences.php:48` | review scope by hand |
 | `REPLACE INTO` | `LookUpEntries` | `lib/licences.php:50` | — |
 | `UPDATE` | `LookUpPaths` | `lib/licences.php:53` | review scope by hand |
@@ -90,6 +95,6 @@ Mise à jour module**. Les compétitions `WA…` ne sont pas supprimées par la 
 
 | Statement | Table | Location | Notes |
 |---|---|---|---|
-| `REPLACE INTO` | `TxtInterLinks` | `lib/licences.php:112` | — |
+| `REPLACE INTO` | `TxtInterLinks` | `lib/licences.php:143` | — |
 
 <!-- END DATABASE WRITES -->

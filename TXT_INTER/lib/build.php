@@ -178,13 +178,15 @@ function txi_build($id) {
     // Who goes in, and how their category reads.
     $match = txi_match($d);
     $in = $report = $seen = $fresh = [];
-    $report = ['left' => [], 'category' => [], 'format' => [], 'golds' => [], 'nodist' => [], 'early' => 0];
+    $report = ['left' => [], 'foreign' => [], 'category' => [], 'format' => [], 'golds' => [], 'nodist' => [], 'early' => 0];
     $para = false;
     foreach ($d['archers'] as $a) {
         $m = $match[$a['wa']];
         $name = $a['family'] . ' ' . $a['given'];
         if (!$m['row']) {
-            $report['left'][] = $name;
+            // An archer of another country left out on purpose is nothing to report.
+            if (empty($a['noc'])) $report['left'][] = $name;
+            elseif ($m['state'] === 'ask') $report['foreign'][] = $name . ' (' . $a['noc'] . ')';
             continue;
         }
         if ($m['state'] === 'new') $fresh[$a['wa']] = $m['row']['licence'];

@@ -48,6 +48,7 @@ $out .= '<table class="Tabella"><tr><th class="Title" colspan="6">' . txi_t('Pag
 $out .= '<tr><td colspan="6"><form method="get" class="txi-bar"><label>' . txi_t('Season') . ' <select name="season" onchange="this.form.submit()">';
 for ($y = $now; $y >= $now - 5; $y--) $out .= '<option value="' . $y . '"' . ($y === $season ? ' selected' : '') . '>' . $y . '</option>';
 $out .= '</select></label> <label>' . txi_t('Filter') . ' <input type="search" id="txi-filter" autocomplete="off"></label>'
+    . ' <label><input type="checkbox" id="txi-all" name="all" value="1"' . (empty($_GET['all']) ? '' : ' checked') . '> ' . txi_t('ShowAll') . '</label>'
     . ' <span id="txi-progress"></span></form>'
     . '<form method="get" class="txi-bar"><label>' . txi_t('ByAddress') . ' <input type="text" name="q" size="50" placeholder="https://www.worldarchery.sport/competition/…" value="' . txi_esc($q) . '"></label>'
     . ' <input type="submit" value="' . txi_t('Open') . '"></form></td></tr>';

@@ -12,6 +12,9 @@ const TXI_WA_API = 'https://api.worldarchery.org/v3/';
 /** World Archery disciplines handled: outdoor target, indoor, field, 3D. */
 const TXI_WA_DISCIPLINES = [1, 2, 3, 4];
 
+/** Days a date of birth is kept before World Archery is asked again. */
+const TXI_ATHLETE_DAYS = 90;
+
 /**
  * File keeping a document of the module.
  *
@@ -174,19 +177,22 @@ function txi_wa_french($ids, $ends) {
 
 /**
  * Download what World Archery publishes on the French archers of a competition,
- * except what takes one call per archer (txi_wa_details()).
+ * except what takes one call per archer (txi_wa_details()). The archers of other
+ * countries come in the same answers: those who bear the name of a licence
+ * holder are kept aside ('foreign') until their date of birth is known.
  *
  * @param int $id
+ * @param bool $fresh Ask for the dates of birth again too, instead of those read before.
  * @return string '' when done, otherwise the language key of the reason.
  */
-function txi_wa_load($id) {
+function txi_wa_load($id, $fresh = false) {
     $id = intval($id);
-    $fr = ['CompId' => $id, 'Noc' => 'FRA', 'RBP' => -1];
+    $all = ['CompId' => $id, 'RBP' => -1];
     $a = txi_wa_many([
-        'comp'    => ['COMPETITIONS/', ['CompId' => $id, 'RBP' => -1]],
-        'quals'   => ['INDIVIDUALQUALIFICATIONS/', $fr],
-        'ranks'   => ['INDIVIDUALRANKINGS/', $fr],
-        'matches' => ['INDIVIDUALMATCHES/', $fr],
+        'comp'    => ['COMPETITIONS/', $all],
+        'quals'   => ['INDIVIDUALQUALIFICATIONS/', $all],
+        'ranks'   => ['INDIVIDUALRANKINGS/', $all],
+        'matches' => ['INDIVIDUALMATCHES/', $all],
         'formats' => ['COMPETITIONFORMATCOMPONENTS/', ['CompId' => $id]],
     ]);
     foreach ($a as $items) if ($items === null) return 'ErrApi';
@@ -194,22 +200,46 @@ function txi_wa_load($id) {
     $comp = txi_wa_comp($a['comp'][0]);
     if (!in_array($comp['disc'], TXI_WA_DISCIPLINES, true)) return 'ErrDiscipline';
 
-    $archers = [];
+    $archers = $abroad = [];
     foreach ($a['quals'] as $cat) {
         if ((string)($cat['GoldHeader'] ?? '') === '') continue;
         foreach ($cat['Results'] ?? [] as $r) {
             $wa = intval($r['Athlete']['Id'] ?? 0);
             if (!$wa || intval($r['Score'] ?? 0) <= 0) continue;
-            $archers[] = ['wa' => $wa, 'cat' => (string)$cat['Code'], 'family' => trim((string)($r['Athlete']['FName'] ?? '')),
+            $noc = (string)($r['Athlete']['NOC'] ?? '');
+            $x = ['wa' => $wa, 'noc' => $noc === 'FRA' ? '' : $noc, 'cat' => (string)$cat['Code'], 'family' => trim((string)($r['Athlete']['FName'] ?? '')),
                 'given' => trim((string)($r['Athlete']['GName'] ?? '')), 'rank' => intval($r['Rnk'] ?? 0), 'final' => 0,
                 'score' => intval($r['Score']), 'gold' => intval($r['Gold'] ?? 0), 'xnine' => intval($r['Xnine'] ?? 0),
                 'gh' => (string)$cat['GoldHeader'], 'xh' => (string)($cat['XnineHeader'] ?? '')];
+            if ($noc === 'FRA') $archers[] = $x;
+            else $abroad[] = $x;
         }
     }
-    if (!$archers) return 'ErrNoFrench';
     $final = [];
     foreach ($a['ranks'] as $cat) foreach ($cat['Results'] ?? [] as $r) $final[$cat['Code'] . '|' . intval($r['Athlete']['Id'] ?? 0)] = intval($r['Rnk'] ?? 0);
-    foreach ($archers as $i => $x) $archers[$i]['final'] = $final[$x['cat'] . '|' . $x['wa']] ?? 0;
+    // Abroad: an earlier choice is applied as it is, a name in common with a licence opens a search.
+    $settled = txi_settled(array_column($abroad, 'wa'));
+    $named = txi_licensed_names(array_filter($abroad, function ($x) use ($settled) { return !array_key_exists($x['wa'], $settled); }));
+    $foreign = [];
+    foreach ($abroad as $x) {
+        if (array_key_exists($x['wa'], $settled)) $archers[] = $x;
+        elseif (isset($named[$x['wa']])) $foreign[] = $x;
+    }
+    foreach ([&$archers, &$foreign] as &$list) {
+        foreach ($list as $i => $x) $list[$i]['final'] = $final[$x['cat'] . '|' . $x['wa']] ?? 0;
+    }
+    unset($list);
+    if (!$archers && !$foreign) return 'ErrNoFrench';
+
+    // Date of birth and sex already read for another competition: one call less for each archer.
+    $bio = $sex = [];
+    $read = $fresh ? [] : (txi_store_get('athletes') ?: []);
+    foreach (array_merge($archers, $foreign) as $x) {
+        $b = $read[$x['wa']] ?? null;
+        if (!$b || time() - $b[2] > TXI_ATHLETE_DAYS * 86400) continue;
+        $bio[$x['wa']] = $b[0];
+        $sex[$x['wa']] = $b[1];
+    }
 
     // Qualification format of each individual category.
     $formats = [];
@@ -223,39 +253,43 @@ function txi_wa_load($id) {
             $formats[(string)$e['EvCode']] = $f;
         }
     }
+    $ours = array_flip(array_merge(array_column($archers, 'wa'), array_column($foreign, 'wa')));
     $matches = [];
     foreach ($a['matches'] as $cat) {
         foreach ($cat['Matches'] ?? [] as $m) {
+            if (!isset($ours[intval($m['Competitor1']['Athlete']['Id'] ?? 0)]) && !isset($ours[intval($m['Competitor2']['Athlete']['Id'] ?? 0)])) continue;
             $m['Cat'] = (string)$cat['Code'];
             $matches[] = $m;
         }
     }
-    txi_store_set('comp' . $id, ['comp' => $comp, 'archers' => $archers, 'formats' => $formats, 'matches' => $matches,
-        'bio' => [], 'sex' => [], 'dist' => [], 'asked' => [], 't' => time()]);
+    txi_store_set('comp' . $id, ['comp' => $comp, 'archers' => $archers, 'foreign' => $foreign, 'dropped' => 0, 'formats' => $formats, 'matches' => $matches,
+        'bio' => $bio, 'sex' => $sex, 'dist' => [], 'asked' => [], 't' => time()]);
     return '';
 }
 
 /**
  * Archers of a kept competition whose details have not been asked for yet. The
- * date of birth is asked for as long as the licence is not known: a competition
- * may have been read when it was, and the licence have left the file since.
+ * date of birth is needed even when the licence is known, to show what differs
+ * from it; not for an athlete left out of the files.
  *
  * @param array $d Kept competition.
- * @return string[] "WA identifier|category".
+ * @return string[] "WA identifier|category", the category left empty for an archer of another country not matched yet.
  */
 function txi_wa_missing($d) {
     $settled = txi_settled(array_column($d['archers'], 'wa'));
     $out = [];
     foreach ($d['archers'] as $a) {
         $k = $a['wa'] . '|' . $a['cat'];
-        if (empty($d['asked'][$k]) || (!array_key_exists($a['wa'], $settled) && !isset($d['sex'][$a['wa']]))) $out[] = $k;
+        if (!isset($d['foreign']) || empty($d['asked'][$k]) || (!isset($d['sex'][$a['wa']]) && !txi_left_out($settled, $a['wa']))) $out[] = $k;
     }
+    // Last: most of them end there, with another date of birth than the licence holder's.
+    foreach (array_unique(array_column($d['foreign'] ?? [], 'wa')) as $wa) $out[] = $wa . '|';
     return $out;
 }
 
 /**
  * Details taking one call per archer: scores per distance, and date of birth and
- * sex of those whose licence is not known yet.
+ * sex.
  *
  * @param int $id
  * @param int $n Archers of this round.
@@ -271,12 +305,13 @@ function txi_wa_details($id, $n = 24) {
     foreach ($todo as $k) {
         list($wa, $cat) = explode('|', $k, 2);
         // Field and 3D: World Archery publishes part of the arrows only, no score per distance to draw from them.
-        if (empty($d['asked'][$k]) && in_array($d['comp']['disc'], [1, 2], true)) $calls['a|' . $k] = ['INDIVIDUALQUALIFICATIONARROWS/', ['CompId' => intval($id), 'Id' => $wa, 'CatCode' => $cat]];
-        if (!array_key_exists($wa, $settled) && !isset($d['sex'][$wa])) $calls['b|' . $wa] = ['ATHLETEBIOGRAPHY/', ['Id' => $wa, 'Detailed' => 'false']];
+        if ($cat !== '' && empty($d['asked'][$k]) && in_array($d['comp']['disc'], [1, 2], true)) $calls['a|' . $k] = ['INDIVIDUALQUALIFICATIONARROWS/', ['CompId' => intval($id), 'Id' => $wa, 'CatCode' => $cat]];
+        if (!isset($d['sex'][$wa]) && !txi_left_out($settled, $wa)) $calls['b|' . $wa] = ['ATHLETEBIOGRAPHY/', ['Id' => $wa, 'Detailed' => 'false']];
     }
     $answers = txi_wa_many($calls, 20);
     // Connection lost on the way: stop there, rather than keep archers without date of birth nor distances.
     if ($answers && !array_filter($answers, 'is_array')) return ['error' => 'ErrApi'];
+    $read = [];
     foreach ($answers as $key => $items) {
         // bytes: the prefix is one ASCII letter and a bar.
         $k = substr($key, 2);
@@ -284,6 +319,7 @@ function txi_wa_details($id, $n = 24) {
             $dob = (string)($items[0]['DoB'] ?? '');
             $d['bio'][$k] = preg_match('/^[12]\d{3}-\d\d-\d\d$/', $dob) ? $dob : '';
             $d['sex'][$k] = ['M' => 0, 'F' => 1, 'W' => 1][mb_strtoupper((string)($items[0]['Gender'] ?? ''))] ?? -1;
+            if ($d['bio'][$k] !== '') $read[$k] = [$d['bio'][$k], $d['sex'][$k], time()];
             continue;
         }
         $sums = [];
@@ -295,9 +331,36 @@ function txi_wa_details($id, $n = 24) {
         ksort($sums);
         $d['dist'][$k] = array_values($sums);
     }
-    foreach ($todo as $k) $d['asked'][$k] = 1;
+    if ($read) txi_store_set('athletes', $read + (txi_store_get('athletes') ?: []));
+    $tried = [];
+    foreach ($todo as $k) {
+        // bytes: an identifier and a bar.
+        if (substr($k, -1) === '|') $tried[intval($k)] = true;
+        else $d['asked'][$k] = 1;
+    }
+    if ($tried) {
+        // Same name, sex and date of birth as a licence holder: joins the archers to check. The others are dropped.
+        $asked = array_values(array_filter($d['foreign'], function ($x) use ($tried) { return isset($tried[$x['wa']]); }));
+        $match = txi_match(['archers' => $asked, 'bio' => $d['bio'], 'sex' => $d['sex']]);
+        foreach ($asked as $x) {
+            if ($match[$x['wa']]['proposals']) $d['archers'][] = $x;
+            else $d['dropped']++;
+        }
+        $d['foreign'] = array_values(array_filter($d['foreign'], function ($x) use ($tried) { return !isset($tried[$x['wa']]); }));
+    }
     txi_store_set('comp' . intval($id), $d);
-    return ['left' => count(txi_wa_missing($d)), 'total' => count($d['archers'])];
+    return ['left' => count(txi_wa_missing($d)), 'total' => txi_wa_total($d)];
+}
+
+/**
+ * Archers to read in a kept competition, those already dropped included: the
+ * total of the progress bar must not move.
+ *
+ * @param array $d Kept competition.
+ * @return int
+ */
+function txi_wa_total($d) {
+    return count($d['archers']) + count($d['foreign']) + $d['dropped'];
 }
 
 /**

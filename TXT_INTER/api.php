@@ -3,7 +3,7 @@
  * JSON endpoint of the module.
  *
  *   what=french  ids=1,2,3  number of French archers of each competition
- *   what=load    comp=ID    (POST) download a competition
+ *   what=load    comp=ID    (POST) download a competition; fresh=1 reads the dates of birth again
  *   what=details comp=ID    (POST) download the details of the next archers
  */
 define('HTDOCS', dirname(__DIR__, 3));
@@ -29,10 +29,10 @@ if ($what === 'french') {
     JsonOut(['error' => 0, 'msg' => '', 'french' => (object)txi_wa_french($ids, $ends)]);
 }
 if ($what === 'load' && $post && $comp) {
-    $err = txi_wa_load($comp);
+    $err = txi_wa_load($comp, !empty($_POST['fresh']));
     if ($err !== '') JsonOut(['error' => 1, 'msg' => txi_text($err)]);
     $d = txi_store_get('comp' . $comp);
-    JsonOut(['error' => 0, 'msg' => '', 'left' => count(txi_wa_missing($d)), 'total' => count($d['archers']), 'name' => $d['comp']['name']]);
+    JsonOut(['error' => 0, 'msg' => '', 'left' => count(txi_wa_missing($d)), 'total' => txi_wa_total($d), 'name' => $d['comp']['name']]);
 }
 if ($what === 'details' && $post && $comp) {
     $r = txi_wa_details($comp);

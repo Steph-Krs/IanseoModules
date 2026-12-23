@@ -1,7 +1,7 @@
 {
     "version": "0.1.0",
     "date": "2026-12-23",
-    "notes": "0.1.0 : première version. Fichier de résultats FFTA (TXT) des archers français d'une compétition internationale, en trois étapes : choisir la compétition dans la liste de World Archery, vérifier les archers dont la licence n'est pas certaine, télécharger le fichier. Extérieur, salle, campagne et 3D, archers valides et para, qualifications, places et duels à partir des 32es de finale. Pages en français, anglais, allemand, espagnol et italien.",
+    "notes": "0.1.0 : première version. Fichier de résultats FFTA (TXT) des archers français d'une compétition internationale, en trois étapes : choisir la compétition dans la liste de World Archery, vérifier les archers dont la licence n'est pas certaine, télécharger le fichier. Les archers d'un autre pays ayant une licence en France sont proposés, et ajoutés si on les coche. Ce qui diffère entre World Archery et la licence est affiché en orange. Extérieur, salle, campagne et 3D, archers valides et para, qualifications, places et duels à partir des 32es de finale. Pages en français, anglais, allemand, espagnol et italien.",
     "files": [
         "credits.php",
         "menu.php",

@@ -54,10 +54,10 @@ if (array_filter($files)) $out .= '<tr><td class="txi-note">' . txi_t('SameName'
 
 // What deserves a look, the most important first.
 $notes = '';
-foreach (['left', 'category', 'golds', 'nodist', 'format'] as $k) {
+foreach (['left', 'foreign', 'category', 'golds', 'nodist', 'format'] as $k) {
     if (empty($report[$k])) continue;
     $list = array_values($report[$k]);
-    $notes .= '<li' . ($k === 'format' || $k === 'left' ? '' : ' class="txi-warn"') . '>' . txi_t('Note_' . $k, count($list))
+    $notes .= '<li' . (in_array($k, ['format', 'left', 'foreign'], true) ? '' : ' class="txi-warn"') . '>' . txi_t('Note_' . $k, count($list))
         . ' <span class="txi-sub">' . txi_esc(implode(', ', $list)) . '</span></li>';
 }
 if (!empty($report['early'])) $notes .= '<li>' . txi_t('Note_early', $report['early']) . '</li>';

@@ -11,6 +11,9 @@
 #txi .txi-bad { background: #ffd6db; color: #a80000; }
 #txi span.txi-good { padding: 2px 8px; border-radius: 3px; }
 #txi .txi-warn { color: #a85a00; font-weight: bold; }
+/* Differs between World Archery and the licence: same orange on both themes, full strength. */
+#txi .txi-diff { padding: 0 4px; border-radius: 3px; background: #ffb347; color: #3a2100; }
+#txi .txi-diff .txi-sub { opacity: 1; }
 #txi li.txi-warn .txi-sub { font-weight: normal; }
 #txi .txi-bar { margin: 6px 0; }
 #txi .txi-bar label { margin-right: 14px; }

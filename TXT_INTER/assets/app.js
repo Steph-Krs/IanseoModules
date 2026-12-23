@@ -9,12 +9,13 @@
             .then(function (r) { return r.json(); });
     }
 
-    // Step 1: French archers of each competition, a few at a time; competitions without any are hidden.
+    // Step 1: French archers of each competition, a few at a time; competitions without any are hidden,
+    // unless the box is ticked.
     var rows = Array.prototype.slice.call(document.querySelectorAll('.txi-comp'));
     function show() {
-        var f = $('txi-filter').value.toLowerCase(), seen = 0;
+        var f = $('txi-filter').value.toLowerCase(), all = $('txi-all').checked, seen = 0;
         rows.forEach(function (r) {
-            var on = r.dataset.none !== '1' && r.textContent.toLowerCase().indexOf(f) >= 0;
+            var on = (all || r.dataset.none !== '1') && r.textContent.toLowerCase().indexOf(f) >= 0;
             r.hidden = !on;
             if (on) seen++;
         });
@@ -38,6 +39,7 @@
     }
     if (rows.length) {
         $('txi-filter').addEventListener('input', show);
+        $('txi-all').addEventListener('change', show);
         $('txi-filter').form.addEventListener('submit', function (e) { e.preventDefault(); });
         count(rows, 0);
     }
@@ -59,7 +61,7 @@
             if (!j.left) { location.replace(TXI.url + 'check.php?comp=' + load.dataset.comp); return; }
             return call({ what: 'details', comp: load.dataset.comp }, true).then(step);
         };
-        call({ what: 'load', comp: load.dataset.comp }, true).then(step).catch(function () { fail(); });
+        call({ what: 'load', comp: load.dataset.comp, fresh: load.dataset.fresh || '' }, true).then(step).catch(function () { fail(); });
     }
 
     // Step 2: typing a licence ticks its choice; only what changed is sent (hundreds of archers).

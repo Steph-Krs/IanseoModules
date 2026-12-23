@@ -100,6 +100,37 @@ function txi_settled($ids) {
 }
 
 /**
+ * Was this athlete left out of the files by the user?
+ *
+ * @param array $settled See txi_settled().
+ * @param int $wa World Archery identifier.
+ * @return bool
+ */
+function txi_left_out($settled, $wa) {
+    return array_key_exists($wa, $settled) && $settled[$wa] === null;
+}
+
+/**
+ * What differs between World Archery and a licence. Accents, capitals, hyphens
+ * and spaces are only two ways of writing the same name.
+ *
+ * @param array $a 'family', 'given' of the athlete.
+ * @param string $dob Of the athlete, '' when unknown.
+ * @param int $sex Of the athlete, -1 when unknown.
+ * @param array $r Licence line.
+ * @return array Of 'family', 'given', 'dob', 'sex' => true
+ */
+function txi_diff($a, $dob, $sex, $r) {
+    $out = [];
+    foreach (['family', 'given'] as $k) {
+        if (str_replace(' ', '', txi_fold($a[$k])) !== str_replace(' ', '', txi_fold($r[$k]))) $out[$k] = true;
+    }
+    if ($dob !== '' && $dob !== $r['dob']) $out['dob'] = true;
+    if ($sex >= 0 && $sex !== $r['sex']) $out['sex'] = true;
+    return $out;
+}
+
+/**
  * Remember licences.
  *
  * @param array $links identifier => licence, '' to leave the athlete out.
@@ -143,6 +174,32 @@ function txi_licence_rows($licences) {
 }
 
 /**
+ * Athletes bearing the name of a licence holder: a word of the family name in
+ * common and the same beginning of the first name. Wide on purpose, the date of
+ * birth decides next; it only spares a call for everybody else.
+ *
+ * @param array $archers 'wa', 'family', 'given'.
+ * @return array identifier => true
+ */
+function txi_licensed_names($archers) {
+    $words = $out = [];
+    foreach ($archers as $a) {
+        $given = mb_substr(txi_fold($a['given']), 0, 3);
+        foreach (explode(' ', txi_fold($a['family'])) as $w) if (mb_strlen($w) > 1) $words[$w][$a['wa']] = $given;
+    }
+    if (!$words) return [];
+    $rs = safe_r_sql("SELECT LueFamilyName, LueName FROM LookUpEntries WHERE LueIocCode = 'FRA'");
+    while ($r = safe_fetch($rs)) {
+        foreach (explode(' ', txi_fold($r->LueFamilyName)) as $w) {
+            if (!isset($words[$w])) continue;
+            $given = mb_substr(txi_fold($r->LueName), 0, 3);
+            foreach ($words[$w] as $wa => $g) if ($g === $given) $out[$wa] = true;
+        }
+    }
+    return $out;
+}
+
+/**
  * The licence of each athlete of a kept competition.
  *
  * Recognised without asking: a licence chosen or recognised before; the only
@@ -150,7 +207,8 @@ function txi_licence_rows($licences) {
  * only one with the same date of birth, the same sex and the same family name
  * (first name shortened, double name cut...). Everything else is proposed, never
  * decided: same date of birth and a close name, or same name with another date
- * of birth.
+ * of birth. An archer of another country is only ever proposed, with the
+ * licences agreeing on name, sex and date of birth.
  *
  * @param array $d Kept competition.
  * @return array identifier => ['state' => 'known'|'new'|'ask'|'out', 'row' => licence line or null, 'proposals' => lines, 'lost' => licence no longer in the file]
@@ -188,9 +246,14 @@ function txi_match($d) {
         $key = txi_fold($a['family']) . '|' . txi_fold($a['given']);
         $dob = $d['bio'][$wa] ?? '';
         $same = array_values(array_filter($byName[$key] ?? [], function ($r) use ($dob) { return $dob !== '' && $r['dob'] === $dob; }));
-        if (!$same) {
-            $sex = $d['sex'][$wa] ?? -1;
+        $sex = $d['sex'][$wa] ?? -1;
+        $abroad = ($a['noc'] ?? '') !== '';
+        if (!$same || $abroad) {
             $same = array_values(array_filter($byDob[$dob] ?? [], function ($r) use ($a, $sex) { return $r['sex'] === $sex && txi_same_family($a, $r); }));
+        }
+        if ($abroad) {
+            $out[$wa] = ['state' => 'ask', 'row' => null, 'proposals' => $same, 'lost' => $links[$wa] ?? ''];
+            continue;
         }
         if (count($same) === 1) {
             $out[$wa] = ['state' => 'new', 'row' => $same[0], 'proposals' => [], 'lost' => ''];

@@ -22,7 +22,7 @@ $PAGE_TITLE = txi_text('PageTitle');
 $JS_SCRIPT = txi_head(['LoadError', 'LoadArchers']);
 include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 echo '<div id="txi">' . txi_steps(1) . '<table class="Tabella"><tr><th class="Title">' . txi_t('LoadTitle') . '</th></tr>'
-    . '<tr><td><div id="txi-load" data-comp="' . $id . '"><b id="txi-load-name"></b><p id="txi-load-text">' . txi_t('LoadStart') . '</p>'
+    . '<tr><td><div id="txi-load" data-comp="' . $id . '"' . (empty($_GET['fresh']) ? '' : ' data-fresh="1"') . '><b id="txi-load-name"></b><p id="txi-load-text">' . txi_t('LoadStart') . '</p>'
     . '<progress id="txi-load-bar" max="100"></progress></div>'
     . '<p id="txi-load-back" hidden><a class="txi-btn" href="index.php">' . txi_t('BackHome') . '</a></p></td></tr></table></div>';
 include($CFG->DOCUMENT_PATH . 'Common/Templates/tail.php');

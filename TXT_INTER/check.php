@@ -53,29 +53,50 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 }
 
 $match = txi_match($d);
-$groups = ['ask' => [], 'ok' => [], 'out' => []];
+$groups = ['ask' => [], 'abroad' => [], 'ok' => [], 'out' => []];
 $seen = [];
 foreach ($d['archers'] as $a) {
     if (isset($seen[$a['wa']])) continue;
     $seen[$a['wa']] = true;
     $s = $match[$a['wa']]['state'];
-    $groups[$s === 'ask' || $s === 'out' ? $s : 'ok'][] = $a;
+    if ($s === 'ask' && !empty($a['noc'])) $s = 'abroad';
+    $groups[isset($groups[$s]) ? $s : 'ok'][] = $a;
 }
+
+// What differs from the licence; in the long list, those archers come first.
+$diff = function ($a, $r) use ($d) {
+    return $r ? txi_diff($a, $d['bio'][$a['wa']] ?? '', $d['sex'][$a['wa']] ?? -1, $r) : [];
+};
+$same = $other = [];
+$anyDiff = false;
+foreach ($groups['ok'] as $a) {
+    if ($diff($a, $match[$a['wa']]['row'])) $other[] = $a;
+    else $same[] = $a;
+}
+$groups['ok'] = array_merge($other, $same);
 
 $c = $d['comp'];
 $PAGE_TITLE = txi_text('PageTitle');
 $JS_SCRIPT = txi_head();
 include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 
-$who = function ($a) use ($d) {
-    $dob = $d['bio'][$a['wa']] ?? '';
-    return '<b>' . txi_esc(mb_strtoupper($a['family']) . ' ' . $a['given']) . '</b><br><span class="txi-sub">'
-        . txi_esc($a['cat']) . ($dob !== '' ? ' · ' . txi_t('BornOn', date('d/m/Y', strtotime($dob))) : '')
-        . ' · <a href="https://www.worldarchery.sport/profile/' . $a['wa'] . '" target="_blank" rel="noopener noreferrer">' . txi_t('WaProfile') . '</a></span>';
+// Escaped text, in orange when it differs between World Archery and the licence.
+$mark = function ($html, $on) use (&$anyDiff) {
+    $anyDiff = $anyDiff || $on;
+    return $on ? '<span class="txi-diff">' . $html . '</span>' : $html;
 };
-$line = function ($r) {
-    return txi_esc($r['licence'] . ' — ' . $r['family'] . ' ' . $r['given']) . ' <span class="txi-sub">'
-        . txi_t('BornOn', date('d/m/Y', strtotime($r['dob']))) . ' · ' . txi_esc($r['clubname']) . '</span>';
+$who = function ($a, $x) use ($d, $mark) {
+    $dob = $d['bio'][$a['wa']] ?? '';
+    return '<b>' . $mark(txi_esc(mb_strtoupper($a['family'])), isset($x['family'])) . ' ' . $mark(txi_esc($a['given']), isset($x['given'])) . '</b><br><span class="txi-sub">'
+        . txi_esc((!empty($a['noc']) ? $a['noc'] . ' · ' : '') . $a['cat']) . '</span>'
+        . ($dob !== '' ? '<span class="txi-sub"> · </span>' . $mark('<span class="txi-sub">' . txi_t('BornOn', date('d/m/Y', strtotime($dob))) . '</span>', isset($x['dob'])) : '')
+        . (isset($x['sex']) ? ' ' . $mark(txi_t('Sex' . $d['sex'][$a['wa']]), true) : '')
+        . '<span class="txi-sub"> · <a href="https://www.worldarchery.sport/profile/' . $a['wa'] . '" target="_blank" rel="noopener noreferrer">' . txi_t('WaProfile') . '</a></span>';
+};
+$line = function ($r, $x) use ($mark) {
+    return txi_esc($r['licence']) . ' — ' . $mark(txi_esc($r['family']), isset($x['family'])) . ' ' . $mark(txi_esc($r['given']), isset($x['given'])) . ' '
+        . $mark('<span class="txi-sub">' . txi_t('BornOn', date('d/m/Y', strtotime($r['dob']))) . '</span>', isset($x['dob']))
+        . (isset($x['sex']) ? ' ' . $mark(txi_t('Sex' . $r['sex']), true) : '') . '<span class="txi-sub"> · ' . txi_esc($r['clubname']) . '</span>';
 };
 
 $out = '<div id="txi">' . txi_steps(2);
@@ -83,41 +104,49 @@ if ($err !== '') $out .= '<div class="txi-msg txi-bad">' . txi_esc($err) . '</di
 $out .= '<form method="post" id="txi-check"><input type="hidden" name="comp" value="' . $id . '">';
 $out .= '<table class="Tabella"><tr><th class="Title" colspan="2">' . txi_esc($c['name']) . '</th></tr>'
     . '<tr><td colspan="2">' . txi_esc(txi_dates($c['from'], $c['to']) . ' · ' . $c['place'] . ' · ' . txi_text('Disc' . $c['disc'])) . ' · '
-    . txi_t('NArchers', count($d['archers'])) . ' · <a href="load.php?comp=' . $id . '&amp;fresh=1">' . txi_t('Reload') . '</a></td></tr>';
+    . txi_t('NArchers', count(array_filter($d['archers'], function ($a) { return empty($a['noc']); }))) . ' · <a href="load.php?comp=' . $id . '&amp;fresh=1">' . txi_t('Reload') . '</a></td></tr>';
+$intro = $out;
+$out = '';
 
-if ($groups['ask']) {
-    $out .= '<tr><th colspan="2">' . txi_t('AskTitle', count($groups['ask'])) . '</th></tr><tr><td colspan="2" class="txi-note">' . txi_t('AskHelp') . '</td></tr>';
-    foreach ($groups['ask'] as $a) {
+foreach (['ask' => 'Ask', 'abroad' => 'Abroad'] as $g => $text) {
+    if (!$groups[$g]) continue;
+    $out .= '<tr><th colspan="2">' . txi_t($text . 'Title', count($groups[$g])) . '</th></tr><tr><td colspan="2" class="txi-note">' . txi_t($text . 'Help') . '</td></tr>';
+    foreach ($groups[$g] as $a) {
         $m = $match[$a['wa']];
         $n = $a['wa'];
-        $out .= '<tr class="txi-ask"><td>' . $who($a) . ($m['lost'] !== '' ? '<br><span class="txi-sub txi-warn">' . txi_t('LostLicence', $m['lost']) . '</span>' : '') . '</td><td>';
+        $out .= '<tr class="txi-ask"><td>' . $who($a, count($m['proposals']) === 1 ? $diff($a, $m['proposals'][0]) : []) . ($m['lost'] !== '' ? '<br><span class="txi-sub txi-warn">' . txi_t('LostLicence', $m['lost']) . '</span>' : '') . '</td><td>';
         foreach ($m['proposals'] as $r) {
-            $out .= '<label><input type="radio" name="pick[' . $n . ']" value="' . txi_esc($r['licence']) . '"> ' . $line($r) . '</label>';
+            $out .= '<label><input type="radio" name="pick[' . $n . ']" value="' . txi_esc($r['licence']) . '"> ' . $line($r, $diff($a, $r)) . '</label>';
         }
         if (!$m['proposals']) $out .= '<div class="txi-sub">' . txi_t('NoProposal') . '</div>';
         $out .= '<label><input type="radio" name="pick[' . $n . ']" value="other"> ' . txi_t('OtherLicence')
             . ' <input type="text" name="lic[' . $n . ']" size="10" value="' . txi_esc($bad[$n] ?? '') . '" class="txi-other"></label>'
-            . '<label><input type="radio" name="pick[' . $n . ']" value="-"> ' . txi_t('LeaveOut') . '</label></td></tr>';
+            . '<label><input type="radio" name="pick[' . $n . ']" value="-"> ' . txi_t($g === 'abroad' ? 'LeaveOutAbroad' : 'LeaveOut') . '</label></td></tr>';
     }
-} else {
+}
+if (!$d['archers']) {
+    $out .= '<tr><td colspan="2" class="txi-bad">' . txi_t('ErrNoFrench') . ' <a href="index.php">' . txi_t('BackHome') . '</a></td></tr>';
+} elseif (!$groups['ask'] && !$groups['abroad']) {
     $out .= '<tr><td colspan="2"><span class="txi-good">' . txi_t('AllFound') . '</span></td></tr>';
 }
 $out .= '</table>';
 
-$out .= '<p class="txi-go"><input type="submit" value="' . txi_t('MakeFile') . '">' . ($groups['ask'] ? ' <span class="txi-note">' . txi_t('AskSkip') . '</span>' : '')
+if ($d['archers']) $out .= '<p class="txi-go"><input type="submit" value="' . txi_t('MakeFile') . '">' . ($groups['ask'] || $groups['abroad'] ? ' <span class="txi-note">' . txi_t('AskSkip') . '</span>' : '')
     . (txi_tour($id) ? '<br><span class="txi-note">' . txi_t('WillReplace') . '</span>' : '') . '</p>';
 
 foreach (['ok' => 'OkTitle', 'out' => 'OutTitle'] as $g => $title) {
     if (!$groups[$g]) continue;
-    $out .= '<details' . ($bad && $g === 'ok' ? ' open' : '') . '><summary>' . txi_t($title, count($groups[$g])) . '</summary><table class="Tabella"><tr><th>'
+    $out .= '<details' . ($bad && $g === 'ok' ? ' open' : '') . '><summary>' . txi_t($title, count($groups[$g]))
+        . ($g === 'ok' && $other ? ' <span class="txi-diff">' . txi_t('NDiff', count($other)) . '</span>' : '') . '</summary><table class="Tabella"><tr><th>'
         . txi_t('ColWa') . '</th><th>' . txi_t('ColLicence') . '</th><th>' . txi_t('ColFfta') . '</th></tr>'
         . '<tr><td colspan="3" class="txi-note">' . txi_t($g . 'Help') . '</td></tr>';
     foreach ($groups[$g] as $a) {
         $r = $match[$a['wa']]['row'];
-        $out .= '<tr><td>' . $who($a) . '</td><td><input type="text" size="10" name="lic[' . $a['wa'] . ']" value="' . txi_esc($bad[$a['wa']] ?? ($r['licence'] ?? '')) . '" data-was="'
-            . txi_esc($r['licence'] ?? '') . '"></td><td>' . ($r ? $line($r) : '') . '</td></tr>';
+        $x = $diff($a, $r);
+        $out .= '<tr><td>' . $who($a, $x) . '</td><td><input type="text" size="10" name="lic[' . $a['wa'] . ']" value="' . txi_esc($bad[$a['wa']] ?? ($r['licence'] ?? '')) . '" data-was="'
+            . txi_esc($r['licence'] ?? '') . '"></td><td>' . ($r ? $line($r, $x) : '') . '</td></tr>';
     }
     $out .= '</table></details>';
 }
-echo $out . '</form></div>';
+echo $intro . ($anyDiff ? '<tr><td colspan="2"><span class="txi-diff">' . txi_t('DiffHelp') . '</span></td></tr>' : '') . $out . '</form></div>';
 include($CFG->DOCUMENT_PATH . 'Common/Templates/tail.php');

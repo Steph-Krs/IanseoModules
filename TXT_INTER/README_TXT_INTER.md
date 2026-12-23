@@ -12,11 +12,16 @@ all its columns.
 ## Features
 
 - 🌍 **Choose**: the competitions of the season whose results World Archery publishes, with the
-  number of French archers; those without any are hidden. Or paste the address of the competition on
+  number of French archers; those without any are hidden, unless the box showing them is ticked. Or paste the address of the competition on
   World Archery's website.
 - 🪪 **Check**: each archer is matched with their licence by name, sex and date of birth. Only the
   uncertain ones are asked about, with the licences that look alike; the choice is kept for the next
   competitions.
+- 🟠 **Differences in orange**: family name, first name, sex or date of birth not the same at World
+  Archery and in the licence file, archers already recognised included.
+- 🌐 **Archers of other countries licensed in France**: an archer representing another country is
+  proposed as soon as a licence holder has the same name, sex and date of birth. They only go into
+  the file once their licence is ticked.
 - 📄 **Download**: the file, its content on screen, and what to know before depositing it (archers
   left out, information World Archery does not give).
 - 🎯 **Disciplines**: outdoor, indoor, field and 3D. Able-bodied and para archers in two separate
@@ -72,15 +77,15 @@ The `WA…` competitions are not deleted by the removal.
 | `INSERT INTO` | `Countries` | `lib/build.php:134` | — |
 | `INSERT INTO` | `Entries` | `lib/build.php:148` | — |
 | `INSERT INTO` | `Qualifications` | `lib/build.php:157` | — |
-| `INSERT INTO` | `Tournament` | `lib/build.php:222` | — |
-| `INSERT INTO` | `TargetFaces` | `lib/build.php:297` | — |
-| `INSERT INTO` | `TournamentDistances` | `lib/build.php:308` | — |
-| `INSERT INTO` | `Individuals` | `lib/build.php:324` | — |
-| `INSERT INTO` | `Events` | `lib/build.php:334` | — |
-| `INSERT INTO` | `EventClass` | `lib/build.php:339` | — |
-| `REPLACE INTO` | `DistanceInformation` | `lib/build.php:352` | — |
-| `UPDATE` | `Tournament` | `lib/build.php:356` | review scope by hand |
-| `REPLACE INTO` | `Finals` | `lib/build.php:415` | — |
+| `INSERT INTO` | `Tournament` | `lib/build.php:224` | — |
+| `INSERT INTO` | `TargetFaces` | `lib/build.php:299` | — |
+| `INSERT INTO` | `TournamentDistances` | `lib/build.php:310` | — |
+| `INSERT INTO` | `Individuals` | `lib/build.php:326` | — |
+| `INSERT INTO` | `Events` | `lib/build.php:336` | — |
+| `INSERT INTO` | `EventClass` | `lib/build.php:341` | — |
+| `REPLACE INTO` | `DistanceInformation` | `lib/build.php:354` | — |
+| `UPDATE` | `Tournament` | `lib/build.php:358` | review scope by hand |
+| `REPLACE INTO` | `Finals` | `lib/build.php:417` | — |
 | `DELETE FROM` | `LookUpEntries` | `lib/licences.php:48` | review scope by hand |
 | `REPLACE INTO` | `LookUpEntries` | `lib/licences.php:50` | — |
 | `UPDATE` | `LookUpPaths` | `lib/licences.php:53` | review scope by hand |
@@ -89,6 +94,6 @@ The `WA…` competitions are not deleted by the removal.
 
 | Statement | Table | Location | Notes |
 |---|---|---|---|
-| `REPLACE INTO` | `TxtInterLinks` | `lib/licences.php:112` | — |
+| `REPLACE INTO` | `TxtInterLinks` | `lib/licences.php:143` | — |
 
 <!-- END DATABASE WRITES -->
