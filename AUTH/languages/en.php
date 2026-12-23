@@ -46,6 +46,7 @@ $lang['SfaUninstalled']    = 'If the SYNCHRO_FFTA module is uninstalled, the opt
 $lang['SfaSave']           = 'Save';
 $lang['SfaSaved']          = 'Setting saved.';
 $lang['SfaRedirect']       = 'On this server, a competition is created from its event on the FFTA extranet.';
+$lang['QsOff']             = 'The ianseo Quick Setup is closed on this server: its defaults (organiser, place, rules) would be the same for every organiser.';
 $lang['SfaImportNew']      = 'on this server, a new competition is created from the FFTA extranet; only a competition already here can be imported again.';
 $lang['SaveOwnerOnly']      = 'Only the owner of the competition (or an administrator) can change its code.';
 $lang['LoginRequired']      = 'Identifier and password required.';
@@ -81,6 +82,7 @@ $lang['StructDept']         = '{$a[name]} (dept {$a[n]})';
 $lang['StructLeague']       = '{$a[name]} (league {$a[n]})';
 $lang['DeployMkdir']        = 'Cannot create {$a}';
 $lang['DeployCopy']         = 'Copy failed: {$a}';
+$lang['DeployLocked']       = 'The ianseo files are write-protected (normal on an online server): the night maintenance redeploys them by itself. To do it now, on the server: sudo ianseo-unlock, redeploy here, then sudo ianseo-lock.';
 $lang['DeploySelfheal']     = 'Self-redeployment safety net: {$a}';
 $lang['CfgMissing']         = 'Common/config.inc.php not found.';
 $lang['CfgRead']            = 'Cannot read config.inc.php.';
@@ -534,6 +536,7 @@ $lang['StRegistrars']     = 'Register other archers';
 
 /* Deployment (admin/deploy.php) */
 $lang['DpDone']           = 'Files deployed to Modules/Authentication/.';
+$lang['DpNothing']        = 'Nothing to copy: the deployed files are already those of the module.';
 $lang['DpIncomplete']     = 'Incomplete deployment: {$a}';
 $lang['DpDeployFirst']    = 'Deploy the files first.';
 $lang['DpAdminFirst']     = 'First create an active ADMIN account (Users page), otherwise nobody will be able to administer the server remotely any more.';
@@ -1237,9 +1240,6 @@ $lang['LinkSecState'] = 'The organiser account {$a} opens this archer space with
 $lang['LinkUnlink'] = 'Remove this link';
 $lang['LinkRemoved'] = 'Link removed: the organiser space will ask again for a sign-in to the licensee space.';
 $lang['UsLogFor'] = 'for';
-$lang['UsLogByClub'] = 'by the club manager';
-$lang['UsLogByClubmate'] = 'by a member of the same club';
-$lang['UsLogByDelegate'] = 'by an authorised person';
 
 // Export / import of a competition with the module's data (booking/lib/transfer.php)
 $lang['XferMenuExport'] = 'Export with AUTH';

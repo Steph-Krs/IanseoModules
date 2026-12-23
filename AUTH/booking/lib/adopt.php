@@ -309,6 +309,8 @@ function bk_reimport_remove_entry($tourId, $enId)
     $tourId = intval($tourId);
     $enId   = intval($enId);
     if (!$enId) return array('ok' => false, 'msg' => bk_t('AdRegMissing'));
+    require_once __DIR__ . '/sessionrules.php';
+    bk_session_autoopen($tourId);   // the departure still full: what it opens stays open
 
     return bk_with_tournament($tourId, function () use ($tourId, $enId) {
         if (IsBlocked(BIT_BLOCK_PARTICIPANT)) return array('ok' => false, 'msg' => bk_t('AdLocked'));

@@ -26,6 +26,7 @@ $b = bk_stats_combo_badges($combo, $badges);
 $all = $combo['rounds'];
 $done = array_values(array_filter($all, function ($r) { return $r['complete']; }));
 $best = bk_stats_best($all);
+$nShot = count(array_filter($all, 'bk_stats_shot'));
 $last = end($all);
 $base = bk_public_url();
 $honours = $b && $b['measure'] === 'honours';
@@ -53,7 +54,7 @@ $mine = 0;
 if ($wctx) {
     $went = bk_wad_awards($rounds)[$wctx['disc'] . '|' . $wctx['set']] ?? null;
     $marks = bk_wad_marks(array_map(function ($r) { return $r['tour'] ?? 0; }, $all));
-    foreach ($all as $r) if (bk_wad_eligible($r, $marks)) $mine++;
+    foreach ($all as $r) if (bk_stats_shot($r) && bk_wad_eligible($r, $marks)) $mine++;
 }
 
 // ---- Distinctions earned, national and international mixed, the highest first (under the chart) ----
@@ -71,7 +72,7 @@ $out .= '<div class="bk-sx-grid" data-balance><div class="bk-sx-main"><div class
 
 if ($best) {
     $out .= '<div class="bk-sx-card bk-sx-rec"><h2>' . bk_e(bk_t('StatPB')) . '</h2>' . bk_stats_gauge($best['score'], $best['max'])
-        . '<div class="n">' . bk_e($best['name']) . '</div>'
+        . '<div class="n">' . bk_e(bk_stats_round_name($best)) . '</div>'
         . '<div class="m">' . bk_e(trim($best['where'] . ' · ' . bk_date_range($best['date'], $best['dateTo']), ' ·')) . '</div>';
     $series = 0;
     foreach ($done as $r) $series = max($series, $r['best1']);
@@ -103,7 +104,7 @@ $avg = function ($y) use ($done) {
 $now = $avg($season); $prev = $avg($season - 1);
 $fig = function ($v, $l) { return '<div><dt>' . bk_e($l) . '</dt><dd>' . $v . '</dd></div>'; };
 $out .= '<div class="bk-sx-card"><h2>' . bk_e(bk_t('StatFigures')) . '</h2><dl class="bk-sx-figs">'
-    . $fig($num(count($all)), bk_t(count($all) > 1 ? 'StatRounds' : 'StatRound'))
+    . $fig($num($nShot), bk_t($nShot > 1 ? 'StatRounds' : 'StatRound'))
     . $fig($num($tot['arrows']), bk_t('StatArrows'))
     . ($tot['walk'] > 0 ? $fig(bk_e(bk_t('StatKm', $num($tot['walk'] / 1000, 2))), bk_t('StatWalk')) : '')
     . ($now ? $fig($num($now['avg'], 1), bk_t('StatSeasonAvg', $season)) . $fig(intval($now['best']), bk_t('StatSeasonBest', $season)) : '')
@@ -146,6 +147,7 @@ foreach (array_reverse($all) as $r) {
     $isRec = $best && $r === $best;
     // Imported from the federation record: said so, with what makes it count less.
     $from = array();
+    if (bk_stats_part($r) !== '') $from[] = bk_stats_part($r);
     if ($r['src'] === 'pal') {
         $from[] = bk_t('StatFromPal');
         if (!in_array($r['conf'], array('exact', 'data'), true)) $from[] = bk_t('StatGuessed');
@@ -162,9 +164,9 @@ foreach (array_reverse($all) as $r) {
         . ($r['where'] !== '' ? '<br><small>' . bk_e($r['where']) . '</small>' : '')
         . ($from ? '<br><small class="pal">' . bk_e(implode(' · ', $from)) . '</small>' : '') . '</td>'
         . '<td>' . bk_e($r['clsName']) . '</td>'
-        . '<td class="num"><b>' . intval($r['score']) . '</b>' . ($honours && $r['honours'] !== null ? '<br><small>' . bk_e(bk_t('DistHonours', $r['honours'])) . '</small>' : '')
+        . '<td class="num"><b>' . (bk_stats_shot($r) ? intval($r['score']) : '—') . '</b>' . ($honours && $r['honours'] !== null ? '<br><small>' . bk_e(bk_t('DistHonours', $r['honours'])) . '</small>' : '')
         . ($isRec ? '<span class="tag">' . bk_e(bk_t('StatRecord')) . '</span>' : '')
-        . (!$r['complete'] ? '<span class="tag">' . bk_e(bk_t('StatIncomplete')) . '</span>' : '') . '</td>'
+        . (!$r['complete'] ? '<span class="tag">' . bk_e(bk_t(bk_stats_shot($r) ? 'StatIncomplete' : 'StatNoScore')) . '</span>' : '') . '</td>'
         . '<td class="num">' . ($r['rank'] > 0 ? bk_t('StatRanked', $r['rank']) : '—') . '</td></tr>';
 }
 $out .= '</tbody></table></div></div>'

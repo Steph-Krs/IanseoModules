@@ -439,7 +439,8 @@ function bk_wh_figures(array $res, array $ffta)
  */
 function bk_wh_same(array $round, array $res)
 {
-    if (intval($round['score']) !== intval($res['score'])) return false;
+    // 'total': the rounds of one entry counted apart (bk_stats_groups), one result over there.
+    if (!in_array(intval($res['score']), array(intval($round['score']), intval($round['total'] ?? -1)), true)) return false;
     $disc = array(1 => array('outdoor_int', 'outdoor_nat', 'other'), 2 => array('indoor', 'other'), 3 => array('field', 'other'), 4 => array('3d', 'other'));
     if (isset($disc[intval($res['disc'])]) && !in_array($round['disc'] ?? '', $disc[intval($res['disc'])], true)) return false;
     $from = date('Y-m-d', strtotime($res['date'] . ' -1 day'));

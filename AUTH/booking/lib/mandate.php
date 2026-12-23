@@ -10,7 +10,7 @@
  *
  * The logos (top left / top right / bottom) are those already uploaded in ianseo
  * (Tournament/ManLogo.php: columns ToImgL / ToImgR / ToImgB), served by Common/TourLogo.php —
- * never asked again by the module.
+ * never asked again by the module, and always shown: a logo not wanted is removed there.
  */
 
 if (defined('BK_MANDATE_LOADED')) return;
@@ -69,7 +69,7 @@ function bk_mandate_sections()
     );
 }
 
-/** Automatic sections that can be hidden (key => label). */
+/** Automatic sections (key => label): mandatory, but those of bk_mandate_optional(). */
 function bk_mandate_auto_sections()
 {
     return array(
@@ -84,6 +84,60 @@ function bk_mandate_auto_sections()
         'register'   => bk_t('Brand'),
         'events'     => bk_t('MnEventsTitle'),
     );
+}
+
+/** Automatic sections the organiser may leave out; every other one is mandatory (user's rule, 2026-12-22). */
+function bk_mandate_optional()
+{
+    return array('payment', 'shop');
+}
+
+/**
+ * Is there something to print for an automatic section? The same answer for the screen, the paper
+ * and the organiser's page. The registration only exists on a published competition (levels 2 and
+ * 3), and a fee of 0 only means "free" where the tariffs are in use.
+ */
+function bk_mandate_has($data, $k)
+{
+    switch ($k) {
+        case 'categories': return $data['format'] !== '' || (bool) $data['events'];
+        case 'sessions':   return (bool) $data['sessions'];
+        case 'program':    return $data['program'] !== '';
+        case 'staff':      return (bool) $data['staff'];
+        case 'fees':       return $data['fee'] > 0 || $data['feeAdvanced'] || bk_comp_payments_on($data['cfg']);
+        case 'payment':    return (bool) $data['pay'];
+        case 'shop':       return (bool) $data['shop'];
+        case 'register':   return intval($data['cfg']->BcPublishLevel ?? 1) >= 2;
+        case 'events':     return $data['eventGrid'] || $data['teamGrid'] || $data['events']
+            || $data['divisions'] || $data['classes'] || $data['faces'];
+    }
+    return false;
+}
+
+/** Orders of the departures whose time or number of places is not typed yet (00:00 = no time). */
+function bk_mandate_sessions_missing($data)
+{
+    $out = array();
+    foreach ($data['sessions'] as $s) {
+        $start = bk_session_start($s);
+        // bytes: an ASCII date and time
+        if ($start === '' || substr($start, 11, 5) === '00:00' || intval($s->Places) <= 0) $out[] = intval($s->SesOrder);
+    }
+    return $out;
+}
+
+/** Is a mandatory information complete (the tick of the organiser's page)? */
+function bk_mandate_complete($data, $k)
+{
+    switch ($k) {
+        case 'categories': return $data['format'] !== '';
+        case 'sessions':   return $data['sessions'] && !bk_mandate_sessions_missing($data);
+        case 'staff':
+            foreach ($data['staff'] as $s) if ($s['judge']) return true;
+            return false;
+        case 'events':     return $data['eventGrid'] || $data['teamGrid'] || $data['events'];
+    }
+    return bk_mandate_has($data, $k);
 }
 
 /**
@@ -146,7 +200,6 @@ function bk_mandate_get($cfg)
         'template'       => 'sobre',
         'share_template' => 'bandeau',                  // template of the shareable picture (share.php)
         'color'          => '#0254a8',                  // default blue: not chosen (see below)
-        'logos'          => array('L' => 1, 'R' => 1, 'B' => 1),
         'show'           => $show,
         'blocks'         => array(),                    // section key => free text
         'butts'          => '',                         // target butts (bk_butt_kinds), '' = not said
@@ -165,14 +218,10 @@ function bk_mandate_get($cfg)
                 // bytes: a #rrggbb colour is ASCII
                 $d['color'] = strtolower($j['color']);
             }
-            foreach (array('L', 'R', 'B') as $k) {
-                $d['logos'][$k] = empty($j['logos'][$k]) ? 0 : 1;
+            // Only the optional sections: a mandatory one unticked before 1.26.0 is shown again.
+            foreach (bk_mandate_optional() as $k) {
+                if (isset($j['show'][$k])) $d['show'][$k] = empty($j['show'][$k]) ? 0 : 1;
             }
-            foreach ($d['show'] as $k => $_v) {
-                $d['show'][$k] = isset($j['show'][$k]) ? (empty($j['show'][$k]) ? 0 : 1) : 1;
-            }
-            // The events had no box of their own before 1.21.0: they followed the competition format.
-            if (!isset($j['show']['events'])) $d['show']['events'] = $d['show']['categories'];
             if (isset(bk_butt_kinds()[(string) ($j['butts'] ?? '')])) $d['butts'] = (string) $j['butts'];
             if (!empty($j['blocks']) && is_array($j['blocks'])) {
                 foreach (bk_mandate_sections() as $sk => $_l) {
@@ -204,11 +253,8 @@ function bk_mandate_from_post($post)
     $color = strtolower((string) ($post['color'] ?? '#0254a8'));
     if (!preg_match('/^#[0-9a-fA-F]{6}$/', $color)) $color = '#0254a8';
 
-    $logos = array();
-    foreach (array('L', 'R', 'B') as $k) $logos[$k] = empty($post['logo_' . $k]) ? 0 : 1;
-
     $show = array();
-    foreach (bk_mandate_auto_sections() as $k => $_l) $show[$k] = empty($post['show_' . $k]) ? 0 : 1;
+    foreach (bk_mandate_optional() as $k) $show[$k] = empty($post['show_' . $k]) ? 0 : 1;
 
     $blocks = array();
     foreach (bk_mandate_sections() as $sk => $_l) {
@@ -218,7 +264,7 @@ function bk_mandate_from_post($post)
     $butts = (string) ($post['butts'] ?? '');
     if (!isset(bk_butt_kinds()[$butts])) $butts = '';
     return array('template' => $tpl, 'share_template' => $stpl, 'color' => $color,
-                 'logos' => $logos, 'show' => $show, 'blocks' => $blocks, 'butts' => $butts);
+                 'show' => $show, 'blocks' => $blocks, 'butts' => $butts);
 }
 
 /** Saves the mandate's settings (JSON in BcMandate), leaving the rest of the row alone. */
@@ -314,13 +360,13 @@ function bk_copy_link_html($url)
  * Tariff of the invitation as a table: one row per fixed price (base, then each category rule
  * with the categories it covers), one column per departure when a departure changes the price
  * (a single column otherwise); then the adjustments the table cannot hold (origin, several
- * registrations), as short lines. ['cols' => [order => label], 'rows' => [['label', 'sub',
+ * registrations), as short lines — never the free registrations (bk_pricing_public). ['cols' => [order => label], 'rows' => [['label', 'sub',
  * 'cells' => [order => amount]]], 'notes' => [['label', 'amount']]].
  */
 function bk_mandate_fee_table($tourId, $base, $p, $sessions)
 {
     $tourId = intval($tourId);
-    $p = bk_pricing_for($tourId, $p);
+    $p = bk_pricing_public($p);
     $cols = array();
     if ($p['departures']) {
         foreach ($sessions as $s) {
@@ -353,9 +399,6 @@ function bk_mandate_fee_table($tourId, $base, $p, $sessions)
     $rank = $p['rank'];
     ksort($rank, SORT_NUMERIC);
     foreach ($rank as $th => $d) $notes[] = array(bk_t('MnFeeRank', intval($th)), (float) $d);
-    // Free registrations: a sentence, no amount (null).
-    if (!empty($p['free']['org'])) $notes[] = array(bk_t('MnFeeFreeOrg'), null);
-    if (!empty($p['free']['clubs'])) $notes[] = array(bk_t('MnFeeFreeClubs', implode(', ', $p['free']['clubs'])), null);
     return array('cols' => $cols, 'rows' => $rows, 'notes' => $notes);
 }
 
@@ -772,7 +815,7 @@ function bk_mandate_data($tourId)
         $t->ToTypeSubRule ? get_text($t->ToTypeSubRule, 'Install') : '',
     ));
 
-    $pricing = bk_pricing_get($cfg);
+    $pricing = bk_pricing_public(bk_pricing_get($cfg));
     $sessions = bk_comp_sessions($tourId);
 
     // Subject of the e-mails written from the invitation: code, town, first day.
@@ -822,13 +865,13 @@ function bk_mandate_data($tourId)
 }
 
 /**
- * Field staff of the competition (Competition › Staff on field): [['role', 'names' => [...]]], in
+ * Field staff of the competition (Competition › Staff on field): [['role', 'judge', 'names' => [...]]], in
  * the order and with the role names of the core's own printout (Tournament/PrnStaffField.php):
  * judges, director of shooting, jury, then the organisation.
  */
 function bk_mandate_staff($tourId)
 {
-    $rs = safe_r_sql("SELECT ItDescription, TiName, TiGivenName
+    $rs = safe_r_sql("SELECT ItDescription, ItJudge, TiName, TiGivenName
         FROM TournamentInvolved
         INNER JOIN InvolvedType ON ItId = TiType
         WHERE TiTournament = " . intval($tourId) . "
@@ -840,7 +883,7 @@ function bk_mandate_staff($tourId)
         if ($name === '') continue;
         $n = count($out);
         if ($n && $out[$n - 1]['role'] === $role) $out[$n - 1]['names'][] = $name;
-        else $out[] = array('role' => $role, 'names' => array($name));
+        else $out[] = array('role' => $role, 'judge' => intval($r->ItJudge) > 0, 'names' => array($name));
     }
     return $out;
 }
@@ -889,24 +932,13 @@ function bk_mandate_program($tourId)
 }
 
 /**
- * May the archers read the mandate? Three states on BcShowMandate:
- *  - NULL (never chosen) → visible as soon as a mandate exists (the requested default);
- *  - 1                   → visible (when a mandate exists);
- *  - 0                   → hidden.
- * Never visible without a mandate (nothing to show).
+ * May everyone read the mandate? Always on a published competition (levels 2 and 3), set up or
+ * not: it is filled in from the data; never at level 1, where the organiser alone previews and
+ * prints it (user's rule, 2026-12-22 — BcShowMandate is no longer read).
  */
 function bk_mandate_visible($cfg)
 {
-    // Level 2 (simple publication): the mandate is filled from the data and always published,
-    // even without explicit settings (BcMandate may be empty).
-    $lvl = intval(is_object($cfg) ? ($cfg->BcPublishLevel ?? 0) : (is_array($cfg) ? ($cfg['BcPublishLevel'] ?? 0) : 0));
-    if ($lvl == 2) return true;
-
-    $raw  = is_object($cfg) ? ($cfg->BcMandate ?? null) : (is_array($cfg) ? ($cfg['BcMandate'] ?? null) : null);
-    $has  = trim((string) $raw) !== '';
-    $flag = is_object($cfg) ? ($cfg->BcShowMandate ?? null) : (is_array($cfg) ? ($cfg['BcShowMandate'] ?? null) : null);
-    if ($flag === null || $flag === '') return $has;
-    return $has && intval($flag) === 1;
+    return intval(is_object($cfg) ? ($cfg->BcPublishLevel ?? 0) : (is_array($cfg) ? ($cfg['BcPublishLevel'] ?? 0) : 0)) >= 2;
 }
 
 /**
@@ -940,6 +972,22 @@ function bk_doc_defs()
             'label' => bk_t('DocResQual'), 'icon' => '🏅',
             'flag' => 'BcShowResults', 'has' => 'bk_has_results',
             'script' => 'Qualification/PrnCompleteAbs.php', 'params' => array(),
+        ),
+        // Round robin, with the options ticked by default on Modules/RoundRobin/PrintOut.php. Its
+        // "all events" (".") prints nothing: the relay passes every event (bk_robin_events).
+        'pools_ind' => array(
+            'label' => bk_t('DocResPoolInd'), 'icon' => '🔄',
+            'flag' => 'BcShowResults', 'has' => 'bk_has_ind_pools',
+            'script' => 'Modules/RoundRobin/PdfRobin.php', 'events' => 'pool_ind',
+            'params' => array('team' => '0', 'IncRankings' => '1', 'IncBrackets' => '1',
+                              'ShowTargetNo' => '1', 'ShowSchedule' => '1'),
+        ),
+        'pools_team' => array(
+            'label' => bk_t('DocResPoolTeam'), 'icon' => '🔄',
+            'flag' => 'BcShowResults', 'has' => 'bk_has_team_pools',
+            'script' => 'Modules/RoundRobin/PdfRobin.php', 'events' => 'pool_team',
+            'params' => array('team' => '1', 'IncRankings' => '1', 'IncBrackets' => '1',
+                              'ShowTargetNo' => '1', 'ShowSchedule' => '1'),
         ),
         // 'events' => 'ind'/'team': the relay passes the explicit LIST of events (bk_final_events)
         // instead of "." (all) — otherwise the generator also prints the categories WITHOUT
@@ -1021,6 +1069,36 @@ function bk_has_team_finals($tourId)
     $r = safe_fetch(safe_r_sql("SELECT 1 FROM TeamFinals
         WHERE TfTournament = " . intval($tourId) . " AND TfTeam > 0 LIMIT 1"));
     return (bool) $r;
+}
+
+/** Is there an INDIVIDUAL round robin whose groups are filled? (same rule as the matches above) */
+function bk_has_ind_pools($tourId)
+{
+    return (bool) bk_robin_events($tourId, false);
+}
+
+/** Is there a TEAM round robin whose groups are filled? */
+function bk_has_team_pools($tourId)
+{
+    return (bool) bk_robin_events($tourId, true);
+}
+
+/**
+ * Round-robin events (EvCode) offered by the core's print selector (Modules/RoundRobin/PrintOut.php),
+ * without its "all" option and without the events whose groups hold nobody yet.
+ */
+function bk_robin_events($tourId, $team)
+{
+    $t = $team ? 1 : 0;
+    $out = array();
+    $rs = safe_r_sql("SELECT EvCode FROM Events
+        WHERE EvTeamEvent = '$t' AND EvTournament = " . intval($tourId) . "
+          AND EvElimType = 5 AND EvCodeParent = ''
+          AND EXISTS (SELECT 1 FROM RoundRobinMatches
+              WHERE RrMatchTournament = EvTournament AND RrMatchTeam = $t AND RrMatchEvent = EvCode AND RrMatchAthlete > 0)
+        ORDER BY EvProgr");
+    while ($r = safe_fetch($rs)) $out[] = $r->EvCode;
+    return $out;
 }
 
 /**
@@ -1119,10 +1197,12 @@ function bk_doc_relay($tourId, $code, $spec)
 
         foreach ((array) ($spec['params'] ?? array()) as $k => $v) { $_GET[$k] = $v; $_REQUEST[$k] = $v; }
 
-        // Matches: explicit list of the events with a bracket (never "all", which would also
-        // print the categories without matches). See bk_final_events / bk_doc_defs.
+        // Matches and round robin: explicit list of the events (never "all", which would also
+        // print the categories without matches). See bk_final_events / bk_robin_events.
         if (!empty($spec['events'])) {
-            $evs = bk_final_events($tourId, $spec['events'] === 'team');
+            $team = in_array($spec['events'], array('team', 'pool_team'), true);
+            $evs = in_array($spec['events'], array('pool_ind', 'pool_team'), true)
+                ? bk_robin_events($tourId, $team) : bk_final_events($tourId, $team);
             if ($evs) { $_GET['Event'] = $evs; $_REQUEST['Event'] = $evs; }
         }
 
@@ -1493,7 +1573,7 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
     $out = '<body class="tpl-' . bk_e($m['template']) . '">'
         . ($toolbar !== '' ? '<div class="mn-bar no-print">' . $toolbar . '</div>' : '')
         . '<div class="mn-page"><div class="mn-inner"><div class="mn-head">'
-        . ((!empty($m['logos']['L']) && intval($t->HasL) > 0) ? '<img src="' . bk_e($logo('L', 400)) . '" alt="">' : '')
+        . (intval($t->HasL) > 0 ? '<img src="' . bk_e($logo('L', 400)) . '" alt="">' : '')
         . '<div class="mn-title"><h1>' . bk_e($t->ToName) . '</h1><p class="mn-sub">' . bk_e($data['discLabel'])
         . ($t->ToWhere ? ' — ' . bk_e($t->ToWhere) : '') . ' — ' . bk_e(bk_date_range($t->ToWhenFrom, $t->ToWhenTo)) . '</p>';
     $org = array();
@@ -1509,7 +1589,7 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
         $out .= '<p class="mn-org mn-itin">' . bk_e(bk_t('Itinerary')) . ' ' . implode(' · ', $links) . '</p>';
     }
     $out .= '</div>'
-        . ((!empty($m['logos']['R']) && intval($t->HasR) > 0) ? '<img src="' . bk_e($logo('R', 400)) . '" alt="">' : '')
+        . (intval($t->HasR) > 0 ? '<img src="' . bk_e($logo('R', 400)) . '" alt="">' : '')
         . '</div>';
 
     // One function per item of bk_mandate_layout(), which gives the order: each returns its HTML,
@@ -1520,16 +1600,11 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
     // Form of the competition (rules B.1.1): type, sub-rule, duels, then the departures and their times.
     $items['format'] = function () use ($m, $data, $h2) {
         $body = '';
-        if (!empty($m['show']['categories']) && ($data['format'] !== '' || $data['events'])) {
+        if (bk_mandate_has($data, 'categories')) {
             $body .= '<p class="mn-format"><b>' . bk_e($data['format']) . '</b>' . ($data['format'] !== '' ? ' — ' : '')
                 . bk_e(bk_t($data['duels'] ? 'MnWithDuels' : 'MnNoDuel')) . '</p>';
         }
-        // Target butts, when the organiser named them.
-        if (($m['butts'] ?? '') !== '') {
-            $bn = bk_t(bk_butt_kinds()[$m['butts']]);
-            $body .= '<p class="mn-butts">' . bk_butt_icon($m['butts'], 20) . ' <b>' . bk_e(bk_t('ButtsLabel')) . '</b> ' . bk_e($bn) . '</p>';
-        }
-        if (!empty($m['show']['sessions']) && $data['sessions']) {
+        if (bk_mandate_has($data, 'sessions')) {
             $body .= '<ul class="mn-list">';
             // Places still free on each departure (all archers, whoever entered them): only while the
             // registration is open and when the organiser shows the gauges to the archers.
@@ -1546,18 +1621,23 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
             }
             $body .= '</ul>';
         }
+        // Target butts, when the organiser named them.
+        if (($m['butts'] ?? '') !== '') {
+            $bn = bk_t(bk_butt_kinds()[$m['butts']]);
+            $body .= '<p class="mn-butts">' . bk_butt_icon($m['butts'], 20) . ' <b>' . bk_e(bk_t('ButtsLabel')) . '</b> ' . bk_e($bn) . '</p>';
+        }
         return $body !== '' ? $h2('format') . $body : '';
     };
 
     // Full programme, as the core lays it out (bk_mandate_program, already filtered).
-    $items['program'] = function () use ($m, $data, $h2) {
-        if (empty($m['show']['program']) || $data['program'] === '') return '';
+    $items['program'] = function () use ($data, $h2) {
+        if (!bk_mandate_has($data, 'program')) return '';
         return $h2('program') . '<div class="mn-prog">' . $data['program'] . '</div>';
     };
 
     // Field staff: officials and people in charge, one line per role.
-    $items['staff'] = function () use ($m, $data, $h2) {
-        if (empty($m['show']['staff']) || !$data['staff']) return '';
+    $items['staff'] = function () use ($data, $h2) {
+        if (!bk_mandate_has($data, 'staff')) return '';
         $o = $h2('staff') . '<table class="mn-meta">';
         foreach ($data['staff'] as $st) {
             $o .= '<tr><th>' . bk_e($st['role']) . '</th><td>' . bk_e(implode(', ', $st['names'])) . '</td></tr>';
@@ -1591,8 +1671,8 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
         return $body !== '' ? '<div class="mn-free">' . $h2('catering') . $body . '</div>' : '';
     };
 
-    $items['fees'] = function () use ($m, $data, $h2, $tourId) {
-        if (empty($m['show']['fees'])) return '';
+    $items['fees'] = function () use ($data, $h2, $tourId) {
+        if (!bk_mandate_has($data, 'fees')) return '';
         $o = $h2('fees');
         if ($data['fee'] <= 0 && !$data['feeAdvanced']) {
             return $o . '<p style="margin:0">' . bk_e(bk_t('MnFree')) . '</p>';
@@ -1613,7 +1693,7 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
         $o .= '</table></div>';
         if ($ft['notes']) {
             $o .= '<p style="margin:8px 0 2px"><b>' . bk_e(bk_t('MnFeeAdjustTitle')) . '</b></p><ul class="mn-list">';
-            foreach ($ft['notes'] as $n) $o .= '<li>' . bk_e($n[0]) . ($n[1] !== null ? ' ' . bk_e(bk_eur($n[1], true, $tourId)) : '') . '</li>';
+            foreach ($ft['notes'] as $n) $o .= '<li>' . bk_e($n[0]) . ' ' . bk_e(bk_eur($n[1], true, $tourId)) . '</li>';
             $o .= '</ul>';
         }
         return $o . '<p class="mn-text" style="margin:4px 0 0; color:#4c4e50">' . bk_e(bk_t('MnFeeExact')) . '</p>';
@@ -1628,8 +1708,8 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
         return $o . '</ul>';
     };
 
-    $items['register'] = function () use ($m, $data, $h2, $regUrl) {
-        if (empty($m['show']['register']) || $regUrl === '') return '';
+    $items['register'] = function () use ($data, $h2, $regUrl) {
+        if (!bk_mandate_has($data, 'register') || $regUrl === '') return '';
         // QR code of the same address, beside the text: the box keeps the height of the text.
         require_once __DIR__ . '/totp.php';
         $qr = bk_qr_svg($regUrl, 92, 'QR code — ' . bk_t('Brand'));
@@ -1646,8 +1726,7 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
     // Events of the competition, last of the invitation (user's choice, 2026-11-15: it can be long):
     // the tables by bow and class, individual then team (bk_mandate_event_grid), with
     // the places still open to each individual event while the registration is open, then faces.
-    $items['events'] = function () use ($m, $data, $chips, $tourId, $placesUrl) {
-        if (empty($m['show']['events'])) return '';
+    $items['events'] = function () use ($data, $chips, $tourId, $placesUrl) {
         $st = array('head' => 'var(--light)', 'cell' => '#fff', 'line' => '#c9ced6', 'duel' => 'var(--pri)', 'on' => 'var(--on)', 'pdf' => false);
         $ind = $data['eventGrid'];
         if ($ind && !empty($data['cfg']->BcOpen)) {
@@ -1692,7 +1771,7 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
             $out .= '<div class="mn-free">' . $h2($item) . $body . '</div>';
         }
     }
-    if (!empty($m['logos']['B']) && intval($t->HasB) > 0) {
+    if (intval($t->HasB) > 0) {
         $out .= '<div class="mn-bottom"><img src="' . bk_e($logo('B', 1000)) . '" alt=""></div>';
     }
     echo $out . '</div></div></body></html>';

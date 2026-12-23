@@ -244,7 +244,7 @@ if (!$hist) {
     $ref = $up['round'] ?? null;
     if (!$ctx) {
         foreach (array_reverse($hist) as $r) {
-            if ($c = bk_stats_round_ctx($r)) { $ctx = $c; $ref = $r; break; }
+            if (bk_stats_shot($r) && ($c = bk_stats_round_ctx($r))) { $ctx = $c; $ref = $r; break; }
         }
     }
     if ($ctx) {

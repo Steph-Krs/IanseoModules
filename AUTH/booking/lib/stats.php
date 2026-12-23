@@ -8,7 +8,8 @@
  * and the national distinctions they earn (lib/distinctions.php).
  *
  * Read only. Left out: competitions with "No publication" (level 1, private to the organiser)
- * and those not started yet. A "shot" is one round: a 25 m + 18 m competition gives two.
+ * and those not started yet. A "shot" is one official round: a 25 m + 18 m competition gives two,
+ * and so does a youth national or a championship ranked on two rounds (bk_stats_groups).
  */
 require_once __DIR__ . '/distinctions.php';
 require_once __DIR__ . '/competition.php';
@@ -71,6 +72,81 @@ function bk_stats_disc($r, $cls, $max)
     return $map[$d['key']] ?? 'other';
 }
 
+/**
+ * Maximum score of one official round of a discipline, what the national distinctions are written
+ * for; 0 when there is none to hold to.
+ */
+function bk_stats_official_max($disc)
+{
+    $m = array('indoor' => 600, 'outdoor_int' => 720, 'outdoor_nat' => 720, 'outdoor_1440' => 1440,
+               'field' => 432, '3d' => 528, 'nature' => 735);
+    return $m[$disc] ?? 0;
+}
+
+/** Metres of distance $d of an entry: the figure entered, else the one its label starts with ("60m-3"). */
+function bk_stats_metres($r, $d)
+{
+    $m = intval($r->{'TdDist' . $d});
+    if ($m <= 0 && preg_match('/^(\d+)\s*m/i', (string) $r->{'Td' . $d}, $mm)) $m = intval($mm[1]);
+    return $m;
+}
+
+/**
+ * Distances of each official round of an entry: [[1, 2], [3, 4]]… The federation ranks its youth
+ * nationals and some championships on the sum of two official rounds, entered as extra distances of
+ * one competition (four of 36 arrows outdoors, two courses in field and 3D): each round counts on
+ * its own. Only what makes whole official rounds is cut, the two distances of a round being the same
+ * one in metres: a 1440 (90, 70, 50, 30 m) or any other format stays in one piece.
+ */
+function bk_stats_groups($r)
+{
+    $nd = max(1, min(8, intval($r->ToNumDist)));
+    $type = intval($r->ToType);
+    if ($type === 8 && $nd >= 4) return array(array(1, 2), array(3, 4));
+    $whole = array(range(1, $nd));
+    $target = in_array($type, array(3, 6, 7), true);
+    if ($target) $round = $type === 3 ? 720 : 600;
+    elseif (in_array($type, array(1, 2, 4, 5), true)) return $whole;
+    else $round = bk_stats_official_max(bk_stats_disc($r, bk_stats_class($r->EnClass), 0));
+    $one = intval($r->ToMaxDistScore);
+    if ($round <= 0 || $one <= 0 || $round % $one !== 0) return $whole;
+    $per = intdiv($round, $one);
+    if ($nd <= $per || $nd % $per !== 0) return $whole;
+    $groups = array_chunk(range(1, $nd), $per);
+    $any = false;
+    foreach ($groups as $i => $g) {
+        $shot = false;
+        foreach ($g as $d) if (intval($r->{'QuD' . $d . 'Score'}) > 0) $shot = true;
+        $any = $any || $shot;
+        if (!$target || (!$shot && $i > 0)) continue;
+        $m = array_unique(array_map(function ($d) use ($r) { return bk_stats_metres($r, $d); }, $g));
+        if (count($m) !== 1 || reset($m) <= 0) return $whole;
+    }
+    // Keyed in as a total only: nothing says which round scored what.
+    if (!$any && intval($r->QuScore) > 0 && empty($r->BkNoScore)) return $whole;
+    return $groups;
+}
+
+/** Was this round really shot? False for a competition of matches only (bk_stats_flag_no_score). */
+function bk_stats_shot(array $r)
+{
+    return $r['shot'] ?? true;
+}
+
+/** "Round 2", "Course 2" when the competition counts several rounds of one combination, else ''. */
+function bk_stats_part(array $r)
+{
+    if (empty($r['part'])) return '';
+    return bk_t(in_array($r['disc'], array('field', '3d', 'nature'), true) ? 'CsTabCourse' : 'StatPart', $r['part']);
+}
+
+/** Name of the competition of a round, with its part when it counts several. */
+function bk_stats_round_name(array $r)
+{
+    $p = bk_stats_part($r);
+    return $r['name'] . ($p !== '' ? ' · ' . $p : '');
+}
+
 /** Ends and arrows of each distance, per competition and departure: [tour][session][distance]. */
 function bk_stats_distinfo(array $tourIds)
 {
@@ -108,7 +184,7 @@ function bk_stats_entries($licence, $upcoming = false)
     // Distances by category: the same LIKE match as the core (Common/Lib/Fun_Scheduler.php).
     $rs = safe_r_sql("SELECT ToId, ToCode, ToName, ToWhere, ToWhenFrom, ToWhenTo, ToType, ToTypeName, ToTypeSubRule,
                 ToNumDist, ToMaxDistScore, EnId, EnDivision, EnClass, EnSex, DivDescription, ClDescription,
-                QuSession, QuScore, QuClRank, QuIrmType, QuArrow, QuD1Arrowstring, TdClasses, TfName, " . implode(', ', $sel) . "
+                QuSession, QuScore, QuHits, QuClRank, QuIrmType, QuArrow, QuD1Arrowstring, TdClasses, TfName, " . implode(', ', $sel) . "
         FROM Entries
         INNER JOIN Tournament ON ToId = EnTournament
         /* Qualifications is 1:1 with Entries (the core repairs the relation at the top of
@@ -135,19 +211,48 @@ function bk_stats_entries($licence, $upcoming = false)
         $id = intval($r->EnId);
         if (!isset($rows[$id]) || $spec > $rows[$id][0]) $rows[$id] = array($spec, $r);
     }
-    return array_map(function ($x) { return $x[1]; }, array_values($rows));
+    $rows = array_map(function ($x) { return $x[1]; }, array_values($rows));
+    if (!$upcoming) bk_stats_flag_no_score($rows);
+    return $rows;
 }
 
 /**
- * Rounds of one entry (bk_stats_entries): one, two for a 25 m + 18 m competition (distances 1-2
- * at 25 m, 3-4 at 18 m: two separate indoor rounds). $info = bk_stats_distinfo(). Rounds not
+ * Marks (BkNoScore) the entries of a competition of matches only: the DR and D2 finals have no
+ * qualification, their fictitious ranking comes from a score of 1, or from the arrows declared shot
+ * with no score. The archer was there (the competition counts, it shows in their history) but there
+ * is no score nor arrow to read. A score of 0 says so only when nobody of the division has one:
+ * otherwise the archer did not shoot.
+ */
+function bk_stats_flag_no_score(array $rows)
+{
+    $ask = array();
+    foreach ($rows as $r) {
+        if (trim((string) $r->QuD1Arrowstring) !== '' || intval($r->QuIrmType) > 0) continue;
+        if (intval($r->QuScore) === 1) $r->BkNoScore = true;
+        elseif (intval($r->QuScore) === 0 && intval($r->QuHits) > 0) $ask[intval($r->ToId)][] = $r;
+    }
+    if (!$ask) return;
+    $scored = array();
+    $rs = safe_r_sql("SELECT DISTINCT EnTournament, EnDivision FROM Entries
+        INNER JOIN Qualifications ON QuId = EnId
+        WHERE EnTournament IN (" . implode(',', array_keys($ask)) . ") AND EnAthlete = 1 AND QuScore > 1");
+    while ($s = safe_fetch($rs)) $scored[intval($s->EnTournament) . '|' . $s->EnDivision] = true;
+    foreach ($ask as $tour => $list) {
+        foreach ($list as $r) if (!isset($scored[$tour . '|' . $r->EnDivision])) $r->BkNoScore = true;
+    }
+}
+
+/**
+ * Rounds of one entry (bk_stats_entries): one, or one per official round (bk_stats_groups; a
+ * 25 m + 18 m competition is two separate indoor rounds). $info = bk_stats_distinfo(). Rounds not
  * shot (score 0) are left out, unless $all (a registration to come).
  */
 function bk_stats_entry_rounds($r, array $info, $all = false)
 {
     $out = array();
-    $nd = max(1, min(8, intval($r->ToNumDist)));
-    $groups = intval($r->ToType) === 8 && $nd >= 4 ? array(array(1, 2), array(3, 4)) : array(range(1, $nd));
+    $groups = bk_stats_groups($r);
+    $two = intval($r->ToType) === 8 && count($groups) > 1;   // two distances, two combinations
+    $noScore = !empty($r->BkNoScore);
     $cls = bk_stats_class($r->EnClass);
     $perArrow = bk_stats_arrow_max($r->ToType);
     foreach ($groups as $g) {
@@ -167,8 +272,7 @@ function bk_stats_entry_rounds($r, array $info, $all = false)
             $h = intval($r->{'QuD' . $d . 'Hits'});
             $hits += $h;
             if ($h > 0 && $h < $arr) $complete = false;
-            $m = intval($r->{'TdDist' . $d});
-            if ($m <= 0 && preg_match('/^(\d+)\s*m/i', (string) $r->{'Td' . $d}, $mm)) $m = intval($mm[1]);
+            $m = bk_stats_metres($r, $d);
             // Walked to the target and back after each end (3 arrows indoors, 6 outdoors when unknown).
             $ends = $di ? $di[0] : intval(ceil($arr / (in_array(intval($r->ToType), array(6, 7, 8), true) ? 3 : 6)));
             $walkFull += $ends * 2 * $m;
@@ -178,17 +282,23 @@ function bk_stats_entry_rounds($r, array $info, $all = false)
             $score = intval($r->QuScore); $best1 = 0;
             $complete = $score >= count($g) * intval($r->ToMaxDistScore) / 10;
         }
-        if ($score <= 0 && !$all) continue;   // did not shoot
+        if ($noScore) {
+            if ($out) break;   // one line for the competition
+            $score = 0; $best1 = 0; $hits = 0;
+        } elseif ($score <= 0 && (!$all || ($out && !$two))) {
+            continue;   // did not shoot
+        }
         if (intval($r->QuIrmType) > 0 || $score <= 0) $complete = false;
 
         $first = $g[0];
         $max = count($g) * intval($r->ToMaxDistScore);
         $disc = bk_stats_disc($r, $cls, $max);
-        $dist = intval($r->{'TdDist' . $first});
-        if ($dist <= 0 && preg_match('/^(\d+)\s*m/i', (string) $r->{'Td' . $first}, $mm)) $dist = intval($mm[1]);
+        // Face of the second round: that of the first one when the organiser set only two distances.
+        $fd = !$two && intval($r->{'TfW' . $first}) <= 0 ? $groups[0][0] : $first;
+        $dist = bk_stats_metres($r, $first);
         if (in_array($disc, array('field', '3d', 'nature'), true)) { $dist = 0; $walkFull = 0; }   // pegs, not one distance
-        $faceW = intval($r->{'TfW' . $first});
-        $peg = in_array(intval($r->{'TfT' . $first}), array(6, 8, 33), true) || stripos((string) $r->TfName, 'piquet') === 0;
+        $faceW = intval($r->{'TfW' . $fd});
+        $peg = in_array(intval($r->{'TfT' . $fd}), array(6, 8, 33), true) || stripos((string) $r->TfName, 'piquet') === 0;
         if ($peg) {
             // bytes: a hash of the face name, used as an ASCII key
             $faceKey = 'p' . substr(md5(mb_strtolower(trim((string) $r->TfName), 'UTF-8')), 0, 6);
@@ -197,6 +307,11 @@ function bk_stats_entry_rounds($r, array $info, $all = false)
             $faceKey = ''; $faceLabel = '';
         } else {
             $faceKey = (string) $faceW; $faceLabel = $faceW . ' cm';
+        }
+        $off = bk_stats_official_max($disc);
+        if ($off > 0 && $max > $off) {
+            // Several courses keyed in as one total: not to compare with one course.
+            $faceKey .= 'x'; $faceLabel = trim($faceLabel . ' · ' . bk_t('PalCourses', intdiv($max, $off)), ' ·');
         }
         $honours = null;
         if ($disc === 'beursault') {
@@ -226,15 +341,34 @@ function bk_stats_entry_rounds($r, array $info, $all = false)
             'dist' => $dist, 'distText' => $dist > 0 ? $dist . 'm' : '',
             'faceW' => $faceW, 'faceKey' => $faceKey, 'faceLabel' => $faceLabel,
             // A triple face (TrgIndSmall / TrgCOIndSmall): what the 18 m stars accept besides the 40 cm face.
-            'trispot' => in_array(intval($r->{'TfT' . $first}), array(2, 4), true),
+            'trispot' => in_array(intval($r->{'TfT' . $fd}), array(2, 4), true),
             'combo' => $disc . '|' . $bow . '|' . $dist . '|' . $faceKey,
             'score' => $score, 'max' => $max, 'best1' => count($g) > 1 ? $best1 : 0,
-            'complete' => $complete, 'rank' => count($groups) === 1 ? intval($r->QuClRank) : 0,
+            'complete' => $complete, 'rank' => count($groups) === 1 && !$noScore ? intval($r->QuClRank) : 0,
             'arrows' => $arrows, 'walk' => $planned > 0 ? intval(round($walkFull * $arrows / $planned)) : 0,
-            'honours' => $honours,
+            'honours' => $honours, 'shot' => !$noScore,
+            // The entry's duels go with one round only (lib/endstats.php).
+            'duels' => !$two,
             // Shot on this server (lib/palmares.php gives 'pal' rounds the same keys).
             'src' => 'local', 'conf' => 'exact', 'official' => true, 'badge' => true,
         );
+    }
+    if ($two || count($groups) < 2) return $out;
+    // Ranked on the sum of its rounds: the rank is that of a round only when it was shot alone.
+    $n = count($out);
+    if ($n === 1) {
+        $out[0]['rank'] = $noScore ? 0 : intval($r->QuClRank);
+        return $out;
+    }
+    $sum = array_sum(array_column($out, 'score'));
+    foreach ($out as $i => $x) {
+        $out[$i]['part'] = $i + 1;
+        $out[$i]['total'] = $sum;   // what the federation record or World Archery may give instead
+        $out[$i]['duels'] = $i === $n - 1;
+    }
+    // Field: World Archery has an Arrowhead of its own for two courses (48 targets), lib/wadist.php.
+    if ($n === 2 && $out[0]['disc'] === 'field' && $out[0]['complete'] && $out[1]['complete']) {
+        $out[1]['both'] = array('score' => $sum, 'max' => $out[0]['max'] + $out[1]['max']);
     }
     return $out;
 }
@@ -372,6 +506,9 @@ function bk_stats_badges(array $rounds)
     $out = array();
     foreach ($rounds as $r) {
         // An imported round counts only when official and placed for sure (lib/palmares.php).
+        // Nor a total of several courses: the thresholds are those of one official round.
+        $off = bk_stats_official_max($r['disc']);
+        if ($off > 0 && $r['max'] > $off) continue;
         if (!$r['complete'] || empty($r['badge']) || !($ctx = bk_stats_round_ctx($r))) continue;
         $k = bk_stats_ctx_key($ctx);
         if (!isset($out[$k])) {
@@ -535,7 +672,7 @@ function bk_stats_chart(array $rounds, $b)
         if ($p['v'] > $pts[$best]['v']) $best = $i;
         $pal = ($r['src'] ?? '') === 'pal';
         $wa = ($r['src'] ?? '') === 'wa';
-        $data[] = array('t' => $t, 'v' => $p['v'], 'id' => bk_round_ref($r), 'n' => $r['name'], 'w' => $r['where'],
+        $data[] = array('t' => $t, 'v' => $p['v'], 'id' => bk_round_ref($r), 'n' => bk_stats_round_name($r), 'w' => $r['where'],
                         'd' => bk_date_range($r['date'], $r['dateTo']),
                         'k' => $r['rank'] > 0 ? strip_tags(bk_t('StatRanked', $r['rank'])) : '',
                         'o' => $pal ? bk_t('StatFromPal') : ($wa ? bk_t('StatFromWa') : ''), 'p' => $pal ? 1 : 0);

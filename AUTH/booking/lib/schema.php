@@ -11,7 +11,7 @@
  * already" — otherwise the ALTER fails on a new installation and stops the whole function.
  */
 
-if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 56);
+if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 57);
 
 // Every library of the module loads this file: the right "now" and the texts come with it.
 require_once __DIR__ . '/clock.php';
@@ -176,12 +176,12 @@ function bk_schema()
     // registration must be validated by the organiser before placement.
     bk_colonne('BookingCompetitions', 'BcManualValidation', "TINYINT NOT NULL DEFAULT 0 AFTER BcPayInfo");
 
-    // v11: competition mandate (JSON) — template, colour, logos shown and free text blocks.
+    // v11: competition mandate (JSON) — template, colour and free text blocks.
     // Empty = never set up (the generator then offers its defaults).
     bk_colonne('BookingCompetitions', 'BcMandate', "LONGTEXT NULL AFTER BcManualValidation");
 
-    // v12: visibility of the mandate to the archers. Three states (NULL = never chosen →
-    // visible as soon as a mandate exists; 1 = visible; 0 = hidden). See bk_mandate_visible().
+    // v12: visibility of the mandate to the archers, no longer read since 1.26.0 (the publication
+    // level alone decides, bk_mandate_visible); the next column is placed after it.
     bk_colonne('BookingCompetitions', 'BcShowMandate', "TINYINT NULL AFTER BcMandate");
 
     // v13: competition documents the archers may read. Link to the public ianseo.net page
@@ -578,8 +578,8 @@ function bk_schema()
     bk_index('BookingLedger', 'BlgOrderIdx', 'KEY BlgOrderIdx (BlgOrder)');
 
     // v29 — opening of each departure (ianseo Session) to the registration, at level 3
-    // (lib/sessionrules.php). BdState: 1 open, 0 closed, 2 opens once the earlier departures
-    // are full. BdOpenFrom / BdOpenTo replace, each on its own, the general period for this
+    // (lib/sessionrules.php). BdState: 1 open, 0 closed, 2 opens once another departure is full
+    // (BdAfterSes, v57). BdOpenFrom / BdOpenTo replace, each on its own, the general period for this
     // departure; NULL = the general one. No row = open over the general period.
     safe_w_sql("CREATE TABLE IF NOT EXISTS BookingSessionRules (
         BdTournament INT UNSIGNED NOT NULL,
@@ -973,6 +973,13 @@ function bk_schema()
     bk_colonne('BookingSessionRules', 'BdWaitAll', "TINYINT NOT NULL DEFAULT 0 AFTER BdCancelUntil");
     bk_colonne('BookingSessionRules', 'BdAutoAfter', "TINYINT NOT NULL DEFAULT 1 AFTER BdWaitAll");
     bk_colonne('BookingCompetitions', 'BcAllowClubs', "TEXT NULL AFTER BcEarlyFrom");
+    // v57 — BdState 2 opens the departure once ONE given departure (BdAfterSes) is full, no longer
+    // "the earlier ones", and the opening is written (bk_session_autoopen). Read by
+    // bk_session_rules(), hence before the v55 move below. Existing rows, once: the closest earlier
+    // departure not closed; without any, the old rule had it open at once.
+    if (bk_colonne('BookingSessionRules', 'BdAfterSes', "TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER BdState")) {
+        bk_session_after_migrate();
+    }
     if ($v55) bk_period_migrate();
 
     // v56 — what the organiser should look at, for the menu (lib/targets.php, bk_attention_*): a
@@ -983,6 +990,27 @@ function bk_schema()
     bk_colonne('BookingCompetitions', 'BcAttentionAt', "DATETIME NULL");
 
     $_SESSION[$flag] = true;
+}
+
+/** v57: the departure whose filling opens each departure left on "once the earlier ones are full". */
+function bk_session_after_migrate()
+{
+    $closed = array();
+    $rows = array();
+    $rs = safe_r_sql("SELECT BdTournament, BdSession, BdState FROM BookingSessionRules WHERE BdState IN (0, 2)");
+    while ($r = safe_fetch($rs)) {
+        if (intval($r->BdState) === 0) $closed[intval($r->BdTournament)][intval($r->BdSession)] = true;
+        else $rows[] = $r;
+    }
+    foreach ($rows as $r) {
+        $t = intval($r->BdTournament);
+        $o = intval($r->BdSession);
+        $after = 0;
+        $q = safe_r_sql("SELECT SesOrder FROM Session WHERE SesTournament = $t AND SesType = 'Q' AND SesOrder < $o ORDER BY SesOrder");
+        while ($s = safe_fetch($q)) if (!isset($closed[$t][intval($s->SesOrder)])) $after = intval($s->SesOrder);
+        safe_w_sql("UPDATE BookingSessionRules SET " . ($after ? "BdAfterSes = $after" : "BdState = 1")
+            . " WHERE BdTournament = $t AND BdSession = $o");
+    }
 }
 
 /**
@@ -1036,7 +1064,8 @@ function bk_period_migrate()
                 $cancel = max($mod !== '' ? $mod : $close, min($limit, $eve));
                 if ($cancel === $limit) $cancel = '';
             }
-            $rows[$o] = array('state' => $r ? intval($r->BdState) : BK_SES_OPEN, 'from' => $from, 'to' => $to,
+            $rows[$o] = array('state' => $r ? intval($r->BdState) : BK_SES_OPEN,
+                'after' => $r ? intval($r->BdAfterSes) : 0, 'from' => $from, 'to' => $to,
                 'mod' => $mod, 'cancel' => $cancel, 'wait_all' => empty($v['BcManualValidation']) ? 0 : 1, 'auto_after' => 1);
         }
         if ($rows) bk_session_rules_save($t, $rows);

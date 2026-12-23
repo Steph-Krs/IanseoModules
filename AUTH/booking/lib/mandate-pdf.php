@@ -5,7 +5,7 @@
  * ianseo asks that a document meant for paper be produced with the core's PDF classes, not
  * printed from a web page by the browser (which cannot paginate, hold a width or repeat a
  * header). The mandate is therefore drawn here on IanseoPdf: the core header (competition,
- * organiser, place, dates, the logos chosen by the organiser) and footer (page numbers, bottom
+ * organiser, place, dates, its logos) and footer (page numbers, bottom
  * logo), then the same content as the on-screen document (bk_mandate_document) in the chosen
  * colour. The six templates of the screen are rendered with what a PDF page allows: a coloured
  * band, a frame, a side band, rules or a denser layout.
@@ -133,9 +133,9 @@ function bk_mandate_pdf_draw($pdf, $data, $m, $ctx)
     $regUrl = (string) ($ctx['regUrl'] ?? '');
     $shopUrl = (string) ($ctx['shopUrl'] ?? '');
 
-    // Logos: those the organiser ticked, among those ianseo has.
+    // Logos: those ianseo has.
     foreach (array('L' => 'ToLeft', 'R' => 'ToRight', 'B' => 'ToBottom') as $k => $path) {
-        if (empty($m['logos'][$k]) || intval($t->{'Has' . $k}) <= 0) $pdf->ToPaths[$path] = '';
+        if (intval($t->{'Has' . $k}) <= 0) $pdf->ToPaths[$path] = '';
     }
     $pdf->bkTemplate = $tpl;
     $pdf->bkPrimary = $pri;
@@ -337,18 +337,14 @@ function bk_mandate_pdf_draw($pdf, $data, $m, $ctx)
 
     // Form of the competition (rules B.1.1): type, sub-rule, duels, then the departures and their times.
     $items['format'] = function () use ($pdf, $m, $data, $h2, $html, $bullet, $esc) {
-        $form = !empty($m['show']['categories']) && ($data['format'] !== '' || $data['events']);
-        $ses = !empty($m['show']['sessions']) && $data['sessions'];
+        $form = bk_mandate_has($data, 'categories');
+        $ses = bk_mandate_has($data, 'sessions');
         $butts = (string) ($m['butts'] ?? '');
         if (!$form && !$ses && $butts === '') return;
         $h2(bk_mandate_item_title('format'));
         if ($form) {
             $html('<b>' . $esc($data['format']) . '</b>' . ($data['format'] !== '' ? ' — ' : '') . $esc(bk_t($data['duels'] ? 'MnWithDuels' : 'MnNoDuel')));
             if ($ses || $butts !== '') $pdf->Ln(1);
-        }
-        if ($butts !== '') {
-            $html('<b>' . $esc(bk_t('ButtsLabel')) . '</b> ' . $esc(bk_t(bk_butt_kinds()[$butts])));
-            if ($ses) $pdf->Ln(1);
         }
         if ($ses) {
             foreach ($data['sessions'] as $s) {
@@ -358,12 +354,14 @@ function bk_mandate_pdf_draw($pdf, $data, $m, $ctx)
                     . ($ss !== '' ? ' — ' . $esc(bk_date_time($ss)) : '')
                     . ' — ' . $esc(bk_t($places > 1 ? 'PlacesMany' : 'PlacesOne', $places)));
             }
+            if ($butts !== '') $pdf->Ln(1);
         }
+        if ($butts !== '') $html('<b>' . $esc(bk_t('ButtsLabel')) . '</b> ' . $esc(bk_t(bk_butt_kinds()[$butts])));
     };
 
     // Full programme: the core's table (already filtered), flowing over the pages.
-    $items['program'] = function () use ($pdf, $m, $data, $h2, $fs, $left, $hex, $light, $dark) {
-        if (empty($m['show']['program']) || $data['program'] === '') return;
+    $items['program'] = function () use ($pdf, $data, $h2, $fs, $left, $hex, $light, $dark) {
+        if (!bk_mandate_has($data, 'program')) return;
         $h2(bk_mandate_item_title('program'));
         $prog = preg_replace('~<tr([^>]*)><td>~', '<tr$1><td width="20%">', $data['program']);
         $prog = str_replace('</td><td', '</td><td width="80%"', $prog);
@@ -380,8 +378,8 @@ function bk_mandate_pdf_draw($pdf, $data, $m, $ctx)
     };
 
     // Field staff, as on the screen version.
-    $items['staff'] = function () use ($m, $data, $h2, $bullet, $esc) {
-        if (empty($m['show']['staff']) || !$data['staff']) return;
+    $items['staff'] = function () use ($data, $h2, $bullet, $esc) {
+        if (!bk_mandate_has($data, 'staff')) return;
         $h2(bk_mandate_item_title('staff'));
         foreach ($data['staff'] as $st) {
             $bullet('<b>' . $esc($st['role']) . '</b> — ' . $esc(implode(', ', $st['names'])));
@@ -415,8 +413,8 @@ function bk_mandate_pdf_draw($pdf, $data, $m, $ctx)
             . $hex($dark) . '">' . $esc($shopUrl) . '</a>');
     };
 
-    $items['fees'] = function () use ($pdf, $m, $data, $h2, $html, $bullet, $whole, $esc, $hex, $light, $dark, $fs, $tourId) {
-        if (empty($m['show']['fees'])) return;
+    $items['fees'] = function () use ($pdf, $data, $h2, $html, $bullet, $whole, $esc, $hex, $light, $dark, $fs, $tourId) {
+        if (!bk_mandate_has($data, 'fees')) return;
         $h2(bk_mandate_item_title('fees'));
         if ($data['fee'] <= 0 && !$data['feeAdvanced']) {
             $html($esc(bk_t('MnFree')));
@@ -443,7 +441,7 @@ function bk_mandate_pdf_draw($pdf, $data, $m, $ctx)
             if ($ft['notes']) {
                 $pdf->Ln(1);
                 $html('<b>' . $esc(bk_t('MnFeeAdjustTitle')) . '</b>');
-                foreach ($ft['notes'] as $nt) $bullet($esc($nt[0]) . ($nt[1] !== null ? ' ' . $esc(bk_eur($nt[1], true, $tourId)) : ''));
+                foreach ($ft['notes'] as $nt) $bullet($esc($nt[0]) . ' ' . $esc(bk_eur($nt[1], true, $tourId)));
             }
             $html('<span style="color:#4c4e50">' . $esc(bk_t('MnFeeExact')) . '</span>');
         }
@@ -458,8 +456,8 @@ function bk_mandate_pdf_draw($pdf, $data, $m, $ctx)
         }
     };
 
-    $items['register'] = function () use ($pdf, $m, $data, $h2, $esc, $hex, $light, $dark, $pri, $fs, $left, $W, $regUrl) {
-        if (empty($m['show']['register']) || $regUrl === '') return;
+    $items['register'] = function () use ($pdf, $data, $h2, $esc, $hex, $light, $dark, $pri, $fs, $left, $W, $regUrl) {
+        if (!bk_mandate_has($data, 'register') || $regUrl === '') return;
         $h2(bk_mandate_item_title('register'), 60);
         $box = $esc(bk_t('MnRegOnline')) . '<br><b><a href="' . $esc($regUrl) . '" style="color:' . $hex($dark) . '">' . $esc($regUrl) . '</a></b>';
         if (!empty($data['deadline']) && bk_date_fr($data['deadline']) !== '') {
@@ -490,8 +488,7 @@ function bk_mandate_pdf_draw($pdf, $data, $m, $ctx)
 
     // Events of the competition, last, as on screen, without the places: a printed copy would carry
     // them out of date.
-    $items['events'] = function () use ($pdf, $m, $data, $h2, $whole, $measure, $chips, $chipsHead, $hex, $light, $pri, $on, $fs) {
-        if (empty($m['show']['events'])) return;
+    $items['events'] = function () use ($pdf, $data, $h2, $whole, $measure, $chips, $chipsHead, $hex, $light, $pri, $on, $fs) {
         $st = array('head' => $hex($light), 'cell' => '#ffffff', 'line' => '#c9ced6', 'duel' => $hex($pri), 'on' => $hex($on), 'pdf' => true);
         $grids = array(array('MnEventsInd', $data['eventGrid'], false), array('MnEventsTeam', $data['teamGrid'], true));
         $any = $data['eventGrid'] || $data['teamGrid'] || $data['events'] || $data['divisions'] || $data['classes'] || $data['faces'];

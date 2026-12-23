@@ -146,7 +146,7 @@ $class   = (string) ($_POST['class'] ?? '');
 if ($class === '' || !isset($classes[$class])) $class = (string) array_key_first($classes);
 
 $sessions = bk_comp_sessions($tourId);
-$sesStates = bk_session_states($tourId, $cfg, $sessions);   // open, closed, waiting for the earlier ones…
+$sesStates = bk_session_states($tourId, $cfg, $sessions);   // open, closed, waiting for another one to be full…
 $sessionOrder = intval($_POST['session'] ?? 0);
 $request = trim((string) ($_POST['request'] ?? ''));
 
@@ -601,7 +601,7 @@ foreach ($sessions as $s) {
     // Specific gauge: places for THIS profile. null = no constraint known.
     $pl = array_key_exists($o, $profileLeft) ? $profileLeft[$o] : null;
     $profFull = ($pl !== null && $pl < 1);
-    // Departure closed, not open yet or waiting for the earlier ones (lib/sessionrules.php), or not
+    // Departure closed, not open yet or waiting for another one to be full (lib/sessionrules.php), or not
     // open yet to the archer's club (early openings).
     $shut = isset($sesStates[$o]) && !$sesStates[$o]['open']
         && !($editRow && bk_session_open_for_change($tourId, $cfg, $sesStates[$o]));

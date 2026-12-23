@@ -118,10 +118,12 @@ if (isset($_GET['wa'])) {
         }
         $V['duels'] = array('face' => bk_cs_duel_face($row), 'series' => $ds);
     }
+    // A score of 1 is the fictitious ranking of a competition of matches only (lib/stats.php).
+    $noScore = intval($row->QuScore) <= 1 && empty($me['arrows']);
     $dd = bk_comp_discipline($row->ToType, $row->ToTypeSubRule, $row->ToTypeName);
     $V += array('title' => (string) $row->ToName, 'dates' => bk_date_range($row->ToWhenFrom, $row->ToWhenTo),
         'catLabel' => ($row->DivDescription ?: $row->EnDivision) . ' · ' . ($row->ClDescription ?: $row->EnClass), 'icon' => $dd['key'],
-        'score' => intval($row->QuScore), 'rank' => intval($row->QuClRank), 'field' => in_array(intval($row->ToCategory), array(4, 8), true),
+        'score' => $noScore ? 0 : intval($row->QuScore), 'rank' => $noScore ? 0 : intval($row->QuClRank), 'field' => in_array(intval($row->ToCategory), array(4, 8), true),
         'labels' => bk_cs_dist_labels($row), 'me' => $me, 'face' => bk_cs_face_kind($row), 'back' => bk_public_url('stats.php'));
     $V['canCmp'] = $canCmp;
     $V['cmpUrl'] = bk_public_url('stats-comp.php?e=' . intval($row->EnId) . '&cmp=');

@@ -53,6 +53,7 @@ $lang['O_PWD_CHANGE'] = 'Ein Veranstalter hat sein lokales Passwort geändert (s
 $lang['O_SAVE_BLOCK'] = 'Speichern eines Wettkampfs abgelehnt: Code bereits von einem anderen Wettkampf verwendet, oder Konto nur lesend. Detail: Konto und gewünschter Code.';
 $lang['O_SESSIONS_REVOKE'] = 'Ein Administrator hat alle Sitzungen eines Veranstalters geschlossen.';
 $lang['O_SFA_ONLY'] = 'Eine Wettkampferstellung außerhalb der Extranet-Schnittstelle wurde zu SYNCHRO_FFTA umgeleitet (Option „Erstellung nur über SYNCHRO_FFTA“).';
+$lang['O_QS_BLOCK'] = 'Ein Konto wollte die Schnellerstellung von ianseo öffnen, die auf einem gemeinsam genutzten Server gesperrt ist.';
 $lang['O_SFA_ONLY_SET'] = 'Ein Administrator hat die Option „Erstellung nur über SYNCHRO_FFTA“ ein- oder ausgeschaltet.';
 $lang['O_RANKINGS_REREAD'] = 'Ein Administrator hat die nationalen Ranglisten eines Wettkampfs neu gelesen (Mindestergebnisse).';
 $lang['O_SHOP_LOGIN_FAIL'] = 'Anmeldung eines Helfers (Verpflegung, Akkreditierung, ianseo) abgelehnt.';

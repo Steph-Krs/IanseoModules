@@ -89,7 +89,8 @@ function bk_pal_heading($heading)
     elseif (strpos($f, 'beursault') !== false)                          $code = 'B';
     elseif (strpos($f, '1440') !== false)                               $code = 'D';
     elseif (preg_match('/tournoi|\bu11\b/', $f))                        $code = 'P';
-    elseif (strpos($f, 'exterieur') !== false)                          $code = 'T';
+    // "Tir TAE" since season 2023, "Tir à l'Arc Extérieur" from 2019.
+    elseif (preg_match('/exterieur|\btae\b/', $f))                      $code = 'T';
     elseif (preg_match('/fita|2 ?x ?70|international/', $f))            $code = $late ? 'T' : 'F';
     elseif (preg_match('/federal|2 ?x ?50|national/', $f))              $code = $late ? 'T' : 'E';
     else                                                                $code = '';
@@ -538,8 +539,16 @@ function bk_pal_round($row, $birthYear, array $seasonCls = array())
     } elseif ($disc !== 'beursault' && $face > 0) {
         $faceW = $face; $faceKey = (string) $face; $faceLabel = $face . ' cm';
     }
+    // Two courses given as one total: a combination of its own, it does not compare with one course.
+    $off = bk_stats_official_max($disc);
+    if ($pegs && $off > 0 && $max > $off) {
+        $faceKey .= 'x'; $faceLabel = trim($faceLabel . ' · ' . bk_t('PalCourses', intdiv($max, $off)), ' ·');
+    }
+    // A score of 1 is a fictitious ranking, not a shoot (lib/stats.php, bk_stats_flag_no_score).
+    $shot = $score > 1 || $honours !== null;
+    if (!$shot) { $score = 0; $arrows = 0; }
     $walk = 0;
-    if (in_array($code, array('S', 'F', 'E', 'T'), true) && $dist > 0) {
+    if ($shot && in_array($code, array('S', 'F', 'E', 'T'), true) && $dist > 0) {
         $walk = intval($arrows / ($code === 'S' ? 3 : 6)) * 2 * $dist;
     }
 
@@ -555,7 +564,7 @@ function bk_pal_round($row, $birthYear, array $seasonCls = array())
         'faceW' => $faceW, 'faceKey' => $faceKey, 'faceLabel' => $faceLabel,
         'combo' => $disc . '|' . $bow . '|' . $dist . '|' . $faceKey,
         'score' => $score, 'max' => $max, 'best1' => 0,
-        'complete' => true, 'rank' => intval($row->BpRank),
+        'complete' => $shot, 'shot' => $shot, 'rank' => $shot ? intval($row->BpRank) : 0,
         'arrows' => $arrows, 'walk' => $walk, 'honours' => $honours,
         'src' => 'pal', 'conf' => $conf, 'official' => $official,
         'badge' => $official && intval($row->BpCounted) === 1 && in_array($conf, array('exact', 'data'), true),
@@ -648,6 +657,8 @@ function bk_pal_local_keys(array $local)
         $d = $r['date'];
         for ($i = 0; $i < 8 && $d <= $r['dateTo']; $i++) {
             $k[$d . '|' . $r['score']] = true;
+            // Rounds of one entry counted apart: the record may give their total.
+            if (!empty($r['total'])) $k[$d . '|' . $r['total']] = true;
             $d = date('Y-m-d', strtotime($d . ' +1 day'));
         }
     }

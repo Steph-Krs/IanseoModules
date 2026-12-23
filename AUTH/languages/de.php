@@ -44,6 +44,7 @@ $lang['SfaUninstalled']    = 'Wird das Modul SYNCHRO_FFTA deinstalliert, gilt di
 $lang['SfaSave']           = 'Speichern';
 $lang['SfaSaved']          = 'Einstellung gespeichert.';
 $lang['SfaRedirect']       = 'Auf diesem Server wird ein Wettkampf aus seiner Veranstaltung im FFTA-Extranet erstellt.';
+$lang['QsOff']             = 'Die Schnellerstellung von ianseo ist auf diesem Server gesperrt: Ihre Voreinstellungen (Veranstalter, Ort, Regelwerk) wären für alle Veranstalter dieselben.';
 $lang['SfaImportNew']      = 'auf diesem Server wird ein neuer Wettkampf aus dem FFTA-Extranet erstellt; nur ein bereits vorhandener Wettkampf kann erneut importiert werden.';
 $lang['SaveOwnerOnly']      = 'Nur der Eigentümer des Turniers (oder ein Administrator) kann dessen Code ändern.';
 $lang['LoginRequired']      = 'Benutzername und Passwort erforderlich.';
@@ -79,6 +80,7 @@ $lang['StructDept']         = '{$a[name]} (Dep. {$a[n]})';
 $lang['StructLeague']       = '{$a[name]} (Liga {$a[n]})';
 $lang['DeployMkdir']        = '{$a} kann nicht erstellt werden';
 $lang['DeployCopy']         = 'Kopieren fehlgeschlagen: {$a}';
+$lang['DeployLocked']       = 'Die ianseo-Dateien sind schreibgeschützt (Normalzustand eines Online-Servers): Die nächtliche Wartung stellt sie von selbst neu bereit. Um es sofort zu tun, auf dem Server: sudo ianseo-unlock, hier neu bereitstellen, dann sudo ianseo-lock.';
 $lang['DeploySelfheal']     = 'Sicherheitsnetz automatische Neubereitstellung: {$a}';
 $lang['CfgMissing']         = 'Common/config.inc.php nicht gefunden.';
 $lang['CfgRead']            = 'config.inc.php kann nicht gelesen werden.';
@@ -532,6 +534,7 @@ $lang['StRegistrars']     = 'Melden andere Schützen an';
 
 /* Deployment (admin/deploy.php) */
 $lang['DpDone']           = 'Dateien nach Modules/Authentication/ bereitgestellt.';
+$lang['DpNothing']        = 'Nichts zu kopieren: Die bereitgestellten Dateien sind bereits die des Moduls.';
 $lang['DpIncomplete']     = 'Bereitstellung unvollständig: {$a}';
 $lang['DpDeployFirst']    = 'Stellen Sie zuerst die Dateien bereit.';
 $lang['DpAdminFirst']     = 'Legen Sie zuerst ein aktives ADMIN-Konto an (Seite Benutzer), sonst kann niemand den Server mehr aus der Ferne verwalten.';
@@ -1235,9 +1238,6 @@ $lang['LinkSecState'] = 'Das Veranstalterkonto {$a} öffnet diesen Schützenbere
 $lang['LinkUnlink'] = 'Verknüpfung entfernen';
 $lang['LinkRemoved'] = 'Verknüpfung entfernt: Der Veranstalterbereich verlangt wieder eine Anmeldung im Lizenzinhaber-Bereich.';
 $lang['UsLogFor'] = 'für';
-$lang['UsLogByClub'] = 'durch den Vereinsverantwortlichen';
-$lang['UsLogByClubmate'] = 'durch ein Mitglied desselben Vereins';
-$lang['UsLogByDelegate'] = 'durch eine bevollmächtigte Person';
 
 // Export / import of a competition with the module's data (booking/lib/transfer.php)
 $lang['XferMenuExport'] = 'Export mit AUTH';

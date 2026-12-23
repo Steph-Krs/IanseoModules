@@ -53,6 +53,7 @@ $lang['O_PWD_CHANGE'] = 'Un organisateur a changé son mot de passe local (ses a
 $lang['O_SAVE_BLOCK'] = 'Enregistrement d\'une compétition refusé : code déjà porté par une autre compétition, ou compte en lecture seule. Détail : compte et code demandé.';
 $lang['O_SESSIONS_REVOKE'] = 'Un administrateur a fermé toutes les sessions d\'un organisateur.';
 $lang['O_SFA_ONLY'] = 'Une création de compétition hors de la passerelle extranet a été renvoyée vers SYNCHRO_FFTA (option « création réservée à SYNCHRO_FFTA »).';
+$lang['O_QS_BLOCK'] = 'Un compte a voulu ouvrir la création rapide d\'ianseo, fermée sur un serveur partagé.';
 $lang['O_SFA_ONLY_SET'] = 'Un administrateur a activé ou désactivé l\'option « création réservée à SYNCHRO_FFTA ».';
 $lang['O_RANKINGS_REREAD'] = 'Un administrateur a relu les classements nationaux d\'une compétition (minima).';
 $lang['O_SHOP_LOGIN_FAIL'] = 'Connexion d\'un bénévole (buvette, greffe, ianseo) refusée.';

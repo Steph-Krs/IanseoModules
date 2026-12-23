@@ -36,9 +36,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $action = $_POST['action'] ?? '';
         if ($action == 'deploy') {
             $errors = array();
+            $was = aut_dist_status();
             if (aut_deploy($errors)) {
-                aut_log('DEPLOY', $_SESSION['AUTH_User'] ?? 'local');
-                $msgOk = htmlspecialchars(aut_t('DpDone'));
+                $same = $was['deployed'] && !$was['drift'];
+                if (!$same) aut_log('DEPLOY', $_SESSION['AUTH_User'] ?? 'local');
+                $msgOk = htmlspecialchars(aut_t($same ? 'DpNothing' : 'DpDone'));
             } else {
                 $msgErr = htmlspecialchars(aut_t('DpIncomplete', implode(' ; ', $errors)));
             }

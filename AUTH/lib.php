@@ -1372,6 +1372,73 @@ function aut_sfa_guard() {
     die();
 }
 
+/** Scripts of ianseo's Quick Setup (rev 127). */
+function aut_quick_setup_scripts() {
+    return array('/Tournament/SetupDefaults.php', '/Tournament/QuickSetup.php', '/Tournament/QS_PostCreate.php');
+}
+
+/**
+ * ianseo's Quick Setup is closed to every account, the administrator included: its defaults
+ * (organiser, place, rules) are ONE set for the whole server, and the core lets anyone signed in
+ * change them, without any right checked. The server's console keeps it (early return of the
+ * bootstrap).
+ */
+function aut_quick_setup_guard() {
+    global $CFG;
+    $s = aut_script_rel();
+    if (strcasecmp($s, '/Tournament/index.php') === 0) {
+        // Turned on once, it would send every organiser from this page to the Quick Setup: the
+        // core skips that redirection under this constant, its only use.
+        if (!defined('QS_LOADING_FUNCTIONS_ONLY')) define('QS_LOADING_FUNCTIONS_ONLY', 1);
+        return;
+    }
+    if (!in_array(mb_strtolower($s), array_map('mb_strtolower', aut_quick_setup_scripts()), true)) return;
+    aut_log('QS_BLOCK', ($_SESSION['AUTH_User'] ?? '') . ' ' . $s);
+    aut_flash_set(aut_t('QsOff'));
+    CD_redirect($CFG->ROOT_DIR . 'index.php');
+    die();
+}
+
+/**
+ * The core's screens that show, replace or delete a photo from the number of a participant, without
+ * checking which competition the participant belongs to: script → parameter. The "previous photos"
+ * of Partecipants/LookupTableLoad.php are for the administrator only (aut_admin_only_paths).
+ */
+function aut_photo_scripts() {
+    return array(
+        '/partecipants/list-photo.php'                      => 'id',
+        '/participants/photo.php'                           => 'id',
+        '/partecipants-exp/common/photo.php'                => 'id',
+        '/partecipants-exp/actions/xmlcheckphoto.php'       => 'id',
+        '/partecipants-exp/iframes/photomanager_iframe.php' => 'id',
+        '/accreditation/accreditationpictureimage.php'      => 'Id',
+    );
+}
+
+/** A photo only for the accounts that may open its competition (organisers and volunteers). */
+function aut_photo_guard() {
+    global $CFG;
+    if (!empty($_SESSION['AUTH_ROOT'])) return;
+    $s = mb_strtolower(aut_script_rel());
+    $param = aut_photo_scripts()[$s] ?? '';
+    if ($param === '') return;
+    $v = $_REQUEST[$param] ?? '';
+    if ($v === '' || $v === '0') return;
+    // Digits only: MySQL and PHP do not read "12abc" or "1.2e1" the same way.
+    if (is_string($v) && ctype_digit($v)) {
+        $r = safe_fetch(safe_r_sql("SELECT ToCode FROM Entries INNER JOIN Tournament ON ToId=EnTournament WHERE EnId=" . intval($v)));
+        if ($r && aut_code_allowed($r->ToCode)) return;
+    }
+    http_response_code(403);
+    if (in_array(basename($s), array('list-photo.php', 'photo.php'), true)) {
+        // Shown inside a page: the core's own "no photo" picture rather than a broken image.
+        header('Content-Type: image/jpeg');
+        header('Cache-Control: private, no-store');
+        @readfile($CFG->DOCUMENT_PATH . 'Common/Images/nophoto.jpeg');
+    }
+    die();
+}
+
 /**
  * Anti-overwrite barrier when a competition is saved.
  * The core's guard (Tournament/index.php:34) only applies when $_SESSION['TourId'] == -1: a
@@ -1561,6 +1628,21 @@ function aut_imp_apply_org($u) {
     $_SESSION['AUTH_VIEWS'] = array();               // hides the view selector during the observation
 }
 
+/**
+ * Observing an organiser: this module's own pages take no form at all. Several (competitions,
+ * tickets, what's new) rely on the account's scope and not on ianseo's rights, so the read-only
+ * ceiling does not reach them. Same rule as the licensee side (booking/public/boot.php).
+ */
+function aut_imp_guard_post() {
+    if (empty($_SESSION['AUTH_RO']) || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') return;
+    $page = aut_script_rel();
+    if (stripos($page, '/Modules/Custom/AUTH/') !== 0) return;
+    if (strcasecmp($page, '/Modules/Custom/AUTH/admin/impersonate.php') === 0) return;   // changes or ends the observation
+    aut_flash_set(aut_t('SaveReadOnly'));
+    CD_redirect($GLOBALS['CFG']->ROOT_DIR . 'Modules/Custom/AUTH/index.php');
+    die();
+}
+
 /* ------------------------------------------------------------------ */
 /* Rights given to the core (ACL interface)                            */
 /*                                                                      */
@@ -1603,9 +1685,11 @@ function aut_acl_check($authEnabled, $checkCompAcl, $feature, $subFeature, $leve
     if (empty($_SESSION['AUTH_User']) || empty($_SESSION['AUTH_ENABLE'])) return false;
     if (aut_vol_session()) return aut_vol_acl_check($feature, $subFeature, $level, $toCode);
     if (!empty($_SESSION['AUTH_ROOT'])) return AclReadWrite;
-    // "From another account" view (AUTH_RO): every grant is capped at READ ONLY → the core
-    // itself refuses any write (single defence).
+    // "From another account" view (AUTH_RO): every grant is capped at READ ONLY. Asked for more, the
+    // answer has to be a refusal: checkFullACL lets the page run on any level it gets back, even
+    // one under the level it asked for.
     $grant = empty($_SESSION['AUTH_RO']) ? AclReadWrite : AclReadOnly;
+    if ($level > $grant) return false;
     // Server operations (AclRoot feature WITHOUT a competition = database updates, global
     // settings): reserved to the administrator, never granted to a mere organiser, even when
     // the core page does not check it itself.
@@ -1996,10 +2080,14 @@ function aut_is_admin_only_script() {
  * next cron run (which also sweeps the clubs of the competitions, not only the federation file).
  */
 function aut_logos_hook_entry_save() {
-    if (stripos(aut_script_rel(), '/Partecipants/') !== 0) return;
-    // bytes: an ASCII request parameter (Command)
-    $cmd = strtoupper((string) ($_REQUEST['Command'] ?? ''));
-    if ($cmd !== 'SAVE' && $cmd !== 'SAVE_CONTINUE') return;
+    $s = aut_script_rel();
+    if (stripos($s, '/Partecipants/') !== 0) return;
+    // Since ianseo rev 127, the form is saved by a script of its own, without a Command.
+    if (strcasecmp($s, '/Partecipants/PopEdit-save.php') !== 0) {
+        // bytes: an ASCII request parameter (Command)
+        $cmd = strtoupper((string) ($_REQUEST['Command'] ?? ''));
+        if ($cmd !== 'SAVE' && $cmd !== 'SAVE_CONTINUE') return;
+    }
 
     // Club codes typed in the form (main + up to 2 secondary ones),
     // normalised as the core does just before writing into Countries.
@@ -2116,12 +2204,15 @@ function aut_request_bootstrap() {
             }
             aut_session_apply($u, $role, $scope);
             aut_imp_apply_org($u);               // "from another account" view (admin, read only)
+            aut_imp_guard_post();
             // The archer session of the same browser survives the opening of a competition.
             if (!aut_imp_get()) {
                 require_once __DIR__ . '/space-lib.php';
                 aut_space_bind($s->AsnId, $s->AsnBkSession ?? 0);
             }
             aut_sfa_guard();                     // option: competitions created only through SYNCHRO_FFTA
+            aut_quick_setup_guard();             // ianseo's Quick Setup: one set of defaults for the whole server
+            aut_photo_guard();                   // photos of the competitions of the account only
             aut_guard_tournament_save($role);    // anti-overwrite barrier (the core's one can be bypassed)
             // server pages (update / repair): administrator only
             if (empty($_SESSION['AUTH_ROOT']) && aut_is_admin_only_script()) {
@@ -3140,6 +3231,10 @@ function aut_dist_status() {
     return $st;
 }
 
+/**
+ * Copies dist/ to Modules/Authentication/. A file already identical is left alone: on an online
+ * server the core is read-only (ianseo-lock), copying it again would fail for nothing.
+ */
 function aut_deploy(&$errors = array()) {
     $dst = aut_auth_dir();
     if (!is_dir($dst) && !@mkdir($dst, 0755, true)) {
@@ -3147,8 +3242,16 @@ function aut_deploy(&$errors = array()) {
         return false;
     }
     $ok = true;
+    $st = aut_dist_status();
     foreach (aut_dist_files() as $f) {
-        if (!@copy(aut_dist_dir() . '/' . $f, $dst . '/' . $f)) {
+        if ($st['files'][$f]['same']) continue;
+        $to = $dst . '/' . $f;
+        if (!is_writable(is_file($to) ? $to : $dst)) {
+            $errors[] = aut_t('DeployLocked');   // one reason for every file: said once
+            $ok = false;
+            break;
+        }
+        if (!@copy(aut_dist_dir() . '/' . $f, $to)) {
             $errors[] = aut_t('DeployCopy', $f);
             $ok = false;
         }

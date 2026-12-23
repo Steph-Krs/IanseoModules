@@ -22,7 +22,7 @@ require_once dirname(__DIR__) . '/lib/sessionrules.php';  // dates of each depar
 require_once dirname(__DIR__) . '/lib/agrements.php';    // approval numbers typed
 require_once dirname(__DIR__) . '/lib/pricing.php';  // advanced tariff
 require_once dirname(__DIR__) . '/lib/payment.php';  // means of payment
-require_once dirname(__DIR__) . '/lib/mandate.php';  // bk_mandate_visible
+require_once dirname(__DIR__) . '/lib/mandate.php';  // bk_mandate_public_url
 require_once dirname(__DIR__) . '/lib/archer.php';   // bk_csrf_*
 require_once dirname(__DIR__) . '/lib/adopt.php';    // bk_adopt_check (kept across a re-import)
 require_once dirname(__DIR__) . '/lib/ui.php';       // bk_e
@@ -165,7 +165,8 @@ function bk_adm_ses_rows($post)
         $ses[intval($o)] = array('from' => bk_adm_period_post($r, 'from'), 'to' => bk_adm_period_post($r, 'to'),
             'mod' => bk_adm_period_post($r, 'mod'), 'cancel' => bk_adm_period_post($r, 'cancel'),
             'wait_all' => !empty($r['wait_all']), 'auto_after' => !empty($r['auto_after']));
-        if (isset($r['state'])) $ses[intval($o)]['state'] = $r['state'];
+        if (isset($r['state'])) list($ses[intval($o)]['state'], $ses[intval($o)]['after']) = bk_session_state_parse($r['state']);
+        if (isset($r['state_was'])) $ses[intval($o)]['state_was'] = (string) $r['state_was'];
     }
     return $ses;
 }
@@ -266,7 +267,6 @@ function bk_adm_save_level3($tourId, $post)
     }
     // Mandate visibility: written only when the box was there (it only is when a mandate
     // exists) — keeps the three states.
-    if (!empty($post['show_mandate_present'])) $save['show_mandate'] = !empty($post['show_mandate']);
     // Satisfaction survey, one registration per archer: level 3 only.
     if (!empty($post['survey_present'])) $save['survey'] = !empty($post['survey']);
     if (!empty($post['single_reg_present'])) $save['single_reg'] = !empty($post['single_reg']);
@@ -373,7 +373,7 @@ $aside = json_decode((string) ($cfg->BcAdvancedBackup ?? ''), true);
 if (is_array($aside)) {
     foreach (bk_comp_advanced_cols() as $c) if (array_key_exists($c, $aside)) $cfg3->$c = $aside[$c];
 }
-$cfg3->BcPublishLevel = 3;   // bk_mandate_visible: the rule of level 3
+$cfg3->BcPublishLevel = 3;
 // Address given to the archers: the page of this competition in their space. Not signed in,
 // they sign in first and come back to it (bk_require_archer / bk_next_after_login).
 $publicUrl = bk_share_url('competition.php?t=' . $TOUR);
@@ -459,18 +459,31 @@ function bk_title($tag, $title, $help = '')
  * departure its state, four dates in one cell — start and end of the registration, end of the
  * changes and of the cancellations by the archer — and the two boxes of its waiting list. An
  * empty date shows its default (start: now; the three others: the departure's limit, 1 h before it
- * starts or the eve at 23:59) and stays empty when saved unchanged (ses[n][x_def]). A first row
- * applies its values to every departure, block by block (assets/competition.js, which also checks
- * the order of the dates before sending). $typed: the posted rows, shown again after a refused
- * save, or null.
+ * starts or the eve at 23:59) and stays empty when saved unchanged (ses[n][x_def]). A first row,
+ * filled with the values of the first departure, applies its values to every departure, block by
+ * block (assets/competition.js, which also checks the order of the dates before sending).
+ * $typed: the posted rows, shown again after a refused save, or null.
  */
 function bk_adm_session_rules($tourId, $cfg, $sessions, $typed = null)
 {
     if (!$sessions) return '';
+    $states = bk_session_states($tourId, $cfg, $sessions);   // first: it may open a departure for good
     $rules  = bk_session_rules($tourId);
-    $states = bk_session_states($tourId, $cfg, $sessions);
+    $orders = array_map(function ($x) { return intval($x->SesOrder); }, $sessions);
     $now    = bk_comp_now($tourId);
-    $labels = array(BK_SES_OPEN => bk_t('AcSesOpen'), BK_SES_CLOSED => bk_t('AcSesClosed'), BK_SES_AFTER_FULL => bk_t('AcSesAfterFull'));
+    $labels = array(BK_SES_OPEN => bk_t('AcSesOpen'), BK_SES_CLOSED => bk_t('AcSesClosed'));
+    // State of departure $o ($cur: bk_session_state_key): open, closed, or once one of the others is
+    // full. 0 = the quick entry, which offers every departure.
+    $stateOpts = function ($o, $cur) use ($labels, $sessions) {
+        $l = $labels;
+        foreach ($sessions as $x) {
+            $n = intval($x->SesOrder);
+            if ($n !== $o) $l[bk_session_state_key(BK_SES_AFTER_FULL, $n)] = bk_t('AcSesAfterFull', $n);
+        }
+        $h = '';
+        foreach ($l as $k => $lab) $h .= '<option value="' . bk_e($k) . '"' . ((string) $k === $cur ? ' selected' : '') . '>' . bk_e($lab) . '</option>';
+        return $h;
+    };
     $cols = array('from' => 'AcDatesColFrom', 'to' => 'AcDatesColTo', 'mod' => 'AcDatesColMod', 'cancel' => 'AcDatesColCancel');
     $own  = array('from' => 'BdOpenFrom', 'to' => 'BdOpenTo', 'mod' => 'BdModUntil', 'cancel' => 'BdCancelUntil');
     list($qW, $hW) = bk_help(bk_e(bk_t('AcWaitAllHint')));
@@ -496,43 +509,36 @@ function bk_adm_session_rules($tourId, $cfg, $sessions, $typed = null)
         return '<button type="button" class="sa-btn bk-ses-go" data-ses-apply="' . $col . '">' . bk_e(bk_t('AcSesApply')) . '</button>';
     };
 
-    // Quick entry: values applied to every departure, block by block.
-    $opts = '';
-    foreach ($labels as $k => $lab) $opts .= '<option value="' . $k . '">' . bk_e($lab) . '</option>';
-    $quick = '<tr class="bk-ses-quick"><td class="bk-hint">' . bk_e(bk_t('AcSesQuick')) . '</td>'
-        . '<td><select data-ses-src="state">' . $opts . '</select>' . $apply('state') . '</td>'
-        . '<td>' . $dates(function ($k) { return '<input type="datetime-local" data-ses-src="' . $k . '">'; }) . $apply('dates') . '</td>'
-        . '<td>' . $boxes(false, true, function ($c) { return ' data-ses-src="' . $c . '"'; }) . $apply('wait') . '</td><td></td></tr>';
-    if (count($sessions) < 2) $quick = '';
-
     $h = bk_title('h3', bk_t('AcSesTitle'), bk_e(bk_t('AcSesHint')))
         . '<input type="hidden" name="ses_present" value="1"><div class="bk-scroll"><table class="bk-t bk-sesrules" data-ses-msg="'
         . bk_e(json_encode($msgs)) . '"><tr><th>' . bk_e(bk_t('SsDeparture')) . '</th><th>' . bk_e(bk_t('AcSesState')) . '</th><th>'
-        . bk_e(bk_t('AcDatesCol')) . '</th><th>' . bk_e(bk_t('AcWaitCol')) . ' ' . $qW . $qA . '</th><th>' . bk_e(bk_t('AcSesNow')) . '</th></tr>' . $quick;
+        . bk_e(bk_t('AcDatesCol')) . '</th><th>' . bk_e(bk_t('AcWaitCol')) . ' ' . $qW . $qA . '</th><th>' . bk_e(bk_t('AcSesNow')) . '</th></tr>';
+    $quick = count($sessions) > 1;
 
     foreach ($sessions as $s) {
         $o = intval($s->SesOrder);
         $r = $rules[$o] ?? null;
-        $state = $r ? intval($r->BdState) : BK_SES_OPEN;
         $st = $states[$o] ?? array('open' => false, 'why' => '');
+        // The rule itself, whatever the level shown ($states only has it at level 3).
+        list($sv, $sa) = bk_session_state_of($r, $o, $orders);
+        $was = $state = bk_session_state_key($sv, $sa);
         $start = bk_session_start_at($tourId, $o, $s);
         $limit = bk_session_limit_at($tourId, $o, $s);
         $defs = array('from' => $now, 'to' => $limit, 'mod' => $limit, 'cancel' => $limit);
-        $date = function ($k) use ($o, $defs, $r, $own, $typed) {
-            if ($typed !== null) {
-                $v = (string) ($typed[$o][$k] ?? '');
-                $d = (string) ($typed[$o][$k . '_def'] ?? '');
-            } elseif (!$r || trim((string) $r->{$own[$k]}) === '') {
-                $v = $d = bk_dtval($defs[$k]);
-            } else {
-                $v = bk_dtval($r->{$own[$k]});
-                $d = '';
-            }
+        // Value shown and default of date $k.
+        $val = function ($k) use ($o, $defs, $r, $own, $typed) {
+            if ($typed !== null) return array((string) ($typed[$o][$k] ?? ''), (string) ($typed[$o][$k . '_def'] ?? ''));
+            if ($r && trim((string) $r->{$own[$k]}) !== '') return array(bk_dtval($r->{$own[$k]}), '');
+            return array(bk_dtval($defs[$k]), bk_dtval($defs[$k]));
+        };
+        $date = function ($k) use ($o, $val) {
+            list($v, $d) = $val($k);
             return '<input type="datetime-local" name="ses[' . $o . '][' . $k . ']" value="' . bk_e($v) . '" data-ses-col="' . $k . '">'
                 . ($d !== '' ? '<input type="hidden" name="ses[' . $o . '][' . $k . '_def]" value="' . bk_e($d) . '">' : '');
         };
         if ($typed !== null) {
-            $state = intval($typed[$o]['state'] ?? $state);
+            $state = (string) ($typed[$o]['state'] ?? $state);
+            $was = (string) ($typed[$o]['state_was'] ?? $was);
             $all = !empty($typed[$o]['wait_all']);
             $auto = !empty($typed[$o]['auto_after']);
         } else {
@@ -540,13 +546,23 @@ function bk_adm_session_rules($tourId, $cfg, $sessions, $typed = null)
             $auto = !$r || intval($r->BdAutoAfter);
         }
         if ($all) $auto = false;
-        $sel = '';
-        foreach ($labels as $k => $lab) $sel .= '<option value="' . $k . '"' . ($state === $k ? ' selected' : '') . '>' . bk_e($lab) . '</option>';
+        // Quick entry, filled from the first departure: values applied to every departure, block by block.
+        if ($quick) {
+            $h .= '<tr class="bk-ses-quick"><td class="bk-hint">' . bk_e(bk_t('AcSesQuick')) . '</td>'
+                . '<td><select data-ses-src="state">' . $stateOpts(0, $state) . '</select>' . $apply('state') . '</td>'
+                . '<td>' . $dates(function ($k) use ($val) {
+                    return '<input type="datetime-local" value="' . bk_e($val($k)[0]) . '" data-ses-src="' . $k . '">';
+                }) . $apply('dates') . '</td>'
+                . '<td>' . $boxes($all, $auto, function ($c) { return ' data-ses-src="' . $c . '"'; }) . $apply('wait') . '</td><td></td></tr>';
+            $quick = false;
+        }
         $h .= '<tr data-ses-row data-dep="' . bk_e(bk_t('DepCap', $o)) . '" data-limit="' . bk_e(bk_dtval($limit)) . '" data-start="'
             . bk_e(bk_dtval($start)) . '">'
             . '<td><b>' . bk_e(bk_t('DepCap', $o)) . '</b>' . ($s->SesName ? '<br>' . bk_e($s->SesName) : '')
             . ($start !== '' ? '<br><span class="bk-hint">' . bk_e(bk_date_time($start)) . '</span>' : '') . '</td>'
-            . '<td><select name="ses[' . $o . '][state]" data-ses-col="state">' . $sel . '</select></td>'
+            . '<td><div class="bk-ses-auto" data-ses-auto' . (strpos($state, BK_SES_AFTER_FULL . ':') === 0 ? '' : ' hidden') . '>'
+            . bk_e(bk_t('AcSesAutoOpen')) . '</div><select name="ses[' . $o . '][state]" data-ses-col="state">' . $stateOpts($o, $state) . '</select>'
+            . '<input type="hidden" name="ses[' . $o . '][state_was]" value="' . bk_e($was) . '"></td>'
             . '<td>' . $dates($date) . '</td>'
             . '<td class="bk-ses-wait"><input type="hidden" name="ses[' . $o . '][auto_after]" value="0">'
             . $boxes($all, $auto, function ($c) use ($o) { return ' name="ses[' . $o . '][' . $c . ']" value="1" data-ses-col="' . $c . '"'; }) . '</td>'
@@ -628,6 +644,7 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 #bkadm .bk-ses-go { display:block; margin:4px auto 0; }
 #bkadm .bk-ses-err { color:crimson; font-size:13px; margin:6px 0 0; }
 #bkadm .bk-ses-off { color:#a86b00; }
+#bkadm .bk-ses-auto { font-size:12px; color:#0254a8; margin:0 0 3px; }
 #bkadm .bk-adv > summary { cursor:pointer; font-weight:600; color:#0254a8; margin:6px 0 6px; }
 #bkadm .bk-adv h3 { font-size:13px; color:#01367c; margin:10px 0 4px; }
 #bkadm .bk-cat-row { display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end;
@@ -859,17 +876,16 @@ foreach (array(1 => 'AcLvl1', 2 => 'AcLvl2', 3 => 'AcLvl3') as $n => $key) {
         . '<span class="bk-lvl-t"><span class="bk-lvl-n">' . $n . '</span>' . bk_e(bk_t($key)) . $q . '</span>' . $h . '</label>';
 }
 list($qLink, $hLink) = bk_help(bk_e(bk_t('AcLinkHint')));
+list($qInv, $hInv) = bk_help(bk_e(bk_t('AcInvLinkHint')));
 $out .= '<form method="post" id="bk-cfg" data-level="' . $level . '">' . aut_adm_default_submit() . bk_csrf_field()
     . '<input type="hidden" name="save_all" value="1">'
     . '<div class="bk-sec"><h2>' . bk_e(bk_t('AcOpenTitle')) . $qPub . '</h2>' . $hPub
     . '<div class="bk-levels">' . $levels . '</div>'
     . '<div class="bk-link" data-lvl="2 3"' . ($level >= 2 ? '' : ' hidden') . '>' . bk_e(bk_t('AcRegLink'))
     . ' <a href="' . bk_e($publicUrl) . '" target="_blank" rel="noopener">' . bk_e($publicUrl) . '</a>' . $qLink . $hLink . '</div>'
-    // The invitation's own link, to share with everyone (it needs no sign-in), once one exists.
-    . (trim((string) ($cfg->BcMandate ?? '')) !== ''
-        ? '<div class="bk-link">' . bk_e(bk_t('AcInvLink')) . ' ' . bk_copy_link_html(bk_mandate_public_url($TOUR))
-          . '<p class="sa-hint" style="margin:2px 0 0">' . bk_e(bk_t(bk_mandate_visible($cfg) ? 'AcInvLinkHint' : 'AcInvLinkHidden')) . '</p></div>'
-        : '')
+    // The invitation's own link, to share with everyone (it needs no sign-in): always public there.
+    . '<div class="bk-link" data-lvl="2 3"' . ($level >= 2 ? '' : ' hidden') . '>' . bk_e(bk_t('AcInvLink')) . ' '
+    . bk_copy_link_html(bk_mandate_public_url($TOUR)) . $qInv . $hInv . '</div>'
     . '<p class="bk-lvl-wait" id="bk-lvl-wait" hidden>' . bk_e(bk_t('AcLvlPending')) . '</p></div>';
 
 // ---- Level 1 (closed): the payments and the shop used or not; their tariffs below as soon as
@@ -1142,18 +1158,13 @@ $out .= $panel('3', 'restrict', '<div class="bk-sec">' . bk_title('h2', bk_t('Ac
 
 // ---- Level 3, what the archers see. Documents: the ianseo.net address is no longer asked, it
 //      is rebuilt from the online id given with the publication codes — only whether to show it.
-$hasMandate = trim((string) ($cfg3->BcMandate ?? '')) !== '';
 $dossardCard = bk_dossard_card($TOUR);
 $see = '<div class="bk-sec">'
     . bk_chk('show_gauges', $cfg3->BcShowGauges, bk_e(bk_t('AcShowGauges')))
     . bk_chk('scoresheet', $cfg3->BcAllowScoresheet, bk_e(bk_t('AcScoresheet')), '', bk_e(bk_t('AcScoresheetHint')))
     . bk_chk('show_dossard', !empty($cfg3->BcShowDossard), bk_t('AcShowDossard', bk_e($CFG->ROOT_DIR . 'Accreditation/IdCards.php?CardType=Q'))
-        . ($dossardCard === null ? ' <span class="bk-hint" style="color:#a86b00">' . bk_e(bk_t('AcNoDossard')) . '</span>' : ''))
-    . ($hasMandate
-        ? '<input type="hidden" name="show_mandate_present" value="1">'
-          . bk_chk('show_mandate', bk_mandate_visible($cfg3), bk_t('AcShowMandate', bk_e($ADMIN . 'mandate.php')))
-        : '<p class="bk-hint">' . bk_t('AcNoMandate', bk_e($ADMIN . 'mandate.php')) . '</p>');
-// Programme, participants, results and the ianseo.net page are always offered (bk_doc_on): said only.
+        . ($dossardCard === null ? ' <span class="bk-hint" style="color:#a86b00">' . bk_e(bk_t('AcNoDossard')) . '</span>' : ''));
+// Invitation, programme, participants, results and the ianseo.net page are always offered (bk_doc_on): said only.
 $see .= bk_title('h3', bk_t('DocsTitle'), bk_e(bk_t('AcDocsHint')))
     . '<p class="bk-hint">' . bk_e(bk_t('AcDocsAuto')) . '</p>'
     // Wishes (always offered to the archers: the "?" says it), after the competition.

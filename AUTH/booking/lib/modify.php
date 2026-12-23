@@ -258,6 +258,7 @@ function bk_reg_modify_after($tourId, $res)
     require_once __DIR__ . '/waitlist.php';
     $tourId = intval($tourId);
     $cfg = bk_comp_config($tourId);
+    bk_session_autoopen($tourId);   // the place taken may have been the last one
     if (!empty($res['validated'])) {
         foreach (array_unique(array_filter(array(intval($res['from']), intval($res['to'])))) as $o) bk_replan_session($tourId, $o, $cfg);
     }

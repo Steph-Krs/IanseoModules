@@ -94,7 +94,7 @@ quelques clics. Pensé pour les serveurs ianseo accessibles en ligne.
   Archery (livre 2, 2026). Comptent les compétitions World Archery, les compétitions du serveur
   déclarées au calendrier international avec la distinction (lue sur l'extranet par SYNCHRO_FFTA) et
   les compétitions nationales, toutes déclarées à World Archery (championnats de France, TNJ, D1,
-  finales DR et D2), sur le serveur ou dans le palmarès importé.
+  French Tour, finales DR et D2), sur le serveur ou dans le palmarès importé.
   Règles et visuels modifiables comme ceux des distinctions nationales (`booking/distinctions/`).
 - 📥 **Import du palmarès fédéral** : l'archer ajoute à ses statistiques tous ses résultats
   officiels depuis sa première licence. Une page le guide en 4 étapes illustrées : il ouvre
@@ -131,8 +131,8 @@ Tout se trouve dans l'onglet **Inscriptions en ligne** du menu (à côté de **M
 - ⏱️ **Modification et annulation** : jusqu'aux dates de chaque départ, par défaut 1 h avant son
   début (la veille si l'heure n'est pas saisie) : la dernière heure appartient à l'organisateur
   (feuilles de marque, blasonnage). Les délais sont rappelés à l'archer.
-- 🗓️ **Départ par départ** : ouvert, fermé, ou ouvert tout seul quand les départs précédents sont
-  complets ; liste d'attente pour toutes les inscriptions (l'organisateur valide) et validation
+- 🗓️ **Départ par départ** : ouvert, fermé, ou ouvert tout seul quand le départ de votre choix est
+  complet (il reste ensuite ouvert) ; liste d'attente pour toutes les inscriptions (l'organisateur valide) et validation
   automatique de la liste après la clôture. Option **une seule inscription par archer**, tous
   départs confondus.
 - 🪪 **Contrôle des licences chaque nuit** : avant la compétition, une inscription dont la licence

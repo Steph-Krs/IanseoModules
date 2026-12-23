@@ -3,7 +3,7 @@
    - Every level is in the page. Choosing one shows its settings at once ([data-lvl]), so it can be
      set up completely before saving puts it live; at levels 2 and 3 its parts are tabs
      ([data-tab]) — display only, every field stays in the form. The tab is kept per level for the
-     visit (sessionStorage).
+     visit (sessionStorage); an address ending in #tab=<name> opens that one (invitation page).
    - On a closed competition, the payments box shows the tariffs (saved with it).
    - Level 2 has its own fee field: it follows the one of the tariffs, and back.
    The explanations ("?") are the frame's (AUTH/assets/admin.js). */
@@ -74,6 +74,9 @@
     store(KEY + chosen(), t.getAttribute('data-tab'));
     show();
   });
+
+  var asked = /^#tab=([a-z]+)$/.exec(location.hash);
+  if (asked) store(KEY + chosen(), asked[1]);
 
   /* ---- The fee of level 2 and the one of the tariffs: one amount ---- */
   form.addEventListener('input', function (e) {
@@ -232,7 +235,9 @@
 })();
 
 // Departures of the registration period (admin/competition.php, bk_adm_session_rules):
-//  - quick entry: each block of the first row goes to every departure (dates: only those typed);
+//  - quick entry: each block of the first row (filled from the first departure by the server) goes
+//    to every departure; an emptied date is not applied;
+//  - a state "if session N is full" shows its note above the list;
 //  - "waiting list for every registration" ticked greys and unticks "automatic validation after";
 //    unticked, it ticks it again (the default; the organiser unticks it to validate by hand);
 //  - the order of the dates is checked before sending (opening < closing <= change limit <=
@@ -257,6 +262,11 @@
     auto.disabled = all.checked;
   }
   function grey(row, retick) { link(cell(row, 'wait_all'), cell(row, 'auto_after'), retick); }
+  // "This session will open automatically", above a state "if session N is full" ("2:N").
+  function auto(row) {
+    var note = row.querySelector('[data-ses-auto]');
+    if (note) note.hidden = cell(row, 'state').value.indexOf('2:') !== 0;
+  }
   function changed(el) { el.dispatchEvent(new Event('change', { bubbles: true })); }
 
   table.addEventListener('change', function (e) {
@@ -266,6 +276,7 @@
     }
     var row = e.target.closest('[data-ses-row]');
     if (row && e.target.matches('[data-ses-col="wait_all"]')) grey(row, true);
+    if (row && e.target.matches('[data-ses-col="state"]')) auto(row);
   });
   table.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-ses-apply]');
@@ -284,6 +295,8 @@
       (col === 'dates' ? ['from', 'to', 'mod', 'cancel'] : [col]).forEach(function (c) {
         var s = src(c), dst = cell(r, c);
         if (!s || !dst || (col === 'dates' && s.value === '')) return;
+        // "If session N is full" is not offered on session N itself: it keeps its state.
+        if (c === 'state' && !Array.prototype.some.call(dst.options, function (o) { return o.value === s.value; })) return;
         dst.value = s.value;
         changed(dst);
       });

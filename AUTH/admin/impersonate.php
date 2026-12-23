@@ -8,7 +8,7 @@
  *
  * The state is kept per session in the database (AuthSessions.AsnImp) to survive
  * CreateTourSession — see aut_imp_* in lib.php. The organiser read-only mode is enforced by
- * the core (AUTH_RO → dist/BlockFunction.php); on the licensee side, by public/boot.php (every
+ * the core (AUTH_RO → aut_acl_* in lib.php, through dist/BlockFunction.php); on the licensee side, by public/boot.php (every
  * POST refused). Logged (IMPERSONATE_START/END).
  *
  * Pure controller (no HTML output): POST + CSRF to ENTER, GET to LEAVE.
@@ -47,11 +47,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && aut_csrf_check()) {
     $type = (string) ($_POST['type'] ?? '');
 
     if ($type === 'org') {
-        // The organiser read-only mode is enforced by the DEPLOYED BlockFunction (AUTH_RO).
-        // While the deployed version ignores it, observing would give WRITE access to the
-        // target's competitions → refused first.
+        // The organiser read-only mode is enforced through the DEPLOYED BlockFunction: the current
+        // one hands every decision to lib.php (AUT_ACL_HOOKS), which caps the rights on AUTH_RO;
+        // the ones before 1.4.20 did it themselves. While the deployed version does neither,
+        // observing would give WRITE access to the target's competitions → refused first.
         $deployed = HTDOCS . '/Modules/Authentication/BlockFunction.php';
-        $roReady  = is_file($deployed) && strpos((string) @file_get_contents($deployed), 'AUTH_RO') !== false;
+        $code     = is_file($deployed) ? (string) @file_get_contents($deployed) : '';
+        $roReady  = strpos($code, 'AUT_ACL_HOOKS') !== false || strpos($code, 'AUTH_RO') !== false;
 
         $user = (string) ($_POST['user'] ?? '');
         $t = aut_get_user($user);

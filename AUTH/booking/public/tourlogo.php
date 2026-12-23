@@ -5,7 +5,7 @@
  *
  * The core's Common/TourLogo.php needs an organiser session (CheckTourSession): unusable from
  * the public side. This endpoint reads the same BLOB, limited to competitions whose mandate is
- * explicitly VISIBLE (bk_mandate_visible) → no image of an unpublished competition is exposed.
+ * public (bk_mandate_visible) → no image of an unpublished competition is exposed.
  */
 require_once __DIR__ . '/boot.php';
 require_once dirname(__DIR__) . '/lib/competition.php';

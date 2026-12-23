@@ -61,6 +61,14 @@ if (!empty($ret['COMP']) && is_array($ret['COMP']) && aut_sfa_create_only() && !
     }));
 }
 
+/* ---- ianseo's Quick Setup: closed to the accounts (aut_quick_setup_guard in lib.php), so its
+       entry goes too. The server's console keeps both. ---- */
+if ($_aut_on && !aut_is_localhost() && !empty($ret['MODS']) && is_array($ret['MODS'])) {
+    $ret['MODS'] = array_filter($ret['MODS'], function ($item) {
+        return !is_string($item) || strpos($item, 'Tournament/SetupDefaults.php') === false;
+    });
+}
+
 /* ---- Export and import of a competition WITH the module's data (booking/lib/transfer.php):
        "Export with AUTH" right after the Set's "Export for FFTA" (end of the Exports sub-menu
        otherwise), "Import of a competition with AUTH" right after the core's import. The sub-menu
@@ -423,8 +431,30 @@ if (!$_aut_vol && strcasecmp(aut_script_rel(), '/Main.php') === 0 && intval($_SE
         echo <<<'JS'
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    // The competition's table: the one holding the line "ORIS" (the banner above is a Tabella too).
     var d = AUT_LIC_ANOM, table = null;
+    // Cards since ianseo rev 127: the core's alert block, or the same one built where it goes.
+    var grid = document.querySelector('.ti-wrap > .ti-grid');
+    if (grid) {
+        var list = document.querySelector('.ti-wrap > .ti-alert ul');
+        if (!list) {
+            var box = document.createElement('div'), h = document.createElement('h3');
+            box.className = 'ti-alert';
+            h.innerHTML = '<i class="fa fa-exclamation-triangle"></i> ';
+            h.appendChild(document.createTextNode(d.title));
+            list = document.createElement('ul');
+            box.appendChild(h); box.appendChild(list);
+            grid.parentNode.insertBefore(box, grid);
+        }
+        d.rows.forEach(function (x) {
+            var li = document.createElement('li'), b = document.createElement('strong'), a = document.createElement('a');
+            b.textContent = x.msg; a.href = x.link;
+            a.innerHTML = '<i class="fa fa-link"></i> '; a.appendChild(document.createTextNode(x.count));
+            li.appendChild(b); li.appendChild(document.createTextNode(' ')); li.appendChild(a);
+            list.appendChild(li);
+        });
+        return;
+    }
+    // Before: the competition's table, the one holding the line "ORIS" (the banner above is a Tabella too).
     document.querySelectorAll('table.Tabella').forEach(function (t) {
         if (!table) t.querySelectorAll('th').forEach(function (th) { if (th.textContent.trim() === d.after) table = t; });
     });

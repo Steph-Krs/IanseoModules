@@ -44,6 +44,7 @@ $lang['SfaUninstalled']    = 'Si se desinstala el módulo SYNCHRO_FFTA, la opci�
 $lang['SfaSave']           = 'Guardar';
 $lang['SfaSaved']          = 'Ajuste guardado.';
 $lang['SfaRedirect']       = 'En este servidor, una competición se crea desde su prueba de la extranet FFTA.';
+$lang['QsOff']             = 'La creación rápida de ianseo está cerrada en este servidor: sus valores predefinidos (organizador, lugar, reglamento) serían los mismos para todos los organizadores.';
 $lang['SfaImportNew']      = 'en este servidor, una nueva competición se crea desde la extranet FFTA; solo se puede volver a importar una competición ya presente.';
 $lang['SaveOwnerOnly']      = 'Solo el propietario de la competición (o un administrador) puede cambiar su código.';
 $lang['LoginRequired']      = 'Se requieren identificador y contraseña.';
@@ -79,6 +80,7 @@ $lang['StructDept']         = '{$a[name]} (dpto. {$a[n]})';
 $lang['StructLeague']       = '{$a[name]} (liga {$a[n]})';
 $lang['DeployMkdir']        = 'No se puede crear {$a}';
 $lang['DeployCopy']         = 'Copia fallida: {$a}';
+$lang['DeployLocked']       = 'Los archivos de ianseo están protegidos contra escritura (estado normal de un servidor en línea): el mantenimiento nocturno los vuelve a desplegar por sí solo. Para hacerlo ahora, en el servidor: sudo ianseo-unlock, redesplegar aquí y luego sudo ianseo-lock.';
 $lang['DeploySelfheal']     = 'Red de seguridad de redespliegue automático: {$a}';
 $lang['CfgMissing']         = 'No se encuentra Common/config.inc.php.';
 $lang['CfgRead']            = 'No se puede leer config.inc.php.';
@@ -532,6 +534,7 @@ $lang['StRegistrars']     = 'Inscriben a otros arqueros';
 
 /* Deployment (admin/deploy.php) */
 $lang['DpDone']           = 'Archivos desplegados en Modules/Authentication/.';
+$lang['DpNothing']        = 'Nada que copiar: los archivos desplegados ya son los del módulo.';
 $lang['DpIncomplete']     = 'Despliegue incompleto: {$a}';
 $lang['DpDeployFirst']    = 'Despliegue primero los archivos.';
 $lang['DpAdminFirst']     = 'Cree primero una cuenta ADMIN activa (página Usuarios); de lo contrario, nadie podrá administrar el servidor de forma remota.';
@@ -1235,9 +1238,6 @@ $lang['LinkSecState'] = 'La cuenta de organizador {$a} abre este espacio de arqu
 $lang['LinkUnlink'] = 'Retirar este vínculo';
 $lang['LinkRemoved'] = 'Vínculo retirado: el espacio de organizador volverá a pedir una conexión al espacio del licenciado.';
 $lang['UsLogFor'] = 'para';
-$lang['UsLogByClub'] = 'por el responsable del club';
-$lang['UsLogByClubmate'] = 'por un miembro de su club';
-$lang['UsLogByDelegate'] = 'por una persona autorizada';
 
 // Export / import of a competition with the module's data (booking/lib/transfer.php)
 $lang['XferMenuExport'] = 'Exportación con AUTH';

@@ -86,8 +86,8 @@ in a few clicks. Designed for ianseo servers reachable online.
   1440 round), Arrowhead (field, 24 or 48 targets), with the scores of the World Archery Rulebook
   (book 2, 2026). They count World Archery competitions, the competitions of the server declared
   on the international calendar with the award (read on the FFTA extranet by SYNCHRO_FFTA) and the
-  national competitions, all declared to World Archery (French championships, TNJ, D1, DR and D2
-  finals), on the server or in the imported federation record. Rules
+  national competitions, all declared to World Archery (French championships, TNJ, D1, French
+  Tour, DR and D2 finals), on the server or in the imported federation record. Rules
   and pictures are editable like the national ones (`booking/distinctions/`).
 - 📥 **Federation record import**: the archer adds every official result since their first
   licence to their statistics. A page walks them through 4 illustrated steps: open « Mon
@@ -122,7 +122,7 @@ Everything is in the **Online registration** tab of the menu (beside **Modules**
 - ⏱️ **Changes and cancellations**: up to the dates of each session, by default 1 hour before it
   starts (the eve when no time is entered): the last hour belongs to the organiser (score sheets,
   faces). The archer is told the limits.
-- 🗓️ **Session by session**: open, closed, or open by itself once the earlier sessions are full;
+- 🗓️ **Session by session**: open, closed, or open by itself once the session you choose is full (it then stays open);
   waiting list for every registration (the organiser validates), and automatic validation of the
   waiting list after the closing. Option **one registration per archer**, whatever the session.
 - 🪪 **Licences checked every night**: before the competition, a registration whose licence is no

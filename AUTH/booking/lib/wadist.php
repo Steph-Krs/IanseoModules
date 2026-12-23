@@ -12,6 +12,7 @@
  * international calendar with this award — the "Distinction" the extranet shows, read by SYNCHRO_FFTA
  * into FftaEvents.FeDistinction (Target, Star, Arrow head) — and the national competitions, all
  * declared to World Archery (user, 2026-12-04): national championships, TNJ, D1, DR and D2 finals,
+ * and the French Tour (WFT, user, 2026-12-23),
  * recognised by their name (bk_wad_national), on this server or in the federation record. Nothing
  * else: a round of a competition that was not declared earns nothing, whatever its score.
  * "Pro-First" is a national challenge, not an international award (user, 2026-12-03).
@@ -65,7 +66,7 @@ function bk_wad_marks(array $tourIds)
 /**
  * Is this the name of a national competition (all declared to World Archery)? Names are typed freely
  * by the organisers, abbreviated or not, with the town before or after: national championships, TNJ,
- * D1, DR and D2 finals. A DR or D2 stage that is not the final does not count, nor a national
+ * D1, French Tour (WFT), DR and D2 finals. A DR or D2 stage that is not the final does not count, nor a national
  * championship of another federation (university, school, adapted sport, company). Checked against
  * every name of the record imports and competitions of the development base (2026-12-04).
  */
@@ -73,7 +74,7 @@ function bk_wad_national($name)
 {
     $n = mb_strtoupper(preg_replace('/\s+/u', ' ', (string) $name));
     if (preg_match('/\b(FFSU|UNSS|FFSA|SPORT ADAPT|ENTREPRISE|CORPO)/u', $n)) return false;
-    return (bool) preg_match('/CHAMPIONNATS? DE FRANCE|\bCHPTS? DE FRANCE|\bCHP DE FRANCE|\bCF JEUNES\b|\bTNJ ?[0-9]?\b|TOURNOI NATIONAL JEUNES?\b|\bD1\b|FINALE (NATIONALE )?(DES |DE LA |DU )?(DR|D2)\b/u', $n);
+    return (bool) preg_match('/CHAMPIONNATS? DE FRANCE|\bCHPTS? DE FRANCE|\bCHP DE FRANCE|\bCF JEUNES\b|\bTNJ ?[0-9]?\b|TOURNOI NATIONAL JEUNES?\b|\bD1\b|\bWFT ?[0-9]?\b|\bFRENCH TOUR\b|FINALE (NATIONALE )?(DES |DE LA |DU )?(DR|D2)\b/u', $n);
 }
 
 /** Does a round count for the World Archery awards of its discipline? $marks = bk_wad_marks(). */
@@ -136,7 +137,14 @@ function bk_wad_awards(array $rounds)
 {
     $marks = bk_wad_marks(array_map(function ($r) { return $r['tour'] ?? 0; }, $rounds));
     $out = array();
+    // Two field courses of one competition: their total too, for the award over 48 targets. Read
+    // before the last course, whose own context stays the one the next award is given in.
+    $read = array();
     foreach ($rounds as $r) {
+        if (!empty($r['both'])) $read[] = array('ref' => bk_round_ref($r), 'part' => 0) + $r['both'] + $r;
+        $read[] = $r;
+    }
+    foreach ($read as $r) {
         if (empty($r['complete']) || !bk_wad_eligible($r, $marks) || !($ctx = bk_wad_ctx($r))) continue;
         $k = $ctx['disc'] . '|' . $ctx['set'];
         if (!isset($out[$k])) $out[$k] = array('disc' => $ctx['disc'], 'set' => $ctx['set'], 'earned' => array(), 'best' => array(), 'rounds' => 0);
@@ -179,8 +187,10 @@ function bk_wad_set_name($disc, $set)
  */
 function bk_round_ref(array $r)
 {
+    if (!empty($r['ref'])) return $r['ref'];
     // bytes: an md5 is ASCII hex
-    return substr(md5(($r['tour'] ?? '') . '|' . ($r['date'] ?? '') . '|' . ($r['dist'] ?? '') . '|' . ($r['score'] ?? '')), 0, 12);
+    return substr(md5(($r['tour'] ?? '') . '|' . ($r['date'] ?? '') . '|' . ($r['dist'] ?? '') . '|' . ($r['score'] ?? '')
+        . (empty($r['part']) ? '' : '|' . $r['part'])), 0, 12);
 }
 
 /**
@@ -197,7 +207,7 @@ function bk_dist_tile(array $ctx, array $lv, array $r, $base, $honours = false)
         . '<div>' . bk_e(bk_t($honours ? 'DistHonours' : 'DistPts', $lv['score']) . ($text !== '' ? ' · ' . $text : ''))
         . ' <span class="ok" aria-hidden="true">✓</span></div>'
         . '<div>' . bk_e(bk_t('StatEarnedOn', bk_date_fr($r['date']))) . '</div>'
-        . '<div class="bk-sx-where">' . bk_e($r['name']) . '</div></div>';
+        . '<div class="bk-sx-where">' . bk_e(bk_stats_round_name($r)) . '</div></div>';
 }
 
 /**

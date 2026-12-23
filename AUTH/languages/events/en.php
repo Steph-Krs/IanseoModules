@@ -53,6 +53,7 @@ $lang['O_PWD_CHANGE'] = 'An organiser changed their local password (their other 
 $lang['O_SAVE_BLOCK'] = 'Saving a competition refused: code already used by another competition, or read-only account. Detail: account and requested code.';
 $lang['O_SESSIONS_REVOKE'] = 'An administrator closed all the sessions of an organiser.';
 $lang['O_SFA_ONLY'] = 'A competition creation outside the extranet gateway was sent to SYNCHRO_FFTA (option "creation reserved to SYNCHRO_FFTA").';
+$lang['O_QS_BLOCK'] = 'An account tried to open the ianseo Quick Setup, closed on a shared server.';
 $lang['O_SFA_ONLY_SET'] = 'An administrator turned the option "creation reserved to SYNCHRO_FFTA" on or off.';
 $lang['O_RANKINGS_REREAD'] = 'An administrator read again the national rankings of a competition (minima).';
 $lang['O_SHOP_LOGIN_FAIL'] = 'A volunteer sign-in (refreshment stand, check-in desk, ianseo) was refused.';

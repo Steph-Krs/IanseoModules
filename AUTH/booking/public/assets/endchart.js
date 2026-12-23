@@ -69,7 +69,7 @@
     box.type = 'checkbox'; box.checked = true;
     box.addEventListener('change', function () { picked[s.id] = box.checked; draw(); });
     lab.appendChild(box);
-    lab.appendChild(document.createTextNode(' ' + s.day + ' — ' + s.name + ' (' + s.score + ')'));
+    lab.appendChild(document.createTextNode(' ' + s.day + ' — ' + s.name + (s.score > 0 ? ' (' + s.score + ')' : '')));
     list.appendChild(lab);
   });
 

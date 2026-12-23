@@ -44,6 +44,7 @@ $lang['SfaUninstalled']    = 'Se il modulo SYNCHRO_FFTA viene disinstallato, l\'
 $lang['SfaSave']           = 'Salva';
 $lang['SfaSaved']          = 'Impostazione salvata.';
 $lang['SfaRedirect']       = 'Su questo server, una gara si crea dal suo evento dell\'extranet FFTA.';
+$lang['QsOff']             = 'La creazione rapida di ianseo è chiusa su questo server: le sue preimpostazioni (organizzatore, luogo, regolamento) sarebbero le stesse per tutti gli organizzatori.';
 $lang['SfaImportNew']      = 'su questo server, una nuova gara si crea dall\'extranet FFTA; solo una gara già presente può essere reimportata.';
 $lang['SaveOwnerOnly']      = 'Solo il proprietario della competizione (o un amministratore) può cambiarne il codice.';
 $lang['LoginRequired']      = 'Sono richiesti identificativo e password.';
@@ -79,6 +80,7 @@ $lang['StructDept']         = '{$a[name]} (dip. {$a[n]})';
 $lang['StructLeague']       = '{$a[name]} (lega {$a[n]})';
 $lang['DeployMkdir']        = 'Impossibile creare {$a}';
 $lang['DeployCopy']         = 'Copia non riuscita: {$a}';
+$lang['DeployLocked']       = 'I file di ianseo sono protetti da scrittura (stato normale di un server online): la manutenzione notturna li ridistribuisce da sola. Per farlo subito, sul server: sudo ianseo-unlock, ridistribuire qui, poi sudo ianseo-lock.';
 $lang['DeploySelfheal']     = 'Rete di sicurezza di ridistribuzione automatica: {$a}';
 $lang['CfgMissing']         = 'Common/config.inc.php non trovato.';
 $lang['CfgRead']            = 'Impossibile leggere config.inc.php.';
@@ -532,6 +534,7 @@ $lang['StRegistrars']     = 'Iscrivono altri arcieri';
 
 /* Deployment (admin/deploy.php) */
 $lang['DpDone']           = 'File distribuiti in Modules/Authentication/.';
+$lang['DpNothing']        = 'Niente da copiare: i file distribuiti sono già quelli del modulo.';
 $lang['DpIncomplete']     = 'Distribuzione incompleta: {$a}';
 $lang['DpDeployFirst']    = 'Distribuisca prima i file.';
 $lang['DpAdminFirst']     = 'Crei prima un account ADMIN attivo (pagina Utenti), altrimenti nessuno potrà più amministrare il server da remoto.';
@@ -1235,9 +1238,6 @@ $lang['LinkSecState'] = 'L\'account organizzatore {$a} apre questa area arciere 
 $lang['LinkUnlink'] = 'Rimuovi questo collegamento';
 $lang['LinkRemoved'] = 'Collegamento rimosso: l\'area organizzatore chiederà di nuovo l\'accesso all\'area tesserati.';
 $lang['UsLogFor'] = 'per';
-$lang['UsLogByClub'] = 'dal responsabile della società';
-$lang['UsLogByClubmate'] = 'da un membro della stessa società';
-$lang['UsLogByDelegate'] = 'da una persona autorizzata';
 
 // Export / import of a competition with the module's data (booking/lib/transfer.php)
 $lang['XferMenuExport'] = 'Esportazione con AUTH';

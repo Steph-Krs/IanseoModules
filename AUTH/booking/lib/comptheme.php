@@ -151,17 +151,16 @@ function bk_ct_logo_color($src, $hash, callable $load)
     return $color;
 }
 
-/** Invitation settings of a BcMandate value: [colour or '', right-hand logo allowed]. */
+/** Colour chosen in the invitation settings (a BcMandate value), '' when none is. */
 function bk_ct_mandate($raw)
 {
-    $color = ''; $logoR = true;
+    $color = '';
     $j = trim((string) $raw) !== '' ? json_decode((string) $raw, true) : null;
     if (is_array($j)) {
         $c = strtolower((string) ($j['color'] ?? ''));   // bytes: a colour code, checked as ASCII just below
         if (preg_match('/^#[0-9a-f]{6}$/', $c) && $c !== BK_CT_DEFAULT) $color = $c;
-        if (isset($j['logos']['R']) && empty($j['logos']['R'])) $logoR = false;
     }
-    return array($color, $logoR);
+    return $color;
 }
 
 /**
@@ -194,12 +193,12 @@ function bk_ct_get($ids)
         }
         foreach ($todo as $t) $known[$t] = array('color' => '', 'pal' => null, 'auto' => '', 'logo' => '', 'src' => '');
         foreach ($rows as $r) {
-            list($color, $logoR) = bk_ct_mandate($r->BcMandate);
+            $color = bk_ct_mandate($r->BcMandate);
             $code = trim((string) $r->ToCommitee);
             $src = ''; $ver = '';
             // bytes: LgHash is a hexadecimal hash
             if ($code !== '' && isset($club[$code])) { $src = 'club'; $ver = 'c' . substr($club[$code], 0, 10); }
-            elseif ($logoR && intval($r->LenR) > 0) { $src = 'R'; $ver = 'r' . intval($r->LenR); }
+            elseif (intval($r->LenR) > 0) { $src = 'R'; $ver = 'r' . intval($r->LenR); }
             $t = intval($r->ToId);
             $auto = '';
             if ($src === 'club') {
@@ -274,7 +273,7 @@ function bk_ct_allowed($tourId, $archer)
 {
     $t = intval($tourId);
     if (!$t || !$archer) return false;
-    $cfg = safe_fetch(safe_r_sql("SELECT BcOpen, BcPublishLevel, BcMandate, BcShowMandate
+    $cfg = safe_fetch(safe_r_sql("SELECT BcOpen, BcPublishLevel
         FROM BookingCompetitions WHERE BcTournament = $t"));
     if ($cfg && intval($cfg->BcOpen) === 1) return true;
     if ($cfg) {

@@ -2,6 +2,32 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.26.0 — 2026-12-23
+- **Invitation de compétition toujours publique aux niveaux de publication 2 et 3** : le réglage de visibilité et la case « Rendre l'invitation consultable » disparaissent ; une invitation qui avait été masquée redevient visible. Au niveau 1, seul l'organisateur peut la voir et l'imprimer.
+- **Logos de la compétition toujours affichés** dans l'invitation et le visuel de partage : pour en changer ou en retirer un, passer par Compétition › Logos.
+- **Informations obligatoires** (type, départs avec horaires et places, programme, arbitres, tarifs, inscription en ligne, épreuves) : plus de case à cocher, mais ✅ disponible ou ❌ manquante, avec un lien vers la page où chacune se règle. Une information manquante n'est pas imprimée. Restent au choix les moyens de paiement et les produits à commander en ligne.
+- **Sommaire à droite de la page**, toujours à l'écran : aperçu en direct du modèle, de la couleur et des logos ; en couleur ce qui figure dans l'invitation, en gris ce qui n'est pas utilisé, ❌ ce qui manque. Un clic sur une ligne mène à son réglage, un clic sur un logo à Compétition › Logos. Le lien public s'y trouve aux niveaux 2 et 3.
+- La ciblerie est placée après les départs. Le bloc « Inscriptions en ligne » n'est plus imprimé au niveau 1, où l'inscription n'existe pas.
+- Correction : une invitation modifiée au niveau 2 était remplacée par l'ancienne au retour au niveau 3.
+- **Documents d'une compétition** : les résultats des épreuves de poules (Round Robin), individuelles et par équipe, s'ajoutent aux qualifications et aux duels, dans le PDF officiel de ianseo (classements et matchs de toutes les épreuves).
+- **Dates d'inscription des départs** : la ligne « Saisie groupée » est préremplie avec les valeurs du premier départ (état, dates, liste d'attente) ; une date effacée n'y est pas appliquée.
+- **Ouverture automatique d'un départ** : « Quand les précédents sont complets » devient « Si le départ X est complet », X étant n'importe quel autre départ ; « Ce départ s'ouvrira automatiquement » s'affiche au-dessus. Dès que le départ X est complet, le réglage passe de lui-même à « Ouvert » et y reste : une annulation sur le départ X ne referme plus le départ ouvert, seul l'organisateur peut le refermer. Des départs qui s'attendraient les uns les autres sont refusés à l'enregistrement. Réglages existants convertis : le départ attend le départ non fermé qui le précède ; sans départ avant lui, il est ouvert (il l'était déjà).
+- **Inscriptions offertes** (club organisateur, clubs exemptés) : plus annoncées dans l'invitation ni sur la fiche de la compétition ; seuls les archers concernés le voient, sur leur page d'inscription.
+- **Journal des archers** (administration) : une action faite pour quelqu'un d'autre tient sur une ligne, « licence de l'auteur pour licence de l'archer », sans les noms ni la qualité de l'auteur.
+- **Adaptation à ianseo 2026-10-26 rev 127** (les versions précédentes restent prises en charge) :
+  - la « création rapide » de ianseo est retirée du menu et ses pages sont fermées à tous les comptes : ses réglages sont enregistrés une seule fois pour toute l'installation, donc communs à tous les organisateurs, et n'importe lequel pouvait les changer. « Nouveau » ouvre toujours le formulaire habituel ; la console du serveur garde la création rapide ;
+  - le logo du club se pose de nouveau tout seul à la saisie manuelle d'un participant ;
+  - les archers sans licence active et les autres anomalies s'affichent de nouveau sur la page d'accueil d'une compétition ;
+  - les bénévoles qui ont le droit « participants » peuvent utiliser le nouvel écran des participants.
+- **Voir depuis un autre compte, côté organisateur** : « Observation impossible — Redéployez d'abord l'authentification » s'affichait toujours, même après un redéploiement. Pendant l'observation, tout enregistrement est maintenant refusé, y compris dans les écrans de ianseo qui ne le vérifiaient pas ; les écrans de saisie ne s'ouvrent pas.
+- **Photos des archers** : un organisateur ou un bénévole ne voit plus que les photos des compétitions auxquelles il a accès. ianseo donnait la photo de n'importe quel participant du serveur à partir de son numéro, et l'écran des accréditations permettait même de la remplacer ou de la supprimer. L'administrateur n'est pas concerné.
+- **Page Déploiement** : les fichiers déjà identiques ne sont plus recopiés. S'il n'y a rien à faire, la page le dit ; si le code du serveur est verrouillé, elle l'explique au lieu d'afficher une liste de copies échouées.
+- **Statistiques des archers, un tir officiel = un tir** : une compétition qui additionne deux tirs officiels (TNJ en 4 distances, championnats de France campagne et 3D en deux parcours) compte désormais pour deux tirs, chacun avec son score, son record et ses distinctions (« Tir 1 », « Parcours 2 »). Un tir seul d'une telle compétition est jugé sur son vrai maximum. Les formats qui ne donnent pas des tirs officiels entiers restent dans « Autres épreuves ». Rien à modifier dans les compétitions.
+- Les distinctions nationales de campagne, 3D et nature ne se gagnent plus avec le total de deux parcours ; ce total compte toujours pour l'Arrowhead sur 48 cibles.
+- **Finales DR et D2** : le score de 1 (ou de 0) qui servait à créer les matchs n'est plus un résultat. La compétition reste dans l'historique et dans le nombre de compétitions, « sans score », sans flèches ni classement.
+- Palmarès importé : les tirs de la rubrique « Tir TAE » (depuis la saison 2023) rejoignent le tir à l'arc extérieur, international ou national, au lieu de « Autres épreuves ». Rien à réimporter.
+- Distinctions World Archery : les étapes du French Tour (WFT) comptent.
+
 ## 1.25.1 — 2026-12-22
 - Documents d'une compétition dans l'espace archer : la page s'arrêtait sur « Error 1271: Illegal mix of collations for operation 'UNION' » sur un serveur dont les tables du cœur et celles du module n'ont pas la même collation (liste des dossards et des feuilles de marque).
 

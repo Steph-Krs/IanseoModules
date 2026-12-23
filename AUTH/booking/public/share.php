@@ -43,12 +43,12 @@ if ($daysEnd < 0) {                    // competition over
     $hook = bk_t('ShHookSoon'); $badge = bk_t('ShDaysLeft', $daysTo);
 }
 
-// Logos actually there AND switched on in the mandate's settings (same images as the mandate).
+// Logos actually there (same images as the mandate).
 // Served by tourlogo.php (limited: visible mandate OR registered archer).
 $logos = array();
 foreach (array('L', 'R', 'B') as $k) {
     $has = intval($tour->{'Has' . $k} ?? 0) > 0;
-    if ($has && !empty($m['logos'][$k])) {
+    if ($has) {
         $logos[$k] = bk_public_url('tourlogo.php?type=' . $k . '&t=' . $t . '&w=600');
     }
 }

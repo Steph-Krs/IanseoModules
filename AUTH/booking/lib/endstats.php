@@ -61,7 +61,7 @@ function bk_es_shoots(array $rounds)
 
     $out = array();
     foreach ($rounds as $i => $r) {
-        $shoot = array('id' => 's' . $i, 'src' => 'local', 'date' => $r['date'], 'name' => $r['name'], 'score' => intval($r['score']),
+        $shoot = array('id' => 's' . $i, 'src' => 'local', 'date' => $r['date'], 'name' => bk_stats_round_name($r), 'score' => intval($r['score']),
                        'dists' => array(), 'ends' => array(), 'qz' => null, 'dz' => null);
         if (!empty($r['wa'])) {
             // Placed from World Archery, or a federation result that World Archery details.
@@ -79,7 +79,7 @@ function bk_es_shoots(array $rounds)
         } elseif (($r['src'] ?? '') === 'local' && isset($rows[intval($r['enid'])])) {
             $row = $rows[intval($r['enid'])];
             $parsed = bk_cs_parse($row, intval($row->ToNumDist), $info[intval($row->ToId)] ?? array());
-            // Only the distances of this round (a 25 m + 18 m entry gives two rounds), numbered from 1.
+            // Only the distances of this round (an entry may give two rounds), numbered from 1.
             $mine = array();
             $n = 0;
             $face = bk_cs_face_kind($row);
@@ -94,7 +94,7 @@ function bk_es_shoots(array $rounds)
                 $f = bk_cs_figures(array($mine));
                 $shoot['qz'] = array('face' => $face, 'spread' => $f['spread']);
             }
-            if (empty($r['split']) && !empty($duels[intval($r['enid'])])) {
+            if (!empty($r['duels']) && !empty($duels[intval($r['enid'])])) {
                 $row->EnId = intval($r['enid']);
                 $f = bk_cs_duel_figures(array($duels[intval($r['enid'])]));
                 $shoot['dz'] = array('face' => bk_cs_duel_face($row), 'spread' => $f['spread']);

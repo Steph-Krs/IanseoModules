@@ -263,7 +263,7 @@ function bk_comp_calc_sql($alias = '')
     $from = bk_comp_from_sql($alias);
     $general = $win($from, "{$a}BcOpenTo");
     // Open = at least one departure open. At level 3 a departure may be closed or carry its own
-    // dates (lib/sessionrules.php; "opens once the earlier ones are full" counts as open here,
+    // dates (lib/sessionrules.php; "opens once another one is full" counts as open here,
     // the exact state is computed per departure). A competition without any departure yet
     // follows the general period.
     $open = $general;
@@ -326,7 +326,7 @@ function bk_comp_defaults($tourId)
         'BcShowAssignment' => 0, 'BcShowGauges' => 1, 'BcAllowScoresheet' => 0,
         'BcWishLetter' => 1, 'BcWishWith' => 1, 'BcWishFree' => 1,
         'BcFee' => '0.00', 'BcPricing' => null, 'BcShopUntil' => null, 'BcExcludeStats' => 0,
-        'BcPayInfo' => null, 'BcManualValidation' => 0, 'BcMandate' => null, 'BcShowMandate' => null,
+        'BcPayInfo' => null, 'BcManualValidation' => 0, 'BcMandate' => null,
         'BcIanseoUrl' => null, 'BcShowProgram' => 0, 'BcShowParticipants' => 0, 'BcShowResults' => 0,
         'BcShowDossard' => 0, 'BcSurvey' => 1, 'BcWaitlist' => 1, 'BcSingleReg' => 0,
         'BcModUntilStart' => 0, 'BcCancelUntilStart' => 0,
@@ -345,10 +345,11 @@ function bk_comp_advanced_cols()
     // BcFee (base fee) is left out ON PURPOSE: a stable effective setting, also typed at level 2
     // ("To finish"), which the snapshot must not put back to its former value when going back
     // to level 3. Only the DETAILED tariff (BcPricing) is set aside by level 2, then restored.
+    // BcMandate too: the invitation has its own page, whatever the level (1.26.0).
     return array('BcOpen', 'BcOpenFrom', 'BcOpenTo', 'BcRestrictKind', 'BcRestrictCode', 'BcRestrictTo', 'BcEarlyOpen', 'BcEarlyFrom', 'BcAllowClubs', 'BcCategories',
         'BcMaxPerClubPerTarget', 'BcMinClubsPerSession', 'BcMinTargetsPerSession', 'BcShowAssignment', 'BcShowGauges', 'BcAllowScoresheet',
         'BcWishLetter', 'BcWishWith', 'BcWishFree', 'BcPricing', 'BcManualValidation',
-        'BcShowMandate', 'BcMandate', 'BcIanseoUrl', 'BcShowProgram', 'BcShowParticipants', 'BcShowResults',
+        'BcIanseoUrl', 'BcShowProgram', 'BcShowParticipants', 'BcShowResults',
         'BcShowDossard', 'BcSurvey', 'BcWaitlist', 'BcPayInfo', 'BcShopUntil', 'BcSingleReg',
         'BcModUntilStart', 'BcCancelUntilStart', 'BcRankRules');
 }
@@ -544,7 +545,7 @@ function bk_comp_copy_from($destTour, $srcTour, $staff = false)
         d.BcFee = s.BcFee, d.BcWishLetter = s.BcWishLetter, d.BcWishWith = s.BcWishWith, d.BcWishFree = s.BcWishFree,
         d.BcPricing = s.BcPricing, d.BcShopUntil = " . $remap('BcShopUntil') . ", d.BcExcludeStats = s.BcExcludeStats,
         d.BcPayInfo = s.BcPayInfo, d.BcManualValidation = s.BcManualValidation, d.BcMandate = s.BcMandate,
-        d.BcShowMandate = s.BcShowMandate, d.BcShowProgram = s.BcShowProgram,
+        d.BcShowProgram = s.BcShowProgram,
         d.BcShowParticipants = s.BcShowParticipants, d.BcShowResults = s.BcShowResults,
         d.BcShowDossard = s.BcShowDossard, d.BcSurvey = s.BcSurvey, d.BcWaitlist = s.BcWaitlist,
         d.BcSingleReg = s.BcSingleReg, d.BcPayments = s.BcPayments, d.BcCategories = s.BcCategories,
@@ -571,8 +572,8 @@ function bk_comp_copy_from($destTour, $srcTour, $staff = false)
         return "IF($col IS NULL, NULL, DATE_ADD($ds, INTERVAL TIMESTAMPDIFF(SECOND, $ss, $col) SECOND))";
     };
     safe_w_sql("DELETE FROM BookingSessionRules WHERE BdTournament = $destTour");
-    safe_w_sql("INSERT INTO BookingSessionRules (BdTournament, BdSession, BdState, BdOpenFrom, BdOpenTo, BdModUntil, BdCancelUntil, BdWaitAll, BdAutoAfter)
-        SELECT $destTour, BdSession, BdState, " . $shiftCol('BdOpenFrom') . ", " . $shiftCol('BdOpenTo') . ",
+    safe_w_sql("INSERT INTO BookingSessionRules (BdTournament, BdSession, BdState, BdAfterSes, BdOpenFrom, BdOpenTo, BdModUntil, BdCancelUntil, BdWaitAll, BdAutoAfter)
+        SELECT $destTour, BdSession, BdState, BdAfterSes, " . $shiftCol('BdOpenFrom') . ", " . $shiftCol('BdOpenTo') . ",
             " . $shiftCol('BdModUntil') . ", " . $shiftCol('BdCancelUntil') . ", BdWaitAll, BdAutoAfter
         FROM BookingSessionRules WHERE BdTournament = $srcTour");
     require_once __DIR__ . '/sessionrules.php';
@@ -708,11 +709,6 @@ function bk_comp_save($tourId, $in)
         $json = trim((string) $in['early']);
         $set .= ", BcEarlyOpen = " . ($json === '' ? 'NULL' : StrSafe_DB($json))
               . ", BcEarlyFrom = " . $dt($json === '' ? '' : ($in['early_from'] ?? ''));
-    }
-    // Visibility of the mandate: an explicit value (0/1) only when the caller showed the box
-    // (three states otherwise — NULL = "not chosen yet").
-    if (array_key_exists('show_mandate', $in)) {
-        $set .= ", BcShowMandate = " . (empty($in['show_mandate']) ? 0 : 1);
     }
     // ianseo.net link: the organiser no longer types an address, they only decide to show it
     // — the column is a DERIVED value, rebuilt at every save from ToOnlineId. Useful effect: a
@@ -961,8 +957,7 @@ function bk_comp_set_effective($tourId, $cols)
  * Applies the AUTO values of level 2 (simple publication): open from now to the end date
  * (included), no geographic restriction, automatic validation, base fee only, everything
  * visible and every document. Placement rules take the federal values (2 archers per club per
- * target, 3 clubs per departure). The mandate is made visible (filled from the data — see
- * bk_mandate_visible, level-2 shortcut).
+ * target, 3 clubs per departure). The invitation needs nothing here (bk_mandate_visible).
  */
 function bk_comp_apply_auto($tourId)
 {
@@ -983,7 +978,7 @@ function bk_comp_apply_auto($tourId)
         . ", BcManualValidation = 0"
         . ", BcMaxPerClubPerTarget = 2, BcMinClubsPerSession = 3, BcMinTargetsPerSession = 6"
         . ", BcShowGauges = 1, BcShowAssignment = 1, BcAllowScoresheet = 1"
-        . ", BcShowMandate = 1, BcShowProgram = 1, BcShowParticipants = 1, BcShowResults = 1, BcShowDossard = 1"
+        . ", BcShowProgram = 1, BcShowParticipants = 1, BcShowResults = 1, BcShowDossard = 1"
         . ", BcSurvey = 1"   // survey always offered at level 2: only level 3 can switch it off
         . ", BcWaitlist = 1" // same for the waiting list
         . ", BcSingleReg = 0" // and the limit to one registration (departure rules: level 3 only)

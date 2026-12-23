@@ -44,6 +44,7 @@ $lang['SfaUninstalled']    = 'Si le module SYNCHRO_FFTA est désinstallé, l\'op
 $lang['SfaSave']           = 'Enregistrer';
 $lang['SfaSaved']          = 'Réglage enregistré.';
 $lang['SfaRedirect']       = 'Sur ce serveur, une compétition se crée depuis son épreuve de l\'extranet FFTA.';
+$lang['QsOff']             = 'La création rapide d\'ianseo est fermée sur ce serveur : ses préréglages (organisateur, lieu, règlement) seraient les mêmes pour tous les organisateurs.';
 $lang['SfaImportNew']      = 'sur ce serveur, une nouvelle compétition se crée depuis l\'extranet FFTA ; seule une compétition déjà présente peut être réimportée.';
 $lang['SaveOwnerOnly']      = 'Seul le propriétaire de la compétition (ou un administrateur) peut changer son code.';
 $lang['LoginRequired']      = 'Identifiant et mot de passe requis.';
@@ -79,6 +80,7 @@ $lang['StructDept']         = '{$a[name]} (dept {$a[n]})';
 $lang['StructLeague']       = '{$a[name]} (ligue {$a[n]})';
 $lang['DeployMkdir']        = 'Impossible de créer {$a}';
 $lang['DeployCopy']         = 'Copie échouée : {$a}';
+$lang['DeployLocked']       = 'Les fichiers d\'ianseo sont verrouillés en écriture (état normal d\'un serveur en ligne) : la maintenance de la nuit les redéploie d\'elle-même. Pour le faire tout de suite, sur le serveur : sudo ianseo-unlock, redéployer ici, puis sudo ianseo-lock.';
 $lang['DeploySelfheal']     = 'Filet auto-redéploiement : {$a}';
 $lang['CfgMissing']         = 'Common/config.inc.php introuvable.';
 $lang['CfgRead']            = 'Lecture de config.inc.php impossible.';
@@ -532,6 +534,7 @@ $lang['StRegistrars']     = 'Inscrivent d’autres archers';
 
 /* Deployment (admin/deploy.php) */
 $lang['DpDone']           = 'Fichiers déployés dans Modules/Authentication/.';
+$lang['DpNothing']        = 'Rien à copier : les fichiers déployés sont déjà ceux du module.';
 $lang['DpIncomplete']     = 'Déploiement incomplet : {$a}';
 $lang['DpDeployFirst']    = 'Déployez d\'abord les fichiers.';
 $lang['DpAdminFirst']     = 'Créez d\'abord un compte ADMIN actif (page Utilisateurs), sinon plus personne ne pourra administrer le serveur à distance.';
@@ -1235,9 +1238,6 @@ $lang['LinkSecState'] = 'Le compte organisateur {$a} ouvre cet espace archer san
 $lang['LinkUnlink'] = 'Retirer ce lien';
 $lang['LinkRemoved'] = 'Lien retiré : l\'espace organisateur demandera de nouveau une connexion à l\'espace licencié.';
 $lang['UsLogFor'] = 'pour';
-$lang['UsLogByClub'] = 'par le gestionnaire du club';
-$lang['UsLogByClubmate'] = 'par un membre de son club';
-$lang['UsLogByDelegate'] = 'par une personne autorisée';
 
 // Export / import of a competition with the module's data (booking/lib/transfer.php)
 $lang['XferMenuExport'] = 'Export avec AUTH';

@@ -99,6 +99,8 @@ function bk_licence_daily($tourId)
 function bk_reg_hold($tourId, $enId, $ses, $reason)
 {
     $tourId = intval($tourId); $enId = intval($enId);
+    require_once __DIR__ . '/sessionrules.php';
+    bk_session_autoopen($tourId);   // the departure still full: what it opens stays open
     safe_w_sql("UPDATE Qualifications INNER JOIN Entries ON EnId = QuId AND EnTournament = $tourId
         SET QuSession = 0, QuTarget = 0, QuLetter = '', QuTargetNo = ''
         WHERE QuId = $enId");

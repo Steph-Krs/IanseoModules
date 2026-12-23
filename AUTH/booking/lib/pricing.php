@@ -87,6 +87,16 @@ function bk_pricing_is_advanced($p)
         || $p['prov']['dept'] != 0.0 || $p['prov']['region'] != 0.0 || $p['rank'] || bk_pricing_has_free($p);
 }
 
+/**
+ * The tariff as shown to everyone (invitation, competition page): without the free registrations —
+ * only the archers concerned are told, on the registration page (user's rule of 2026-12-23).
+ */
+function bk_pricing_public($p)
+{
+    $p['free'] = array('org' => false, 'clubs' => array());
+    return $p;
+}
+
 /** Is any registration made free (organising club, free list)? */
 function bk_pricing_has_free($p)
 {
@@ -278,8 +288,8 @@ function bk_price_cat_lines($base, $p)
     return $out;
 }
 
-/** Are there adjustments the fixed prices do not show (departure, origin, several registrations, free clubs)? */
+/** Are there adjustments the fixed prices do not show (departure, origin, several registrations)? */
 function bk_pricing_has_adjust($p)
 {
-    return $p['departures'] || $p['prov']['dept'] != 0.0 || $p['prov']['region'] != 0.0 || $p['rank'] || bk_pricing_has_free($p);
+    return $p['departures'] || $p['prov']['dept'] != 0.0 || $p['prov']['region'] != 0.0 || $p['rank'];
 }

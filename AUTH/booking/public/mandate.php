@@ -4,8 +4,8 @@
  *
  * On screen: standalone document (bk_mandate_document, shared with the organiser's preview).
  * On paper (?pdf=1): the same content through the core's PDF classes (lib/mandate-pdf.php).
- * Public but limited: served only when the organiser made the mandate VISIBLE
- * (bk_mandate_visible). Logos go through public/tourlogo.php (same guard), not
+ * Public but limited: served only for a published competition (levels 2 and 3,
+ * bk_mandate_visible). Logos go through public/tourlogo.php (same guard), not
  * Common/TourLogo.php (which needs an organiser session).
  */
 require_once __DIR__ . '/boot.php';

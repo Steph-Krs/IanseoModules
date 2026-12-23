@@ -333,7 +333,7 @@ function bk_reg_blocked($tourId, $cfg, $licence, $clubCode, $division, $class, $
     // here or typed by the organiser in ianseo.
     if (!empty($cfg->BcSingleReg) && $others) return bk_t('RgSingleOnly');
 
-    // Departure closed, not open yet or waiting for the earlier ones (lib/sessionrules.php) —
+    // Departure closed, not open yet or waiting for another one to be full (lib/sessionrules.php) —
     // the waiting list included.
     $st = bk_session_states($tourId, $cfg);
     if (isset($st[intval($sessionOrder)]) && !$st[intval($sessionOrder)]['open']
@@ -593,6 +593,8 @@ function bk_register($tourId, $lue, $division, $class, $sessionOrder, $request, 
             return array('ok' => false, 'msg' => bk_t('RgDepFull'));
         }
         $res = bk_register_write($tourId, $lue, $division, $class, $sessionOrder, $request, $by, $opts);
+        // The last place of a departure may open another one, for good (lib/sessionrules.php).
+        if (!empty($res['ok'])) bk_session_autoopen($tourId);
         // Registered directly: the archer's waiting request for this departure (or for any) is
         // met — it would otherwise register them a second time later.
         if (!empty($res['ok']) && empty($opts['from_wait'])) {
@@ -828,6 +830,7 @@ function bk_reg_remove($tourId, $enId)
 {
     $tourId = intval($tourId);
     $enId = intval($enId);
+    bk_session_autoopen($tourId);   // the departure still full: what it opens stays open
     $ok = (bool) bk_with_tournament($tourId, function () use ($enId, $tourId) {
         if (IsBlocked(BIT_BLOCK_PARTICIPANT)) return false;
 
@@ -920,7 +923,7 @@ function bk_my_registrations_read($licence)
                 DivDescription, ClDescription,
                 ToName, ToWhere, ToVenue, ToWhenFrom, ToWhenTo,
                 ToType, ToTypeName, ToTypeSubRule,
-                BcShowAssignment, BcAllowScoresheet, BcFee, BcMandate, BcShowMandate, BcIanseoUrl,
+                BcShowAssignment, BcAllowScoresheet, BcFee, BcMandate, BcIanseoUrl,
                 (QuScore > 0 OR QuHits > 0) AS BkHasScore,
                 BcShowProgram, BcShowParticipants, BcShowResults, BcPublishLevel,
                 (TRIM(QuD1Arrowstring) <> '' OR TRIM(QuD2Arrowstring) <> '' OR TRIM(QuD3Arrowstring) <> ''

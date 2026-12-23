@@ -63,14 +63,17 @@ if (!$rounds) {
 }
 
 $n = function ($v, $one, $many) { return bk_t($v > 1 ? $many : $one, $v); };
+// Number of rounds; a competition of matches only has none.
+$nr = function ($v) use ($n) { return $v > 0 ? $n($v, 'StatRoundN1', 'StatRoundN') : bk_t('StatNoScore'); };
 $seps = bk_number_seps();
 $num = function ($v, $dec = 0) use ($seps) { return number_format($v, $dec, $seps['dec'], $seps['thousands']); };
 $card = function ($v, $label) { return '<div class="bk-stat-card"><div class="bk-stat-n">' . $v . '</div><div class="bk-stat-l">' . bk_e($label) . '</div></div>'; };
 
 $tot = bk_stats_totals($rounds);
+$nShot = count(array_filter($rounds, 'bk_stats_shot'));
 $out .= '<div class="bk-stat-sum">'
     . $card($num($tot['tours']), bk_t($tot['tours'] > 1 ? 'StatComps' : 'StatComp'))
-    . $card($num(count($rounds)), bk_t(count($rounds) > 1 ? 'StatRounds' : 'StatRound'))
+    . $card($num($nShot), bk_t($nShot > 1 ? 'StatRounds' : 'StatRound'))
     . $card($num($tot['arrows']), bk_t('StatArrows'))
     . ($tot['walk'] > 0 ? $card(bk_e(bk_t('StatKm', $num($tot['walk'] / 1000, 1))), bk_t('StatWalk')) : '')
     . $card($num(count($byDisc)), bk_t(count($byDisc) > 1 ? 'StatDiscs' : 'StatDisc'))
@@ -103,13 +106,14 @@ foreach ($byDisc as $disc => $combos) {
     $out .= '<details class="bk-sd"' . ($first ? ' open' : '') . '><summary>'
         . '<span class="bk-sd-ic">' . bk_disc_icon(bk_stats_icon_key($disc), 26) . '</span>'
         . '<span class="bk-sd-t"><b>' . bk_e(bk_t('DistDisc' . $disc)) . '</b><span>'
-        . bk_e($n(count($all), 'StatRoundN1', 'StatRoundN') . ' · ' . $n($t['tours'], 'StatCompN1', 'StatCompN')) . '</span></span>'
+        . bk_e($nr(count(array_filter($all, 'bk_stats_shot'))) . ' · ' . $n($t['tours'], 'StatCompN1', 'StatCompN')) . '</span></span>'
         . '<span class="bk-sd-top">' . $top . '</span>' . $caret . '</summary><div class="bk-sd-list">';
     $first = false;
 
     foreach ($combos as $c) {
         $best = bk_stats_best($c['rounds']);
         $last = end($c['rounds']);
+        $shot = array_values(array_filter($c['rounds'], 'bk_stats_shot'));
         $b = bk_stats_combo_badges($c, $badges);
         $lv = $b ? bk_stats_top($b) : null;
         $from = substr($c['rounds'][0]['date'], 0, 4); $to = substr($last['date'], 0, 4);   // bytes: ASCII dates
@@ -119,9 +123,9 @@ foreach ($byDisc as $disc => $combos) {
         $out .= '<a class="bk-sd-combo" href="' . bk_e(bk_public_url('stats-detail.php?k=' . rawurlencode($c['key']))) . '">'
             . '<span class="bk-sd-main">' . ($bowPic !== '' ? '<span class="bk-sd-bow">' . $bowPic . '</span>' : '')
             . '<span class="bk-sd-txt"><b>' . bk_e($c['bowName']) . '</b>' . ($where !== '' ? ' <span class="w">' . bk_e($where) . '</span>' : '')
-            . '<small>' . bk_e($n(count($c['rounds']), 'StatRoundN1', 'StatRoundN') . ' · ' . ($from === $to ? $from : $from . ' – ' . $to)) . '</small></span></span>'
+            . '<small>' . bk_e($nr(count($shot)) . ' · ' . ($from === $to ? $from : $from . ' – ' . $to)) . '</small></span></span>'
             . '<span class="bk-sd-num"><span class="v">' . ($best ? intval($best['score']) : '—') . '</span><span class="l">' . bk_e(bk_t('StatRecord')) . '</span></span>'
-            . '<span class="bk-sd-num bk-sd-last"><span class="v">' . intval($last['score']) . '</span><span class="l">' . bk_e(bk_t('StatLast')) . '</span></span>'
+            . '<span class="bk-sd-num bk-sd-last"><span class="v">' . ($shot ? intval(end($shot)['score']) : '—') . '</span><span class="l">' . bk_e(bk_t('StatLast')) . '</span></span>'
             . '<span class="bk-sd-badge">' . ($lv ? bk_dist_visual($b['ctx'], $lv['id'], bk_t('DistLvl' . $lv['id']), $base, 40)
                 : '<span class="bk-sd-none" title="' . bk_e(bk_t($b ? 'StatNoBadgeYet' : 'StatNoBadge')) . '">—</span>') . '</span>'
             . '<span class="bk-sd-go" aria-hidden="true">›</span></a>';
@@ -149,15 +153,19 @@ if ($wad || $could) {
 $out .= '<h2 class="bk-stat-h">' . bk_e(bk_t('StatRecent')) . '</h2><div class="bk-stat-list">';
 foreach (array_slice(array_reverse($rounds), 0, 5) as $r) {
     $rk = $r['rank'];
+    if (!bk_stats_shot($r)) $state = bk_e(bk_t('StatNoScore'));
+    elseif (!$r['complete']) $state = bk_e(bk_t('StatIncomplete'));
+    elseif ($rk > 0) $state = bk_t('StatRanked', $rk);
+    // One of the rounds of a competition: the rank is that of their total.
+    else $state = empty($r['part']) ? bk_e(bk_t('StatUnranked')) : '';
     $out .= '<a class="bk-stat-row" href="' . bk_e(bk_public_url('stats-detail.php?k=' . rawurlencode($r['combo']))) . '">'
         . '<span class="bk-stat-ic">' . bk_disc_icon(bk_stats_icon_key($r['disc']), 22) . '</span>'
-        . '<div class="bk-stat-main"><div class="bk-stat-name">' . bk_e($r['name']) . '</div>'
+        . '<div class="bk-stat-main"><div class="bk-stat-name">' . bk_e(bk_stats_round_name($r)) . '</div>'
         . '<div class="bk-stat-meta">' . bk_e(bk_date_range($r['date'], $r['dateTo'])) . ' · ' . bk_e(bk_t('DistDisc' . $r['disc']))
         . ($r['where'] !== '' ? ' · ' . bk_e($r['where']) : '') . '</div>'
         . '<span class="bk-stat-cat">' . bk_e(trim($r['bowName'] . ' / ' . $r['clsName'] . ($r['distText'] !== '' ? ' · ' . $r['dist'] . ' m' : ''), ' /')) . '</span></div>'
-        . '<div class="bk-stat-res"><div class="bk-stat-score">' . intval($r['score']) . '</div>'
-        . '<div class="bk-stat-rank">' . ($r['complete'] ? ($rk > 0 ? bk_t('StatRanked', $rk) : bk_e(bk_t('StatUnranked'))) : bk_e(bk_t('StatIncomplete')))
-        . '</div></div></a>';
+        . '<div class="bk-stat-res"><div class="bk-stat-score">' . (bk_stats_shot($r) ? intval($r['score']) : '—') . '</div>'
+        . '<div class="bk-stat-rank">' . $state . '</div></div></a>';
 }
 echo $out . '</div><p class="bk-hint" style="margin-top:12px">' . bk_e(bk_t('StatHint')) . '</p>' . $endBox;
 bk_foot();

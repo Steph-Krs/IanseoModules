@@ -158,6 +158,9 @@ function aut_vol_catalogue()
                 '/Partecipants/CheckSession.php', '/Partecipants/CheckTargetNo.php', '/Partecipants/GetClassesByGender.php',
                 '/Partecipants/HtmlFindArchers.php', '/Partecipants/Matr_FindOnEdit.php', '/Partecipants/SelectAgeClass.php',
                 '/Partecipants/SelectCountryCode.php',
+                // The screen rewritten in ianseo rev 127.
+                '/Partecipants/List-getRows.php', '/Partecipants/List-getCombo.php', '/Partecipants/List-updateField.php',
+                '/Partecipants/List-photo.php', '/Partecipants/PopEdit-save.php',
             ),
             'screens' => array(
                 array($part, array('MenuLM_List (Simple)', 'Common'), '/Partecipants/index.php'),
@@ -339,7 +342,10 @@ function aut_vol_bootstrap()
         CD_redirect($CFG->ROOT_DIR . 'Main.php');
         die();
     }
-    if (!aut_is_admin_only_script() && aut_vol_path_allowed($script, $st['groups'])) return;
+    if (!aut_is_admin_only_script() && aut_vol_path_allowed($script, $st['groups'])) {
+        aut_photo_guard();
+        return;
+    }
 
     // Refused: written once per script and session in the competition's journal of the team, so
     // that the organiser sees what was missing (shop/admin/ianseo.php). Sending the results without
