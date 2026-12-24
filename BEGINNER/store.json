@@ -1,0 +1,60 @@
+{
+    "schema": 1,
+    "id": "BEGINNER",
+    "owners": [
+        "Steph-Krs"
+    ],
+    "name": {
+        "en": "Display levels",
+        "fr": "Niveaux d'affichage"
+    },
+    "summary": {
+        "en": "The ianseo menu, limited to what each user needs: novice, intermediate or expert.",
+        "fr": "Le menu de ianseo, limité à ce dont chacun a besoin : novice, intermédiaire ou expert."
+    },
+    "description": {
+        "en": "Three levels for the ianseo menu. Novice keeps only what a competition cannot run without, intermediate adds the most common extras, expert is the whole menu. The administrator can customise the first two, page by page.\n\nA page shows the open competition step by step: what is done, what remains, and where to go. Only the menu changes: access rights, pages and data stay the same.",
+        "fr": "Trois niveaux pour le menu de ianseo. Novice garde l'indispensable au déroulement d'une compétition, intermédiaire y ajoute les fonctions les plus courantes, expert montre tout. L'administrateur peut personnaliser les deux premiers, page par page.\n\nUne page présente la compétition ouverte étape par étape : ce qui est fait, ce qui reste, et où aller. Seul le menu change : les droits d'accès, les pages et les données restent les mêmes."
+    },
+    "category": "appearance",
+    "tags": [
+        "menu",
+        "beginner",
+        "simplified",
+        "levels"
+    ],
+    "license": {
+        "spdx": "LicenseRef-Custom",
+        "file": "/LICENSE"
+    },
+    "data": "own",
+    "links": {
+        "issues": "https://github.com/Steph-Krs/IanseoModules/issues",
+        "readme": "README_BEGINNER.md"
+    },
+    "channel": {
+        "type": "branch",
+        "branch": "main"
+    },
+    "tests": {
+        "schema": {
+            "file": "lib/schema.php",
+            "function": "bgn_schema"
+        },
+        "pages": [
+            "index.php",
+            "settings.php"
+        ],
+        "tour_pages": [
+            "index.php",
+            "settings.php"
+        ],
+        "languages": [
+            "en",
+            "fr",
+            "it",
+            "de",
+            "es"
+        ]
+    }
+}

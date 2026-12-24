@@ -69,6 +69,11 @@ Modules for the I@nseo project:
   international competition, from the results World Archery publishes: choose the competition, check
   the archers whose licence is uncertain, download the file made by ianseo's own export. Outdoor,
   indoor, field and 3D, para included. One table.
+- [Display levels](BEGINNER/README_BEGINNER.md) — The ianseo menu limited to what each user
+  needs: novice (the essentials), intermediate (the most common extras) or expert (everything). One
+  level for everyone on a local workstation, one per account on a shared server. A page follows the
+  competition step by step: what is done, what remains, the pages needed. Access rights and pages
+  unchanged. One table.
 - [Theme](THEME/README_THEME.md) — Dark mode (automatic, light or dark) and eight colours to tell
   your installations apart at a glance, each colour in a light and a dark version. Set per browser,
   printouts unchanged, no change to the core. No table.

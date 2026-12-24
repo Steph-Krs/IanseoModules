@@ -1,0 +1,54 @@
+/* Page of the display levels. Built on the core's colour variables, so that it
+   follows the look of ianseo and of the themes that change it. */
+
+#bgn { max-width: 70em; margin: 0 auto; padding: 0.5em 1em 2em; }
+#bgn h1 { color: var(--main-text); font-size: 180%; margin: 0.3em 0 0.6em; }
+#bgn h2 { color: var(--main-text); font-size: 130%; margin: 1.6em 0 0.5em; border-bottom: 1px solid var(--table-background); padding-bottom: 0.2em; }
+#bgn .bgn-hint { color: var(--text-muted, #666); }
+
+#bgn .bgn-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(15em, 1fr)); gap: 0.6em; }
+#bgn .bgn-level { display: block; padding: 0.7em 0.9em; border: 2px solid var(--table-background); border-radius: 6px; background: var(--row-background); }
+#bgn a.bgn-level:hover { text-decoration: none; border-color: var(--header-dark); }
+#bgn .bgn-current { border-color: var(--header-dark); }
+#bgn .bgn-name { display: block; font-weight: bold; font-size: 115%; margin-bottom: 0.2em; }
+#bgn .bgn-current .bgn-name::after { content: " \2713"; }
+
+#bgn .bgn-steps { list-style: none; margin: 0; padding: 0; counter-reset: bgn; }
+#bgn .bgn-step { counter-increment: bgn; position: relative; margin: 0 0 0.7em; padding: 0.7em 0.9em 0.7em 3.4em; border: 1px solid var(--table-background); border-radius: 6px; background: var(--row-background); }
+#bgn .bgn-step::before { content: counter(bgn); position: absolute; left: 0.8em; top: 0.7em; width: 1.7em; height: 1.7em; line-height: 1.7em; text-align: center; border-radius: 50%; background: var(--bgn-state); color: #fff; font-weight: bold; }
+/* One colour per state, dark enough for white text, in the light look as in the dark ones. */
+#bgn .bgn-none { --bgn-state: #5c636a; }
+#bgn .bgn-todo { --bgn-state: #0062cc; }
+#bgn .bgn-doing { --bgn-state: #b35900; }
+#bgn .bgn-done { --bgn-state: #1e7e34; }
+#bgn .bgn-done::before { content: "\2713"; }
+#bgn .bgn-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1em; }
+#bgn .bgn-check { margin: 0 0 0 auto; }
+#bgn .bgn-check label { cursor: pointer; }
+#bgn .bgn-check input:disabled { cursor: default; }
+#bgn .bgn-step h3 { margin: 0.15em 0 0.3em; font-size: 115%; }
+#bgn .bgn-step p { margin: 0 0 0.4em; }
+#bgn .bgn-state { margin-left: 0.8em; padding: 0.15em 0.8em; border-radius: 1em; font-size: 80%; font-weight: normal; }
+#bgn .bgn-step .bgn-state { background: var(--bgn-state); color: #fff; }
+#bgn .bgn-menu .bgn-state { border: 1px solid currentColor; }
+#bgn .bgn-facts { font-weight: bold; }
+#bgn .bgn-step ul { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4em; margin: 0.5em 0 0; padding: 0; }
+#bgn .bgn-step ul a { display: inline-block; padding: 0.35em 0.8em; border: 1px solid var(--input-border, #999); border-radius: 4px; }
+
+#bgn .bgn-hidden { margin-top: 1.6em; }
+#bgn .bgn-hidden summary { cursor: pointer; font-weight: bold; }
+#bgn .bgn-hidden dt { font-weight: bold; margin-top: 0.6em; }
+#bgn .bgn-hidden dd { margin: 0.2em 0 0 1em; line-height: 1.7; }
+
+#bgn .bgn-menu { margin: 0 0 0.5em; border: 1px solid var(--table-background); border-radius: 6px; background: var(--row-background); }
+#bgn .bgn-menu summary { cursor: pointer; padding: 0.6em 0.9em; font-weight: bold; }
+#bgn .bgn-menu table { width: 100%; border-collapse: collapse; }
+#bgn .bgn-menu th, #bgn .bgn-menu td { padding: 0.35em 0.9em; border-top: 1px solid var(--table-background); background: none; color: inherit; }
+#bgn .bgn-menu tbody th { text-align: left; font-weight: normal; }
+#bgn .bgn-menu thead th, #bgn .bgn-menu td { width: 9em; text-align: center; }
+#bgn .bgn-menu thead td { width: auto; }
+#bgn .bgn-changed th { font-weight: bold; }
+#bgn .bgn-changed small { font-weight: normal; color: var(--text-muted, #666); }
+#bgn .bgn-saved { padding: 0.5em 0.8em; border: 1px solid var(--text-success, #2e7d32); border-radius: 4px; color: var(--text-success, #2e7d32); font-weight: bold; }
+#bgn .bgn-actions { position: sticky; bottom: 0; margin: 1em 0; padding: 0.7em 0.9em; border: 1px solid var(--table-background); border-radius: 6px; background: var(--row-background); }
+#bgn .bgn-actions button { padding: 0.5em 1.2em; font-size: 110%; cursor: pointer; }

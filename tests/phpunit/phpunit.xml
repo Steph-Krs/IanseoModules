@@ -14,5 +14,8 @@
         <testsuite name="AUTH">
             <directory>AUTH</directory>
         </testsuite>
+        <testsuite name="BEGINNER">
+            <directory>BEGINNER</directory>
+        </testsuite>
     </testsuites>
 </phpunit>

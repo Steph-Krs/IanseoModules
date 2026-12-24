@@ -79,6 +79,11 @@ Modules pour le projet I@nseo :
   pour distinguer ses installations d'un coup d'œil, chaque couleur en version claire et sombre.
   Réglage propre à chaque navigateur, impressions inchangées, aucune modification du cœur. Aucune
   table.
+- [Niveaux d'affichage](BEGINNER/README_BEGINNER_FR.md) — Le menu de ianseo limité à ce dont
+  chacun a besoin : novice (l'indispensable), intermédiaire (les fonctions courantes) ou expert
+  (tout). Un niveau pour tous sur un poste local, un par compte sur un serveur partagé. Une page
+  suit la compétition étape par étape : ce qui est fait, ce qui reste, les pages utiles. Droits
+  d'accès et pages inchangés. Une table.
 - [Lecture des feuilles de marque](OCR/README_OCR_FR.md) — Photographier une feuille de marque
   imprimée par ianseo (caméra de l'ordinateur ou téléphone) : grille retrouvée et redressée, archer
   identifié par le code-barres ou la cible, chaque case lue et vérifiée, puis écrite dans ianseo ;

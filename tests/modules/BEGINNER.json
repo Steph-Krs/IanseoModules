@@ -1,0 +1,14 @@
+{
+    "pages": [
+        "/Modules/Custom/BEGINNER/index.php",
+        "/Modules/Custom/BEGINNER/settings.php",
+        "/Modules/Custom/BEGINNER/admin/update.php",
+        "/Modules/Custom/_shared/uninstall.php?module=BEGINNER"
+    ],
+    "tour_pages": [
+        "/Modules/Custom/BEGINNER/index.php",
+        "/Modules/Custom/BEGINNER/settings.php"
+    ],
+    "languages": ["en", "fr", "it", "de", "es"],
+    "schema": { "require": ["lib/schema.php"], "call": ["bgn_schema"] }
+}
