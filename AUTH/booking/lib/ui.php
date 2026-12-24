@@ -206,13 +206,13 @@ function bk_account_script()
  *  - 'card' : centred card (sign-in, errors);
  *  - 'page' : full width with the navigation bar (signed-in space).
  */
-function bk_head($title, $layout = 'page')
+function bk_head($title, $layout = 'page', $meta = '')
 {
     $archer = function_exists('bk_current_archer') ? bk_current_archer() : null;
     echo '<!DOCTYPE html>' . "\n" . '<html lang="' . bk_e(mb_substr(aut_lang_code(), 0, 2)) . '">' . "\n<head>\n"
         . '<meta charset="utf-8">' . "\n" . '<meta name="viewport" content="width=device-width, initial-scale=1">' . "\n"
         . '<title>' . bk_e($title) . ' — ' . bk_e(bk_t('ShellTitle')) . "</title>\n"
-        . '<link rel="stylesheet" href="' . bk_e(bk_public_url('assets/bk.css')) . '?v=' . bk_e(bk_version()) . '">' . "\n"
+        . '<link rel="stylesheet" href="' . bk_e(bk_public_url('assets/bk.css')) . '?v=' . bk_e(bk_version()) . '">' . "\n" . $meta
         . "</head>\n<body>\n" . '<div id="bk" class="bk-' . bk_e($layout) . '">' . "\n";
 
     // Maintenance coming: the same warning as on the organiser side, so that nobody loses a

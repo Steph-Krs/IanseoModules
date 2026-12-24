@@ -31,4 +31,6 @@ if ($has !== '' && function_exists($has) && !call_user_func($has, $tourId)) { ht
 $t = safe_fetch(safe_r_sql("SELECT ToCode FROM Tournament WHERE ToId = " . $tourId));
 if (!$t || (string) $t->ToCode === '') { http_response_code(404); exit; }
 
-bk_doc_relay($tourId, $t->ToCode, $defs[$doc]);
+// Title rows in the colour of the invitation, always light enough for their black text.
+$tint = bk_ct_band(bk_mandate_get($cfg)['color']);
+bk_doc_relay($tourId, $t->ToCode, $defs[$doc] + array('tint' => $tint));

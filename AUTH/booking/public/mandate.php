@@ -7,10 +7,16 @@
  * Public but limited: served only for a published competition (levels 2 and 3,
  * bk_mandate_visible). Logos go through public/tourlogo.php (same guard), not
  * Common/TourLogo.php (which needs an organiser session).
+ *
+ * ?p= and ?l= come with the links prepared for the social networks (lib/promo.php): the announcement,
+ * and the language of its preview. A person keeps their own language.
  */
+
+require_once dirname(__DIR__) . '/lib/share-lang.php';   // before boot.php
 require_once __DIR__ . '/boot.php';
 require_once dirname(__DIR__) . '/lib/competition.php';
 require_once dirname(__DIR__) . '/lib/mandate.php';
+require_once dirname(__DIR__) . '/lib/promo.php';
 
 $tourId = intval($_GET['t'] ?? 0);
 $cfg    = $tourId ? bk_comp_config($tourId) : null;
@@ -46,6 +52,8 @@ bk_mandate_document($data, $m, array(
         return $CFG->ROOT_DIR . 'Modules/Custom/AUTH/booking/public/tourlogo.php?t=' . $tourId
              . '&type=' . $type . '&w=' . intval($w);
     },
+    'meta'    => bk_promo_meta($tourId, $data['tour'], $data['discLabel'], bk_promo_state($tourId, $cfg, $data['sessions']),
+        in_array($_GET['p'] ?? '', array('open', 'places'), true) ? $_GET['p'] : ''),
     'regUrl'  => $regUrl,
     'shopUrl' => $shopUrl,
     'placesUrl' => bk_public_url('mandate.php?t=' . $tourId . '&places=1'),

@@ -2,6 +2,17 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.28.0 — 2026-12-24
+- **Faire connaître la compétition** : nouveau bloc en haut de la page Invitation, avec un texte et une image prêts à publier sur les réseaux sociaux, remplis depuis la compétition (nom, discipline, dates, lieu, organisateur, tarif, clôture, lien). Le texte se modifie avant de publier.
+- Trois annonces : « Inscriptions ouvertes » (ou leur date d'ouverture, si elle est à venir), « Il reste des places », avec les places de chaque départ, sans les nombres si l'organisateur ne les affiche pas, et « Résultats en ligne ».
+- **« Résultats en ligne »** se choisit à partir du dernier jour, une fois des scores saisis. Le lien ouvre une page publique qui mène à la fiche ianseo.net de la compétition et, pour les archers, à la connexion puis aux résultats en PDF. Sans fiche ianseo.net, l'organisateur est prévenu que seuls les archers connectés verront les résultats.
+- Un bouton par réseau, ouvert sur le compte de l'organisateur, qui publie lui-même : **WhatsApp**, **X** (version courte, 280 caractères) et l'**e-mail** s'ouvrent avec le texte déjà écrit ; pour **Facebook**, **LinkedIn** et **Instagram**, le texte est copié et reste à coller (Instagram : l'image est téléchargée en même temps). La marche à suivre s'affiche au clic.
+- Sur téléphone, « Partager… » envoie l'image et le texte à l'application choisie. L'image se télécharge aussi en version carrée.
+- **Aperçu des liens** : le lien d'une invitation affiche une image, un titre et un résumé sur Facebook, WhatsApp et les autres messageries, à la couleur et avec les logos de l'invitation. L'annonce suit l'état réel des inscriptions au moment où le réseau lit la page.
+- Disponible aux niveaux de publication 2 et 3, sur un serveur joignable depuis Internet. Aucune modification de la base de données.
+- **Documents d'une compétition** (programme, participants, qualifications, duels, poules, autres tirs) : les titres des PDF officiels prennent la couleur de l'invitation au lieu du gris. Une couleur sombre est éclaircie, une couleur presque blanche est renforcée : le texte noir reste toujours lisible. Contenu et mise en page ne changent pas. Les PDF ouverts depuis les menus de ianseo restent gris.
+- Correction : quand un archer ouvrait le programme, les sauts de page réglés par l'organisateur (page Programme) étaient effacés. Ils sont conservés, et le programme des archers en tient compte.
+
 ## 1.27.0 — 2026-12-23
 - **Compétition officielle ou non** : un choix « Compétition officielle FFTA » / « Non officiel » en haut à droite du bloc « Ouverture des inscriptions sur ce serveur ». Une compétition non officielle reste dans le calendrier et dans les inscriptions des archers, avec ses documents, mais ne compte plus dans leurs statistiques : scores, records, distinctions, objectifs, nombre de compétitions.
 - **Compétitions du calendrier de la FFTA** (créées avec le module SYNCHRO_FFTA, reconnues à leur code) : officielles d'office, sauf celles dont la discipline ou le format porte la mention « Loisir ». L'information vient de l'extranet et ne se modifie pas.

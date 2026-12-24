@@ -983,9 +983,9 @@ function bk_mandate_visible($cfg)
 
 /**
  * Official ianseo documents that can be relayed (the organiser opts in). Each entry:
- * key => ['label', 'icon', 'flag' (BookingCompetitions column), 'script' (core generator), 'params'
- * (controlled GET parameters)]. The scripts are PDF entry points of the core (Prn*.php) that
- * work on the current competition session.
+ * key => ['label', 'icon', 'flag' (BookingCompetitions column), 'draw' (printout of the core, see
+ * bk_doc_draw in lib/doc-pdf.php), 'params' (controlled GET parameters)]. They are the documents of
+ * the core's own Prn*.php pages, on the current competition session.
  */
 function bk_doc_defs()
 {
@@ -993,45 +993,44 @@ function bk_doc_defs()
         'program' => array(
             'label' => bk_t('DocProgram'), 'icon' => '📋',
             'flag' => 'BcShowProgram', 'has' => 'bk_has_program',
-            'script' => 'Scheduler/PrnScheduler.php',
-            'params' => array('Finalists' => '1', 'PageBreaks' => ''),
+            'draw' => 'program', 'params' => array(),
         ),
         'participants' => array(
             'label' => bk_t('DocByClub'), 'icon' => '👥',
             'flag' => 'BcShowParticipants', 'has' => 'bk_has_participants',
-            'script' => 'Partecipants/PrnCountry.php', 'params' => array(),
+            'draw' => 'participants', 'params' => array(),
         ),
         'participants_target' => array(
             'label' => bk_t('DocByTarget'), 'icon' => '🎯',
             'flag' => 'BcShowParticipants', 'has' => 'bk_has_placements',
-            'script' => 'Partecipants/PrnSession.php', 'params' => array(),
+            'draw' => 'participants_target', 'params' => array(),
         ),
         // "Results" (BcShowResults box) gives several buttons depending on how far the
         // competition went; each one only shows with its content.
         'qualifications' => array(
             'label' => bk_t('DocResQual'), 'icon' => '🏅',
             'flag' => 'BcShowResults', 'has' => 'bk_has_results',
-            'script' => 'Qualification/PrnCompleteAbs.php', 'params' => array(),
+            'draw' => 'qualifications', 'params' => array(),
         ),
         // The core's printout of the shots out of the events, which the one above leaves out.
         'other_shots' => array(
             'label' => bk_t('DocResOther'), 'icon' => '📝',
             'flag' => 'BcShowResults', 'has' => 'bk_has_other_shots',
-            'script' => 'Modules/Sets/FR/Modules/AutresTirs/PrnAutresTirs.php', 'params' => array(),
+            'draw' => 'other_shots', 'params' => array(),
         ),
         // Round robin, with the options ticked by default on Modules/RoundRobin/PrintOut.php. Its
         // "all events" (".") prints nothing: the relay passes every event (bk_robin_events).
         'pools_ind' => array(
             'label' => bk_t('DocResPoolInd'), 'icon' => '🔄',
             'flag' => 'BcShowResults', 'has' => 'bk_has_ind_pools',
-            'script' => 'Modules/RoundRobin/PdfRobin.php', 'events' => 'pool_ind',
+            'draw' => 'pools', 'events' => 'pool_ind',
             'params' => array('team' => '0', 'IncRankings' => '1', 'IncBrackets' => '1',
                               'ShowTargetNo' => '1', 'ShowSchedule' => '1'),
         ),
         'pools_team' => array(
             'label' => bk_t('DocResPoolTeam'), 'icon' => '🔄',
             'flag' => 'BcShowResults', 'has' => 'bk_has_team_pools',
-            'script' => 'Modules/RoundRobin/PdfRobin.php', 'events' => 'pool_team',
+            'draw' => 'pools', 'events' => 'pool_team',
             'params' => array('team' => '1', 'IncRankings' => '1', 'IncBrackets' => '1',
                               'ShowTargetNo' => '1', 'ShowSchedule' => '1'),
         ),
@@ -1042,14 +1041,14 @@ function bk_doc_defs()
         'duels_ind' => array(
             'label' => bk_t('DocResInd'), 'icon' => '🏹',
             'flag' => 'BcShowResults', 'has' => 'bk_has_ind_finals',
-            'script' => 'Final/Individual/PrnIndividual.php', 'events' => 'ind',
+            'draw' => 'duels_ind', 'events' => 'ind',
             'params' => array('IncRankings' => '1', 'IncBrackets' => '1',
                               'ShowTargetNo' => '1', 'ShowSchedule' => '1', 'OrisABD' => 'AB'),
         ),
         'duels_team' => array(
             'label' => bk_t('DocResTeam'), 'icon' => '🏆',
             'flag' => 'BcShowResults', 'has' => 'bk_has_team_finals',
-            'script' => 'Final/Team/PrnTeam.php', 'events' => 'team',
+            'draw' => 'duels_team', 'events' => 'team',
             'params' => array('IncRankings' => '1', 'IncBrackets' => '1',
                               'ShowTargetNo' => '1', 'ShowSchedule' => '1', 'OrisABD' => 'AB'),
         ),
@@ -1240,6 +1239,7 @@ function bk_docs_list($cfg, $tourId)
  * The archer's WHOLE session is saved then restored (finally + register_shutdown_function as a
  * net: an Output()/exit of the core script must never leave the archer elevated). The caller
  * ALREADY checked the archer, the tourId and the permission box.
+ * $spec: 'draw' (bk_doc_defs) with 'tint' (colour of the title rows), or 'script' (a page of the core).
  */
 function bk_doc_relay($tourId, $code, $spec)
 {
@@ -1273,7 +1273,12 @@ function bk_doc_relay($tourId, $code, $spec)
             if ($evs) { $_GET['Event'] = $evs; $_REQUEST['Event'] = $evs; }
         }
 
-        include $CFG->DOCUMENT_PATH . $spec['script'];   // generates and streams the official PDF
+        if (!empty($spec['draw'])) {
+            require_once __DIR__ . '/doc-pdf.php';
+            bk_doc_draw($spec['draw'], (string) ($spec['tint'] ?? ''))->Output();
+        } else {
+            include $CFG->DOCUMENT_PATH . $spec['script'];   // generates and streams the official PDF
+        }
     } finally {
         $_SESSION = $saved;
         $done = true;
@@ -1503,7 +1508,7 @@ function bk_mandate_document($data, $m, $ctx)
 
     echo '<!DOCTYPE html><html lang="' . bk_e(aut_lang_code()) . '"><head><meta charset="utf-8">'
         . '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        . '<title>' . bk_e(bk_t('MnTitle', $t->ToName)) . '</title>'
+        . '<title>' . bk_e(bk_t('MnTitle', $t->ToName)) . '</title>' . (string) ($ctx['meta'] ?? '')
         . '<style>:root{ --pri: ' . $pal['primary'] . '; --light: ' . $pal['light'] . '; --dark: ' . $pal['dark']
         . '; --on: ' . $pal['on'] . '; }</style>';
     ?>

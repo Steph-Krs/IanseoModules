@@ -6,13 +6,21 @@
  * programme / participants / results), the bibs and the official score sheets of the archer
  * (their own and those of the licensees they registered). For connected archers only (bk_require_archer); each
  * document also has its own guard (e.g. bk_mandate_visible for the mandate).
+ *
+ * ?p=results: link of the announcement "Results online" (lib/promo.php). Somebody not signed in then gets
+ * a public page that leads to ianseo.net and to the sign-in; no document is served without an archer.
  */
+require_once dirname(__DIR__) . '/lib/share-lang.php';   // before boot.php
 require_once __DIR__ . '/boot.php';
 require_once dirname(__DIR__) . '/lib/competition.php';
 require_once dirname(__DIR__) . '/lib/mandate.php';
 require_once dirname(__DIR__) . '/lib/compstats.php';
 require_once dirname(__DIR__) . '/lib/comptheme.php';   // look of each competition
 
+if (($_GET['p'] ?? '') === 'results' && !bk_current_archer()) {
+    require_once dirname(__DIR__) . '/lib/promo.php';
+    bk_promo_results_page(intval($_GET['t'] ?? 0));   // ends the page, unless there is nothing to announce
+}
 $archer = bk_require_archer();
 
 $tourId = intval($_GET['t'] ?? 0);

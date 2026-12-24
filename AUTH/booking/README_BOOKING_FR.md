@@ -148,6 +148,12 @@ Tout se trouve dans l'onglet **Inscriptions en ligne** du menu (à côté de **M
   (avec ou sans duels), épreuves, blasons, **programme complet** et **équipe de terrain** de ianseo ;
   dates d'inscription départ par départ (ouverture, clôture, modification, annulation), un ou deux
   types de ciblerie ; à l'écran et en PDF.
+- 📣 **Faire connaître la compétition** : un texte et une image prêts pour les réseaux sociaux, remplis
+  depuis la compétition (« Inscriptions ouvertes », « Il reste des places »,
+  « Résultats en ligne »). Un bouton par
+  réseau : WhatsApp, X et l'e-mail s'ouvrent avec le texte déjà écrit ; pour Facebook, LinkedIn et
+  Instagram, il est copié et reste à coller. Sur téléphone, partage direct vers l'application choisie.
+  Le lien d'une invitation affiche son image sur Facebook, WhatsApp, etc.
 - 🏹 **Contraintes du terrain** : éditeur graphique des possibilités de chaque cible, départ par
   départ. Chaque cible est une **boîte verticale** sur un axe de distances partagé : on y règle
   la distance mini, maxi et par défaut en glissant les poignées. Les blasons autorisés se

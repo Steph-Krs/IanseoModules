@@ -138,6 +138,11 @@ Everything is in the **Online registration** tab of the menu (beside **Modules**
   or without matches), events, target faces, the **full ianseo programme** and the **competition
   officials**; registration dates session by session (opening, closing, changes, cancellation), one or
   two kinds of target butts; on screen and as PDF.
+- 📣 **Make the competition known**: a text and a picture ready for the social networks, filled from the
+  competition ("Registration open", "Places left", "Results online"). One button per network: WhatsApp, X and e-mail
+  open with the text already written; for Facebook, LinkedIn and Instagram it is copied, to paste. A phone
+  shares straight to the application chosen.
+  The link of an invitation shows its picture on Facebook, WhatsApp and the like.
 - 🏹 **Field constraints**: graphical editor of what each target allows, session by
   session. Each target is a **vertical box** on a shared distance axis: the minimum, maximum and
   default distance are set by dragging the handles. The allowed target faces are dragged from

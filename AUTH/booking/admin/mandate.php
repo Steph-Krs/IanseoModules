@@ -11,6 +11,8 @@
  *     lives in bk_mandate_document() (lib), shared with the public view the archers read.
  *  3. Paper (?pdf=1): the same content through the core's PDF classes (lib/mandate-pdf.php).
  *
+ * Above the settings, folded: the announcement for the social networks (lib/promo.php).
+ *
  * For a computer, in the frame shared by AUTH's organiser pages (adm-lib.php): preview and PDF at
  * the right of the title, ONE save button fixed at the bottom right.
  */
@@ -23,6 +25,7 @@ checkFullACL(AclParticipants, 'pEntries', AclReadWrite);
 require_once dirname(__DIR__) . '/lib/schema.php';
 require_once dirname(__DIR__) . '/lib/competition.php';
 require_once dirname(__DIR__) . '/lib/mandate.php';
+require_once dirname(__DIR__) . '/lib/promo.php';     // announcement on the social networks
 require_once dirname(__DIR__) . '/lib/archer.php';   // bk_csrf_*
 require_once dirname(__DIR__) . '/lib/ui.php';       // bk_e, bk_date_*
 require_once dirname(__DIR__, 2) . '/adm-lib.php';   // frame of the organiser pages
@@ -165,6 +168,17 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 #bkadm .ms.tpl-compact { font-size:11.5px; line-height:1.25; padding:7px 9px; }
 #bkadm .ms.tpl-compact .ms-head b { font-size:14px; }
 #bkadm .ms.tpl-compact .ms-h { margin-top:3px; }
+/* Announcement for the social networks (lib/promo.php) */
+#bkadm .bk-promo > summary { cursor:pointer; font-size:14px; font-weight:600; color:#0254a8; }
+#bkadm .bk-promo[open] > summary { margin:0 0 6px; }
+#bkadm .bk-promo-kinds { display:flex; flex-wrap:wrap; gap:0 20px; margin:6px 0; }
+#bkadm .bk-promo-in { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:4px 16px; align-items:start; }
+#bkadm .bk-promo textarea { max-width:none; }
+#bkadm .bk-promo img { display:block; width:100%; height:auto; border:1px solid #d2d4d6; border-radius:5px; }
+#bkadm .bk-promo-act { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:10px 0 4px; }
+#bkadm .bk-promo-say { margin:4px 0; min-height:18px; font-size:13px; font-weight:600; color:#1a5c1a; }
+#bkadm .bk-promo [hidden] { display:none; }
+@media (max-width:900px) { #bkadm .bk-promo-in { grid-template-columns:minmax(0, 1fr); } }
 @media (min-width:901px) { #bkadm { margin-bottom:-60px; } }
 @media (max-width:900px) {
   #bkadm .bk-split { grid-template-columns:minmax(0, 1fr); }
@@ -201,7 +215,8 @@ foreach ($proposed as $sw) {
 list($qTpl, $hTpl) = aut_adm_help(bk_e(bk_t('AmTplMandateHint')));
 list($qShare, $hShare) = aut_adm_help(bk_e(bk_t('AmTplShareHint')));
 list($qCol, $hCol) = aut_adm_help(bk_e(bk_t('AmColourHint') . ' ' . bk_t('AmColourAutoHint')));
-$out .= '<div class="bk-split"><form method="post" id="bk-mandate">' . bk_csrf_field()
+$out .= bk_promo_html($TOUR, $data, $settingsUrl)
+    . '<div class="bk-split"><form method="post" id="bk-mandate">' . bk_csrf_field()
     . '<div class="bk-sec"><h2>' . bk_e(bk_t('AmTplTitle')) . '</h2><div class="bk-two">'
     . '<div><label for="template">' . bk_e(bk_t('AmTplMandate')) . $qTpl . '</label>' . $select('template', bk_mandate_templates(), $m['template'])
     . $hTpl . '</div>'

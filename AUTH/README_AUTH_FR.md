@@ -319,7 +319,7 @@ les règles d'accès.
 | `UPDATE` | `Entries` | `booking/lib/licences.php:107` | review scope by hand |
 | `UPDATE` | `Qualifications` | `booking/lib/licences.php:144` | — |
 | `UPDATE` | `Entries` | `booking/lib/licences.php:147` | review scope by hand |
-| `UPDATE` | `IdCards` | `booking/lib/mandate.php:1463` | review scope by hand |
+| `UPDATE` | `IdCards` | `booking/lib/mandate.php:1468` | review scope by hand |
 | `UPDATE` | `Entries` | `booking/lib/modify.php:127` | review scope by hand |
 | `UPDATE` | `Qualifications` | `booking/lib/modify.php:138` | — |
 | `DELETE FROM` | `LookUpEntries` | `booking/lib/other.php:215` | review scope by hand |

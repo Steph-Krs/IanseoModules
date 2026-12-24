@@ -380,5 +380,35 @@
                 "d": "Il mio profilo (menu dell'account) riunisce le sue impostazioni: l'arco scelto per primo nel modulo di iscrizione; le tessere di altre società (un allenatore, per esempio) che possono iscriverla, oltre ai soci maggiorenni della sua società; una casella perché gli arcieri di altre società possano chiedere di tirare sulla sua stessa piazzola, quando l'organizzatore lo propone; e la sua scheda World Archery collegata per le statistiche."
             }
         }
+    },
+    {
+        "key": "promo",
+        "audience": "org",
+        "date": "2026-12-24",
+        "pinned": 0,
+        "link": "",
+        "image": "invitation.svg",
+        "texts": {
+            "fr": {
+                "t": "Faire connaître votre compétition",
+                "d": "En haut de la page Invitation, un texte et une image prêts à publier : « Inscriptions ouvertes », « Il reste des places » ou « Résultats en ligne ». Un bouton par réseau : Facebook, WhatsApp, Instagram, X, LinkedIn ou e-mail, avec le texte déjà écrit ou prêt à coller. Le lien de l'invitation affiche désormais son image sur les réseaux et les messageries."
+            },
+            "en": {
+                "t": "Make your competition known",
+                "d": "At the top of the Invitation page, a text and a picture ready to publish: \"Registration open\", \"Places left\" or \"Results online\". One button per network: Facebook, WhatsApp, Instagram, X, LinkedIn or e-mail, with the text already written or ready to paste. The link of the invitation now shows its picture on social networks and messaging applications."
+            },
+            "es": {
+                "t": "Dé a conocer su competición",
+                "d": "En la parte superior de la página Invitación, un texto y una imagen listos para publicar: «Inscripciones abiertas», «Quedan plazas» o «Resultados en línea». Un botón por red: Facebook, WhatsApp, Instagram, X, LinkedIn o correo electrónico, con el texto ya escrito o listo para pegar. El enlace de la invitación muestra ahora su imagen en las redes y la mensajería."
+            },
+            "de": {
+                "t": "Machen Sie Ihr Turnier bekannt",
+                "d": "Oben auf der Seite Einladung stehen ein Text und ein Bild zum Veröffentlichen bereit: „Anmeldung geöffnet“, „Noch Plätze frei“ oder „Ergebnisse online“. Eine Schaltfläche pro Netzwerk: Facebook, WhatsApp, Instagram, X, LinkedIn oder E-Mail, der Text ist bereits eingetragen oder muss nur eingefügt werden. Der Link der Einladung zeigt nun sein Bild in sozialen Netzwerken und Messengern."
+            },
+            "it": {
+                "t": "Faccia conoscere la sua gara",
+                "d": "In alto nella pagina Invito, un testo e un'immagine pronti da pubblicare: «Iscrizioni aperte», «Posti ancora disponibili» o «Risultati online». Un pulsante per ogni social: Facebook, WhatsApp, Instagram, X, LinkedIn o e-mail, con il testo già scritto o pronto da incollare. Il link dell'invito mostra ora la sua immagine sui social e nelle app di messaggistica."
+            }
+        }
     }
 ]

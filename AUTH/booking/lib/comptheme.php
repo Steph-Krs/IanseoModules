@@ -67,6 +67,21 @@ function bk_ct_palette($hex)
 }
 
 /**
+ * Background of the title rows of the official printouts, under their BLACK text: the invitation
+ * colour, lightened until black reads on it at 12:1 (the grey of ianseo gives 16:1), whatever the
+ * organiser chose. A colour already almost white is deepened instead, or the band would vanish.
+ */
+function bk_ct_band($hex)
+{
+    $hex = strtolower((string) $hex);   // bytes: a colour code, checked as ASCII just below
+    if (!preg_match('/^#[0-9a-f]{6}$/', $hex)) $hex = BK_CT_DEFAULT;
+    $band = bk_ct_mix($hex, '#ffffff', 0.30);
+    for ($r = 0.35; bk_ct_contrast($band, '#000000') < 12 && $r <= 0.95; $r += 0.05) $band = bk_ct_mix($hex, '#ffffff', $r);
+    for ($r = 0.05; bk_ct_contrast($band, '#ffffff') < 1.25 && $r <= 0.5; $r += 0.05) $band = bk_ct_mix($hex, '#000000', $r);
+    return $band;
+}
+
+/**
  * Dominant colour of a picture as '#rrggbb', white and transparency left out; '' when nothing
  * usable remains. The hues count first (weighted by their saturation): the black outline or
  * lettering of a logo must not win over its colour. A logo with no hue at all gives its dark tone.
