@@ -1,0 +1,24 @@
+/* FFTA import: core tables (Tabella), only the drop zone, messages and fields added. */
+#ifa table.Tabella { margin-bottom: 12px; }
+#ifa ul { margin: 6px 0 6px 20px; padding: 0; }
+#ifa-drop { display: block; margin: 10px 0; padding: 18px; border: 2px dashed #8fa3bd; border-radius: 4px; text-align: center; cursor: pointer; }
+#ifa-drop.on { background: #dfe8f4; color: #333; }
+#ifa-drop input { margin-top: 8px; }
+#ifa .ifa-msg { margin: 8px 0; padding: 6px 10px; border-radius: 3px; background: #eef3fa; color: #333; }
+#ifa .ifa-msg a { color: #0254a8; }
+#ifa .ifa-good, #ifa .ifa-tag { background: #d2f4cd; color: #1e6b22; }
+#ifa .ifa-mid { background: #fff0c2; color: #7a5600; }
+#ifa .ifa-bad { background: #ffd6db; color: #a80000; }
+#ifa .ifa-tag { display: inline-block; margin-top: 2px; padding: 1px 6px; border-radius: 3px; font-size: 90%; white-space: normal; }
+#ifa .ifa-tag a { color: #0254a8; font-weight: bold; }
+#ifa .ifa-tag.ifa-bad { background: #ffd6db; color: #a80000; }
+/* Faded rather than grey: also read on the dark theme. */
+#ifa .ifa-sub { font-size: 90%; opacity: .75; }
+#ifa .ifa-nowrap { white-space: nowrap; }
+#ifa .ifa-mid-cell { text-align: center; }
+#ifa .ifa-name { width: 100%; box-sizing: border-box; min-width: 220px; }
+#ifa .ifa-notes { margin: 2px 0 6px 16px; }
+#ifa .ifa-go { text-align: center; margin: 14px 0; }
+#ifa .ifa-go button { padding: 8px 20px; }
+#ifa #ifa-create { font-weight: bold; }
+#ifa .ifa-choice { display: block; margin-top: 3px; max-width: 220px; }

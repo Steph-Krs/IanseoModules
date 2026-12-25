@@ -1,0 +1,55 @@
+{
+    "schema": 1,
+    "id": "IMPORT_FFTA",
+    "owners": [
+        "Steph-Krs"
+    ],
+    "name": {
+        "en": "FFTA import",
+        "fr": "Import FFTA"
+    },
+    "summary": {
+        "en": "Creates past competitions in ianseo from an FFTA results file (TXT) or a Result'Arc backup.",
+        "fr": "Crée dans ianseo des compétitions déjà tirées, depuis un fichier de résultats FFTA ou une sauvegarde Result'Arc."
+    },
+    "description": {
+        "en": "The reverse of ianseo's FFTA export: the results file (TXT) written by ianseo or Result'Arc, or a Result'Arc 10.03 backup, becomes an ianseo competition. Several files can be imported at once, and everything is checked on screen before anything is created.\n\nTaken over: archers, clubs, scores, ranks, sessions, judges and matches. Result'Arc does not write the opponents in the TXT: the brackets are worked out from the ranks and the winners, and a match that stays uncertain is reported, never invented. An existing competition is never changed.\n\nWorks on its own, without internet access. With the SYNCHRO_FFTA module, the event is also looked up in the federation calendar.",
+        "fr": "L'inverse de l'export FFTA de ianseo : le fichier de résultats (TXT) écrit par ianseo ou Result'Arc, ou une sauvegarde Result'Arc 10.03, devient une compétition ianseo. Plusieurs fichiers à la fois, et tout est vérifié à l'écran avant la création.\n\nRepris : archers, clubs, scores, places, départs, arbitres et duels. Result'Arc n'écrit pas les adversaires dans le TXT : les tableaux sont reconstitués à partir des places et des vainqueurs, et un duel incertain est signalé, jamais inventé. Une compétition existante n'est jamais modifiée.\n\nFonctionne seul, sans accès à internet. Avec le module SYNCHRO_FFTA, l'épreuve est aussi retrouvée au calendrier fédéral."
+    },
+    "category": "federation",
+    "tags": [
+        "ffta",
+        "resultarc",
+        "import",
+        "results",
+        "history"
+    ],
+    "license": {
+        "spdx": "LicenseRef-Custom",
+        "file": "/LICENSE"
+    },
+    "data": "core",
+    "links": {
+        "issues": "https://github.com/Steph-Krs/IanseoModules/issues",
+        "readme": "README_IMPORT_FFTA.md"
+    },
+    "channel": {
+        "type": "branch",
+        "branch": "main"
+    },
+    "tests": {
+        "pages": [
+            "index.php"
+        ],
+        "tour_pages": [
+            "index.php"
+        ],
+        "languages": [
+            "en",
+            "fr",
+            "it",
+            "de",
+            "es"
+        ]
+    }
+}

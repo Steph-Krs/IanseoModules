@@ -17,5 +17,8 @@
         <testsuite name="BEGINNER">
             <directory>BEGINNER</directory>
         </testsuite>
+        <testsuite name="IMPORT_FFTA">
+            <directory>IMPORT_FFTA</directory>
+        </testsuite>
     </testsuites>
 </phpunit>

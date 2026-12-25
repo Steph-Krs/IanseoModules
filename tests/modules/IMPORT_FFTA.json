@@ -1,0 +1,8 @@
+{
+    "pages": [
+        "/Modules/Custom/IMPORT_FFTA/index.php",
+        "/Modules/Custom/IMPORT_FFTA/admin/update.php",
+        "/Modules/Custom/_shared/uninstall.php?module=IMPORT_FFTA"
+    ],
+    "languages": ["en", "fr", "it", "de", "es"]
+}

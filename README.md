@@ -69,6 +69,11 @@ Modules for the I@nseo project:
   international competition, from the results World Archery publishes: choose the competition, check
   the archers whose licence is uncertain, download the file made by ianseo's own export. Outdoor,
   indoor, field and 3D, para included. One table.
+- [FFTA import](IMPORT_FFTA/README_IMPORT_FFTA.md) — Competitions already shot created in ianseo from
+  the FFTA results file (TXT) or a Result'Arc backup, several files at once, checked on screen before
+  anything is created. Archers, scores, ranks, sessions, judges and matches, the brackets being worked
+  out when the file does not give the opponents. Event found in the federation calendar with
+  SYNCHRO_FFTA. Works on its own. No table.
 - [Display levels](BEGINNER/README_BEGINNER.md) — The ianseo menu limited to what each user
   needs: novice (the essentials), intermediate (the most common extras) or expert (everything). One
   level for everyone on a local workstation, one per account on a shared server. A page follows the

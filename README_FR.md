@@ -75,6 +75,11 @@ Modules pour le projet I@nseo :
   choisir la compétition, vérifier les archers dont la licence n'est pas certaine, télécharger le
   fichier produit par l'export d'ianseo lui-même. Extérieur, salle, campagne et 3D, para compris.
   Une table.
+- [Import FFTA](IMPORT_FFTA/README_IMPORT_FFTA_FR.md) — Compétitions déjà tirées créées dans ianseo à
+  partir du fichier de résultats FFTA (TXT) ou d'une sauvegarde Result'Arc, plusieurs fichiers à la
+  fois, vérifiées à l'écran avant la création. Archers, scores, places, départs, arbitres et duels, les
+  tableaux étant reconstitués quand le fichier ne donne pas les adversaires. Épreuve retrouvée au
+  calendrier fédéral avec SYNCHRO_FFTA. Fonctionne seul. Aucune table.
 - [Thème](THEME/README_THEME_FR.md) — Mode sombre (automatique, clair ou sombre) et huit couleurs
   pour distinguer ses installations d'un coup d'œil, chaque couleur en version claire et sombre.
   Réglage propre à chaque navigateur, impressions inchangées, aucune modification du cœur. Aucune
