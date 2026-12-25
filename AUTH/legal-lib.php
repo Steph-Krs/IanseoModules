@@ -336,7 +336,7 @@ function aut_legal_org_ok($username)
 function aut_legal_org_record($username)
 {
     aut_legal_ensure_schema();
-    safe_w_sql("UPDATE AuthUsers SET AuCguVer = " . StrSafe_DB(aut_legal_version()) . ", AuCguAt = NOW()
+    safe_w_sql("UPDATE AuthUsers SET AuCguVer = " . StrSafe_DB(aut_legal_version()) . ", AuCguAt = UTC_TIMESTAMP()
         WHERE AuUsername = " . StrSafe_DB($username));
 }
 
@@ -352,6 +352,6 @@ function aut_legal_archer_ok($archer)
 /** Records the acceptance by an archer (server date/time + version). */
 function aut_legal_archer_record($archerId)
 {
-    safe_w_sql("UPDATE BookingArchers SET BaCguVer = " . StrSafe_DB(aut_legal_version()) . ", BaCguAt = NOW()
+    safe_w_sql("UPDATE BookingArchers SET BaCguVer = " . StrSafe_DB(aut_legal_version()) . ", BaCguAt = UTC_TIMESTAMP()
         WHERE BaId = " . intval($archerId));
 }

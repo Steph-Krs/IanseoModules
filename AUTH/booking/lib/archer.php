@@ -44,7 +44,7 @@ function bk_log($event, $user = '')
             && bk_clean_licence($me->BaLicence) !== bk_clean_licence($user)) {
         $by = (string) $me->BaLicence;
     }
-    safe_w_sql("INSERT INTO BookingLog (BlEvent, BlUser, BlBy, BlIP) VALUES ("
+    safe_w_sql("INSERT INTO BookingLog (BlWhen, BlEvent, BlUser, BlBy, BlIP) VALUES (UTC_TIMESTAMP(),"
         . StrSafe_DB(mb_substr($event, 0, 32)) . ","
         . StrSafe_DB(mb_substr($user, 0, 64)) . ","
         . StrSafe_DB(mb_substr($by, 0, 64)) . ","
@@ -68,7 +68,7 @@ function bk_fail_count($events, $user = '')
     $in = implode(',', array_map('StrSafe_DB', (array) $events));
     $q = safe_r_sql("SELECT COUNT(*) AS n FROM BookingLog
         WHERE BlEvent IN ($in)
-          AND BlWhen > DATE_SUB(NOW(), INTERVAL 15 MINUTE)
+          AND BlWhen > DATE_SUB(UTC_TIMESTAMP(), INTERVAL 15 MINUTE)
           AND (BlIP = " . StrSafe_DB(bk_ip()) . " OR BlUser = " . StrSafe_DB($user) . ")");
     $r = safe_fetch($q);
     return $r ? intval($r->n) : 0;
@@ -236,7 +236,7 @@ function bk_session_open($archer)
         . StrSafe_DB(mb_substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 160)) . ")");
     safe_w_sql("DELETE FROM BookingSessions WHERE BkLastSeen < DATE_SUB(NOW(), INTERVAL 30 DAY)");
 
-    safe_w_sql("UPDATE BookingArchers SET BaLastLogin = NOW() WHERE BaId = " . intval($archer->BaId));
+    safe_w_sql("UPDATE BookingArchers SET BaLastLogin = UTC_TIMESTAMP() WHERE BaId = " . intval($archer->BaId));
 
     $_SESSION['BK_Token'] = $token;
 }

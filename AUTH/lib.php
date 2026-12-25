@@ -466,18 +466,24 @@ function aut_get_user($username) {
     return $r ?: null;
 }
 
+/**
+ * Adds an event to the organisers' log. AlWhen is written in UTC explicitly: the column's default
+ * (CURRENT_TIMESTAMP) follows the MySQL session, which ianseo moves to the competition's zone as
+ * soon as one is open. Shown in the server's zone (aut_job_when).
+ */
 function aut_log($event, $user = '', $ip = null) {
     aut_ensure_schema();
     if (is_null($ip)) $ip = $_SERVER['REMOTE_ADDR'] ?? '';
-    safe_w_sql("INSERT INTO AuthLog (AlEvent, AlUser, AlIP) VALUES ("
+    safe_w_sql("INSERT INTO AuthLog (AlWhen, AlEvent, AlUser, AlIP) VALUES (UTC_TIMESTAMP(),"
         . StrSafe_DB($event) . "," . StrSafe_DB(mb_substr($user, 0, 64)) . "," . StrSafe_DB(mb_substr($ip, 0, 45)) . ")");
 
-    // optional file for fail2ban ({"log_file": "/var/log/ianseo-auth.log"})
+    // optional file for fail2ban ({"log_file": "/var/log/ianseo-auth.log"}), in the server's local
+    // time: fail2ban reads a time without a zone as the system's, and ignores or flags old lines
     $f = aut_local_config()['log_file'] ?? '';
     if ($f) {
         $clean = function ($s) { return preg_replace('/[^\x20-\x7E]/', '', (string)$s); };
         @file_put_contents($f,
-            date('Y-m-d H:i:s') . ' ianseo-auth ' . $clean($ip) . ' ' . $clean($user) . ' ' . $clean($event) . "\n",
+            aut_log_time() . ' ianseo-auth ' . $clean($ip) . ' ' . $clean($user) . ' ' . $clean($event) . "\n",
             FILE_APPEND | LOCK_EX);
     }
 }
@@ -502,11 +508,11 @@ function aut_log_retention_days() {
 /** Deletes the events older than the retention (AuthLog, and BookingLog when there). */
 function aut_log_purge() {
     $days = aut_log_retention_days();
-    safe_w_sql("DELETE FROM AuthLog WHERE AlWhen < DATE_SUB(NOW(), INTERVAL $days DAY) LIMIT 20000");
+    safe_w_sql("DELETE FROM AuthLog WHERE AlWhen < DATE_SUB(UTC_TIMESTAMP(), INTERVAL $days DAY) LIMIT 20000");
     safe_w_sql("DELETE FROM AuthJobs WHERE AjWhen < DATE_SUB(UTC_TIMESTAMP(), INTERVAL $days DAY) LIMIT 20000");
     $r = safe_fetch(safe_r_sql("SELECT 1 AS x FROM information_schema.TABLES
         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'BookingLog'"));
-    if ($r) safe_w_sql("DELETE FROM BookingLog WHERE BlWhen < DATE_SUB(NOW(), INTERVAL $days DAY) LIMIT 20000");
+    if ($r) safe_w_sql("DELETE FROM BookingLog WHERE BlWhen < DATE_SUB(UTC_TIMESTAMP(), INTERVAL $days DAY) LIMIT 20000");
     // Satisfaction survey: the licence is only needed while the survey is open.
     $sv = __DIR__ . '/booking/lib/survey.php';
     if (is_file($sv)) {
@@ -696,7 +702,7 @@ function aut_failure_count($username) {
     $ip = StrSafe_DB($_SERVER['REMOTE_ADDR'] ?? '');
     $un = StrSafe_DB($username);
     $q = safe_r_sql("SELECT COUNT(*) AS n FROM AuthLog
-        WHERE AlEvent IN ('LOGIN_FAIL','TOTP_FAIL') AND AlWhen > DATE_SUB(NOW(), INTERVAL 15 MINUTE)
+        WHERE AlEvent IN ('LOGIN_FAIL','TOTP_FAIL') AND AlWhen > DATE_SUB(UTC_TIMESTAMP(), INTERVAL 15 MINUTE)
         AND (AlIP=$ip OR AlUser=$un)");
     $r = safe_fetch($q);
     return $r ? intval($r->n) : 0;
@@ -1830,7 +1836,7 @@ function aut_finish_login($u, $event = 'LOGIN_OK') {
     $role  = $view ? $view['role']  : '';
     $scope = $view ? $view['scope'] : '';
     aut_session_open($u, $role, $scope);
-    safe_w_sql("UPDATE AuthUsers SET AuLastLogin=NOW(), AuLastRole=" . StrSafe_DB($role)
+    safe_w_sql("UPDATE AuthUsers SET AuLastLogin=UTC_TIMESTAMP(), AuLastRole=" . StrSafe_DB($role)
         . ", AuLastScope=" . StrSafe_DB($scope) . " WHERE AuId={$u->AuId}");
     aut_log($event, $u->AuUsername);
     CD_redirect($u->AuMustChangePwd

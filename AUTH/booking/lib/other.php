@@ -436,7 +436,7 @@ function bk_other_purge()
     $days = intval(BK_OTHER_KEEP_DAYS);
     $rs = safe_r_sql("SELECT BaId, BaLicence, BaCountry FROM BookingArchers
         WHERE BaKind = 'OTHER'
-          AND COALESCE(BaLastLogin, BaCreated) < DATE_SUB(NOW(), INTERVAL $days DAY)
+          AND COALESCE(BaLastLogin, BaCreated) < DATE_SUB(UTC_TIMESTAMP(), INTERVAL $days DAY)
           AND NOT EXISTS (SELECT 1 FROM BookingRegistrations INNER JOIN Tournament ON ToId = BrTournament
                 WHERE BrLicence = BaLicence AND ToWhenTo >= DATE_SUB(CURDATE(), INTERVAL $days DAY))");
     $n = 0;

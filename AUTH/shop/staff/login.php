@@ -36,12 +36,12 @@ if ($state['reason'] === 'ok' && intval($state['staff']->SfTournament) === $TOUR
     exit;
 }
 
-/** Failures of this address in the last 15 minutes (same connection clock as the writes). */
+/** Failures of this address in the last 15 minutes (UTC, as aut_log writes them). */
 function sl_ip_failures()
 {
     aut_ensure_schema();
     $r = safe_fetch(safe_r_sql("SELECT COUNT(*) AS n FROM AuthLog WHERE AlEvent = 'SHOP_LOGIN_FAIL'
-        AND AlIP = " . StrSafe_DB(bk_ip()) . " AND AlWhen > DATE_SUB(NOW(), INTERVAL 15 MINUTE)"));
+        AND AlIP = " . StrSafe_DB(bk_ip()) . " AND AlWhen > DATE_SUB(UTC_TIMESTAMP(), INTERVAL 15 MINUTE)"));
     return $r ? intval($r->n) : 0;
 }
 

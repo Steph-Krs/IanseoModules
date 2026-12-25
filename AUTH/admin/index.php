@@ -83,7 +83,7 @@ function aut_journal_block($root, $title, $rows, $more, $events, $curEv, $curU, 
         . '</th><th class="Title w-20">IP</th><th class="Title w-40">' . $e(aut_t('UsLogEvent')) . "</th></tr>\n";
     foreach ($rows as $l) {
         $x = aut_journal_explain($tab, (string) $l->ev);
-        $out .= '<tr><td>' . $e($l->w) . '</td><td>' . aut_journal_who($l) . '</td><td>' . $e($l->ip) . '</td><td>'
+        $out .= '<tr><td>' . $e(aut_job_when($l->w, 'Y-m-d H:i:s')) . '</td><td>' . aut_journal_who($l) . '</td><td>' . $e($l->ip) . '</td><td>'
             . ($x !== '' ? '<span class="aut-ev" title="' . $e($x) . '">' . $e($l->ev) . '</span>' : $e($l->ev)) . "</td></tr>\n";
     }
     if (!count($rows)) $out .= '<tr><td colspan="4" class="Center">' . $e(aut_t('UsLogNone')) . "</td></tr>\n";
@@ -368,7 +368,7 @@ $cguCell = function ($ver, $at, $resetBtn) use ($e) {
     if (empty($at)) return null;
     $cur = ((string) $ver === (string) aut_legal_version());
     return '<span style="color:' . ($cur ? '#1a5c1a' : '#8a6d1a') . '" title="' . $e(aut_t('UsCguVersionTip', $ver)) . '">v' . $e($ver) . '<br>'
-        . $e(date('d/m/Y H:i', strtotime($at))) . '</span>'
+        . $e(aut_job_when($at)) . '</span>'
         . ($cur ? '' : '<br><small style="color:#8a6d1a">(' . $e(aut_t('UsCguAgain')) . ')</small>')
         . $resetBtn;
 };
@@ -436,7 +436,7 @@ foreach ($users as $u) {
         . '<td class="Center" style="white-space:nowrap;" data-sort="' . ($u->AuTotpEnabled ? '1' : '') . '">' . ($u->AuTotpEnabled ? '✅ ' . $btn($f, 'reset2fa', aut_t('UsReset'), aut_t('UsConfirm2fa', $u->AuUsername)) : '—') . '</td>'
         . '<td class="Center" style="white-space:nowrap;" data-sort="' . ($sessCount[$u->AuId] ?? 0) . '">' . ($sessCount[$u->AuId] ?? 0)
         . (!empty($sessCount[$u->AuId]) ? ' ' . $btn($f, 'killsessions', aut_t('UsSignOut'), aut_t('UsConfirmSessions', $u->AuUsername)) : '') . '</td>'
-        . '<td class="Center" data-sort="' . $e($u->AuLastLogin) . '">' . ($u->AuLastLogin ? $e($u->AuLastLogin) : '—') . '</td>'
+        . '<td class="Center" data-sort="' . $e($u->AuLastLogin) . '">' . ($u->AuLastLogin ? $e(aut_job_when($u->AuLastLogin, 'Y-m-d H:i:s')) : '—') . '</td>'
         . '<td class="Center" style="white-space:nowrap; font-size:11px;" data-sort="' . $e($u->AuCguAt ?? '') . '">'
         . ($cgu !== null ? $cgu : '<span style="color:#a0006d">' . $e(aut_t('UsCguNotAccepted')) . '</span>') . '</td>'
         . '<td class="Center" style="white-space:nowrap;">'
@@ -490,7 +490,7 @@ if ($hasArchers) {
             . '<td class="Center"><input form="' . $f . '" type="checkbox" name="active"' . ($a->BaActive ? ' checked' : '') . '></td>'
             . '<td class="Center" style="white-space:nowrap;" data-sort="' . ($arcSess[$aid] ?? 0) . '">' . ($arcSess[$aid] ?? 0)
             . (!empty($arcSess[$aid]) ? ' ' . $btn($f, 'archer_killsessions', aut_t('UsSignOut'), aut_t('UsConfirmSessions', $a->BaLicence)) : '') . '</td>'
-            . '<td class="Center" data-sort="' . $e($a->BaLastLogin) . '">' . ($a->BaLastLogin ? $e($a->BaLastLogin) : '—') . '</td>'
+            . '<td class="Center" data-sort="' . $e($a->BaLastLogin) . '">' . ($a->BaLastLogin ? $e(aut_job_when($a->BaLastLogin, 'Y-m-d H:i:s')) : '—') . '</td>'
             . '<td class="Center" style="white-space:nowrap; font-size:11px;" data-sort="' . $e($a->BaCguAt ?? '') . '">'
             . ($cgu !== null ? $cgu : '<span style="color:#a0006d">' . $e(aut_t('UsCguNo')) . '</span>') . '</td>'
             . '<td class="Center" style="white-space:nowrap;">'
@@ -517,7 +517,7 @@ if ($hasArchers) {
             . '</th><th class="Title">' . $e(aut_t('UsFftaPath')) . '</th><th class="Title">' . $e(aut_t('UsFftaTitle'))
             . '</th><th class="Title">' . $e(aut_t('UsFftaForm')) . "</th></tr>\n";
         foreach ($unexpected as $p) {
-            echo '<tr><td style="white-space:nowrap;">' . $e(date('Y-m-d H:i', intval($p['at'] ?? 0))) . '</td>'
+            echo '<tr><td style="white-space:nowrap;">' . $e(aut_job_when('@' . intval($p['at'] ?? 0), 'Y-m-d H:i')) . '</td>'
                 . '<td>' . $e(($p['stage'] ?? '') === 'action' ? 'READ_ACTION_NEEDED' : 'READ_NO_LICENCE') . '</td>'
                 . '<td>' . $e($p['path'] ?? '') . '</td><td>' . $e($p['title'] ?? '') . '</td>'
                 . '<td>' . $e(($p['action'] ?? '') . ' [' . implode(', ', (array) ($p['fields'] ?? array())) . ']') . "</td></tr>\n";

@@ -600,7 +600,7 @@ function aut_trust_tour_incidents($tourId, $end, $cfg, $today)
 
 /**
  * Date-time of the last computation in the server's zone ('DD/MM/YYYY HH:MM'), '' if never.
- * AuthLog is written outside any competition, hence in UTC.
+ * AuthLog is written in UTC (aut_log).
  */
 function aut_trust_last_run()
 {

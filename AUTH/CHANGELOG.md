@@ -2,6 +2,11 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.28.1 — 2026-12-25
+- Correction : dans la page des comptes, **l'heure des journaux et des dernières connexions** s'affichait en temps universel, soit une heure de moins qu'en France en hiver et deux en été. Elle est maintenant à l'heure du serveur (réglage `timezone`, Europe/Paris par défaut), connexions déjà enregistrées comprises. Même correction pour la date d'acceptation des conditions d'utilisation.
+- Correction : une action faite avec une compétition ouverte était notée à l'heure de la compétition, les autres en temps universel. Tout est désormais noté en temps universel. Les anciennes lignes concernées, que rien ne distingue, peuvent s'afficher avec une ou deux heures de trop.
+- **fail2ban** : le journal qu'il lit est écrit à l'heure du serveur, ce qui supprime son avertissement « This looks like a timezone problem ». Rien à faire après la mise à jour.
+
 ## 1.28.0 — 2026-12-24
 - **Faire connaître la compétition** : nouveau bloc en haut de la page Invitation, avec un texte et une image prêts à publier sur les réseaux sociaux, remplis depuis la compétition (nom, discipline, dates, lieu, organisateur, tarif, clôture, lien). Le texte se modifie avant de publier.
 - Trois annonces : « Inscriptions ouvertes » (ou leur date d'ouverture, si elle est à venir), « Il reste des places », avec les places de chaque départ, sans les nombres si l'organisateur ne les affiche pas, et « Résultats en ligne ».
