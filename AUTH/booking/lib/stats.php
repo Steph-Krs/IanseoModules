@@ -376,14 +376,72 @@ function bk_stats_entry_rounds($r, array $info, $all = false)
     return $out;
 }
 
-/** Every round of a licence shot on this server, oldest first (competitions started and published). */
-function bk_stats_local_rounds($licence)
+/**
+ * Every round of a licence shot on this server, oldest first (competitions started and published).
+ * $own = true: without the competitions brought back from a results file.
+ */
+function bk_stats_local_rounds($licence, $own = false)
 {
     $rows = bk_stats_entries($licence);
+    if ($own && $rows) {
+        $files = bk_stats_from_file(array_map(function ($r) { return $r->ToId; }, $rows));
+        $rows = array_filter($rows, function ($r) use ($files) { return !isset($files[intval($r->ToId)]); });
+    }
     $info = bk_stats_distinfo(array_map(function ($r) { return $r->ToId; }, $rows));
     $out = array();
     foreach ($rows as $r) $out = array_merge($out, bk_stats_entry_rounds($r, $info));
     return $out;
+}
+
+/**
+ * Among these competitions, those created from a results file or a backup by the IMPORT_FFTA
+ * module: [ToId => true]. The mark is a core setting of the competition: nothing of that module is
+ * needed here, and it follows the competition from one server to another.
+ */
+function bk_stats_from_file(array $tourIds)
+{
+    $out = array();
+    $ids = array_unique(array_filter(array_map('intval', $tourIds)));
+    if (!$ids) return $out;
+    $rs = safe_r_sql("SELECT MpTournament FROM ModulesParameters
+        WHERE MpModule = 'IMPORT_FFTA' AND MpParameter = 'Source' AND MpTournament IN (" . implode(',', $ids) . ")");
+    while ($r = safe_fetch($rs)) $out[intval($r->MpTournament)] = true;
+    return $out;
+}
+
+/**
+ * Rounds of this server, without those the archer's own federation record replaces: a competition
+ * brought back from a results file gives way to it, one run on this server never does. Each round of
+ * the record stands for one round of the same days and discipline: the same score first (or the
+ * total of an entry), then any other. What the record does not have stays.
+ * $files = bk_stats_from_file().
+ */
+function bk_stats_record_first(array $local, array $pal, array $files)
+{
+    // The lines of the record which are competitions run here replace nothing.
+    $here = bk_pal_local_keys(array_filter($local, function ($r) use ($files) { return !isset($files[$r['tour']]); }));
+    $pal = array_filter($pal, function ($p) use ($here) { return !isset($here[$p['date'] . '|' . $p['score']]); });
+    $family = function ($r) { return explode('_', $r['disc'])[0]; };   // outdoor_int and outdoor_nat are one day of shooting
+    $entries = array();
+    foreach ($local as $i => $r) if (isset($files[$r['tour']])) $entries[$r['enid']][] = $i;
+    foreach (array(true, false) as $same) {
+        foreach ($entries as $e => $list) {
+            foreach ($list as $n => $i) {
+                $r = $local[$i];
+                foreach ($pal as $k => $p) {
+                    if ($p['date'] < $r['date'] || $p['date'] > $r['dateTo']) continue;
+                    $all = $same && !empty($r['total']) && $p['score'] === $r['total'];
+                    // The same score needs no more: the record of a para archer has no discipline.
+                    if (!$all && ($same ? $p['score'] !== $r['score'] : $family($p) !== $family($r))) continue;
+                    unset($pal[$k]);
+                    foreach ($all ? $list : array($n => $i) as $m => $x) unset($local[$x], $entries[$e][$m]);
+                    if ($all) continue 3;
+                    break;
+                }
+            }
+        }
+    }
+    return array_values($local);
 }
 
 /**
@@ -392,9 +450,12 @@ function bk_stats_local_rounds($licence)
  */
 function bk_stats_base_rounds($licence)
 {
+    $pal = bk_pal_rounds($licence);
     $out = bk_stats_local_rounds($licence);
+    $files = $pal ? bk_stats_from_file(array_column($out, 'tour')) : array();
+    if ($files) $out = bk_stats_record_first($out, $pal, $files);
     $known = bk_pal_local_keys($out);
-    $pal = array_values(array_filter(bk_pal_rounds($licence), function ($r) use ($known) {
+    $pal = array_values(array_filter($pal, function ($r) use ($known) {
         return !isset($known[$r['date'] . '|' . $r['score']]);
     }));
     return array($out, $pal);
@@ -404,8 +465,9 @@ function bk_stats_base_rounds($licence)
  * Every round of a licence, oldest first: those shot on this server, and those of the
  * federation record the archer imported (lib/palmares.php) — but for a day and a score already
  * here: a competition of this server is never counted twice, and its own figures (distance,
- * face, arrows) are the precise ones — then the World Archery results placed by a rule
- * (lib/wahistory.php), merged the same way.
+ * face, arrows) are the precise ones, unless it was only brought back from a results file
+ * (bk_stats_record_first) — then the World Archery results placed by a rule (lib/wahistory.php),
+ * merged the same way.
  */
 function bk_stats_rounds($licence)
 {

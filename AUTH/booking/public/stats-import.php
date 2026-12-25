@@ -36,7 +36,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if ($action === 'preview') {
         bk_log('pal_preview', $lic);
         JsonOut(array('error' => 0, 'msg' => '', 'skipped' => $chk['skipped'],
-            'preview' => bk_pal_preview($rounds, bk_stats_local_rounds($lic), bk_pal_birth_year($lic))));
+            'preview' => bk_pal_preview($rounds, bk_stats_local_rounds($lic, true), bk_pal_birth_year($lic))));
     }
     if ($action === 'import') {
         bk_log('pal_import', $lic);

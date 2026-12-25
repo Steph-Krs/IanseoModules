@@ -2,6 +2,11 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.29.0 — 2026-12-25
+- **Statistiques des archers et compétitions importées** : les compétitions créées avec le module [IMPORT_FFTA](../IMPORT_FFTA/README_IMPORT_FFTA_FR.md), à partir d'un fichier de résultats FFTA ou d'une sauvegarde Result'Arc, complètent l'historique des archers. Comme les autres, elles ne comptent que si elles sont officielles.
+- Si l'archer a importé son palmarès fédéral, **son palmarès passe avant ces compétitions** : le tir du palmarès remplace celui du fichier (même jour, même discipline), sans jamais compter deux fois. Un tir absent du palmarès reste affiché. Les compétitions gérées sur ce serveur gardent la priorité, comme jusqu'ici.
+- Aucune modification de la base de données, rien à faire après la mise à jour.
+
 ## 1.28.2 — 2026-12-25
 - Correction : **la date des tickets** s'affichait elle aussi en temps universel, pour l'administrateur (date et heure, texte copié compris) comme pour l'organisateur et l'archer (un ticket envoyé peu après minuit portait la date de la veille). Elle est maintenant à l'heure du serveur, tickets déjà enregistrés compris.
 - Un ticket envoyé avec une compétition ouverte est désormais noté en temps universel, comme les autres. Rien à faire après la mise à jour.
