@@ -591,14 +591,15 @@ function aut_ticket_score($title, $body, $expected, $page) {
 }
 
 /** Files a ticket. $channel: 'org' (organiser) or 'archer' (competitor).
- *  $tour: label of the competition concerned ("Name (Code)"), empty when none. */
+ *  $tour: label of the competition concerned ("Name (Code)"), empty when none.
+ *  TkCreated in UTC whatever the open competition, as aut_log; shown by aut_job_when. */
 function aut_ticket_add($kind, $title, $body, $expected, $page, $user, $role, $channel = 'org', $tour = '') {
     aut_ensure_schema();
     $kind = array_key_exists($kind, aut_ticket_kinds()) ? $kind : 'bug';
     $channel = ($channel === 'archer') ? 'archer' : 'org';
     $score = aut_ticket_score($title, $body, $expected, $page);
-    safe_w_sql("INSERT INTO AuthTickets (TkUser, TkRole, TkChannel, TkKind, TkTitle, TkBody, TkExpected, TkPage, TkTour, TkScore)
-        VALUES (" . StrSafe_DB(mb_substr((string) $user, 0, 64)) . ","
+    safe_w_sql("INSERT INTO AuthTickets (TkCreated, TkUser, TkRole, TkChannel, TkKind, TkTitle, TkBody, TkExpected, TkPage, TkTour, TkScore)
+        VALUES (UTC_TIMESTAMP()," . StrSafe_DB(mb_substr((string) $user, 0, 64)) . ","
         . StrSafe_DB(mb_substr((string) $role, 0, 48)) . ","
         . StrSafe_DB($channel) . ","
         . StrSafe_DB($kind) . ","

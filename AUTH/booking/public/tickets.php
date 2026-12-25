@@ -154,7 +154,7 @@ if ($mine) {
         for ($i = 0; $i < 5; $i++) $starHtml .= $i < $stars ? '★' : '<i>☆</i>';
         $out .= '<div class="bktk-mt bktk-mt-' . bk_e($t->TkStatus) . '"><div class="bktk-mt-head">'
             . '<span class="bktk-mt-kind">' . bk_e($kinds[$t->TkKind] ?? $t->TkKind) . '</span>'
-            . '<span>' . bk_e(date('d/m/Y', strtotime($t->TkCreated))) . '</span>'
+            . '<span>' . bk_e(aut_job_when($t->TkCreated, 'd/m/Y')) . '</span>'
             . '<span class="bktk-mt-score" title="' . bk_e(bk_t('TkScoreTip')) . '">' . $starHtml
             . ' <span class="bktk-mt-score-n">' . intval($t->TkScore) . '/100</span></span>'
             . '<span class="bktk-mt-status bktk-s-' . bk_e($t->TkStatus) . '">' . bk_e($st) . '</span></div>'

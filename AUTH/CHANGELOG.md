@@ -2,6 +2,10 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.28.2 — 2026-12-25
+- Correction : **la date des tickets** s'affichait elle aussi en temps universel, pour l'administrateur (date et heure, texte copié compris) comme pour l'organisateur et l'archer (un ticket envoyé peu après minuit portait la date de la veille). Elle est maintenant à l'heure du serveur, tickets déjà enregistrés compris.
+- Un ticket envoyé avec une compétition ouverte est désormais noté en temps universel, comme les autres. Rien à faire après la mise à jour.
+
 ## 1.28.1 — 2026-12-25
 - Correction : dans la page des comptes, **l'heure des journaux et des dernières connexions** s'affichait en temps universel, soit une heure de moins qu'en France en hiver et deux en été. Elle est maintenant à l'heure du serveur (réglage `timezone`, Europe/Paris par défaut), connexions déjà enregistrées comprises. Même correction pour la date d'acceptation des conditions d'utilisation.
 - Correction : une action faite avec une compétition ouverte était notée à l'heure de la compétition, les autres en temps universel. Tout est désormais noté en temps universel. Les anciennes lignes concernées, que rien ne distingue, peuvent s'afficher avec une ou deux heures de trop.

@@ -162,7 +162,7 @@ foreach ($tickets as $t) {
     $stLab   = $statuses[$t->TkStatus] ?? $t->TkStatus;
     $kindLab = $kinds[$t->TkKind] ?? $t->TkKind;
     $chanLab = aut_t(($t->TkChannel ?? 'org') === 'archer' ? 'AtCompetitor' : 'AtOrganiser');
-    $when = date('d/m/Y H:i', strtotime($t->TkCreated));
+    $when = aut_job_when($t->TkCreated);
     // Structured text ready to paste ("Copy" button).
     $copy = '[' . $kindLab . '] ' . $t->TkTitle . "\n"
           . aut_t('AtCopyOrigin', $chanLab . ' (' . $t->TkUser . ($t->TkRole ? ' — ' . $t->TkRole : '') . ')') . "\n"

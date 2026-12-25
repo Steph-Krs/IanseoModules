@@ -215,7 +215,7 @@ if ($mine) {
         echo '<div class="aut-mt aut-mt-' . $e($t->TkStatus) . '">'
             . '<div class="aut-mt-head">'
             . '<span class="aut-mt-kind">' . $e($kinds[$t->TkKind] ?? $t->TkKind) . '</span>'
-            . '<span class="aut-mt-date">' . $e(date('d/m/Y', strtotime($t->TkCreated))) . '</span>'
+            . '<span class="aut-mt-date">' . $e(aut_job_when($t->TkCreated, 'd/m/Y')) . '</span>'
             . '<span class="aut-mt-score" title="' . $e($tk('TkScoreTip')) . '">' . $starsHtml
             . '<span class="aut-mt-score-n">' . intval($t->TkScore) . '/100</span></span>'
             . '<span class="aut-mt-status aut-s-' . $e($t->TkStatus) . '">' . $e($st) . '</span>'
