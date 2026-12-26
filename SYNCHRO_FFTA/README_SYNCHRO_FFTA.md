@@ -115,10 +115,12 @@ See the [main README](../README.md). In short: copy the `SYNCHRO_FFTA/` and `_sh
 
 | Statement | Table | Location | Notes |
 |---|---|---|---|
-| `UPDATE` | `Tournament` | `create-finish.php:80` | review scope by hand |
-| `UPDATE` | `Tournament` | `create-finish.php:85` | review scope by hand |
-| `UPDATE` | `Tournament` | `create-finish.php:112` | review scope by hand |
-| `UPDATE` | `IdCards` | `create-finish.php:155` | review scope by hand |
+| `UPDATE` | `Tournament` | `create-finish.php:81` | review scope by hand |
+| `UPDATE` | `Tournament` | `create-finish.php:86` | review scope by hand |
+| `UPDATE` | `Tournament` | `create-finish.php:113` | review scope by hand |
+| `INSERT IGNORE INTO` | `IdCards` | `create-finish.php:133` | — |
+| `DELETE FROM` | `IdCards` | `create-finish.php:165` | review scope by hand |
+| `UPDATE` | `IdCards` | `create-finish.php:171` | review scope by hand |
 | `INSERT INTO` | `Scheduler` | `create-run.php:60` | — |
 | `INSERT INTO` | `Tournament` | `create-run.php:180` | — |
 | `DELETE FROM` | `LookUpEntries` | `licences-sync.php:164` | review scope by hand |

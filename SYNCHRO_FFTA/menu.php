@@ -1,6 +1,9 @@
 <?php
 // Included by the core on every ianseo page (get_which_menu): reads only, writes nothing, and every
 // optional function is guarded, since a fatal error here would break the whole site.
+// Switched off on this server (AUTH, Active modules): no entry.
+if (in_array(basename(__DIR__), $GLOBALS['_custom_off'] ?? [], true)) return;
+
 require_once __DIR__ . '/lib/lang.php';
 
 // TXT results deposit, from an open competition: an entry of the Competition menu itself, right

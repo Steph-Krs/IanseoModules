@@ -2,6 +2,16 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 0.11.2 — 2026-12-25
+
+Création d'une compétition :
+
+- le **dossard par défaut** est de nouveau appliqué avec un ianseo à jour (rev 127 et suivantes),
+  qui a déplacé son import de badges ; les versions antérieures fonctionnent comme avant ;
+- une fois la compétition prête, le module laisse les autres modules installés la compléter : un
+  fichier `after-create.php` à la racine d'un module est appelé s'il existe. Le module AUTH (1.30.0)
+  s'en sert pour donner au dossard la couleur de l'invitation.
+
 ## 0.11.1 — 2026-12-10
 
 L'entrée « Mise à jour module » du menu Modules n'apparaît que si cette page peut fonctionner :

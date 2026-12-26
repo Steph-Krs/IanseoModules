@@ -6,9 +6,10 @@
  * session (ACL, TourCodeSafe...) exists only once CreateTourSession() has run, which is true from
  * this page on — CheckTourSession(true) would still fail in create-run.php itself.
  *
- * The bib is imported by replaying EXACTLY what the core « Import » button (baseForm(this)) of
- * Accreditation/IdCards.php does: an internal HTTP request carrying the same session, never a
- * rewrite of the .ianseo format (gzcompress(serialize(...))).
+ * The bib is imported by replaying EXACTLY what the core « Import » button does: an internal HTTP
+ * request carrying the same session, never a rewrite of the .ianseo format
+ * (gzcompress(serialize(...))). That button is in Accreditation/IdCardsSetup.php since ianseo
+ * rev 127, in Accreditation/IdCards.php before.
  */
 require_once __DIR__ . '/lib/lang.php';
 define('HTDOCS', dirname(__DIR__, 3));
@@ -115,28 +116,38 @@ if ($toRightData !== null) {
 CheckPictures($_SESSION['TourCodeSafe']);
 
 // Default bib
-// IMPORTANT: NEVER send CardNumber in this request. IdCards.php redirects (cd_redirect, before even
-// reaching the import) as soon as CardNumber is in the request while no IdCards row matches yet —
-// ALWAYS the case here (new competition). Leaving CardNumber out replays the very first core visit
-// of the page (no bib yet): the script then goes on with CardNumber=0 by default.
+// Since ianseo rev 127 the import FILLS an existing bib (IdCardsSetup.php leaves the page when the
+// number is unknown) and keeps its name: the empty bib is created first, as its « + » button does.
+//
+// Before: NEVER send CardNumber. IdCards.php redirects (cd_redirect, before even reaching the
+// import) as soon as CardNumber is in the request while no IdCards row matches yet — ALWAYS the
+// case here (new competition). Leaving CardNumber out replays the very first core visit of the page
+// (no bib yet): the script then goes on with CardNumber=0 by default.
 $dossardFile = __DIR__ . '/assets/Dossard-A6-2027.ianseo';
 if (is_readable($dossardFile)) {
+    $page = 'IdCards.php';
+    $fields = ['CardType' => 'Q'];
+    if (is_file($CFG->DOCUMENT_PATH . 'Accreditation/IdCardsSetup.php')) {
+        $page = 'IdCardsSetup.php';
+        $fields += ['CardNumber' => 0, 'Action' => 'Import'];
+        safe_w_sql("INSERT IGNORE INTO IdCards SET IcTournament=$tid, IcType='Q', IcNumber=0, IcBackground='',"
+            . " IcSettings='', IcName=" . StrSafe_DB(sfa_text('BibCardName')));
+    }
+    $fields['ImportBackNumbers'] = new CURLFile($dossardFile, 'application/octet-stream', 'Dossard-A6-2027.ianseo');
+
     $sid  = session_id();
     $name = session_name();
     session_write_close();   // releases the lock: the internal request shares the session
 
     $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
     $host   = $_SERVER['HTTP_HOST'] ?? 'localhost';
-    $url    = $scheme . '://' . $host . $CFG->ROOT_DIR . 'Accreditation/IdCards.php?CardType=Q';
+    $url    = $scheme . '://' . $host . $CFG->ROOT_DIR . 'Accreditation/' . $page . '?CardType=Q';
 
     $ch = curl_init();
     curl_setopt_array($ch, [
         CURLOPT_URL            => $url,
         CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => [
-            'CardType'          => 'Q',
-            'ImportBackNumbers' => new CURLFile($dossardFile, 'application/octet-stream', 'Dossard-A6-2027.ianseo'),
-        ],
+        CURLOPT_POSTFIELDS     => $fields,
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_COOKIE         => $name . '=' . $sid,   // same ianseo session
         CURLOPT_TIMEOUT        => 30,
@@ -148,12 +159,27 @@ if (is_readable($dossardFile)) {
 
     @session_start();   // reopens the session for the rest of the script
 
-    // baseForm(this) sends no label: IdCards.php keeps the existing name or else (our case) a
-    // generic translation. The label asked for is set here, the only deliberate difference with
-    // the core import.
+    // The import did not go through (server unable to call itself...): no blank bib left behind.
+    if ($page === 'IdCardsSetup.php' && !safe_num_rows(safe_r_sql("SELECT 1 FROM IdCardElements"
+        . " WHERE IceTournament=$tid AND IceCardType='Q' AND IceCardNumber=0 LIMIT 1"))) {
+        safe_w_sql("DELETE FROM IdCards WHERE IcTournament=$tid AND IcType='Q' AND IcNumber=0");
+    }
+
+    // The import sends no label: before rev 127, IdCards.php then writes a generic one. The label
+    // asked for is set here, the only deliberate difference with the core import.
     if (safe_num_rows(safe_r_sql("SELECT 1 FROM IdCards WHERE IcTournament=$tid AND IcType='Q' AND IcNumber=0"))) {
         safe_w_sql("UPDATE IdCards SET IcName=" . StrSafe_DB(sfa_text('BibCardName'))
             . " WHERE IcTournament=$tid AND IcType='Q' AND IcNumber=0");
+    }
+}
+
+// Once the logos and the bib are in place, another module of Custom/ may finish the competition its
+// own way: its after-create.php returns a function ($tourId).
+foreach (glob(dirname(__DIR__) . '/*/after-create.php') ?: [] as $provider) {
+    if (in_array(basename(dirname($provider)), $GLOBALS['_custom_off'] ?? [], true)) continue;   // switched off
+    $fn = include $provider;
+    if (is_callable($fn)) {
+        $fn($tid);
     }
 }
 
