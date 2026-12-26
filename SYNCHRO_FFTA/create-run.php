@@ -335,10 +335,9 @@ foreach ($deskLines as [$day, $hhmm, $subTitle, $text]) {
 $isk = $_POST['Module']['ISK-NG'] ?? [];
 $iskMode = $isk['Mode'] ?? '';
 if (in_array($iskMode, ['ng-lite', 'ng-pro', 'ng-live'], true)) {
-    // Pro without a licence: Lite (core rule).
-    if ($iskMode === 'ng-pro' && trim($isk['LicenseNumber'] ?? '') === '') {
-        $iskMode = 'ng-lite';
-        $isk['Mode'] = 'ng-lite';
+    // Pro without its licence number: kept in Pro, the organiser types the number later on the core
+    // page (which itself goes back to Lite when saved without it).
+    if (trim((string) ($isk['LicenseNumber'] ?? '')) === '') {
         unset($isk['LicenseNumber']);
     }
 

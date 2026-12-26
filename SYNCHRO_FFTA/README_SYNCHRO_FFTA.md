@@ -26,6 +26,9 @@ the results, and creation of a competition from an event of the federal calendar
   for the creation
 - 🐢 Spares the FFTA sites: spaced requests, recent answers reused, a pause shown with a countdown
   when the site asks to slow down, a plain message when it refuses access
+- 📱 **Scoring by phone (ISK)** chosen at the creation: ISK Lite, and ISK Pro when the server
+  administrator has opened it (AUTH module). The server address and a random security code are filled
+  in by themselves; the licence number of Pro can wait
 - 🎯 Formats the French rules of ianseo do not know (1440, field 2 × 24 targets) are created with
   the international rules
 - 🌍 Pages in French, English, Spanish, German and Italian

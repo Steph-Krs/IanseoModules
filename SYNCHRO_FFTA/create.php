@@ -92,14 +92,27 @@ if (file_exists($CFG->DOCUMENT_PATH . 'Api/index.php') && function_exists('Avail
         @include($CFG->DOCUMENT_PATH . 'Api/' . $Api . '/ConfigOptions.php');
     }
 }
-// Online federal server (accounts module active): the ISK pro / live modes fire a trigger that
-// REVOKES the ianseo licence, so only « none » and « lite » are offered. Decided here (no
-// dependency on AUTH) from $CFG->USERAUTH. A forbidden mode saved anyway is switched back to lite
-// when the competition is opened (aut_isk_enforce, AUTH's menu.php).
+// Shared server (accounts module active): the modes its administrator opened to the organisers, as
+// told by aut_isk_filter() when that module has it (ianseo loads it itself, no dependency on AUTH).
+// Otherwise « none » and « lite » only. A closed mode saved anyway is switched back to lite when
+// the competition is opened (aut_isk_enforce, AUTH).
 if (!empty($CFG->USERAUTH)) {
-    unset($IskType['ng-pro'], $IskType['ng-live']);
+    if (function_exists('aut_isk_filter')) {
+        $IskType = aut_isk_filter($IskType);
+    } else {
+        unset($IskType['ng-pro'], $IskType['ng-live']);
+    }
 }
 $ISK_CONFIG_URL = $CFG->ROOT_DIR . 'Tournament/index-getIskConfig.php';
+
+// Notes under two fields of the Pro mode, naming the ianseo screens as its menus do.
+$ISK_NOTES = json_encode([
+    'UsePersonalDevices' => sfa_text('CrIskPersonal', [
+        'page' => get_text('ISK-Configuration'),
+        'col'  => get_text('UsePersonalDevices-Granted', 'Api'),
+    ]),
+    'LicenseNumber' => sfa_text('CrIskLicence', get_text('MenuLM_Competition Info')),
+], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
 // Default of the ISK-NG « server URL » field (Lite / Pro): this ianseo server itself — nearly
 // always right (the phone app talks to this same server). The organiser may change it.
@@ -1009,15 +1022,15 @@ echo '<div id="sfa-bar">🔗 Extranet FFTA
     var IskResetAlert = T('CrIskReset');
     var ISK_DEFAULT_URL = '<?= addslashes($ISK_DEFAULT_URL) ?>';
     // Federal server (accounts module): URL / security code / QR code stay prefilled and sent, but
-    // are not shown — the same values for everyone. Same condition as the ISK mode filter above
-    // ($CFG->USERAUTH), so no dependency on the AUTH module.
+    // are not shown — nothing the organiser has to choose ($CFG->USERAUTH, no dependency on AUTH).
     var ISK_HIDE_PREFILLED = <?= !empty($CFG->USERAUTH) ? 'true' : 'false' ?>;
+    var ISK_NOTES = <?= $ISK_NOTES ?>;
 
     /**
      * Prefills the core ISK fields just loaded (empty for a competition that does not exist yet)
      * with safe values, so the organiser need not look for them:
      *  - server URL = this ianseo server itself (nearly always);
-     *  - security code = a random 4-digit code;
+     *  - security code = a random 4-digit code, never 0000 (the core page empties it when saved);
      *  - QR code required = Yes (Lite mode only).
      * Never overwrites a value already there (fragment reloaded after a change).
      *
@@ -1030,7 +1043,7 @@ echo '<div id="sfa-bar">🔗 Extranet FFTA
         if (url && !url.value) { url.value = ISK_DEFAULT_URL; }
 
         var pin = $('IskConfig').querySelector('input[name="Module[ISK-NG][ServerUrlPin]"]');
-        if (pin && !pin.value) { pin.value = String(Math.floor(Math.random() * 10000)).padStart(4, '0'); }
+        if (pin && !pin.value) { pin.value = String(1 + Math.floor(Math.random() * 9999)).padStart(4, '0'); }
 
         var qr = $('IskConfig').querySelector('select[name="Module[ISK-NG][ForceQRCodeScanning]"]');
         if (qr) { qr.value = '1'; }
@@ -1043,6 +1056,21 @@ echo '<div id="sfa-bar">🔗 Extranet FFTA
         }
     }
 
+    /** Writes the module's notes under the fields of the Pro mode, in place of the core's own text. */
+    function iskNotes() {
+        Object.keys(ISK_NOTES).forEach(function (name) {
+            var el = $('IskConfig').querySelector('[name="Module[ISK-NG][' + name + ']"]');
+            var td = el && el.closest('td');
+            if (!td) { return; }
+            Array.from(td.childNodes).forEach(function (n) { if (n.nodeType === 3) { n.remove(); } });
+            var note = document.createElement('div');
+            note.className = 'muted';
+            note.style.marginTop = '4px';
+            note.textContent = ISK_NOTES[name];
+            td.appendChild(note);
+        });
+    }
+
     window.ChangeIskConfig = function(){
         var sel = $('IskSelect'); if(!sel) return;
         var m = $('ISK-Messages');
@@ -1051,7 +1079,7 @@ echo '<div id="sfa-bar">🔗 Extranet FFTA
         } else if(m){ m.innerHTML=''; }
         fetch('<?= addslashes($ISK_CONFIG_URL) ?>?api='+encodeURIComponent(sel.value), {credentials:'same-origin'})
             .then(function(r){ return r.json(); })
-            .then(function(d){ $('IskConfig').innerHTML = d.html || ''; iskPrefillDefaults(); })
+            .then(function(d){ $('IskConfig').innerHTML = d.html || ''; iskPrefillDefaults(); iskNotes(); })
             .catch(function(){ /* no ISK available: nothing to do */ });
     };
 

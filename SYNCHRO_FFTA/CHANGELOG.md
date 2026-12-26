@@ -2,6 +2,18 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 0.12.0 — 2026-12-26
+
+Création d'une compétition, saisie par téléphone :
+
+- **ISK Pro** est proposé quand l'administrateur du serveur l'a ouvert (module AUTH 1.31.0, page
+  « Modules activés »). ISK Live reste écarté sur un serveur partagé ;
+- comme pour ISK Lite, l'adresse du serveur et le code de sécurité, tiré au hasard, sont remplis
+  sans être affichés ;
+- le **numéro de licence** peut rester vide : la compétition est créée en Pro et le numéro s'indique
+  plus tard sur la page de la compétition. Jusqu'ici, elle était créée en Lite sans le dire ;
+- « Utilisation d'appareils personnels » est expliqué : ce que changent Oui et Non.
+
 ## 0.11.2 — 2026-12-25
 
 Création d'une compétition :

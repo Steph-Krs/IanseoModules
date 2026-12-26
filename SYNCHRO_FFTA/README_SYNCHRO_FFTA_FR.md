@@ -27,6 +27,9 @@ module dialogue réellement avec les services de la FFTA.)
   d'identifiants, pour le dépôt comme pour la création
 - 🐢 Ménage les sites FFTA : requêtes espacées, réponses récentes réutilisées, pause affichée avec un
   compte à rebours quand le site demande de ralentir, message explicite quand il refuse l'accès
+- 📱 **Saisie par téléphone (ISK)** choisie dès la création : ISK Lite, et ISK Pro quand
+  l'administrateur du serveur l'a ouvert (module AUTH). L'adresse du serveur et un code de sécurité au
+  hasard sont remplis tout seuls ; le numéro de licence de Pro peut attendre
 - 🎯 Les formules que les règles françaises de ianseo ne connaissent pas (1440, campagne 2 × 24
   cibles) sont créées avec les règles internationales
 - 🌍 Pages en français, anglais, espagnol, allemand et italien
