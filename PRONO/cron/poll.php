@@ -11,6 +11,9 @@
  *   php cron/poll.php 190 force  → force le recalcul complet du modèle
  *   php cron/poll.php 190 loop   → boucle de 55 s (pour une tâche planifiée /minute)
  */
+require_once dirname(__DIR__) . '/lib/closed.php';
+if (prono_closed()) exit(0);   // switched off on this server: nothing to do, nothing to report
+
 require_once dirname(__DIR__) . '/lib/engine.php';
 
 $cli = PHP_SAPI === 'cli';

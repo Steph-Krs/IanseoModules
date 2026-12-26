@@ -6,6 +6,7 @@
  * Tous les accès base passent par des requêtes préparées (lib/db.php).
  */
 require_once dirname(__DIR__) . '/lib/engine.php';
+require_once dirname(__DIR__) . '/lib/closed.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -108,7 +109,8 @@ function prono_user_payload(?array $u): ?array
 try {
     if (!prono_tables_exist()) prono_fail('Les pronostics ne sont pas encore installés.', 503);
 
-    $tid = prono_active_tournament();
+    // Switched off on this server: the same answer as when no competition is open.
+    $tid = prono_closed() ? 0 : prono_active_tournament();
     if (!$tid) prono_fail('Aucune compétition ouverte aux pronostics.', 503);
 
     $cfg    = prono_config($tid);

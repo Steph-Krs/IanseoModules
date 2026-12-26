@@ -600,23 +600,23 @@ None. This module never writes to a core ianseo table.
 | `ALTER TABLE` | `PRONO_Users` | `lib/schema.php:412` | — |
 | `UPDATE` | `PRONO_Config` | `lib/schema.php:446` | — |
 | `UPDATE` | `PRONO_Config` | `lib/schema.php:454` | — |
-| `INSERT INTO` | `PRONO_Tokens` | `public/api.php:66` | — |
-| `UPDATE` | `PRONO_Users` | `public/api.php:164` | — |
-| `INSERT INTO` | `PRONO_Users` | `public/api.php:182` | — |
-| `UPDATE` | `PRONO_Users` | `public/api.php:206` | — |
-| `UPDATE` | `PRONO_Users` | `public/api.php:225` | — |
-| `UPDATE` | `PRONO_Users` | `public/api.php:248` | — |
-| `DELETE FROM` | `PRONO_Tokens` | `public/api.php:258` | — |
-| `UPDATE` | `PRONO_Selections` | `public/api.php:326` | — |
-| `UPDATE` | `PRONO_Bets` | `public/api.php:328` | — |
-| `INSERT INTO` | `PRONO_Bets` | `public/api.php:332` | — |
-| `INSERT INTO` | `PRONO_Scores` | `public/api.php:335` | — |
-| `UPDATE` | `PRONO_Selections` | `public/api.php:339` | — |
-| `UPDATE` | `PRONO_Selections` | `public/api.php:430` | — |
-| `UPDATE` | `PRONO_Bets` | `public/api.php:433` | — |
-| `INSERT INTO` | `PRONO_Bets` | `public/api.php:438` | — |
-| `INSERT INTO` | `PRONO_Scores` | `public/api.php:442` | — |
-| `UPDATE` | `PRONO_Selections` | `public/api.php:446` | — |
-| `UPDATE` | `PRONO_Users` | `public/api.php:518` | — |
+| `INSERT INTO` | `PRONO_Tokens` | `public/api.php:67` | — |
+| `UPDATE` | `PRONO_Users` | `public/api.php:166` | — |
+| `INSERT INTO` | `PRONO_Users` | `public/api.php:184` | — |
+| `UPDATE` | `PRONO_Users` | `public/api.php:208` | — |
+| `UPDATE` | `PRONO_Users` | `public/api.php:227` | — |
+| `UPDATE` | `PRONO_Users` | `public/api.php:250` | — |
+| `DELETE FROM` | `PRONO_Tokens` | `public/api.php:260` | — |
+| `UPDATE` | `PRONO_Selections` | `public/api.php:328` | — |
+| `UPDATE` | `PRONO_Bets` | `public/api.php:330` | — |
+| `INSERT INTO` | `PRONO_Bets` | `public/api.php:334` | — |
+| `INSERT INTO` | `PRONO_Scores` | `public/api.php:337` | — |
+| `UPDATE` | `PRONO_Selections` | `public/api.php:341` | — |
+| `UPDATE` | `PRONO_Selections` | `public/api.php:432` | — |
+| `UPDATE` | `PRONO_Bets` | `public/api.php:435` | — |
+| `INSERT INTO` | `PRONO_Bets` | `public/api.php:440` | — |
+| `INSERT INTO` | `PRONO_Scores` | `public/api.php:444` | — |
+| `UPDATE` | `PRONO_Selections` | `public/api.php:448` | — |
+| `UPDATE` | `PRONO_Users` | `public/api.php:520` | — |
 
 <!-- END DATABASE WRITES -->

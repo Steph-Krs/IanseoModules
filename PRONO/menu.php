@@ -3,6 +3,10 @@
 // Ce fichier est inclus sur TOUTES les pages de ianseo (get_which_menu fait un
 // glob sur Modules/Custom/*/menu.php) : rester léger, et ne jamais lever d'erreur
 // fatale — elle casserait le site entier.
+
+// Switched off on this server (AUTH, Active modules): no entry, no bar.
+if (in_array(basename(__DIR__), $GLOBALS['_custom_off'] ?? [], true)) return;
+
 if (!empty($on) && !empty($_SESSION['TourId']) && (subFeatureAcl($acl, AclQualification, '') >= AclReadOnly)) {
 
     if (!array_key_exists('_prono_has_ind', $GLOBALS)) {

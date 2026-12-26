@@ -1,5 +1,9 @@
 # Journal des versions — PRONO
 
+## 1.2.5 — 2026-12-26
+
+Le module peut être désactivé depuis la page « Modules activés » du module AUTH, sans être désinstallé. L'adresse publique des pronostics indique alors qu'aucune compétition n'est ouverte aux pronostics, et tout revient dès qu'il est réactivé.
+
 ## 1.2.4 — 2026-11-16
 
 Page des crédits ajoutée (auteurs et contact du module).
