@@ -410,5 +410,35 @@
                 "d": "In alto nella pagina Invito, un testo e un'immagine pronti da pubblicare: «Iscrizioni aperte», «Posti ancora disponibili» o «Risultati online». Un pulsante per ogni social: Facebook, WhatsApp, Instagram, X, LinkedIn o e-mail, con il testo già scritto o pronto da incollare. Il link dell'invito mostra ora la sua immagine sui social e nelle app di messaggistica."
             }
         }
+    },
+    {
+        "key": "dark",
+        "audience": "archer",
+        "date": "2026-12-25",
+        "pinned": 0,
+        "link": "",
+        "image": "dark.svg",
+        "texts": {
+            "fr": {
+                "t": "Un thème sombre pour votre espace",
+                "d": "Votre espace suit le réglage clair ou sombre de votre appareil. Pour choisir l'autre : le bouton dans le coin de la page de connexion ou, une fois connecté, « Thème sombre » dans le menu de votre compte. L'invitation des compétitions suit aussi votre choix."
+            },
+            "en": {
+                "t": "A dark theme for your space",
+                "d": "Your space follows the light or dark setting of your device. To choose the other one: the button in the corner of the sign-in page or, once signed in, \"Dark theme\" in your account menu. The invitation of the competitions follows your choice too."
+            },
+            "es": {
+                "t": "Un tema oscuro para su espacio",
+                "d": "Su espacio sigue el ajuste claro u oscuro de su dispositivo. Para elegir el otro: el botón en la esquina de la página de acceso o, una vez conectado, «Tema oscuro» en el menú de su cuenta. La invitación de las competiciones también sigue su elección."
+            },
+            "de": {
+                "t": "Ein dunkles Design für Ihren Bereich",
+                "d": "Ihr Bereich folgt der hellen oder dunklen Einstellung Ihres Geräts. Um das andere zu wählen: die Schaltfläche in der Ecke der Anmeldeseite oder, nach der Anmeldung, „Dunkles Design“ im Kontomenü. Auch die Einladung der Turniere folgt Ihrer Wahl."
+            },
+            "it": {
+                "t": "Un tema scuro per il suo spazio",
+                "d": "Il suo spazio segue l'impostazione chiara o scura del dispositivo. Per scegliere l'altra: il pulsante nell'angolo della pagina di accesso oppure, dopo l'accesso, «Tema scuro» nel menu del suo account. Anche l'invito delle gare segue la sua scelta."
+            }
+        }
     }
 ]

@@ -149,7 +149,8 @@ if ($wad || $could) {
     $out .= '<p class="bk-hint">' . bk_e(bk_t('WadHint')) . '</p></div></details>';
 }
 
-// The last competitions, newest first, each opening its combination.
+// The last competitions, newest first, each opening its own statistics; its line in the history of
+// its combination when only the score is known (a result imported from the federation record).
 $out .= '<h2 class="bk-stat-h">' . bk_e(bk_t('StatRecent')) . '</h2><div class="bk-stat-list">';
 foreach (array_slice(array_reverse($rounds), 0, 5) as $r) {
     $rk = $r['rank'];
@@ -158,7 +159,7 @@ foreach (array_slice(array_reverse($rounds), 0, 5) as $r) {
     elseif ($rk > 0) $state = bk_t('StatRanked', $rk);
     // One of the rounds of a competition: the rank is that of their total.
     else $state = empty($r['part']) ? bk_e(bk_t('StatUnranked')) : '';
-    $out .= '<a class="bk-stat-row" href="' . bk_e(bk_public_url('stats-detail.php?k=' . rawurlencode($r['combo']))) . '">'
+    $out .= '<a class="bk-stat-row" href="' . bk_e(bk_stats_comp_url($r) ?: bk_public_url('stats-detail.php?k=' . rawurlencode($r['combo'])) . '#' . bk_stats_row_id($r)) . '">'
         . '<span class="bk-stat-ic">' . bk_disc_icon(bk_stats_icon_key($r['disc']), 22) . '</span>'
         . '<div class="bk-stat-main"><div class="bk-stat-name">' . bk_e(bk_stats_round_name($r)) . '</div>'
         . '<div class="bk-stat-meta">' . bk_e(bk_date_range($r['date'], $r['dateTo'])) . ' · ' . bk_e(bk_t('DistDisc' . $r['disc']))

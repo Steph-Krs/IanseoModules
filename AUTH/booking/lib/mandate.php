@@ -752,14 +752,14 @@ function bk_mandate_event_grid_html($g, $st)
         $out .= '</table>';
     }
     if ($g['duels']) {
-        $out .= '<p class="mn-evg-legend" style="margin:4px 0 0;font-size:' . ($pdf ? '7.5pt' : '12px') . ';color:#4c4e50">'
+        $out .= '<p class="mn-evg-legend" style="margin:4px 0 0;font-size:' . ($pdf ? '7.5pt' : '12px') . ';color:' . ($pdf ? '#4c4e50' : 'var(--bk-text2, #4c4e50)') . '">'
             . '<span style="' . ($pdf ? 'background-color:' : 'background:') . $st['duel'] . ';color:' . $st['on'] . ';">&nbsp;' . bk_e(bk_t('MnDuels')) . '&nbsp;</span> '
             . bk_e(bk_t('MnEvDuelsLegend')) . '</p>';
     }
     if (!empty($g['minNote'])) {
         $note = bk_e($g['minNote']);
         if ($pdf && function_exists('bk_mandate_pdf_glyphs')) $note = bk_mandate_pdf_glyphs($note);
-        $out .= '<p class="mn-evg-legend" style="margin:4px 0 0;font-size:' . ($pdf ? '7.5pt' : '12px') . ';color:#4c4e50">' . $note . '</p>';
+        $out .= '<p class="mn-evg-legend" style="margin:4px 0 0;font-size:' . ($pdf ? '7.5pt' : '12px') . ';color:' . ($pdf ? '#4c4e50' : 'var(--bk-text2, #4c4e50)') . '">' . $note . '</p>';
     }
     return $out;
 }
@@ -968,7 +968,22 @@ function bk_mandate_program($tourId)
         return '<' . $tag . $keep . '>';
     }, $html);
     // The core ends a session cell with a line break meant for the links it no longer adds.
-    return preg_replace('~(?:\s*<br>)+\s*</td>~i', '</td>', $html);
+    return bk_mandate_program_links(preg_replace('~(?:\s*<br>)+\s*</td>~i', '</td>', $html));
+}
+
+/**
+ * Addresses the organiser typed in the programme (web, e-mail, phone) made clickable, on the
+ * screen and in the PDF, as in the free blocks. Only the text between the tags is read: its
+ * entities are decoded first, since bk_linkify_contact() escapes everything it gives back.
+ */
+function bk_mandate_program_links($html)
+{
+    return preg_replace_callback('~(?<=>)[^<>]+(?=<)~u', function ($m) {
+        if (!preg_match('~https?://|www\.|@|\d~iu', $m[0])) return $m[0];
+        $text = html_entity_decode($m[0], ENT_QUOTES, 'UTF-8');
+        $linked = bk_linkify_contact($text);
+        return $linked === bk_e($text) ? $m[0] : $linked;
+    }, $html) ?? $html;
 }
 
 /**
@@ -1478,11 +1493,13 @@ function bk_dossard_normalize_layout($tourId, $card)
  *                an organiser session (TourLogo.php) or not (limited public endpoint);
  *   'regUrl'  => absolute URL of the online registration;
  *   'shopUrl' => absolute URL of the shop;
+ *   'theme'   => true: follows the light or dark choice of the visitor (theme-lib.php), on screen;
  *   'toolbar' => HTML of the top bar (buttons), or '' to leave it out.
  */
 function bk_mandate_document($data, $m, $ctx)
 {
     $pal = bk_mandate_palette($m['color']);
+    $dk  = bk_ct_palette_dark($m['color']);
     $t   = $data['tour'];
     $logo = $ctx['logo'];
     $regUrl  = (string) ($ctx['regUrl'] ?? '');
@@ -1499,7 +1516,7 @@ function bk_mandate_document($data, $m, $ctx)
 
     header('Content-Type: text/html; charset=utf-8');
     $tourId = intval($t->ToId);
-    $grey = function ($text) { return ' <span style="color:#7d8183">(' . bk_e($text) . ')</span>'; };
+    $grey = function ($text) { return ' <span style="color:var(--bk-muted, #7d8183)">(' . bk_e($text) . ')</span>'; };
     $chips = function ($list) {
         $h = '';
         foreach ($list as $x) $h .= '<span class="mn-chip">' . bk_e($x) . '</span>';
@@ -1510,23 +1527,26 @@ function bk_mandate_document($data, $m, $ctx)
         . '<meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<title>' . bk_e(bk_t('MnTitle', $t->ToName)) . '</title>' . (string) ($ctx['meta'] ?? '')
         . '<style>:root{ --pri: ' . $pal['primary'] . '; --light: ' . $pal['light'] . '; --dark: ' . $pal['dark']
-        . '; --on: ' . $pal['on'] . '; }</style>';
+        . '; --on: ' . $pal['on'] . ';'
+        // The same four for the dark look (assets/dark.css), which only the archers' page links.
+        . ' --k-pri: ' . $dk['pri'] . '; --k-light: ' . $dk['light'] . '; --k-dark: ' . $dk['dark']
+        . '; --k-on: ' . bk_mandate_palette($dk['pri'])['on'] . '; }</style>';
     ?>
 <style>
 *{ box-sizing:border-box; }
-body{ margin:0; background:#e9edf2; color:#20263d;
+body{ margin:0; background:var(--bk-page, #e9edf2); color:var(--bk-text, #20263d);
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji";
   font-size:14px; line-height:1.5; overflow-wrap:break-word; word-break:break-word; }
 .mn-title h1, .mn-text, ul.mn-list li, .mn-chip, .mn-meta td, .mn-reg, .mn-free { overflow-wrap:break-word; word-break:break-word; }
 .mn-reg a, .mn-free a { word-break:break-all; }
 .mn-bar{ position:sticky; top:0; display:flex; gap:8px; justify-content:center;
-  padding:10px; background:#20263d; z-index:5; }
+  padding:10px; background:var(--bk-bar, #20263d); z-index:5; }
 .mn-bar button, .mn-bar a{ font:inherit; font-size:13px; padding:8px 16px; border-radius:6px;
   border:0; cursor:pointer; text-decoration:none; }
 .mn-bar .mn-print{ background:var(--pri); color:var(--on); font-weight:600; }
 .mn-bar img{ vertical-align:middle; margin-right:4px; }
 .mn-bar .mn-close{ background:#4a4f63; color:#fff; }
-.mn-page{ max-width:800px; margin:18px auto; background:#fff; padding:0;
+.mn-page{ max-width:800px; margin:18px auto; background:var(--bk-card, #fff); padding:0;
   box-shadow:0 2px 14px rgba(0,0,0,.14); }
 .mn-inner{ padding:26px 34px 34px; }
 
@@ -1535,15 +1555,15 @@ body{ margin:0; background:#e9edf2; color:#20263d;
 .mn-head img{ max-height:64px; max-width:130px; object-fit:contain; flex:0 0 auto; }
 .mn-head .mn-title{ flex:1; text-align:center; }
 .mn-title h1{ margin:0; font-size:26px; color:var(--dark); line-height:1.15; }
-.mn-title .mn-sub{ margin:6px 0 0; color:#4c4e50; font-size:14px; }
-.mn-title .mn-org{ margin:2px 0 0; color:#7d8183; font-size:13px; }
+.mn-title .mn-sub{ margin:6px 0 0; color:var(--bk-text2, #4c4e50); font-size:14px; }
+.mn-title .mn-org{ margin:2px 0 0; color:var(--bk-muted, #7d8183); font-size:13px; }
 .mn-itin a{ color:inherit; font-weight:600; }
 
 /* Sections */
 h2{ font-size:16px; margin:22px 0 8px; color:var(--dark);
   border-bottom:2px solid var(--pri); padding-bottom:4px; }
 .mn-meta{ width:100%; border-collapse:collapse; }
-.mn-meta th,.mn-meta td{ text-align:left; padding:6px 10px; border-bottom:1px solid #e3e6ea; font-size:14px; }
+.mn-meta th,.mn-meta td{ text-align:left; padding:6px 10px; border-bottom:1px solid var(--bk-line2, #e3e6ea); font-size:14px; }
 .mn-meta th{ width:170px; color:var(--dark); font-weight:600; white-space:nowrap; }
 ul.mn-list{ margin:6px 0 0; padding-left:18px; }
 ul.mn-list li{ margin:3px 0; }
@@ -1555,25 +1575,25 @@ ul.mn-list li{ margin:3px 0; }
 .mn-prog table{ width:100%; border-collapse:collapse; }
 .mn-prog th{ text-align:left; background:var(--light); color:var(--dark); padding:4px 8px; font-size:13px; }
 .mn-prog th.SchGroup{ background:none; padding-top:6px; }
-.mn-prog td{ padding:3px 8px; vertical-align:top; border-bottom:1px solid #eef0f3; font-size:13px; }
-.mn-prog td:first-child{ white-space:nowrap; width:1%; color:#4c4e50; }
+.mn-prog td{ padding:3px 8px; vertical-align:top; border-bottom:1px solid var(--bk-line2, #eef0f3); font-size:13px; }
+.mn-prog td:first-child{ white-space:nowrap; width:1%; color:var(--bk-text2, #4c4e50); }
 .mn-prog .SchTitle{ font-weight:700; color:var(--dark); }
 .mn-prog .SchSubTitle{ font-weight:600; }
 .mn-text{ white-space:normal; }
 .mn-fees{ border-collapse:collapse; margin:4px 0 0; max-width:100%; }
 .mn-fees th{ background:var(--light); color:var(--dark); font-size:13px; padding:4px 10px; text-align:center; }
-.mn-fees td{ padding:4px 10px; border-bottom:1px solid #e3e6ea; vertical-align:top; }
+.mn-fees td{ padding:4px 10px; border-bottom:1px solid var(--bk-line2, #e3e6ea); vertical-align:top; }
 .mn-fees td.mn-fee-v{ text-align:center; white-space:nowrap; }
-.mn-fee-sub{ color:#7d8183; font-size:12px; }
+.mn-fee-sub{ color:var(--bk-muted, #7d8183); font-size:12px; }
 .mn-evg-wrap{ overflow-x:auto; }
 .mn-evg-wrap table{ min-width:660px; font-size:12px; line-height:1.25; }
 .mn-evg-wrap table + table{ margin-top:-1px; }
 .mn-evg-wrap th{ color:var(--dark); font-weight:600; padding:3px 2px; }
 .mn-evg-wrap td{ padding:3px 1px; hyphens:auto; -webkit-hyphens:auto; overflow-wrap:break-word; }
 .mn-evg-wrap td[title]{ cursor:help; }
-.mn-evg-p{ font-size:10px; color:#4c4e50; white-space:nowrap; }
-.mn-evg-full{ color:#b3261e; font-weight:600; }
-.mn-evg-wait{ color:#7d8183; font-style:italic; }
+.mn-evg-p{ font-size:10px; color:var(--bk-text2, #4c4e50); white-space:nowrap; }
+.mn-evg-full{ color:var(--bk-err, #b3261e); font-weight:600; }
+.mn-evg-wait{ color:var(--bk-muted, #7d8183); font-style:italic; }
 .mn-evg-min{ font-size:10px; font-weight:600; white-space:nowrap; }
 /* An event with matches is drawn in the invitation's colour: its places take the cell's own text colour. */
 .mn-evg-d .mn-evg-p, .mn-evg-d .mn-evg-full{ color:inherit; }
@@ -1590,12 +1610,12 @@ ul.mn-list li{ margin:3px 0; }
 .mn-reg-big .mn-reg-qr{ grid-column:2; grid-row:1 / span 2; width:132px; height:132px; }
 .mn-reg-dates{ grid-column:1; grid-row:2; min-width:0; }
 .mn-reg-dates table{ border-collapse:collapse; margin:4px 0 0; }
-.mn-reg-dates th,.mn-reg-dates td{ padding:3px 8px; font-size:13px; text-align:center; border-bottom:1px solid #c9ced6; }
+.mn-reg-dates th,.mn-reg-dates td{ padding:3px 8px; font-size:13px; text-align:center; border-bottom:1px solid var(--bk-line, #c9ced6); }
 .mn-reg-dates th{ color:var(--dark); white-space:nowrap; }
 .mn-reg-dates th:first-child{ text-align:left; padding-left:0; }
 .mn-reg-dates .mn-when, .mn-when span{ white-space:nowrap; }
 .mn-reg-dates tr:last-child th,.mn-reg-dates tr:last-child td{ border-bottom:0; }
-.mn-bottom{ text-align:center; margin-top:26px; padding-top:14px; border-top:1px solid #e3e6ea; }
+.mn-bottom{ text-align:center; margin-top:26px; padding-top:14px; border-top:1px solid var(--bk-line2, #e3e6ea); }
 .mn-bottom img{ max-height:70px; max-width:100%; object-fit:contain; }
 
 /* Template: Modern — side accent */
@@ -1628,7 +1648,7 @@ body.tpl-encadre h2{ border:0; background:var(--light); color:var(--dark);
 /* Template: Clean — thin rules, spaced titles */
 body.tpl-ligne h2{ border-bottom:1px solid var(--pri); text-transform:uppercase;
   letter-spacing:.12em; font-size:13px; font-weight:700; color:var(--pri); }
-body.tpl-ligne .mn-chip{ background:#fff; }
+body.tpl-ligne .mn-chip{ background:var(--bk-card, #fff); }
 body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
 
 /* Mobile: smaller logos, so they do not crush the central title on a narrow screen */
@@ -1654,9 +1674,8 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
   .mn-free,.mn-reg{ break-inside:avoid; }
 }
 </style>
-</head>
 <?php
-    $out = '<body class="tpl-' . bk_e($m['template']) . '">'
+    $out = (empty($ctx['theme']) ? '' : aut_theme_head()) . "</head>\n" . '<body class="tpl-' . bk_e($m['template']) . '">'
         . ($toolbar !== '' ? '<div class="mn-bar no-print">' . $toolbar . '</div>' : '')
         . '<div class="mn-page"><div class="mn-inner"><div class="mn-head">'
         . (intval($t->HasL) > 0 ? '<img src="' . bk_e($logo('L', 400)) . '" alt="">' : '')
@@ -1744,13 +1763,13 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
                     if ($vl !== '') $vlabels[] = $vl;
                 }
                 if ($vlabels) {
-                    $body .= '<div style="color:#4c4e50; font-size:13px">'
+                    $body .= '<div style="color:var(--bk-text2, #4c4e50); font-size:13px">'
                         . bk_e(bk_t('LabelColon', $it['option'] !== '' ? $it['option'] : bk_t('MnOptions')))
                         . ' ' . bk_e(implode(', ', $vlabels)) . '</div>';
                 }
                 $body .= '</li>';
             }
-            $body .= '</ul><p class="mn-text" style="margin:4px 0 0; color:#4c4e50">' . bk_e(bk_t('MnShopOnline'))
+            $body .= '</ul><p class="mn-text" style="margin:4px 0 0; color:var(--bk-text2, #4c4e50)">' . bk_e(bk_t('MnShopOnline'))
                 . ' <a href="' . bk_e($shopUrl) . '" style="color:var(--dark)">' . bk_e($shopUrl) . '</a></p>';
         }
         return $body !== '' ? '<div class="mn-free">' . $h2('catering') . $body . '</div>' : '';
@@ -1781,7 +1800,7 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
             foreach ($ft['notes'] as $n) $o .= '<li>' . bk_e($n[0]) . ' ' . bk_e(bk_eur($n[1], true, $tourId)) . '</li>';
             $o .= '</ul>';
         }
-        return $o . '<p class="mn-text" style="margin:4px 0 0; color:#4c4e50">' . bk_e(bk_t('MnFeeExact')) . '</p>';
+        return $o . '<p class="mn-text" style="margin:4px 0 0; color:var(--bk-text2, #4c4e50)">' . bk_e(bk_t('MnFeeExact')) . '</p>';
     };
 
     $items['payment'] = function () use ($m, $data, $h2, $grey) {
@@ -1830,7 +1849,7 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
     // the tables by bow and class, individual then team (bk_mandate_event_grid), with
     // the places still open to each individual event while the registration is open, then faces.
     $items['events'] = function () use ($data, $chips, $tourId, $placesUrl) {
-        $st = array('head' => 'var(--light)', 'cell' => '#fff', 'line' => '#c9ced6', 'duel' => 'var(--pri)', 'on' => 'var(--on)', 'pdf' => false);
+        $st = array('head' => 'var(--light)', 'cell' => 'var(--bk-card, #fff)', 'line' => 'var(--bk-line, #c9ced6)', 'duel' => 'var(--pri)', 'on' => 'var(--on)', 'pdf' => false);
         $ind = $data['eventGrid'];
         if ($ind && !empty($data['cfg']->BcOpen)) {
             // With an address to ask them from, the places not computed yet do not hold the page:
@@ -1842,10 +1861,10 @@ body.tpl-ligne .mn-title h1{ font-weight:600; letter-spacing:.01em; }
         if ($ind) {
             $ev .= $sub('MnEventsInd') . '<div class="mn-evg-wrap">' . bk_mandate_event_grid_html($ind, $st) . '</div>';
             if (!empty($ind['pending'])) {
-                $ev .= '<p class="mn-text mn-pl-note" style="margin:4px 0 0; color:#4c4e50; font-size:12px" data-url="' . bk_e($placesUrl) . '">'
+                $ev .= '<p class="mn-text mn-pl-note" style="margin:4px 0 0; color:var(--bk-text2, #4c4e50); font-size:12px" data-url="' . bk_e($placesUrl) . '">'
                     . bk_e(bk_t('MnPlacesNote')) . ' <span class="mn-pl-at"></span></p>' . bk_mandate_places_script();
             } elseif ($ind['at'] !== '') {
-                $ev .= '<p class="mn-text" style="margin:4px 0 0; color:#4c4e50; font-size:12px">' . bk_e(bk_t('MnPlacesNote'))
+                $ev .= '<p class="mn-text" style="margin:4px 0 0; color:var(--bk-text2, #4c4e50); font-size:12px">' . bk_e(bk_t('MnPlacesNote'))
                     . ' ' . bk_e(bk_t('AcPlacesAt', bk_date_time($ind['at']))) . '</p>';
             }
         }

@@ -94,6 +94,7 @@ function aut_pay_providers()
     if ($out !== null) return $out;
     $out = array('manual' => array('online' => false, 'enabled' => true));
     foreach ((array) glob(dirname(__DIR__) . '/*/pay-provider.php') as $file) {
+        if (aut_module_off(basename(dirname($file)))) continue;
         $p = include $file;
         if (is_array($p) && preg_match('/^[a-z]{1,12}$/', (string) ($p['code'] ?? '')) && $p['code'] !== 'manual') {
             $out[$p['code']] = array('online' => !empty($p['online']), 'enabled' => !empty($p['enabled']));

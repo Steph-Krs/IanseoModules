@@ -22,9 +22,11 @@
 if (defined('AUT_LIB_LOADED')) return;
 define('AUT_LIB_LOADED', true);
 
+require_once __DIR__ . '/gate.php';      // modules switched off on this server (functions only)
 require_once __DIR__ . '/lang-lib.php';
 require_once __DIR__ . '/names-lib.php';
 require_once __DIR__ . '/vol-lib.php';   // volunteers in ianseo's screens (functions only)
+require_once __DIR__ . '/prefs-lib.php'; // display preferences kept with an account (functions only)
 
 define('AUT_ROLE_CLUB',  'CLUB');
 define('AUT_ROLE_CD',    'CD');
@@ -151,7 +153,7 @@ function aut_ensure_schema() {
     if ($done) return;
     $done = true;
     aut_table_names();   // before any CREATE: see names-lib.php
-    if (!empty($_SESSION['_aut_schema_v12'])) return;
+    if (!empty($_SESSION['_aut_schema_v13'])) return;
 
     $q = safe_r_sql("SHOW TABLES LIKE 'AuthUsers'");
     if (!safe_fetch($q)) {
@@ -295,6 +297,11 @@ function aut_ensure_schema() {
     if (!safe_fetch($q)) {
         safe_w_sql("ALTER TABLE AuthUsers ADD COLUMN AuArcher INT NULL DEFAULT NULL, ADD KEY AuArcherIdx (AuArcher)");
     }
+    // v13: display preferences of the organiser, found again on any device (prefs-lib.php).
+    $q = safe_r_sql("SHOW COLUMNS FROM AuthUsers LIKE 'AuPrefs'");
+    if (!safe_fetch($q)) {
+        safe_w_sql("ALTER TABLE AuthUsers ADD COLUMN AuPrefs VARCHAR(1000) NOT NULL DEFAULT ''");
+    }
 
     // v6: tickets (bugs / improvement requests) filed by the organisers, sorted by the server
     // administrator. TkScore = precision score computed when filed (favours well-described
@@ -395,7 +402,7 @@ function aut_ensure_schema() {
     require_once __DIR__ . '/news-lib.php';
     aut_news_schema();
 
-    $_SESSION['_aut_schema_v12'] = true;
+    $_SESSION['_aut_schema_v13'] = true;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1335,10 +1342,10 @@ function aut_adopt_current($u, $role, $scope) {
 /* the core's Parameters table (SfaCreateOnly = '1' / '0').             */
 /* ------------------------------------------------------------------ */
 
-/** Is SYNCHRO_FFTA installed? Files only, never a require: a module never loads another. */
+/** Is SYNCHRO_FFTA installed, and switched on? Files only, never a require: a module never loads another. */
 function aut_sfa_present() {
     $dir = dirname(__DIR__) . '/SYNCHRO_FFTA';
-    return is_file($dir . '/module.json') && is_file($dir . '/create.php');
+    return !aut_module_off('SYNCHRO_FFTA') && is_file($dir . '/module.json') && is_file($dir . '/create.php');
 }
 
 /**
@@ -1420,6 +1427,24 @@ function aut_photo_scripts() {
         '/partecipants-exp/iframes/photomanager_iframe.php' => 'id',
         '/accreditation/accreditationpictureimage.php'      => 'Id',
     );
+}
+
+/**
+ * The bib pages of ianseo show and print the default bib in the colour of the invitation
+ * (booking/lib/bib-colour.php), whatever happened since the competition was created: a logo
+ * received later, an invitation never saved. Nothing is written during an observation.
+ */
+function aut_bib_guard() {
+    $pages = array('/accreditation/idcards.php', '/accreditation/idcardsprint.php', '/accreditation/idcardssetup.php',
+        '/accreditation/idcardedit.php', '/accreditation/cardcustom.php');
+    if (intval($_SESSION['TourId'] ?? 0) <= 0) return;
+    if (!in_array(mb_strtolower(aut_script_rel()), $pages, true) || aut_imp_get()) return;
+    if (!is_file(__DIR__ . '/booking/lib/bib-colour.php')) return;
+    require_once __DIR__ . '/booking/lib/schema.php';
+    require_once __DIR__ . '/booking/lib/ui.php';
+    require_once __DIR__ . '/booking/lib/bib-colour.php';
+    bk_schema();
+    bk_bib_sync(intval($_SESSION['TourId']));
 }
 
 /** A photo only for the accounts that may open its competition (organisers and volunteers). */
@@ -2155,6 +2180,10 @@ function aut_waitlist_watch() {
 function aut_request_bootstrap() {
     global $CFG;
 
+    // A page of a module switched off stops here, on the server console too (gate.php has normally
+    // stopped it already).
+    aut_gate();
+
     // First of all, even on the server console: every line below may read a table.
     aut_table_names();
 
@@ -2178,7 +2207,10 @@ function aut_request_bootstrap() {
         }
     }
 
-    if (aut_is_localhost()) return;   // server console: classic ianseo behaviour
+    if (aut_is_localhost()) {         // server console: classic ianseo behaviour
+        aut_bib_guard();
+        return;
+    }
 
     aut_ensure_schema();
     aut_log_purge_daily();   // log retention (at most once a day, see the marker)
@@ -2187,6 +2219,7 @@ function aut_request_bootstrap() {
     // Returns only when the request may go on.
     if (aut_vol_session()) {
         aut_vol_bootstrap();
+        aut_bib_guard();
         return;
     }
 
@@ -2210,6 +2243,7 @@ function aut_request_bootstrap() {
                 aut_adopt_current($u, $role, $scope);   // competition just created (TourId set by the core)
             }
             aut_session_apply($u, $role, $scope);
+            aut_pref_account($u);                // the organiser's own preferences, an observation included
             aut_imp_apply_org($u);               // "from another account" view (admin, read only)
             aut_imp_guard_post();
             // The archer session of the same browser survives the opening of a competition.
@@ -2220,6 +2254,7 @@ function aut_request_bootstrap() {
             aut_sfa_guard();                     // option: competitions created only through SYNCHRO_FFTA
             aut_quick_setup_guard();             // ianseo's Quick Setup: one set of defaults for the whole server
             aut_photo_guard();                   // photos of the competitions of the account only
+            aut_bib_guard();                     // default bib in the colour of the invitation
             aut_guard_tournament_save($role);    // anti-overwrite barrier (the core's one can be bypassed)
             // server pages (update / repair): administrator only
             if (empty($_SESSION['AUTH_ROOT']) && aut_is_admin_only_script()) {

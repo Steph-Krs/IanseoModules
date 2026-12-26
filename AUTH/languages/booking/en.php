@@ -43,6 +43,13 @@ $lang['Back']           = '← Back';
 
 /* Home (public/index.php) */
 $lang['HomeHello']        = 'Hello {$a}';
+// Greetings of the home page by time of day, separated by " | ": the browser shows one that fits on a line.
+$lang['HomeHiEarly']     = 'Good morning {$a} | Rise and shine, {$a} | Up with the birds, {$a}? | Coffee first, then arrows, {$a}? | The shooting line wakes up with you, {$a}';
+$lang['HomeHiMorning']   = 'Good morning {$a} | There you are, {$a}! | Have a great morning, {$a} | Lovely to see you, {$a} | A few ends before noon, {$a}?';
+$lang['HomeHiNoon']      = 'Hello {$a} | Enjoy your lunch, {$a} | Time for a break, {$a}? | A short break between two ends, {$a}?';
+$lang['HomeHiAfternoon'] = 'Good afternoon {$a} | There you are, {$a}! | Lovely to see you, {$a} | Have a great afternoon, {$a} | A few arrows this afternoon, {$a}?';
+$lang['HomeHiEvening']   = 'Good evening {$a} | There you are, {$a}! | Have a lovely evening, {$a} | How were the arrows, {$a}? | A quick look at your season, {$a}?';
+$lang['HomeHiNight']     = 'Good evening {$a} | Still up, {$a}? | It is getting late, {$a} | Already dreaming of tens, {$a}? | Even the targets are asleep by now, {$a}';
 $lang['HomeSurveyBanner'] = '🗳 <b>Your opinion on “{$a[name]}”</b> — less than 2 minutes to help the organiser prepare their next competitions (until {$a[until]}).';
 $lang['SurveyGive']       = 'Give my opinion';
 $lang['HomeWaitGot']      = '🎯 <b>A place came free</b> for “{$a[name]}”: {$a[who]} (session {$a[session]}).';

@@ -1,0 +1,110 @@
+/*
+ * Dark look of AUTH's own pages (sign-in, archer space, points of sale, legal pages).
+ *
+ * Linked by theme-lib.php, for the screen only and while dark is chosen. The pages write their
+ * colours as var(--bk-<role>, <light colour>): this file is the only place where the roles get a
+ * value. A colour that must not change (competition markers, target faces, white text on a blue
+ * button) is written without a variable.
+ *
+ * Contrast on --bk-card: text 13:1, text2 9:1, muted 5.6:1, link 7.6:1; white on --bk-fill 5.7:1.
+ */
+
+:root {
+    color-scheme: dark;
+
+    /* surfaces */
+    --bk-page: #11161d;
+    --bk-card: #1a2029;
+    --bk-soft: #222a36;
+    --bk-soft2: #2b3442;
+    --bk-sel: #1c395c;
+    --bk-bar: #0c2138;
+    --bk-fill: #1b66bd;
+    --bk-fill-h: #17599f;
+    --bk-glass: rgba(20, 26, 34, .78);
+
+    /* text */
+    --bk-text: #e4e8ee;
+    --bk-text2: #bcc4cf;
+    --bk-muted: #939dac;
+    --bk-faint: #6b7584;
+    --bk-title: #a9cdfb;
+    --bk-link: #7db8ff;
+    --bk-ok: #74cf80;
+    --bk-warn: #f0b56e;
+    --bk-err: #ff9e9e;
+    --bk-vio: #c3a4f2;
+
+    /* lines */
+    --bk-line: #3a4453;
+    --bk-line2: #2c3543;
+    --bk-line-acc: #3c5c84;
+    --bk-acc: #4a90e0;
+    --bk-ring: #2c5a8f;
+    --bk-ok-bd: #3e7a48;
+    --bk-warn-bd: #8a6230;
+    --bk-err-bd: #8f4747;
+    --bk-vio-bd: #6d55a0;
+
+    /* tinted surfaces */
+    --bk-ok-bg: #17331d;
+    --bk-warn-bg: #3a2a14;
+    --bk-err-bg: #431d22;
+    --bk-vio-bg: #2f2447;
+}
+
+/* The button shows where it leads: the sun in dark */
+.aut-th-l { display: none !important; }
+.aut-th-d { display: inline !important; }
+
+/* Fields whose page gives them no background: the browser's own dark grey is off the palette */
+input[type=text], input[type=password], input[type=email], input[type=tel], input[type=number], input[type=search],
+input[type=date], input[type=time], select, textarea { background-color: var(--bk-soft); color: var(--bk-text); }
+
+/* ---- Archer space ---- */
+
+/* The colour of a competition (lib/comptheme.php): inline, given for both looks */
+#bk .bk-ct { --ct-pri: var(--ctd-pri, #4a90e0) !important; --ct-dark: var(--ctd-dark, #a9cdfb) !important; --ct-light: var(--ctd-light, #1d2a3b) !important; }
+/* Watermark: the logo as a pale outline, whatever its colours */
+#bk .bk-ct-wm::before { filter: brightness(0) invert(1); opacity: .07; }
+
+/* The invitation (lib/mandate.php), in the organiser's colour: its four shades given for both looks.
+   Logos and the QR code are made for white paper. */
+body[class^="tpl-"] { --pri: var(--k-pri); --light: var(--k-light); --dark: var(--k-dark); --on: var(--k-on); }
+.mn-head img, .mn-bottom img { background: #fff; border-radius: 6px; padding: 4px; }
+.mn-reg-qr { background: #fff; border-radius: 6px; padding: 5px; }
+.mn-text a, .mn-prog a, .mn-list a { color: var(--bk-link); }
+
+/* Map (public/map.php): the drawn map is inverted with its hues kept, the aerial photo is not */
+#bk .bk-ly-plan { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.85) saturate(.4); }
+#bk .leaflet-container { background: #1a2029; }
+#bk .leaflet-popup-content-wrapper, #bk .leaflet-popup-tip { background: var(--bk-card); color: var(--bk-text); box-shadow: 0 3px 14px rgba(0, 0, 0, .7); }
+#bk .leaflet-container a.leaflet-popup-close-button { color: var(--bk-text2); }
+#bk .leaflet-bar { border-color: rgba(0, 0, 0, .45); }
+#bk .leaflet-bar a { background: var(--bk-card); color: var(--bk-text); border-bottom-color: var(--bk-line); }
+#bk .leaflet-bar a:hover, #bk .leaflet-bar a:focus { background: var(--bk-soft2); }
+#bk .leaflet-bar a.leaflet-disabled { background: var(--bk-soft); color: var(--bk-faint); }
+#bk .leaflet-control-attribution { background: rgba(20, 26, 34, .82); color: var(--bk-text2); }
+#bk .leaflet-control-attribution a { color: var(--bk-link); }
+
+#bk .bk-live { background: #17702a; }
+#bk .bk-live-a:hover, #bk .bk-live-a:focus, #bk .bk-live-x:hover, #bk .bk-live-x:focus { background: #125b21; }
+
+/* Drawings of bows: dark blue lines on nothing */
+#bk .bk-bow-img { filter: invert(1) hue-rotate(180deg) brightness(1.25); }
+
+/* Illustrations drawn on white: toned down */
+.aut-news-img img, #bk .bk-pal-img { filter: brightness(.84); }
+
+/* ---- Points of sale ---- */
+
+#shp {
+    --shp-blue: #2a74cc; --shp-blue-dark: #a9cdfb; --shp-navy: #e4e8ee; --shp-light: #11161d;
+    --shp-sky: #2c5a8f; --shp-coral: #d9402f; --shp-green: #2f9a3a; --shp-green-bg: #17331d;
+    --shp-orange: #b85f0a; --shp-orange-bg: #3a2a14; --shp-red: #ff9e9e; --shp-red-bg: #431d22;
+    --shp-grey: #939dac; --shp-text: #e4e8ee; --shp-border: #3a4453; --shp-neutral: #222a36;
+}
+/* The same blue fills and writes: written, it is lighter */
+#shp .cus-nav-btn.on, #shp a:not([class*="btn"]), #shp .shp-tab.on { color: var(--bk-link); }
+#shp .shp-top { background: var(--bk-bar); }
+#shp .shp-menu-item:not(.shp-menu-out) { color: var(--bk-link); }

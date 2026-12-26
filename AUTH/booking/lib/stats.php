@@ -149,6 +149,19 @@ function bk_stats_round_name(array $r)
     return $r['name'] . ($p !== '' ? ' · ' . $p : '');
 }
 
+/** Name of the line of a round in the history of its combination (public/stats-detail.php). */
+function bk_stats_row_id(array $r)
+{
+    return 'r' . hash('crc32b', $r['date'] . '|' . bk_stats_round_name($r) . '|' . $r['score']);
+}
+
+/** Statistics page of the competition of a round (public/stats-comp.php), '' when only its score is known. */
+function bk_stats_comp_url(array $r)
+{
+    if (!empty($r['enid'])) return bk_public_url('stats-comp.php?e=' . intval($r['enid']));
+    return empty($r['wa']) ? '' : bk_wh_stats_url($r['wa']['comp'], $r['wa']['cat']);
+}
+
 /** Ends and arrows of each distance, per competition and departure: [tour][session][distance]. */
 function bk_stats_distinfo(array $tourIds)
 {

@@ -17,6 +17,7 @@
 require_once __DIR__ . '/boot.php';
 require_once dirname(__DIR__) . '/lib/competition.php';
 require_once dirname(__DIR__) . '/lib/mandate.php';
+require_once dirname(__DIR__) . '/lib/bib-colour.php';
 
 $archer = bk_require_archer();
 
@@ -46,5 +47,6 @@ if ($card === null) { http_response_code(404); exit; }
 $t = safe_fetch(safe_r_sql("SELECT ToCode FROM Tournament WHERE ToId = $tourId"));
 if (!$t || (string) $t->ToCode === '') { http_response_code(404); exit; }
 
+bk_bib_sync($tourId);                          // default bib in the colour of the invitation
 bk_dossard_normalize_layout($tourId, $card);   // filled left to right, top to bottom
 bk_doc_relay_bib($tourId, $t->ToCode, $enids, $card);

@@ -21,6 +21,9 @@
 
 define('BK_CT_DEFAULT', '#0254a8');
 
+/** Cards of the dark look: --bk-card in assets/dark.css. */
+define('BK_CT_DARK_CARD', '#1a2029');
+
 /** Relative luminance of a #rrggbb colour (WCAG 2). */
 function bk_ct_lum($hex)
 {
@@ -63,6 +66,23 @@ function bk_ct_palette($hex)
     for ($r = 0.1; bk_ct_contrast($pri, '#ffffff') < 2.2 && $r <= 0.9; $r += 0.1) $pri = bk_ct_mix($hex, '#000000', $r);
     $dark = bk_ct_mix($hex, '#000000', 0.30);
     for ($r = 0.35; bk_ct_contrast($dark, $light) < 4.5 && $r <= 0.95; $r += 0.05) $dark = bk_ct_mix($hex, '#000000', $r);
+    return array('pri' => $pri, 'dark' => $dark, 'light' => $light);
+}
+
+/**
+ * The same palette for the dark look (theme-lib.php): the tint sinks into the dark card, the
+ * stripe is lightened until it shows (3:1), the title until it reads (6:1) on the tint and on the
+ * bare card alike (a very dark colour gives a tint darker than the card).
+ */
+function bk_ct_palette_dark($hex)
+{
+    $hex = strtolower((string) $hex);   // bytes: a colour code, checked as ASCII just below
+    if (!preg_match('/^#[0-9a-f]{6}$/', $hex)) $hex = BK_CT_DEFAULT;
+    $light = bk_ct_mix(BK_CT_DARK_CARD, $hex, 0.16);
+    $pri = $hex;
+    for ($r = 0.1; bk_ct_contrast($pri, $light) < 3 && $r <= 0.9; $r += 0.1) $pri = bk_ct_mix($hex, '#ffffff', $r);
+    $dark = bk_ct_mix($hex, '#ffffff', 0.45);
+    for ($r = 0.5; min(bk_ct_contrast($dark, $light), bk_ct_contrast($dark, BK_CT_DARK_CARD)) < 6 && $r <= 0.95; $r += 0.05) $dark = bk_ct_mix($hex, '#ffffff', $r);
     return array('pri' => $pri, 'dark' => $dark, 'light' => $light);
 }
 
@@ -248,12 +268,16 @@ function bk_ct_one($tourId)
     return bk_ct_get(array($t))[$t] ?? array('color' => '', 'pal' => null, 'auto' => '', 'logo' => '', 'src' => '');
 }
 
-/** Inline CSS custom properties of a competition ('' when it keeps the site's look). */
+/** Inline CSS custom properties of a competition, for both looks ('' when it keeps the site's own). */
 function bk_ct_vars($tourId, $withLogo = true)
 {
     $ct = bk_ct_one($tourId);
     $s = '';
     if ($ct['pal']) $s .= '--ct-pri:' . $ct['pal']['pri'] . ';--ct-dark:' . $ct['pal']['dark'] . ';--ct-light:' . $ct['pal']['light'] . ';';
+    if ($ct['pal']) {
+        $dk = bk_ct_palette_dark($ct['color']);
+        $s .= '--ctd-pri:' . $dk['pri'] . ';--ctd-dark:' . $dk['dark'] . ';--ctd-light:' . $dk['light'] . ';';
+    }
     if ($withLogo && $ct['logo'] !== '') $s .= '--ct-logo:url("' . $ct['logo'] . '");';
     return $s;
 }
@@ -263,7 +287,7 @@ function bk_ct_map_item($ct)
 {
     if (!$ct || (!$ct['pal'] && $ct['logo'] === '')) return null;
     $out = array('logo' => $ct['logo']);
-    if ($ct['pal']) $out += $ct['pal'];
+    if ($ct['pal']) $out += $ct['pal'] + array('dk' => bk_ct_palette_dark($ct['color']));
     return $out;
 }
 

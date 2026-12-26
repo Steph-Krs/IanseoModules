@@ -198,7 +198,7 @@ function bk_ffta_warning_html($tourId)
     if ($team && intval($team->n) > 0) {
         $links .= ' &nbsp; <a href="' . bk_e($CFG->ROOT_DIR . 'Final/Team/ListEvents.php') . '">' . bk_e(bk_t('MnEventsTeam')) . ' →</a>';
     }
-    return '<div class="bk-msg" style="background:#fff8e1;border:1px solid #e0a800;color:#5b4300;text-align:left">'
+    return '<div class="bk-msg" style="background:var(--bk-warn-bg, #fff8e1);border:1px solid var(--bk-warn-bd, #e0a800);color:var(--bk-warn, #5b4300);text-align:left">'
         . '⚠ ' . bk_e($m) . '<br>' . $links . '</div>';
 }
 

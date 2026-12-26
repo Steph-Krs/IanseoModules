@@ -125,11 +125,12 @@ function aut_adm_sections($can, $tour, $admin, $logged)
         $p[] = array('admin/config.php', aut_t('MenuConfig'));
         $p[] = array('admin/deploy.php', aut_t('MenuDeploy'));
         $p[] = array('admin/legal.php', aut_t('MenuLegal'));
-        if (function_exists('aut_sfa_present') && aut_sfa_present()) $p[] = array('admin/sfa.php', aut_t('MenuSfaOnly'));
+        $p[] = array('admin/modules.php', aut_t('MenuModules'));
         $p[] = array('admin/trust.php', aut_t('MenuTrust'));
         $p[] = array('admin/tickets.php', aut_t('MenuTickets'));
         $p[] = array('admin/anonymise.php', aut_t('MenuAnonymise'));
         $p[] = array('admin/news.php', aut_t('MenuNewsAdmin'));
+        $p[] = array('admin/season.php', aut_t('MenuSeason'));
         $p[] = array('admin/distinctions.php', aut_t('MenuDistinctions'));
         $p[] = array('admin/rankings.php', aut_t('MenuRankings'));
         $p[] = array('admin/stats.php', aut_t('MenuStats'));

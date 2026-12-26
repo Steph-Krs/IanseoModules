@@ -22,7 +22,7 @@
 /* Pills (categories, filters): they wrap — every choice in sight, no hidden scroll. */
 #shp .pos-pills { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 10px; }
 #shp .pos-pill { flex: 0 0 auto; min-height: 36px; padding: 0 12px; border: 1px solid var(--shp-border); border-radius: 18px;
-    background: #fff; font: inherit; font-size: .9rem; font-weight: 600; color: var(--shp-text); cursor: pointer; white-space: nowrap; }
+    background: var(--bk-card, #fff); font: inherit; font-size: .9rem; font-weight: 600; color: var(--shp-text); cursor: pointer; white-space: nowrap; }
 #shp .pos-pill.on { background: var(--shp-blue); border-color: var(--shp-blue); color: #fff; }
 
 /* Tiles */
@@ -33,7 +33,7 @@
 
 /* Ticket */
 #shp .pos-ticket { position: fixed; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom)); z-index: 25;
-    background: #fff; border-top: 2px solid var(--shp-blue); box-shadow: 0 -2px 10px rgba(0,0,0,.15); }
+    background: var(--bk-card, #fff); border-top: 2px solid var(--shp-blue); box-shadow: 0 -2px 10px rgba(0,0,0,.15); }
 #shp .pos-ticketbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
 #shp .pos-ticketsum { flex: 1; display: flex; flex-direction: column; align-items: flex-start; min-height: 56px; padding: 4px 8px;
     border: 0; background: none; font: inherit; text-align: left; cursor: pointer; color: var(--shp-text); }
@@ -62,8 +62,8 @@
     border-radius: var(--shp-radius); border: 2px solid; }
 #shp .pos-change span { font-weight: 700; }
 #shp .pos-change b { font-size: 2.6rem; font-variant-numeric: tabular-nums; }
-#shp .pos-change.ok { background: var(--shp-green-bg); border-color: #75ae77; color: #1d5e20; }
-#shp .pos-change.warn { background: var(--shp-orange-bg); border-color: #cb8137; color: #7a4206; }
+#shp .pos-change.ok { background: var(--shp-green-bg); border-color: var(--bk-ok-bd, #75ae77); color: var(--bk-ok, #1d5e20); }
+#shp .pos-change.warn { background: var(--shp-orange-bg); border-color: var(--bk-warn-bd, #cb8137); color: var(--bk-warn, #7a4206); }
 #shp .pos-done { text-align: center; padding: 6px 0 10px; }
 #shp .pos-done .shp-number { font-size: 4.2rem; }
 #shp .pos-done .pos-change { text-align: left; }
@@ -75,10 +75,10 @@
 
 /* Orders */
 #shp .pos-alertbtn { min-height: 40px; padding: 0 14px; margin-bottom: 8px; border: 1px solid var(--shp-border);
-    border-radius: 20px; background: #fff; font: inherit; font-size: .95rem; cursor: pointer; color: var(--shp-grey); }
-#shp .pos-alertbtn.on { border-color: var(--shp-green); color: #1d5e20; background: var(--shp-green-bg); }
+    border-radius: 20px; background: var(--bk-card, #fff); font: inherit; font-size: .95rem; cursor: pointer; color: var(--shp-grey); }
+#shp .pos-alertbtn.on { border-color: var(--shp-green); color: var(--bk-ok, #1d5e20); background: var(--shp-green-bg); }
 #shp .pos-orders { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
-#shp .pos-card { background: #fff; border: 1px solid var(--shp-border); border-left: 6px solid var(--shp-blue);
+#shp .pos-card { background: var(--bk-card, #fff); border: 1px solid var(--shp-border); border-left: 6px solid var(--shp-blue);
     border-radius: var(--shp-radius); padding: 10px 12px; box-shadow: var(--shp-shadow); cursor: pointer; }
 #shp .pos-card.is-ready { border-left-color: var(--shp-green); }
 #shp .pos-card.is-off { opacity: .6; border-left-color: var(--shp-grey); }
@@ -92,19 +92,19 @@
 #shp .pos-main-act { margin-top: 4px; }
 
 /* Stock */
-#shp .pos-stockrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #fff; border: 1px solid var(--shp-border);
+#shp .pos-stockrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--bk-card, #fff); border: 1px solid var(--shp-border);
     border-radius: var(--shp-radius); padding: 8px 10px; }
 #shp .pos-stockrow.is-low { border-color: var(--shp-orange); background: var(--shp-orange-bg); }
 #shp .pos-stockrow.is-variant { margin-left: 14px; }
 #shp .pos-stockrow .pos-grow { flex: 1 1 150px; min-width: 150px; }
 #shp .pos-stockinfo { font-size: .95rem; color: var(--shp-grey); }
-#shp .pos-stockrow.is-low .pos-stockinfo { color: #7a4206; font-weight: 700; }
+#shp .pos-stockrow.is-low .pos-stockinfo { color: var(--bk-warn, #7a4206); font-weight: 700; }
 #shp .pos-stockgroup { font-weight: 800; margin-top: 8px; color: var(--shp-blue-dark); }
 #shp .pos-stockacts { display: flex; gap: 6px; flex-wrap: wrap; }
 #shp .shp-tab .shp-count { right: 4%; top: 2px; }
 #shp .pos-stockacts .shp-btn { min-height: 44px; padding: 0 12px; font-size: .95rem; }
-#shp .pos-switch.on { background: var(--shp-green-bg); border-color: #75ae77; color: #1d5e20; }
-#shp .pos-switch.off { background: var(--shp-red-bg); border-color: #bb7575; color: var(--shp-red); }
+#shp .pos-switch.on { background: var(--shp-green-bg); border-color: var(--bk-ok-bd, #75ae77); color: var(--bk-ok, #1d5e20); }
+#shp .pos-switch.off { background: var(--shp-red-bg); border-color: var(--bk-err-bd, #bb7575); color: var(--shp-red); }
 
 /* Cash */
 #shp .pos-cash { display: flex; flex-direction: column; }
@@ -113,11 +113,11 @@
 #shp .pos-sumrow:last-child { border-bottom: 0; }
 #shp .pos-sumnet { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 #shp .pos-sumtotal { font-size: 1.25rem; border-top: 2px solid var(--shp-blue); }
-#shp .pos-account { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: #fff; border: 1px solid var(--shp-border);
+#shp .pos-account { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--bk-card, #fff); border: 1px solid var(--shp-border);
     border-radius: var(--shp-radius); }
 
 /* Waiting time and service time of an order */
-#shp .pos-when { margin: 6px 0 12px; padding: 10px; background: var(--shp-light, #f0f4ff); border-radius: var(--shp-radius); }
+#shp .pos-when { margin: 6px 0 12px; padding: 10px; background: var(--shp-light, var(--bk-soft, #f0f4ff)); border-radius: var(--shp-radius); }
 #shp .pos-wait { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
 #shp .pos-wait-txt { flex: 1 1 100%; font-size: 1.05rem; }
 #shp .pos-wait-txt b { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
@@ -128,8 +128,8 @@
 #shp .pos-wantlab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 #shp .pos-wantlab span { font-weight: 600; }
 #shp .pos-wantsel { flex: 1 1 140px; min-height: 48px; font-size: 16px; }
-#shp .pos-wanted { display: inline-block; margin: 4px 0; padding: 2px 10px; border-radius: 5px; background: #fdebd6;
-    border: 1px solid #cb8137; color: #7a4206; font-weight: 800; font-size: 1.05rem; }
+#shp .pos-wanted { display: inline-block; margin: 4px 0; padding: 2px 10px; border-radius: 5px; background: var(--bk-warn-bg, #fdebd6);
+    border: 1px solid var(--bk-warn-bd, #cb8137); color: var(--bk-warn, #7a4206); font-weight: 800; font-size: 1.05rem; }
 
 /* Locked */
 #shp .pos-lock { max-width: 480px; margin: 12vh auto 0; }

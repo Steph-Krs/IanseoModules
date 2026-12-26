@@ -47,6 +47,7 @@ $lang['O_LOGOUT'] = 'Disconnessione di un organizzatore.';
 $lang['O_MAINT_FAIL'] = 'La manutenzione notturna non è potuta partire (modalità manutenzione non impostata, o blocco).';
 $lang['O_MAINT_OK'] = 'Manutenzione notturna terminata senza errori.';
 $lang['O_MAINT_PARTIAL'] = 'Manutenzione notturna terminata con passaggi falliti (elencati nel dettaglio e nel registro delle attività).';
+$lang['O_MODULES_SET'] = 'Un amministratore ha attivato (on) o disattivato (off) un modulo del server. Dettaglio: modulo e account.';
 $lang['O_NEWS_DELETE'] = 'Un amministratore ha eliminato una novità.';
 $lang['O_NEWS_SAVE'] = 'Un amministratore ha aggiunto o modificato una novità.';
 $lang['O_PWD_CHANGE'] = 'Un organizzatore ha cambiato la sua password locale (le sue altre sessioni vengono chiuse).';

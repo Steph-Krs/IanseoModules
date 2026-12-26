@@ -94,14 +94,14 @@ bk_head(bk_t('SecHead'));
 ?>
 <style>
 #bk .sec-qr { text-align:center; margin:14px 0; }
-#bk .sec-qr svg { border:1px solid #e0e6ec; border-radius:6px; }
-#bk .sec-secret { font-family:monospace; font-size:15px; background:#f4f7fa; border:1px dashed #b6c2cf;
+#bk .sec-qr svg { border:1px solid var(--bk-line2, #e0e6ec); border-radius:6px; }
+#bk .sec-secret { font-family:monospace; font-size:15px; background:var(--bk-soft, #f4f7fa); border:1px dashed var(--bk-line, #b6c2cf);
     padding:8px; text-align:center; border-radius:4px; letter-spacing:1px; }
-#bk .sec-uri { font-size:10px; word-break:break-all; color:#889; margin-top:4px; }
+#bk .sec-uri { font-size:10px; word-break:break-all; color:var(--bk-muted, #889); margin-top:4px; }
 #bk .sec-code { max-width:220px; }
 #bk .sec-status { display:inline-block; padding:3px 10px; border-radius:12px; font-weight:600; font-size:13px; }
-#bk .sec-on  { background:#d2f4cd; color:#1a7a2b; }
-#bk .sec-off { background:#eef1f4; color:#5b6470; }
+#bk .sec-on  { background:var(--bk-ok-bg, #d2f4cd); color:var(--bk-ok, #1a7a2b); }
+#bk .sec-off { background:var(--bk-soft, #eef1f4); color:var(--bk-text2, #5b6470); }
 </style>
 <?php
 $out = '<div class="bk-block" style="max-width:560px"><h1>' . bk_e(bk_t('SecTitle')) . '</h1>'

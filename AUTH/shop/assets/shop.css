@@ -2,7 +2,7 @@
    on top of shp.css (touch targets of 48 px, 16 px text, charter colours). */
 
 /* Navigation Shop / My orders */
-#shp .cus-nav { position: sticky; top: 52px; z-index: 19; display: flex; background: #fff;
+#shp .cus-nav { position: sticky; top: 52px; z-index: 19; display: flex; background: var(--bk-card, #fff);
     border-bottom: 1px solid var(--shp-border); }
 #shp .cus-nav-btn { flex: 1; min-height: 52px; border: 0; background: none; font: inherit; font-weight: 700;
     color: var(--shp-grey); cursor: pointer; }
@@ -14,14 +14,14 @@
 /* Stands */
 #shp .cus-stands { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 10px; }
 #shp .cus-stand { flex: 0 0 auto; min-height: 48px; padding: 0 16px; border: 1px solid var(--shp-border);
-    border-radius: 24px; background: #fff; font: inherit; font-weight: 700; color: var(--shp-text); cursor: pointer; }
+    border-radius: 24px; background: var(--bk-card, #fff); font: inherit; font-weight: 700; color: var(--shp-text); cursor: pointer; }
 #shp .cus-stand.on { background: var(--shp-blue); border-color: var(--shp-blue); color: #fff; }
 #shp .cus-stand.off:not(.on) { color: var(--shp-grey); }
 #shp .cus-stand .cus-count { background: var(--shp-coral); }
 
 /* Products */
 #shp .cus-cat { margin-top: 18px; }
-#shp .cus-prod { background: #fff; border: 1px solid var(--shp-border); border-radius: var(--shp-radius);
+#shp .cus-prod { background: var(--bk-card, #fff); border: 1px solid var(--shp-border); border-radius: var(--shp-radius);
     margin-bottom: 8px; box-shadow: var(--shp-shadow); }
 #shp .cus-prod-head { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 0; }
 #shp .cus-opt { font-size: .85rem; color: var(--shp-grey); }
@@ -46,8 +46,11 @@
 
 /* Sticky basket bar */
 #shp .cus-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: center; gap: 10px;
-    padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--shp-border);
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--bk-card, #fff); border-top: 1px solid var(--shp-border);
     box-shadow: 0 -2px 8px rgba(0,0,0,.1); }
+/* Played when it stops being hidden: the first item in the basket. */
+#shp .cus-bar { animation: cus-rise .2s cubic-bezier(.2,.7,.2,1); }
+@keyframes cus-rise { from { translate: 0 100%; } }
 #shp .cus-bar-txt { flex: 1; font-size: 1rem; }
 #shp .cus-bar-btn { min-width: 130px; }
 
@@ -66,16 +69,16 @@
 #shp .cus-login { margin-top: 10px; width: 100%; }
 #shp .cus-pays { display: flex; flex-direction: column; gap: 8px; }
 #shp .cus-pay { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 12px; min-height: 64px; font-weight: 400;
-    border: 2px solid var(--shp-border); border-radius: var(--shp-radius); background: #fff; cursor: pointer; }
+    border: 2px solid var(--shp-border); border-radius: var(--shp-radius); background: var(--bk-card, #fff); cursor: pointer; }
 #shp .cus-pay.on { border-color: var(--shp-blue); background: var(--shp-light); }
 #shp .cus-pay.off { opacity: .6; }
 #shp .cus-pay input { width: 24px; height: 24px; margin-top: 2px; flex: 0 0 auto; }
 #shp .cus-pay-txt { display: flex; flex-direction: column; gap: 2px; }
 #shp .cus-sheet-foot { position: sticky; bottom: -16px; display: flex; flex-direction: column; gap: 8px; margin-top: 14px;
-    padding: 10px 0 4px; background: #fff; }
+    padding: 10px 0 4px; background: var(--bk-card, #fff); }
 
 /* Tracking */
-#shp .cus-order { background: #fff; border: 1px solid var(--shp-border); border-radius: var(--shp-radius); box-shadow: var(--shp-shadow);
+#shp .cus-order { background: var(--bk-card, #fff); border: 1px solid var(--shp-border); border-radius: var(--shp-radius); box-shadow: var(--shp-shadow);
     padding: 14px; margin-bottom: 12px; text-align: center; }
 #shp .cus-order.fresh { border-color: var(--shp-blue); box-shadow: 0 0 0 3px var(--shp-sky); }
 #shp .cus-order.cus-st-ready { border-color: var(--shp-green); box-shadow: 0 0 0 3px var(--shp-green-bg); }
@@ -84,10 +87,10 @@
 #shp .cus-steps li { flex: 1; padding: 8px 2px; border-top: 5px solid var(--shp-border); font-size: .88rem; color: var(--shp-grey); }
 #shp .cus-steps li.done { border-top-color: var(--shp-sky); color: var(--shp-text); }
 #shp .cus-steps li.on { border-top-color: var(--shp-blue); color: var(--shp-blue-dark); font-weight: 800; }
-#shp .cus-st-ready .cus-steps li.on { border-top-color: var(--shp-green); color: #1d5e20; }
+#shp .cus-st-ready .cus-steps li.on { border-top-color: var(--shp-green); color: var(--bk-ok, #1d5e20); }
 #shp .cus-eta { margin: 4px 0; font-weight: 700; color: var(--shp-blue-dark); }
-#shp .cus-wanted { display: inline-block; margin: 4px 0; padding: 2px 10px; border-radius: 5px; background: #fdebd6;
-    border: 1px solid #cb8137; color: #7a4206; font-weight: 800; }
+#shp .cus-wanted { display: inline-block; margin: 4px 0; padding: 2px 10px; border-radius: 5px; background: var(--bk-warn-bg, #fdebd6);
+    border: 1px solid var(--bk-warn-bd, #cb8137); color: var(--bk-warn, #7a4206); font-weight: 800; }
 #shp .cus-when-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 4px; }
 #shp .cus-when-f { display: flex; flex-direction: column; gap: 4px; flex: 1 1 140px; font-weight: 600; }
 #shp .cus-when-f select { min-height: 48px; font-size: 16px; }
@@ -113,7 +116,7 @@
 #shp .cus-board h1, #shp .cus-board h2 { color: #fff; }
 #shp .cus-board-title { font-size: clamp(1.4rem, 4vw, 3rem); line-height: 1.1; margin: 0 0 2vh; }
 #shp .cus-board h2 { display: flex; align-items: center; gap: .5em; font-size: 1.3rem; line-height: 1.15; margin: 0 0 1vh; color: var(--shp-sky); }
-#shp .cus-board-count { min-width: 1.3em; padding: 0 .45em; border-radius: 999px; background: var(--shp-sky); color: #0b1230;
+#shp .cus-board-count { min-width: 1.3em; padding: 0 .45em; border-radius: 999px; background: var(--shp-sky); color: var(--bk-text, #0b1230);
     text-align: center; font-variant-numeric: tabular-nums; }
 #shp .cus-board-cols { display: grid; grid-template-columns: 1fr; gap: 2vh 2vw; }
 #shp .cus-board-col { background: rgba(255,255,255,.06); border-radius: 12px; padding: 1.5vh 1.5vw; min-width: 0; }
@@ -124,10 +127,10 @@
     border-radius: 8px; font-variant-numeric: tabular-nums; }
 /* Tags are indicative: small, so that the name has the room. */
 #shp .cus-board-pay, #shp .cus-board-at { font-size: 10px; font-weight: 700; padding: .1em .5em; border-radius: 4px; }
-#shp .cus-board-pay.is-paid, #shp .cus-board-pay.is-tab { background: #1d5e20; color: #d2f4cd; }
-#shp .cus-board-pay.is-topay { background: #fdebd6; color: #7a4206; }
-#shp .cus-board-pay.is-pickup { background: #f0f4ff; color: #01367c; }
-#shp .cus-board-at { background: #fff; color: #0b1230; }
+#shp .cus-board-pay.is-paid, #shp .cus-board-pay.is-tab { background: #1d5e20; color: var(--bk-ok, #d2f4cd); }
+#shp .cus-board-pay.is-topay { background: var(--bk-warn-bg, #fdebd6); color: var(--bk-warn, #7a4206); }
+#shp .cus-board-pay.is-pickup { background: var(--bk-soft, #f0f4ff); color: var(--bk-title, #01367c); }
+#shp .cus-board-at { background: var(--bk-card, #fff); color: var(--bk-text, #0b1230); }
 #shp .cus-board-eta { font-size: 1.2rem; font-weight: 700; color: var(--shp-sky); }
 /* The name gives way first; on a phone the tags may then take two lines, never the row. */
 #shp .cus-board-who { flex: 0 10 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -158,7 +161,7 @@
     #shp .cus-board-num { font-size: 4.6vh; font-size: min(4.6vh, 2.6vw); }
     #shp .cus-board-none, #shp .cus-board-more { font-size: 1.9vh; font-size: min(1.9vh, 1.1vw); }
 }
-@keyframes cus-pop { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); background: #fff; color: var(--shp-green); } }
+@keyframes cus-pop { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); background: var(--bk-card, #fff); color: var(--shp-green); } }
 
 @media (min-width: 700px) {
     #shp .cus-sheet { left: 50%; right: auto; width: 520px; transform: translateX(-50%); }

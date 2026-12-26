@@ -47,6 +47,7 @@ $lang['O_LOGOUT'] = 'Ein Veranstalter hat sich abgemeldet.';
 $lang['O_MAINT_FAIL'] = 'Die nächtliche Wartung konnte nicht starten (Wartungsmodus nicht gesetzt oder Sperre).';
 $lang['O_MAINT_OK'] = 'Nächtliche Wartung ohne Fehler beendet.';
 $lang['O_MAINT_PARTIAL'] = 'Nächtliche Wartung mit fehlgeschlagenen Schritten beendet (im Detail und im Aufgabenprotokoll aufgeführt).';
+$lang['O_MODULES_SET'] = 'Ein Administrator hat ein Modul des Servers ein- (on) oder ausgeschaltet (off). Detail: Modul und Konto.';
 $lang['O_NEWS_DELETE'] = 'Ein Administrator hat eine Neuigkeit gelöscht.';
 $lang['O_NEWS_SAVE'] = 'Ein Administrator hat eine Neuigkeit hinzugefügt oder geändert.';
 $lang['O_PWD_CHANGE'] = 'Ein Veranstalter hat sein lokales Passwort geändert (seine anderen Sitzungen werden geschlossen).';

@@ -36,7 +36,7 @@ $key = (string) ($archer->BaIcsKey ?? '');
 
 bk_head(bk_t('AgTitle'));
 echo '<style>
-#bk .ag-way { border-top:1px solid #e3e8ee; padding:12px 0 4px; }
+#bk .ag-way { border-top:1px solid var(--bk-line2, #e3e8ee); padding:12px 0 4px; }
 #bk .ag-way h2 { font-size:15px; margin:0 0 6px; }
 #bk .ag-way .bk-btn { margin-top:0; }
 #bk .ag-url { display:flex; gap:8px; align-items:center; }

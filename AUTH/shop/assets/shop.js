@@ -909,9 +909,13 @@
 
     function showView(v) {
         if (!onShop) return;
+        var other = v !== view, on = $(v === 'orders' ? 'cus-orders' : 'cus-shop');
         view = v;
         $('cus-shop').classList.toggle('shp-hidden', v !== 'shop');
         $('cus-orders').classList.toggle('shp-hidden', v !== 'orders');
+        if (other && on.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            on.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
+        }
         Array.prototype.forEach.call(document.querySelectorAll('#cus-nav .cus-nav-btn'), function (b) {
             var on = b.getAttribute('data-view') === v;
             b.classList.toggle('on', on);

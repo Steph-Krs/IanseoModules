@@ -243,6 +243,15 @@
             a.textContent = bar.back_label || '';
             menuEl.appendChild(a);
         }
+        var tpl = document.getElementById('shp-theme');
+        var th = tpl && tpl.content ? tpl.content.querySelector('button') : null;
+        if (th) {
+            th = th.cloneNode(true);
+            [].forEach.call(th.querySelectorAll('svg'), function (s) { s.parentNode.removeChild(s); });
+            th.className = 'shp-menu-item';
+            th.setAttribute('role', 'menuitem');
+            menuEl.appendChild(th);
+        }
         var out = document.createElement('button');
         out.type = 'button';
         out.className = 'shp-menu-item shp-menu-out';

@@ -12,6 +12,8 @@ if (defined('BK_UI_LOADED')) return;
 define('BK_UI_LOADED', true);
 
 require_once __DIR__ . '/lang.php';
+require_once dirname(__DIR__, 2) . '/theme-lib.php';   // light or dark
+require_once dirname(__DIR__, 2) . '/season-lib.php';  // seasonal decor
 
 function bk_e($s)
 {
@@ -155,7 +157,7 @@ function bk_org_space_url($archer)
 /**
  * Items of the archer's account menu, top to bottom: report, licence (profile for an archer
  * without an FFTA licence), volunteer space (only while one of their posts is open), organiser
- * space (bk_org_space_url), security, sign out. The same list feeds the menu under the name in
+ * space (bk_org_space_url), security, light or dark (a button: theme-lib.php), sign out. The same list feeds the menu under the name in
  * the top bar and the "Account" item of the phone bottom bar.
  */
 function bk_account_items($archer)
@@ -173,6 +175,7 @@ function bk_account_items($archer)
             'phone' => aut_t('BkOrgSpacePhone'));
     }
     $items[] = array('url' => bk_public_url('security.php'), 'icon' => 'lock', 'label' => bk_t('NavSecurity'));
+    $items[] = array('html' => aut_theme_menu_item() . aut_season_menu_item());
     $items[] = array('url' => bk_public_url('logout.php'), 'icon' => 'out', 'label' => bk_t('NavLogout'));
     return $items;
 }
@@ -182,6 +185,7 @@ function bk_account_links(array $items, $phone)
 {
     $html = '';
     foreach ($items as $it) {
+        if (isset($it['html'])) { $html .= $it['html']; continue; }
         $html .= '<a href="' . bk_e($it['url']) . '"' . (isset($it['title']) ? ' title="' . bk_e($it['title']) . '"' : '')
             . (!empty($it['blank']) ? ' target="_blank" rel="noopener"' : '') . '>' . bk_nav_icon($it['icon'])
             . '<span>' . bk_e($it['label']) . ($phone && !empty($it['phone']) ? '<small>' . bk_e($it['phone']) . '</small>' : '')
@@ -213,6 +217,7 @@ function bk_head($title, $layout = 'page', $meta = '')
         . '<meta charset="utf-8">' . "\n" . '<meta name="viewport" content="width=device-width, initial-scale=1">' . "\n"
         . '<title>' . bk_e($title) . ' — ' . bk_e(bk_t('ShellTitle')) . "</title>\n"
         . '<link rel="stylesheet" href="' . bk_e(bk_public_url('assets/bk.css')) . '?v=' . bk_e(bk_version()) . '">' . "\n" . $meta
+        . aut_theme_css() . aut_theme_head() . aut_motion_head() . aut_season_head()
         . "</head>\n<body>\n" . '<div id="bk" class="bk-' . bk_e($layout) . '">' . "\n";
 
     // Maintenance coming: the same warning as on the organiser side, so that nobody loses a
@@ -270,8 +275,10 @@ function bk_head($title, $layout = 'page', $meta = '')
                 . '    <button type="button" class="bk-bn bk-bn-acct" data-bk-menu aria-haspopup="true" aria-expanded="false"'
                 . ' aria-controls="bk-bn-pop">' . bk_nav_icon('user') . '<span>' . bk_e(bk_t('BotAccount')) . "</span></button>\n"
                 . '    <div class="bk-bn-pop" id="bk-bn-pop">' . "\n" . bk_account_links($acct, true) . "    </div>\n"
-                . "  </nav>\n" . bk_account_script();
+                . "  </nav>\n" . bk_account_script() . aut_theme_script();
         }
+    } else {
+        echo aut_theme_corner() . aut_theme_script();
     }
     echo '  <main class="bk-main">' . "\n";
 }
@@ -394,7 +401,8 @@ function bk_live_banner($archer)
       f.append("t", box.getAttribute("data-t"));
       f.append("k", box.getAttribute("data-k") || "");
       f.append("bk_csrf", ' . json_encode(bk_csrf_token()) . ');
-      box.parentNode.removeChild(box);
+      var gone = function () { box.parentNode.removeChild(box); };
+      if (window.AutMotion) AutMotion.hide(box, gone); else gone();
       if (window.fetch) fetch(' . json_encode(bk_public_url('live-hide.php')) . ', { method: "POST", body: f, credentials: "same-origin" });
     });
   });
@@ -477,6 +485,33 @@ function bk_is_manager()
     return $r;
 }
 
+/**
+ * Title of the home page: a greeting that follows the time of day and the room on the screen. The
+ * page is sent with the plain "Hello"; its script, run before anything is drawn, replaces it by one
+ * of the greetings of the moment (HomeHi… texts, separated by " | ") that fits on one line. The time
+ * is the visitor's own (overseas archers), and it changes from one hour and one day to the next.
+ * Nothing is stored, nothing is asked of the server.
+ */
+function bk_greeting($name)
+{
+    $name = trim((string) $name);
+    $html = '<h1>' . bk_t('HomeHello', bk_e($name)) . '</h1>';
+    if ($name === '') return $html;
+    $texts = array();
+    foreach (array('Night', 'Early', 'Morning', 'Noon', 'Afternoon', 'Evening') as $slot) {
+        $texts[] = explode(' | ', bk_t('HomeHi' . $slot, $name));
+    }
+    return $html . '<script>(function (h, t) {
+  var d = new Date(), H = d.getHours(), day = Math.floor((d - d.getTimezoneOffset() * 60000) / 86400000);
+  var list = t[H < 5 || H >= 22 ? 0 : H < 9 ? 1 : H < 12 ? 2 : H < 14 ? 3 : H < 18 ? 4 : 5], plain = h.textContent;
+  h.style.whiteSpace = "nowrap";
+  list = list.filter(function (s) { h.textContent = s; return h.scrollWidth <= h.clientWidth; });
+  h.style.whiteSpace = "";
+  // The space French puts before "?" and "!" never sends them to a line of their own.
+  h.textContent = list.length ? list[(day + H) % list.length].replace(/ ([?!])/, "\u00a0$1") : plain;
+})(document.currentScript.previousElementSibling, ' . json_encode($texts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . ');</script>';
+}
+
 /** Short date, day first (2026-08-15 → 15/08/2026). */
 function bk_date_fr($d)
 {
@@ -545,6 +580,7 @@ function bk_slot($name, array $ctx = array())
     if ($fill === null) {
         $fill = array();
         foreach ((array) glob(dirname(__DIR__, 3) . '/*/slots.php') as $file) {
+            if (aut_module_off(basename(dirname($file)))) continue;
             $fn = include $file;
             if (is_callable($fn)) $fill[] = $fn;
         }

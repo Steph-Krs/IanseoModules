@@ -156,11 +156,9 @@ foreach (array_reverse($all) as $r) {
     } elseif ($r['src'] === 'wa') {
         $from[] = bk_t('StatFromWa') . ' · ' . $r['clsName'];
     }
-    $out .= '<tr class="' . ($isRec ? 'rec' : '') . (!$r['complete'] ? ' inc' : '') . '">'
+    $out .= '<tr id="' . bk_stats_row_id($r) . '" class="' . ($isRec ? 'rec' : '') . (!$r['complete'] ? ' inc' : '') . '">'
         . '<td>' . bk_e(bk_date_fr($r['date'])) . '</td>'
-        // A shoot of this server: its own statistics (lib/compstats.php).
-        . '<td>' . (!empty($r['enid']) ? '<a href="' . bk_e(bk_public_url('stats-comp.php?e=' . intval($r['enid']))) . '">' . bk_e($r['name']) . '</a>'
-            : (!empty($r['wa']) ? '<a href="' . bk_e(bk_wh_stats_url($r['wa']['comp'], $r['wa']['cat'])) . '">' . bk_e($r['name']) . '</a>' : bk_e($r['name'])))
+        . '<td>' . (($to = bk_stats_comp_url($r)) !== '' ? '<a href="' . bk_e($to) . '">' . bk_e($r['name']) . '</a>' : bk_e($r['name']))
         . ($r['where'] !== '' ? '<br><small>' . bk_e($r['where']) . '</small>' : '')
         . ($from ? '<br><small class="pal">' . bk_e(implode(' · ', $from)) . '</small>' : '') . '</td>'
         . '<td>' . bk_e($r['clsName']) . '</td>'

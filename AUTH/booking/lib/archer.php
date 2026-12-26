@@ -239,6 +239,8 @@ function bk_session_open($archer)
     safe_w_sql("UPDATE BookingArchers SET BaLastLogin = UTC_TIMESTAMP() WHERE BaId = " . intval($archer->BaId));
 
     $_SESSION['BK_Token'] = $token;
+    require_once dirname(__DIR__, 2) . '/theme-lib.php';
+    aut_theme_adopt($archer);
 }
 
 function bk_current_token_hash()

@@ -299,7 +299,7 @@ function aut_legal_gen_cookies($op)
 {
     $h  = '<p>' . aut_t('LgKIntro') . '</p>';
     $h .= '<h2>' . _le(aut_t('LgKUsedH')) . '</h2>'
-        . aut_legal_list(is_dir(__DIR__ . '/shop') ? array('LgKSession', 'LgKAudience', 'LgKShop') : array('LgKSession', 'LgKAudience'));
+        . aut_legal_list(is_dir(__DIR__ . '/shop') ? array('LgKSession', 'LgKAudience', 'LgKShop', 'LgKPrefs') : array('LgKSession', 'LgKAudience', 'LgKPrefs'));
     $h .= '<p>' . aut_t('LgKExempt') . '</p>';
     $h .= aut_legal_disclaimer_html($op);
     return $h;

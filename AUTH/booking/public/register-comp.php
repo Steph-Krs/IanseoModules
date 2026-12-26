@@ -453,7 +453,7 @@ if ($geo !== '') {
 echo ($err ? bk_msg('err', $err) : '') . ($clubErr ? bk_msg('err', $clubErr) : '');
 if ($askWait) {
     // Nothing written yet: the button sends the form below again (form attribute) with the confirmation.
-    echo '<div class="bk-block bk-modwait" style="margin-bottom:16px;border-left:4px solid #c0392b"><h2>' . bk_e(bk_t('RegModWaitTitle')) . '</h2>'
+    echo '<div class="bk-block bk-modwait" style="margin-bottom:16px;border-left:4px solid var(--bk-err-bd, #c0392b)"><h2>' . bk_e(bk_t('RegModWaitTitle')) . '</h2>'
         . '<p>' . bk_t($groupMode ? 'RegModWaitMate' : 'RegModWaitSelf', array('dep' => intval($sessionOrder), 'pos' => intval($askWait))) . '</p>'
         . '<p style="display:flex;flex-wrap:wrap;gap:10px">'
         . '<button type="submit" form="bkreg" name="wait_ok" value="1" class="bk-btn bk-btn-primary">' . bk_e(bk_t('RegModWaitGo')) . '</button>'

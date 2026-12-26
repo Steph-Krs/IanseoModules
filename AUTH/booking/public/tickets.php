@@ -86,36 +86,36 @@ bk_head(bk_t('NavReport'));
 ?>
 <style>
 #bk .bktk-kinds { display:flex; gap:10px; flex-wrap:wrap; margin:0 0 6px; }
-#bk .bktk-kind { flex:1 1 220px; border:2px solid #d2d4d6; border-radius:8px; padding:12px 14px;
-    cursor:pointer; display:flex; gap:10px; align-items:flex-start; background:#fff; }
+#bk .bktk-kind { flex:1 1 220px; border:2px solid var(--bk-line, #d2d4d6); border-radius:8px; padding:12px 14px;
+    cursor:pointer; display:flex; gap:10px; align-items:flex-start; background:var(--bk-card, #fff); }
 #bk .bktk-kind input { margin-top:3px; }
-#bk .bktk-kind.on { border-color:#0254a8; background:#f0f4ff; }
-#bk .bktk-kind b { color:#01367c; }
-#bk .bktk-kind span { display:block; font-size:12px; color:#7d8183; margin-top:2px; }
+#bk .bktk-kind.on { border-color:var(--bk-acc, #0254a8); background:var(--bk-soft, #f0f4ff); }
+#bk .bktk-kind b { color:var(--bk-title, #01367c); }
+#bk .bktk-kind span { display:block; font-size:12px; color:var(--bk-muted, #7d8183); margin-top:2px; }
 #bk .bktk-mine { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
-#bk .bktk-mt { background:#fff; border:1px solid #d2d4d6; border-left:4px solid #0254a8;
+#bk .bktk-mt { background:var(--bk-card, #fff); border:1px solid var(--bk-line, #d2d4d6); border-left:4px solid var(--bk-acc, #0254a8);
     border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,.08); padding:10px 14px; }
-#bk .bktk-mt-new { border-left-color:#0254a8; }
-#bk .bktk-mt-in_progress { border-left-color:#cb8137; }
-#bk .bktk-mt-done { border-left-color:#1a8a3f; }
-#bk .bktk-mt-rejected { border-left-color:#a80000; }
-#bk .bktk-mt-head { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; font-size:12px; color:#7d8183; }
-#bk .bktk-mt-kind { font-weight:700; color:#01367c; }
+#bk .bktk-mt-new { border-left-color:var(--bk-acc, #0254a8); }
+#bk .bktk-mt-in_progress { border-left-color:var(--bk-warn-bd, #cb8137); }
+#bk .bktk-mt-done { border-left-color:var(--bk-ok-bd, #1a8a3f); }
+#bk .bktk-mt-rejected { border-left-color:var(--bk-err-bd, #a80000); }
+#bk .bktk-mt-head { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; font-size:12px; color:var(--bk-muted, #7d8183); }
+#bk .bktk-mt-kind { font-weight:700; color:var(--bk-title, #01367c); }
 #bk .bktk-mt-status { margin-left:auto; font-weight:700; }
-#bk .bktk-s-new { color:#0254a8; }
-#bk .bktk-s-done { color:#1a8a3f; }
-#bk .bktk-s-rejected { color:#a80000; }
-#bk .bktk-mt-title { font-size:15px; color:#20263d; margin:4px 0 0; }
-#bk .bktk-mt-resp { margin:8px 0 0; padding:8px 10px; font-size:13px; background:#f0f4ff;
-    border:1px solid #a7d6ff; border-radius:6px; }
-#bk .bktk-s-in_progress { color:#cb8137; }
-#bk .bktk-mt-score { color:#e6a700; letter-spacing:1px; font-size:13px; }
-#bk .bktk-mt-score i { color:#d9dce3; font-style:normal; }
-#bk .bktk-mt-score-n { color:#7d8183; font-size:11px; letter-spacing:0; margin-left:3px; }
+#bk .bktk-s-new { color:var(--bk-link, #0254a8); }
+#bk .bktk-s-done { color:var(--bk-ok, #1a8a3f); }
+#bk .bktk-s-rejected { color:var(--bk-err, #a80000); }
+#bk .bktk-mt-title { font-size:15px; color:var(--bk-text, #20263d); margin:4px 0 0; }
+#bk .bktk-mt-resp { margin:8px 0 0; padding:8px 10px; font-size:13px; background:var(--bk-soft, #f0f4ff);
+    border:1px solid var(--bk-line-acc, #a7d6ff); border-radius:6px; }
+#bk .bktk-s-in_progress { color:var(--bk-warn, #cb8137); }
+#bk .bktk-mt-score { color:var(--bk-warn, #e6a700); letter-spacing:1px; font-size:13px; }
+#bk .bktk-mt-score i { color:var(--bk-faint, #d9dce3); font-style:normal; }
+#bk .bktk-mt-score-n { color:var(--bk-muted, #7d8183); font-size:11px; letter-spacing:0; margin-left:3px; }
 #bk .bktk-mt-act { margin-top:10px; }
 #bk .bktk-mt-act .bk-btn { margin-top:0; padding:6px 12px; font-size:13px; }
-#bk .bktk-mt-locked { font-size:12px; color:#7d8183; font-style:italic; }
-#bk .bktk-editing { background:#fff6e6; border:1px solid #e8b96a; color:#8a5a26; border-radius:6px;
+#bk .bktk-mt-locked { font-size:12px; color:var(--bk-muted, #7d8183); font-style:italic; }
+#bk .bktk-editing { background:var(--bk-warn-bg, #fff6e6); border:1px solid var(--bk-warn-bd, #e8b96a); color:var(--bk-warn, #8a5a26); border-radius:6px;
     padding:8px 12px; margin:0 0 12px; font-size:13px; }
 </style>
 <?php
@@ -142,11 +142,11 @@ $out = '<h1>' . bk_e(bk_t('NavReportTitle')) . '</h1>'
     . '<label for="tk-page">' . bk_e(bk_t('TkPage')) . ' <span class="bk-hint" style="font-weight:400">' . bk_e(bk_t('OptionalParen')) . '</span></label>'
     . '<input type="text" id="tk-page" name="page" maxlength="255" value="' . bk_e($page) . '" placeholder="' . bk_e(bk_t('TkPagePh')) . '">'
     . ((!$editId && $tourId > 0) ? '<input type="hidden" name="tour_id" value="' . intval($tourId) . '">' : '')
-    . ($tourLabel !== '' ? '<label>' . bk_e(bk_t('TkComp')) . '</label><p class="bk-hint" style="margin:0;font-size:14px;color:#20263d">🏆 ' . bk_e($tourLabel) . '</p>' : '')
+    . ($tourLabel !== '' ? '<label>' . bk_e(bk_t('TkComp')) . '</label><p class="bk-hint" style="margin:0;font-size:14px;color:var(--bk-text, #20263d)">🏆 ' . bk_e($tourLabel) . '</p>' : '')
     . '<button type="submit" class="bk-btn bk-btn-primary">' . bk_e(bk_t($editId ? 'TkUpdateBtn' : 'TkSendBtn')) . '</button></form>';
 
 if ($mine) {
-    $out .= '<h2 style="font-size:17px;color:#01367c;margin:24px 0 10px">' . bk_e(bk_t('TkMine')) . '</h2><div class="bktk-mine">';
+    $out .= '<h2 style="font-size:17px;color:var(--bk-title, #01367c);margin:24px 0 10px">' . bk_e(bk_t('TkMine')) . '</h2><div class="bktk-mine">';
     foreach ($mine as $t) {
         $st = $statuses[$t->TkStatus] ?? $t->TkStatus;
         $stars = (int) round(intval($t->TkScore) / 20);

@@ -56,6 +56,7 @@ bk_mandate_document($data, $m, array(
         in_array($_GET['p'] ?? '', array('open', 'places'), true) ? $_GET['p'] : ''),
     'regUrl'  => $regUrl,
     'shopUrl' => $shopUrl,
+    'theme'   => true,
     'placesUrl' => bk_public_url('mandate.php?t=' . $tourId . '&places=1'),
     'toolbar' => '<a class="mn-print" href="' . bk_e(bk_public_url('mandate.php?t=' . $tourId . '&pdf=1')) . '" target="_blank" rel="noopener">'
                . '<img src="' . bk_e($CFG->ROOT_DIR . 'Common/Images/pdf.gif') . '" alt=""> ' . bk_e(bk_t('PrintOrPdf')) . '</a>'

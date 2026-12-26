@@ -45,7 +45,7 @@ function shp_head($title, array $opt = array())
             . '<meta name="apple-mobile-web-app-capable" content="yes">' . "\n"
             . '<meta name="mobile-web-app-capable" content="yes">' . "\n";
     }
-    echo "</head>\n<body>\n" . '<div id="shp" class="shp-' . $layout . '">' . "\n";
+    echo aut_theme_css() . aut_theme_head() . "</head>\n<body>\n" . '<div id="shp" class="shp-' . $layout . '">' . "\n";
 
     $mnt = function_exists('aut_maintenance_notice') ? aut_maintenance_notice() : '';
     if ($mnt !== '') echo '  <div class="shp-banner shp-banner-warn">' . shp_e($mnt) . "</div>\n";
@@ -59,6 +59,8 @@ function shp_head($title, array $opt = array())
 /** Page end, with the scripts of assets/ given (shp.js, the shared helpers, always first). */
 function shp_foot(array $scripts = array())
 {
+    // Entry of the volunteers' menu, which shp.js builds
+    echo '  <template id="shp-theme">' . aut_theme_menu_item() . "</template>\n  " . aut_theme_script();
     echo '  <script src="' . shp_e(shp_asset_url('shp.js')) . '"></script>' . "\n";
     foreach ($scripts as $js) echo '  <script src="' . shp_e(shp_asset_url($js)) . '"></script>' . "\n";
     echo "</div>\n</body>\n</html>\n";

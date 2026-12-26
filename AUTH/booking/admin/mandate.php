@@ -25,6 +25,7 @@ checkFullACL(AclParticipants, 'pEntries', AclReadWrite);
 require_once dirname(__DIR__) . '/lib/schema.php';
 require_once dirname(__DIR__) . '/lib/competition.php';
 require_once dirname(__DIR__) . '/lib/mandate.php';
+require_once dirname(__DIR__) . '/lib/bib-colour.php';
 require_once dirname(__DIR__) . '/lib/promo.php';     // announcement on the social networks
 require_once dirname(__DIR__) . '/lib/archer.php';   // bk_csrf_*
 require_once dirname(__DIR__) . '/lib/ui.php';       // bk_e, bk_date_*
@@ -50,6 +51,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($auto !== '' && $data['color'] === $auto) $data['color'] = BK_CT_DEFAULT;
         bk_mandate_save($TOUR, $data);
         $cfg = bk_comp_config($TOUR);
+        bk_bib_sync($TOUR, bk_mandate_get($cfg)['color']);   // the default bib takes the colour
         $msg = bk_t('AmSaved');
     }
 }
@@ -210,7 +212,7 @@ $proposed = array('#0254a8', '#c0392b', '#1a8a3f', '#7d3c98', '#d35400', '#00838
 if ($auto !== '') array_splice($proposed, 0, 1, array($auto, '#0254a9'));
 foreach ($proposed as $sw) {
     $title = $sw === $auto ? bk_t('AmColourAuto') : $sw;
-    $swatches .= '<span class="bk-swatch" style="background:' . bk_e($sw) . '" data-c="' . bk_e($sw) . '" title="' . bk_e($title) . '"></span>';
+    $swatches .= '<span class="bk-swatch" data-thm="keep" style="background:' . bk_e($sw) . '" data-c="' . bk_e($sw) . '" title="' . bk_e($title) . '"></span>';
 }
 list($qTpl, $hTpl) = aut_adm_help(bk_e(bk_t('AmTplMandateHint')));
 list($qShare, $hShare) = aut_adm_help(bk_e(bk_t('AmTplShareHint')));

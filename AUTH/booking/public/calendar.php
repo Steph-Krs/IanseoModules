@@ -175,8 +175,8 @@ echo '<div class="bk-cal-nav">'
     . '<div class="bk-cal-nav-l"><a class="bk-btn" href="' . bk_e(bk_cal_url(array('month' => $prevYm))) . '">← ' . bk_e($monthName(strtotime($prevYm . '-01'))) . '</a></div>'
     . '<div class="bk-cal-titlebox"><button type="button" class="bk-cal-title" id="bk-cal-pick-btn" aria-haspopup="dialog"'
     . ' aria-expanded="false" aria-controls="bk-cal-pick" title="' . bk_e(bk_t('CalPickMonth')) . '">'
-    . '<span class="bk-cal-year">' . bk_e($pickYear) . '</span>' . bk_e($monthName($firstTs))
-    . ' <span class="bk-caret" aria-hidden="true">▾</span></button>' . $pick . '</div>'
+    . '<span class="bk-cal-when"><span class="bk-cal-year">' . bk_e($pickYear) . '</span>' . bk_e($monthName($firstTs))
+    . ' <span class="bk-caret" aria-hidden="true">▾</span></span></button>' . $pick . '</div>'
     . '<div class="bk-cal-nav-r">' . $mapBtn('bk-cal-map-pc')
     . '<a class="bk-btn" href="' . bk_e(bk_cal_url(array('month' => $nextYm))) . '">' . bk_e($monthName(strtotime($nextYm . '-01'))) . ' →</a></div>'
     . '</div>';
@@ -256,7 +256,7 @@ if (!$comps) {
         }
         echo '</div>';
     }
-    echo '</div><p class="bk-hint">' . bk_e(bk_t('CalClickHint'))
+    echo '</div><p class="bk-hint" id="bk-cal-foot">' . bk_e(bk_t('CalClickHint'))
         . ($region !== '' || $disc !== ''
             ? ' <a href="' . bk_e(bk_cal_url(array('disc' => '', 'region' => ''))) . '">' . bk_e(bk_t('CalSeeAll')) . '</a>.' : '')
         . '</p>';
@@ -269,14 +269,14 @@ echo '<div id="bk-preview" class="bk-modal" hidden><div class="bk-modal-backdrop
     . '<div class="bk-modal-hint" aria-hidden="true"><span>' . bk_e(bk_t('ScrollMore')) . '</span></div></div></div>';
 ?>
 <script>
-// Month / year picker under the month shown: a year chosen with the arrows, then a month.
+// Month / year picker under the month shown: a year chosen with the arrows, then a month. Everything is
+// looked up when it is used: another month brings another picker (below).
 (function () {
-  var btn = document.getElementById('bk-cal-pick-btn'), pick = document.getElementById('bk-cal-pick');
-  if (!btn || !pick) return;
-  var url = pick.getAttribute('data-url'), cur = pick.getAttribute('data-ym'), now = pick.getAttribute('data-now');
-  var yEl = pick.querySelector('.bk-cal-pick-y'), year = parseInt(cur.slice(0, 4), 10);
+  var year = 0;
+  function box() { return document.getElementById('bk-cal-pick'); }
   function draw() {
-    yEl.textContent = year;
+    var pick = box(), url = pick.getAttribute('data-url'), cur = pick.getAttribute('data-ym'), now = pick.getAttribute('data-now');
+    pick.querySelector('.bk-cal-pick-y').textContent = year;
     Array.prototype.forEach.call(pick.querySelectorAll('[data-m]'), function (a) {
       var ym = year + '-' + a.getAttribute('data-m');
       a.href = url.replace('__YM__', ym);
@@ -285,17 +285,93 @@ echo '<div id="bk-preview" class="bk-modal" hidden><div class="bk-modal-backdrop
     });
   }
   function open(yes) {
-    if (yes) { year = parseInt(cur.slice(0, 4), 10); draw(); }
-    pick.hidden = !yes;
-    btn.setAttribute('aria-expanded', yes ? 'true' : 'false');
+    if (yes) { year = parseInt(box().getAttribute('data-ym').slice(0, 4), 10); draw(); }
+    box().hidden = !yes;
+    document.getElementById('bk-cal-pick-btn').setAttribute('aria-expanded', yes ? 'true' : 'false');
   }
-  btn.addEventListener('click', function (e) { e.stopPropagation(); open(pick.hidden); });
-  pick.addEventListener('click', function (e) {
-    var y = e.target.closest('[data-y]');
-    if (y) { year += parseInt(y.getAttribute('data-y'), 10); draw(); }
+  document.addEventListener('click', function (e) {
+    var pick = box(), t = e.target, y;
+    if (!pick || !t.closest) return;
+    if (t.closest('#bk-cal-pick-btn')) open(pick.hidden);
+    else if ((y = t.closest('#bk-cal-pick [data-y]'))) { year += parseInt(y.getAttribute('data-y'), 10); draw(); }
+    else if (!pick.hidden && !t.closest('#bk-cal-pick')) open(false);
   });
-  document.addEventListener('click', function (e) { if (!pick.hidden && !pick.contains(e.target)) open(false); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !pick.hidden) { open(false); btn.focus(); } });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && box() && !box().hidden) { open(false); document.getElementById('bk-cal-pick-btn').focus(); }
+  });
+})();
+// Another month: the same address, read in the background, and only the grid, its title and the links
+// change, so that the month slides to the next one. The cells are kept and filled again. Months already
+// seen are not asked again during the visit. Without all this, or when anything fails, the links load the page.
+(function () {
+  var month = document.querySelector('.bk-cal-month');
+  if (!month || !window.fetch || !window.DOMParser || !window.Promise || !(window.history && history.pushState)) return;
+  var shown = location.pathname + location.search, wanted = '', run = 0, seen = {};
+  var one = function (q, d) { return (d || document).querySelector(q); };
+  var all = function (q, d) { return Array.prototype.slice.call((d || document).querySelectorAll(q)); };
+  function moving() { return all('.bk-cal-num, .bk-cal-overlay', month).concat(all('.bk-cal-when')); }
+  function load(url) {
+    if (seen[url]) return Promise.resolve(seen[url]);
+    return fetch(url, { credentials: 'same-origin' }).then(function (r) {
+      if (!r.ok) throw 0;
+      return r.text();
+    }).then(function (html) {
+      var d = new DOMParser().parseFromString(html, 'text/html');
+      if (!one('.bk-cal-month', d) || !one('#bk-cal-pick', d)) throw 0;       // signed out meanwhile…
+      return (seen[url] = d);
+    });
+  }
+  function fill(d) {
+    var focus = document.activeElement, back = '';
+    if (focus && focus.closest('.bk-cal-nav')) {
+      back = focus.closest('.bk-cal-nav-l') ? '.bk-cal-nav-l a' : (focus.closest('.bk-cal-nav-r') ? '.bk-cal-nav-r a:last-child' : '#bk-cal-pick-btn');
+    }
+    ['.bk-cal-disc', '.bk-cal-region', '.bk-cal-nav', '.bk-cal-hintrow', '#bk-cal-foot'].forEach(function (q) {
+      var a = one(q), b = one(q, d);
+      if (!a || !b) return;
+      if (q === '.bk-cal-hintrow') a.className = b.className;
+      a.innerHTML = b.innerHTML;
+    });
+    var was = all('.bk-cal-week', month), is = all('.bk-cal-week', d);
+    is.forEach(function (w, i) {
+      if (!was[i]) { month.appendChild(document.importNode(w, true)); return; }
+      var cells = all('.bk-cal-cell', was[i]), over = one('.bk-cal-overlay', was[i]), next = one('.bk-cal-overlay', w);
+      was[i].style.cssText = w.style.cssText;
+      all('.bk-cal-cell', w).forEach(function (c, j) { cells[j].className = c.className; cells[j].innerHTML = c.innerHTML; });
+      if (over) was[i].removeChild(over);
+      if (next) was[i].appendChild(document.importNode(next, true));
+    });
+    was.slice(is.length).forEach(function (w) { month.removeChild(w); });
+    if (back && one(back)) one(back).focus({ preventScroll: true });
+  }
+  function go(url, push) {
+    var M = window.AutMotion, n = ++run, dir, path = url.replace(/^https?:\/\/[^\/]+/, '').replace(/#.*$/, '');
+    dir = ((path.match(/[?&]month=(\d{4}-\d{2})/) || [])[1] || '') < one('#bk-cal-pick').getAttribute('data-ym') ? -1 : 1;
+    wanted = path;
+    month.setAttribute('aria-busy', 'true');
+    month.classList.add('bk-cal-run');
+    Promise.all([load(path), M ? M.out(moving(), dir) : 0]).then(function (r) {
+      if (n !== run) return;
+      var change = function () { fill(r[0]); };
+      if (M) M.resize(month, function () { M.flip(all('.bk-cal-dows, .bk-cal-week', month), change); }); else change();
+      shown = path; wanted = '';
+      if (push) history.pushState({ bkMonth: 1 }, '', path);
+      month.removeAttribute('aria-busy');
+      return M ? M.come(moving(), dir) : 0;
+    }).then(function () { if (n === run) month.classList.remove('bk-cal-run'); })
+      .catch(function () { if (n === run) { if (push) location.href = url; else location.reload(); } });
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('.bk-cal-nav-l a, .bk-cal-nav-r a:last-child, .bk-cal-pick-grid a');
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+    e.preventDefault();
+    if (a.getAttribute('href') !== wanted) go(a.getAttribute('href'), true);
+  });
+  // Back and forward: the address has already changed. The preview below has its own entries, on the same address.
+  window.addEventListener('popstate', function () {
+    var here = location.pathname + location.search;
+    if (here !== (wanted || shown)) go(here, false);
+  });
 })();
 (function () {
   var modal = document.getElementById('bk-preview');
@@ -311,15 +387,27 @@ echo '<div id="bk-preview" class="bk-modal" hidden><div class="bk-modal-backdrop
   }
   sheet.addEventListener('scroll', updateHint);
   window.addEventListener('resize', updateHint);
-  function hide() { modal.hidden = true; document.body.classList.remove('bk-modal-open');
-                    body.innerHTML = ''; sheet.classList.remove('bk-can-scroll'); if (last && last.focus) last.focus(); }
+  var M = window.AutMotion || null;                    // transitions (assets/motion.js), when they are there
+  document.addEventListener('DOMContentLoaded', function () { M = window.AutMotion || null; });
+  function hide() {
+    var end = function () { modal.hidden = true; body.innerHTML = ''; sheet.classList.remove('bk-can-scroll'); };
+    document.body.classList.remove('bk-modal-open');
+    if (M) M.hide(modal, end, true); else end();
+    if (last && last.focus) last.focus();
+  }
   function show(url) {
     var sep = url.indexOf('?') >= 0 ? '&' : '?';
+    if (M) M.stop(modal);
     last = document.activeElement; body.innerHTML = LOAD; modal.hidden = false;
     document.body.classList.add('bk-modal-open');
     fetch(url + sep + 'embed=1', { credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } })
       .then(function (r) { if (!r.ok) throw 0; return r.text(); })
-      .then(function (html) { body.innerHTML = html; sheet.scrollTop = 0; updateHint(); })
+      .then(function (html) {
+        var fill = function () { body.innerHTML = html; sheet.scrollTop = 0; };
+        if (M) M.resize(sheet, fill); else fill();
+        updateHint();
+        setTimeout(updateHint, 400);                   // once the window has grown to its height
+      })
       .catch(function () { window.location.replace(url); });               // fallback: full page
   }
   // The open preview is a history entry of the calendar itself (calendar.php#c<id>): the
@@ -335,14 +423,13 @@ echo '<div id="bk-preview" class="bk-modal" hidden><div class="bk-modal-backdrop
   if (hist && history.state && history.state.bkComp && modal.hidden) show(history.state.bkComp);
   modal.addEventListener('click', function (e) { if (e.target.hasAttribute('data-close')) close(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) close(); });
-  Array.prototype.forEach.call(document.querySelectorAll('.bk-cal-comp'), function (a) {
-    a.addEventListener('click', function (e) {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;   // new tab: let it go
-      e.preventDefault();
-      var url = a.getAttribute('href'), id = (url.match(/[?&]t=(\d+)/) || [])[1] || '';
-      if (hist) history.pushState({ bkComp: url }, '', location.pathname + location.search + '#c' + id);
-      show(url);
-    });
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('.bk-cal-comp');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;   // new tab: let it go
+    e.preventDefault();
+    var url = a.getAttribute('href'), id = (url.match(/[?&]t=(\d+)/) || [])[1] || '';
+    if (hist) history.pushState({ bkComp: url }, '', location.pathname + location.search + '#c' + id);
+    show(url);
   });
 })();
 </script>

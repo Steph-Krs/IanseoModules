@@ -34,21 +34,21 @@ bk_head(bk_t('CguHeadTitle'), 'card');
    (never a vw value, which would overflow). Centred by #bk.bk-card. */
 #bk.bk-card .bk-main { max-width:820px; }
 #bk .bk-cgu { width:100%; max-width:100%; box-sizing:border-box; }
-#bk .bk-cgu-box { background:#fff; border:1px solid #c9d4df; border-radius:10px; padding:4px 16px;
+#bk .bk-cgu-box { background:var(--bk-card, #fff); border:1px solid var(--bk-line, #c9d4df); border-radius:10px; padding:4px 16px;
     max-height:46vh; overflow:auto; box-shadow:inset 0 -10px 12px -12px rgba(0,0,0,.15); text-align:left;
     box-sizing:border-box; overflow-wrap:anywhere; }
-#bk .bk-cgu-box h2 { font-size:15px; color:#0254a8; margin:15px 0 5px; }
+#bk .bk-cgu-box h2 { font-size:15px; color:var(--bk-link, #0254a8); margin:15px 0 5px; }
 #bk .bk-cgu-box h2:first-child { margin-top:8px; }
 #bk .bk-cgu-box p, #bk .bk-cgu-box li { font-size:13px; }
 #bk .bk-cgu-box ul { padding-left:20px; }
-#bk .bk-cgu .lg-note { margin:14px 0 0; padding:10px 12px; background:#fdf7e6; border:1px solid #eadfb8; border-radius:8px; text-align:left; }
-#bk .bk-cgu .lg-note p { margin:0; font-size:12px; color:#6a5a2a; }
+#bk .bk-cgu .lg-note { margin:14px 0 0; padding:10px 12px; background:var(--bk-warn-bg, #fdf7e6); border:1px solid var(--bk-warn-bd, #eadfb8); border-radius:8px; text-align:left; }
+#bk .bk-cgu .lg-note p { margin:0; font-size:12px; color:var(--bk-warn, #6a5a2a); }
 #bk .bk-cgu-links { margin:12px 0; font-size:13px; text-align:left; }
 #bk .bk-cgu-links a { margin-right:14px; }
 #bk .bk-cgu-accept { display:flex; align-items:flex-start; gap:10px; margin:14px 0; font-size:14px; text-align:left; }
 #bk .bk-cgu-accept input { margin-top:3px; width:18px; height:18px; }
 #bk .bk-cgu-row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
-#bk .bk-cgu-out { color:#8a92a0; text-decoration:none; font-size:13px; }
+#bk .bk-cgu-out { color:var(--bk-muted, #8a92a0); text-decoration:none; font-size:13px; }
 </style>
 <?php
 $link = function ($doc, $key) {

@@ -112,35 +112,39 @@ echo '<!DOCTYPE html>
 ';
 ?>
 <style>
-body { margin:0; font-family:Verdana,Arial,sans-serif; background:#eef2f6;
+body { margin:0; font-family:Verdana,Arial,sans-serif; background:var(--bk-soft, #eef2f6);
        display:flex; align-items:center; justify-content:center; min-height:100vh; }
-.card { background:#fff; border:1px solid #c9d4df; border-radius:8px; padding:32px 36px;
+.card { background:var(--bk-card, #fff); border:1px solid var(--bk-line, #c9d4df); border-radius:8px; padding:32px 36px;
         box-shadow:0 4px 16px rgba(0,0,0,.08); width:420px; }
-h1 { font-size:18px; margin:0 0 4px; color:#1a4f8b; }
-.sub { font-size:11px; color:#667; margin-bottom:16px; }
-label { display:block; font-size:12px; margin:12px 0 4px; color:#334; }
+h1 { font-size:18px; margin:0 0 4px; color:var(--bk-link, #1a4f8b); }
+.sub { font-size:11px; color:var(--bk-text2, #667); margin-bottom:16px; }
+label { display:block; font-size:12px; margin:12px 0 4px; color:var(--bk-text, #334); }
 input[type=text], input[type=password] { width:100%; box-sizing:border-box; padding:8px;
-        border:1px solid #b6c2cf; border-radius:4px; font-size:14px; }
-button { margin-top:14px; width:100%; padding:9px; background:#1a4f8b; color:#fff;
+        border:1px solid var(--bk-line, #b6c2cf); border-radius:4px; font-size:14px; }
+button { margin-top:14px; width:100%; padding:9px; background:var(--bk-fill, #1a4f8b); color:#fff;
         border:0; border-radius:4px; font-size:14px; cursor:pointer; }
 .qr { text-align:center; margin:14px 0; }
-.qr svg { border:1px solid #e0e6ec; border-radius:6px; }
-.secret { font-family:monospace; font-size:15px; background:#f4f7fa; border:1px dashed #b6c2cf;
+.qr svg { border:1px solid var(--bk-line2, #e0e6ec); border-radius:6px; }
+.secret { font-family:monospace; font-size:15px; background:var(--bk-soft, #f4f7fa); border:1px dashed var(--bk-line, #b6c2cf);
         padding:8px; text-align:center; border-radius:4px; letter-spacing:1px; }
-.err  { background:#fde8e8; border:1px solid #e8b4b4; color:#8b1a1a; padding:8px;
+.err  { background:var(--bk-err-bg, #fde8e8); border:1px solid var(--bk-err-bd, #e8b4b4); color:var(--bk-err, #8b1a1a); padding:8px;
         border-radius:4px; font-size:12px; margin-bottom:8px; }
-.warn { background:#fff6df; border:1px solid #e8d8a4; color:#6b5a1a; padding:8px;
+.warn { background:var(--bk-warn-bg, #fff6df); border:1px solid var(--bk-warn-bd, #e8d8a4); color:var(--bk-warn, #6b5a1a); padding:8px;
         border-radius:4px; font-size:12px; margin-bottom:8px; }
-.ok   { background:#e8f4e8; border:1px solid #b4d8b4; color:#1a5c1a; padding:8px;
+.ok   { background:var(--bk-ok-bg, #e8f4e8); border:1px solid var(--bk-ok-bd, #b4d8b4); color:var(--bk-ok, #1a5c1a); padding:8px;
         border-radius:4px; font-size:12px; margin-bottom:8px; }
-ol { font-size:12px; color:#334; padding-left:18px; margin:8px 0; }
+ol { font-size:12px; color:var(--bk-text, #334); padding-left:18px; margin:8px 0; }
 details { margin-top:8px; font-size:11px; }
-.uri { font-size:10px; word-break:break-all; color:#889; margin-top:4px; }
+.uri { font-size:10px; word-break:break-all; color:var(--bk-muted, #889); margin-top:4px; }
 .links { margin-top:14px; font-size:11px; text-align:center; }
-.links a { color:#1a4f8b; }
+.links a { color:var(--bk-link, #1a4f8b); }
 </style>
 <?php
 $home = '<a href="' . $CFG->ROOT_DIR . '">' . $e(aut_t('TfGoIanseo')) . '</a>';
+if (is_file($CFG->DOCUMENT_PATH . 'Modules/Custom/AUTH/theme-lib.php')) {
+    require_once($CFG->DOCUMENT_PATH . 'Modules/Custom/AUTH/theme-lib.php');
+    echo aut_theme_head();
+}
 echo "</head>\n<body>\n" . '<div class="card">' . "\n"
     . '<h1>' . $e(aut_t('TfTitle')) . "</h1>\n"
     . '<div class="sub">' . aut_t('TfAccount', '<b>' . $e($u->AuUsername) . '</b>') . "</div>\n";

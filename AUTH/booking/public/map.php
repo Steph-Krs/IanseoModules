@@ -126,8 +126,8 @@ bk_head(bk_t('MapTitle'));
 #bk .bk-map-filters { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:flex-end; margin:0 0 10px; }
 #bk .bk-map-dates { display:flex; gap:8px; align-items:flex-end; }
 /* margin:0 — the generic "#bk label" spacing is meant for forms, here it shifts the dates. */
-#bk .bk-map-dates label { display:flex; flex-direction:column; margin:0; font-size:11px; color:#7d8183; gap:2px; }
-#bk .bk-map-dates input { padding:5px 7px; border:1px solid #d2d4d6; border-radius:6px; font-size:13px; }
+#bk .bk-map-dates label { display:flex; flex-direction:column; margin:0; font-size:11px; color:var(--bk-muted, #7d8183); gap:2px; }
+#bk .bk-map-dates input { padding:5px 7px; border:1px solid var(--bk-line, #d2d4d6); border-radius:6px; font-size:13px; }
 /* Short date (2-digit year), shown on a phone only (below). */
 #bk .bk-date { position:relative; display:inline-flex; }
 #bk .bk-date-txt { display:none; }
@@ -139,8 +139,8 @@ bk_head(bk_t('MapTitle'));
   #bk .bk-map-filters { gap:8px; }
   #bk .bk-map-dates { order:1; width:100%; flex-wrap:nowrap; align-items:center; gap:8px; }
   #bk .bk-map-dates label { flex-direction:row; align-items:center; gap:4px; font-size:12px; }
-  #bk .bk-date-txt { display:block; padding:5px 7px; border:1px solid #d2d4d6; border-radius:6px; background:#fff;
-      color:#20263d; font-size:14px; font-weight:400; line-height:16px; white-space:nowrap; }
+  #bk .bk-date-txt { display:block; padding:5px 7px; border:1px solid var(--bk-line, #d2d4d6); border-radius:6px; background:var(--bk-card, #fff);
+      color:var(--bk-text, #20263d); font-size:14px; font-weight:400; line-height:16px; white-space:nowrap; }
   #bk .bk-date input { position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0; border:0;
       opacity:0; cursor:pointer; }
 }
@@ -158,8 +158,8 @@ bk_head(bk_t('MapTitle'));
 #bk .bk-map-areas { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px; }
 #bk .bk-map-areas .bk-dchip { font:inherit; font-size:12px; padding:5px 10px; cursor:pointer; }
 /* Map: the screen height minus the header and the filters, never smaller than a phone screen. */
-#bk .bk-map-wrap { border:1px solid #d2d4d6; border-radius:8px; overflow:hidden; }
-#bk .bk-map { height:calc(100vh - 230px); min-height:360px; background:#eef3f8; }
+#bk .bk-map-wrap { border:1px solid var(--bk-line, #d2d4d6); border-radius:8px; overflow:hidden; }
+#bk .bk-map { height:calc(100vh - 230px); min-height:360px; background:var(--bk-soft, #eef3f8); }
 /* Markers: discipline colour in a CSS variable, never an inline background (THEME dark mode
    rewrites the text colour of elements with a light inline background). */
 #bk .bk-mk-box { background:none; border:0; }
@@ -168,25 +168,25 @@ bk_head(bk_t('MapTitle'));
     box-shadow:0 0 0 1px rgba(0,0,0,.3), 0 1px 4px rgba(0,0,0,.45); color:#fff; font-size:11px; font-weight:700; line-height:1; }
 #bk .bk-mk.para { border:3px solid #A0006D; }
 /* Past: paler colour but opaque, so that the marker stays visible on the aerial photos. */
-#bk .bk-mk.past { background:color-mix(in srgb, var(--c, #6b7480) 40%, #fff); color:#20263d; }
+#bk .bk-mk.past { background:color-mix(in srgb, var(--c, #6b7480) 40%, var(--bk-card, #fff)); color:var(--bk-text, #20263d); }
 /* Layer switch and reset button, among the Leaflet controls. */
-#bk .bk-map-switch { display:flex; background:#fff; }
-#bk .bk-map-switch button { border:0; background:#fff; padding:6px 10px; font:inherit; font-size:12px;
-    color:#01367c; cursor:pointer; }
-#bk .bk-map-switch button + button { border-left:1px solid #ccc; }
-#bk .bk-map-switch button.on { background:#0254a8; color:#fff; }
+#bk .bk-map-switch { display:flex; background:var(--bk-card, #fff); }
+#bk .bk-map-switch button { border:0; background:var(--bk-card, #fff); padding:6px 10px; font:inherit; font-size:12px;
+    color:var(--bk-title, #01367c); cursor:pointer; }
+#bk .bk-map-switch button + button { border-left:1px solid var(--bk-line, #ccc); }
+#bk .bk-map-switch button.on { background:var(--bk-fill, #0254a8); color:#fff; }
 #bk .bk-map-reset { font-size:16px; }
 /* Popup listing the competitions of a marker. */
 #bk .bk-map-pop .leaflet-popup-content { margin:10px 12px; font-size:13px; line-height:1.35; }
-#bk .bk-map-pop h3 { margin:0 0 6px; padding-right:14px; font-size:12px; color:#01367c; }
-#bk .bk-map-pop a.bk-mp-c { display:flex; gap:8px; align-items:flex-start; padding:5px 0; color:#20263d;
-    text-decoration:none; border-top:1px solid #eef1f6; }
+#bk .bk-map-pop h3 { margin:0 0 6px; padding-right:14px; font-size:12px; color:var(--bk-title, #01367c); }
+#bk .bk-map-pop a.bk-mp-c { display:flex; gap:8px; align-items:flex-start; padding:5px 0; color:var(--bk-text, #20263d);
+    text-decoration:none; border-top:1px solid var(--bk-line2, #eef1f6); }
 #bk .bk-map-pop h3 + a.bk-mp-c { border-top:0; }
-#bk .bk-map-pop a.bk-mp-c:hover { color:#0254a8; }
+#bk .bk-map-pop a.bk-mp-c:hover { color:var(--bk-link, #0254a8); }
 #bk .bk-mp-ic { flex:0 0 auto; display:inline-flex; flex-direction:column; align-items:center; gap:3px; padding-top:1px; }
 #bk .bk-mp-ic img { display:block; }
 #bk .bk-mp-tx { flex:1 1 auto; min-width:0; }
-#bk .bk-map-pop .bk-mp-in { color:#1a8a3f; font-weight:700; }
+#bk .bk-map-pop .bk-mp-in { color:var(--bk-ok, #1a8a3f); font-weight:700; }
 </style>
 <?php
 $chip = function ($on, $url, $inner) {

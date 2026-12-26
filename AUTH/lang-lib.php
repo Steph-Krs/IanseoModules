@@ -21,6 +21,8 @@
 if (defined('AUT_LANG_LOADED')) return;
 define('AUT_LANG_LOADED', true);
 
+require_once __DIR__ . '/gate.php';   // modules switched off (functions only)
+
 /**
  * Language code selected by ianseo, lower-case ('fr', 'en', 'pt-br'). English when the core
  * helper is not loaded (command line without config.php).
@@ -61,6 +63,7 @@ function aut_lang_all($section = '')
     // Another module of Custom/ may add strings to a section, or reword some for an installation:
     // files of the same format in its own languages/auth[/<section>]/ folder, merged last.
     foreach ((array) glob(dirname(__DIR__) . '/*/languages/auth', GLOB_ONLYDIR) as $extra) {
+        if (aut_module_off(basename(dirname($extra, 2)))) continue;
         $extra .= '/' . ($section !== '' ? $section . '/' : '');
         foreach (array_unique(array('en', $code, mb_substr($code, 0, 2))) as $try) {
             if (!is_file($extra . $try . '.php')) continue;

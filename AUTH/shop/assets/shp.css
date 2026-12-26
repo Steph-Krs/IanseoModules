@@ -12,7 +12,7 @@
     font-size: 16px; line-height: 1.4; color: var(--shp-text); background: var(--shp-light);
     min-height: 100vh; -webkit-text-size-adjust: 100%; box-sizing: border-box;
 }
-html, body { margin: 0; padding: 0; background: #f0f4ff; }
+html, body { margin: 0; padding: 0; background: var(--bk-page, #f0f4ff); }
 #shp *, #shp *::before, #shp *::after { box-sizing: inherit; }
 #shp h1 { font-size: 1.35rem; margin: 0 0 .6rem; color: var(--shp-blue-dark); }
 #shp h2 { font-size: 1.15rem; margin: 1rem 0 .5rem; color: var(--shp-blue-dark); }
@@ -23,7 +23,7 @@ html, body { margin: 0; padding: 0; background: #f0f4ff; }
 #shp.shp-card .shp-main { width: 100%; max-width: 480px; margin-top: 8vh; }
 #shp.shp-app { display: flex; flex-direction: column; }
 #shp .shp-main { flex: 1; padding: 12px 16px calc(84px + env(safe-area-inset-bottom)); }
-#shp .shp-card { background: #fff; border: 1px solid var(--shp-border); border-radius: var(--shp-radius);
+#shp .shp-card { background: var(--bk-card, #fff); border: 1px solid var(--shp-border); border-radius: var(--shp-radius);
     box-shadow: var(--shp-shadow); padding: 16px; margin-bottom: 12px; }
 
 /* Top bar */
@@ -37,13 +37,13 @@ html, body { margin: 0; padding: 0; background: #f0f4ff; }
    what is left, the name stays short. Its menu floats under it. */
 #shp .shp-bar { flex-wrap: nowrap; gap: 6px; padding-left: 8px; padding-right: 8px; }
 #shp .shp-postsel { flex: 1 1 auto; min-width: 0; max-width: 420px; margin-right: auto; width: auto; min-height: 40px; padding: 4px 6px; border: 0;
-    border-radius: var(--shp-radius); font-weight: 700; font-size: 1rem; color: var(--shp-blue-dark); background: #fff; }
+    border-radius: var(--shp-radius); font-weight: 700; font-size: 1rem; color: var(--shp-blue-dark); background: var(--bk-card, #fff); }
 #shp .shp-who { flex: 0 1 auto; max-width: 36%; min-height: 40px; padding: 0 10px; border: 1px solid rgba(255,255,255,.6);
     border-radius: var(--shp-radius); background: none; font: inherit; font-size: .9rem; font-weight: 600;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 #shp .shp-who[aria-expanded="true"] { background: rgba(255,255,255,.18); }
 #shp .shp-menu { position: fixed; top: calc(54px + env(safe-area-inset-top)); right: 8px; z-index: 40; width: 260px;
-    max-width: calc(100vw - 16px); padding: 6px; background: #fff; border: 1px solid var(--shp-border);
+    max-width: calc(100vw - 16px); padding: 6px; background: var(--bk-card, #fff); border: 1px solid var(--shp-border);
     border-radius: var(--shp-radius); box-shadow: 0 6px 20px rgba(0,0,0,.2); }
 #shp .shp-menu[hidden] { display: none; }
 #shp .shp-menu-head { padding: 8px 10px; border-bottom: 1px solid var(--shp-border); }
@@ -61,7 +61,7 @@ html, body { margin: 0; padding: 0; background: #f0f4ff; }
 
 /* Bottom tab bar: text labels, never a pictogram alone */
 #shp .shp-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex;
-    background: #fff; border-top: 1px solid var(--shp-border);
+    background: var(--bk-card, #fff); border-top: 1px solid var(--shp-border);
     padding-bottom: env(safe-area-inset-bottom); }
 #shp .shp-tab { flex: 1; min-height: 60px; border: 0; background: none; font: inherit; font-size: .95rem;
     font-weight: 600; color: var(--shp-grey); position: relative; cursor: pointer; }
@@ -80,7 +80,7 @@ html, body { margin: 0; padding: 0; background: #f0f4ff; }
 #shp .shp-btn:disabled, #shp .shp-btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 #shp .shp-btn-primary { background: var(--shp-blue); border-color: var(--shp-blue); color: #fff; }
 #shp .shp-btn-primary:hover { background: var(--shp-blue-dark); }
-#shp .shp-btn-danger { background: #fff; border-color: var(--shp-coral); color: var(--shp-red); }
+#shp .shp-btn-danger { background: var(--bk-card, #fff); border-color: var(--shp-coral); color: var(--shp-red); }
 #shp .shp-btn-ok { background: var(--shp-green); border-color: var(--shp-green); color: #fff; }
 #shp .shp-btn-block { display: flex; width: 100%; }
 #shp .shp-btn-big { min-height: 64px; font-size: 1.25rem; }
@@ -92,18 +92,18 @@ html, body { margin: 0; padding: 0; background: #f0f4ff; }
 #shp input[type=text], #shp input[type=password], #shp input[type=number], #shp input[type=search],
 #shp input[type=tel], #shp select, #shp textarea {
     width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--shp-border);
-    border-radius: var(--shp-radius); font: inherit; font-size: 16px; background: #fff; color: var(--shp-text); }
+    border-radius: var(--shp-radius); font: inherit; font-size: 16px; background: var(--bk-card, #fff); color: var(--shp-text); }
 #shp input:focus, #shp select:focus, #shp textarea:focus, #shp .shp-btn:focus-visible, #shp .shp-tab:focus-visible {
     outline: 3px solid var(--shp-sky); outline-offset: 1px; }
 
 /* Messages and banners */
 #shp .shp-msg { padding: 10px 12px; border-radius: var(--shp-radius); margin: 8px 0; border: 1px solid; }
-#shp .shp-msg-ok { background: var(--shp-green-bg); border-color: #75ae77; color: #1d5e20; }
-#shp .shp-msg-err { background: var(--shp-red-bg); border-color: #bb7575; color: var(--shp-red); }
-#shp .shp-msg-warn { background: var(--shp-orange-bg); border-color: #cb8137; color: #7a4206; }
-#shp .shp-msg-info { background: #fff; border-color: var(--shp-sky); color: var(--shp-blue-dark); }
+#shp .shp-msg-ok { background: var(--shp-green-bg); border-color: var(--bk-ok-bd, #75ae77); color: var(--bk-ok, #1d5e20); }
+#shp .shp-msg-err { background: var(--shp-red-bg); border-color: var(--bk-err-bd, #bb7575); color: var(--shp-red); }
+#shp .shp-msg-warn { background: var(--shp-orange-bg); border-color: var(--bk-warn-bd, #cb8137); color: var(--bk-warn, #7a4206); }
+#shp .shp-msg-info { background: var(--bk-card, #fff); border-color: var(--shp-sky); color: var(--shp-blue-dark); }
 #shp .shp-banner { padding: 8px 12px; text-align: center; font-weight: 600; font-size: .95rem; }
-#shp .shp-banner-warn { background: var(--shp-orange-bg); color: #7a4206; }
+#shp .shp-banner-warn { background: var(--shp-orange-bg); color: var(--bk-warn, #7a4206); }
 #shp .shp-banner-imp { background: #5b2a86; color: #fff; }
 #shp .shp-offline { position: fixed; top: 0; left: 0; right: 0; z-index: 50; padding: 10px 12px;
     padding-top: calc(10px + env(safe-area-inset-top)); background: var(--shp-red); color: #fff;
@@ -114,8 +114,8 @@ html, body { margin: 0; padding: 0; background: #f0f4ff; }
     color: var(--shp-blue-dark); font-variant-numeric: tabular-nums; }
 #shp .shp-badge { display: inline-block; padding: 2px 9px; border-radius: 5px; font-size: .85rem;
     font-weight: 700; border: 1px solid; white-space: nowrap; }
-#shp .shp-badge-paid { background: var(--shp-green-bg); border-color: #75ae77; color: #1d5e20; }
-#shp .shp-badge-topay { background: var(--shp-orange-bg); border-color: #cb8137; color: #7a4206; }
+#shp .shp-badge-paid { background: var(--shp-green-bg); border-color: var(--bk-ok-bd, #75ae77); color: var(--bk-ok, #1d5e20); }
+#shp .shp-badge-topay { background: var(--shp-orange-bg); border-color: var(--bk-warn-bd, #cb8137); color: var(--bk-warn, #7a4206); }
 #shp .shp-badge-tab { background: var(--shp-light); border-color: var(--shp-sky); color: var(--shp-blue-dark); }
 #shp .shp-badge-ready { background: var(--shp-green); border-color: var(--shp-green); color: #fff; }
 #shp .shp-badge-off { background: var(--shp-neutral); border-color: var(--shp-border); color: var(--shp-grey); }
@@ -123,7 +123,7 @@ html, body { margin: 0; padding: 0; background: #f0f4ff; }
 /* Tiles of products */
 #shp .shp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 #shp .shp-tile { min-height: 84px; padding: 10px; border: 1px solid var(--shp-border);
-    border-radius: var(--shp-radius); background: #fff; text-align: left; font: inherit;
+    border-radius: var(--shp-radius); background: var(--bk-card, #fff); text-align: left; font: inherit;
     cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; }
 #shp .shp-tile b { font-size: 1rem; }
 #shp .shp-tile .shp-price { color: var(--shp-blue-dark); font-weight: 700; }
@@ -133,7 +133,7 @@ html, body { margin: 0; padding: 0; background: #f0f4ff; }
 /* Bottom sheet */
 #shp .shp-sheet-bg { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.35); }
 #shp .shp-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: 88vh; overflow: auto;
-    background: #fff; border-radius: 14px 14px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+    background: var(--bk-card, #fff); border-radius: 14px 14px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
     box-shadow: 0 -2px 12px rgba(0,0,0,.2); }
 
 /* Toast with "Undo" */

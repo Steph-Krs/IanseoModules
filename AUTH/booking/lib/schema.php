@@ -11,7 +11,7 @@
  * already" — otherwise the ALTER fails on a new installation and stops the whole function.
  */
 
-if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 58);
+if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 59);
 
 // Every library of the module loads this file: the right "now" and the texts come with it.
 require_once __DIR__ . '/clock.php';
@@ -100,6 +100,9 @@ function bk_schema()
     bk_colonne('BookingArchers', 'BaTotpSecret',   "VARCHAR(64) NOT NULL DEFAULT '' AFTER BaActive");
     bk_colonne('BookingArchers', 'BaTotpEnabled',  "TINYINT NOT NULL DEFAULT 0 AFTER BaTotpSecret");
     bk_colonne('BookingArchers', 'BaTotpLastSlot', "BIGINT NOT NULL DEFAULT 0 AFTER BaTotpEnabled");
+
+    // v59: display preferences of the archer, found again on any device (prefs-lib.php).
+    bk_colonne('BookingArchers', 'BaPrefs', "VARCHAR(1000) NOT NULL DEFAULT ''");
 
     // Token sessions: only the HASH is stored (a PHP session dump gives no reusable secret).
     // Same principle as AuthSessions.

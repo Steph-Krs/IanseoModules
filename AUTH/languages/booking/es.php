@@ -42,6 +42,13 @@ $lang['Back']           = '← Volver';
 
 /* Home (public/index.php) */
 $lang['HomeHello']        = 'Hola, {$a}';
+// Greetings of the home page by time of day, separated by " | ": the browser shows one that fits on a line.
+$lang['HomeHiEarly']     = 'Buenos días, {$a} | Feliz día, {$a} | ¿Ya en marcha, {$a}? | ¿Un café y unas flechas, {$a}? | La línea de tiro despierta con usted, {$a}';
+$lang['HomeHiMorning']   = 'Buenos días, {$a} | Feliz día, {$a} | Que tenga buena mañana, {$a} | Qué gusto verle, {$a} | ¿Unas tandas antes del mediodía, {$a}?';
+$lang['HomeHiNoon']      = 'Hola, {$a} | Buen provecho, {$a} | ¿Hora de una pausa, {$a}? | ¿Una pequeña pausa entre dos tandas, {$a}?';
+$lang['HomeHiAfternoon'] = 'Buenas tardes, {$a} | Feliz tarde, {$a} | Qué gusto verle, {$a} | Que tenga buena tarde, {$a} | ¿Unas flechas esta tarde, {$a}?';
+$lang['HomeHiEvening']   = 'Hola, {$a} | Buenas, {$a} | Que termine bien el día, {$a} | ¿Y esas flechas, {$a}? | ¿Un vistazo a su temporada, {$a}?';
+$lang['HomeHiNight']     = 'Buenas noches, {$a} | ¿Todavía en pie, {$a}? | Se hace tarde, {$a} | ¿Ya soñando con dieces, {$a}? | A estas horas, hasta las dianas duermen, {$a}';
 $lang['HomeSurveyBanner'] = '🗳 <b>Su opinión sobre «{$a[name]}»</b> — menos de 2 minutos para ayudar al organizador a preparar sus próximas competiciones (hasta el {$a[until]}).';
 $lang['SurveyGive']       = 'Dar mi opinión';
 $lang['HomeWaitGot']      = '🎯 <b>Ha quedado libre una plaza</b> para «{$a[name]}»: {$a[who]} (turno {$a[session]}).';

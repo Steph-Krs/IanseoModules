@@ -31,7 +31,9 @@ if ($_aut_vol) {
     $_aut_can = function ($f, $sub, $lvl) use ($acl) {
         return isset($acl) && function_exists('subFeatureAcl') && subFeatureAcl($acl, $f, $sub) >= $lvl;
     };
-    $_aut_others = count(glob(dirname(__DIR__) . '/*/menu.php') ?: array()) > 1;
+    $_aut_others = count(array_filter(glob(dirname(__DIR__) . '/*/menu.php') ?: array(), function ($f) {
+        return !aut_module_off(basename(dirname($f)));
+    })) > 1;
     $_aut_tour = !empty($on) ? intval($_SESSION['TourId'] ?? 0) : 0;
     // Read once for both menus (two guarded reads of the competition's settings each time otherwise).
     $_aut_secs = aut_adm_sections($_aut_can, $_aut_tour, $_aut_admin, $_aut_logged);
@@ -106,6 +108,13 @@ if (!$_aut_vol && !empty($ret['COMP']) && is_array($ret['COMP'])) {
     }
     $ret['COMP'] = $_aut_new;
     unset($_aut_xdir, $_aut_k, $_aut_v, $_aut_at, $_aut_is, $_aut_i, $_aut_item, $_aut_entry, $_aut_new);
+}
+
+/* ---- Modules switched off on this server (admin/modules.php): what they add to the menus is taken
+       away once they all have been included. ---- */
+if (aut_modules_off()) {
+    require_once __DIR__ . '/modules-lib.php';
+    aut_modules_menu($ret);
 }
 
 /* ---- User bar (once per page) ---- */

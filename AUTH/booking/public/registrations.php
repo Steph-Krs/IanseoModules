@@ -571,13 +571,15 @@ if ($regs) {
     var none = document.getElementById('bk-reg-none');
     var status = '0', disc = 'all';   // upcoming at first, as rendered by the server
     function apply() {
-      var shown = 0;
-      Array.prototype.forEach.call(items, function (a) {
-        var ok = a.getAttribute('data-past') === status
-              && (disc === 'all' || a.getAttribute('data-disc') === disc);
-        a.style.display = ok ? '' : 'none'; if (ok) shown++;
-      });
-      if (none) none.hidden = shown > 0;
+      var shown = 0, set = function () {
+        Array.prototype.forEach.call(items, function (a) {
+          var ok = a.getAttribute('data-past') === status
+                && (disc === 'all' || a.getAttribute('data-disc') === disc);
+          a.style.display = ok ? '' : 'none'; if (ok) shown++;
+        });
+        if (none) none.hidden = shown > 0;
+      };
+      if (window.AutMotion) AutMotion.flip(items, set); else set();
     }
     Array.prototype.forEach.call(f.querySelectorAll('.bk-rf-btn'), function (b) {
       b.addEventListener('click', function () {
@@ -635,7 +637,11 @@ if ($authored) {
         var key = b.getAttribute('data-tab');
         Array.prototype.forEach.call(tabs.querySelectorAll('.bk-tab'), function (x) { x.classList.remove('on'); });
         b.classList.add('on');
-        Array.prototype.forEach.call(panels, function (p) { p.hidden = (p.getAttribute('data-panel') !== key); });
+        Array.prototype.forEach.call(panels, function (p) {
+          var was = p.hidden;
+          p.hidden = p.getAttribute('data-panel') !== key;
+          if (was && !p.hidden && window.AutMotion) AutMotion.show(p);
+        });
       });
     });
   })();
@@ -653,7 +659,9 @@ if ($authored) {
     var tog = document.createElement('span');
     tog.className = 'bk-item-toggle'; tog.setAttribute('aria-hidden', 'true'); tog.textContent = '⌄';
     h.appendChild(tog);
-    function toggle() { it.classList.toggle('bk-open'); }
+    function set(o) { it.classList.toggle('bk-open', o); }
+    var open = false;
+    function toggle() { open = !open; if (window.AutMotion) AutMotion.fold(it, set, open); else set(open); }
     h.addEventListener('click', toggle);
     var meta = it.querySelector('.bk-meta');
     if (meta) { meta.style.cursor = 'pointer'; meta.addEventListener('click', toggle); }

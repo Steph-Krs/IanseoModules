@@ -47,6 +47,7 @@ $lang['O_LOGOUT'] = 'Déconnexion d\'un organisateur.';
 $lang['O_MAINT_FAIL'] = 'La nuit de maintenance n\'a pas pu démarrer (mode maintenance non activé ou verrou).';
 $lang['O_MAINT_OK'] = 'Nuit de maintenance terminée sans erreur.';
 $lang['O_MAINT_PARTIAL'] = 'Nuit de maintenance terminée avec des étapes en échec (listées dans le détail et dans le journal des tâches).';
+$lang['O_MODULES_SET'] = 'Un administrateur a activé (on) ou désactivé (off) un module du serveur. Détail : module et compte.';
 $lang['O_NEWS_DELETE'] = 'Un administrateur a supprimé une nouveauté.';
 $lang['O_NEWS_SAVE'] = 'Un administrateur a ajouté ou modifié une nouveauté.';
 $lang['O_PWD_CHANGE'] = 'Un organisateur a changé son mot de passe local (ses autres sessions sont fermées).';

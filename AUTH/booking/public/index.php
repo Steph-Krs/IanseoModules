@@ -22,9 +22,11 @@ if ($lue) {
 // The volunteer space has its link under the archer's name here: no banner for it on this page.
 define('BK_VOL_BOX', true);
 bk_head(bk_t('NavHome'));
+// The greeting comes before the style sheet below: its script would otherwise wait for that file.
 // The History block reuses the statistics' styles (next distinction, its picture and bar).
-echo '<link rel="stylesheet" href="' . bk_e(bk_public_url('assets/stats.css')) . '?v=' . bk_e(bk_version()) . '">'
-    . '<h1>' . bk_t('HomeHello', bk_e(bk_name_title($archer->BaName))) . '</h1>';
+echo bk_greeting(bk_name_title($archer->BaName))
+    . '<link rel="stylesheet" href="' . bk_e(bk_public_url('assets/stats.css')) . '?v=' . bk_e(bk_version()) . '">'
+    . aut_season_banner();
 
 // Also signed in as an organiser in this browser (AUTH space-lib.php): link the two accounts, so
 // that the organiser space opens this one without a sign-in. Silent when the officers' space
@@ -336,7 +338,9 @@ if ($latest) {
         }
         ul.appendChild(li);
       });
-      document.getElementById('bk-news').style.display = '';
+      var sec = document.getElementById('bk-news');
+      sec.style.display = '';
+      if (window.AutMotion) AutMotion.show(sec);
     })
     .catch(function () {});
 })();

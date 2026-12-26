@@ -30,7 +30,7 @@
   var layers = {};
   Object.keys(C.layers).forEach(function (k) {
     var d = C.layers[k];
-    var lay = L.tileLayer(d.url, { maxZoom: 18, attribution: C.attribution, referrerPolicy: 'no-referrer' });
+    var lay = L.tileLayer(d.url, { maxZoom: 18, className: 'bk-ly bk-ly-' + k, attribution: C.attribution, referrerPolicy: 'no-referrer' });
     var alt = d.fallback && C.layers[d.fallback] ? C.layers[d.fallback].url : '';
     if (alt) lay.on('tileerror', function (e) {
       if (e.tile.getAttribute('data-alt')) return;   // the fallback failed too: leave it empty
@@ -78,6 +78,10 @@
     var hex = /^#[0-9a-f]{6}$/i, st = '';
     if (hex.test(ct.pri || '') && hex.test(ct.dark || '') && hex.test(ct.light || '')) {
       st += '--ct-pri:' + ct.pri + ';--ct-dark:' + ct.dark + ';--ct-light:' + ct.light + ';';
+    }
+    var dk = ct.dk || {};   // the same colours for the dark look (assets/dark.css)
+    if (hex.test(dk.pri || '') && hex.test(dk.dark || '') && hex.test(dk.light || '')) {
+      st += '--ctd-pri:' + dk.pri + ';--ctd-dark:' + dk.dark + ';--ctd-light:' + dk.light + ';';
     }
     var wm = /^[A-Za-z0-9_.\/?=&%:-]+$/.test(ct.logo || '');
     if (wm) st += '--ct-logo:url("' + ct.logo + '");';

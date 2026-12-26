@@ -250,7 +250,7 @@ function bk_wad_next_html($entry, array $ctx, $base, $age, $h = 80)
     $seps = bk_number_seps();
     return '<div class="bk-sx-next"><span class="bk-sx-next-pic">' . bk_dist_visual($ctx, $nx['id'], $name, $base, $h) . '</span>'
         . '<div class="bk-sx-next-t"><b>' . bk_e($name) . '</b><span class="o">' . bk_e(bk_t('DistPts', $nx['score'])) . ' · ' . bk_e(bk_wad_text($ctx)) . '</span>'
-        . '<div class="bk-sx-bar" style="--c:#01367c"><span style="width:' . number_format($pct, 1, '.', '') . '%"></span></div>'
+        . '<div class="bk-sx-bar" style="--c:var(--bk-acc, #01367c)"><span style="width:' . number_format($pct, 1, '.', '') . '%"></span></div>'
         . '<div class="bk-sx-pct">' . bk_e($have > 0
             ? bk_t('StatProgress', array('have' => $have, 'pct' => number_format($pct, 1, $seps['dec'], $seps['thousands']), 'left' => max(0, $nx['score'] - $have)))
             : bk_t('StatProgressNone')) . '</div></div></div>';

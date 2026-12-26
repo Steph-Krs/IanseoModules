@@ -47,6 +47,7 @@ $lang['O_LOGOUT'] = 'An organiser signed out.';
 $lang['O_MAINT_FAIL'] = 'The nightly maintenance could not start (maintenance mode not set, or lock).';
 $lang['O_MAINT_OK'] = 'Nightly maintenance finished without error.';
 $lang['O_MAINT_PARTIAL'] = 'Nightly maintenance finished with failed steps (listed in the detail and in the jobs log).';
+$lang['O_MODULES_SET'] = 'An administrator switched a module of the server on or off. Detail: module and account.';
 $lang['O_NEWS_DELETE'] = 'An administrator deleted a "what\'s new" item.';
 $lang['O_NEWS_SAVE'] = 'An administrator added or changed a "what\'s new" item.';
 $lang['O_PWD_CHANGE'] = 'An organiser changed their local password (their other sessions are closed).';
