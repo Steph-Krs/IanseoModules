@@ -29,7 +29,12 @@ $lang['CodeInvalid']        = 'Codice della competizione vuoto o non valido.';
 $lang['CodeOther']          = 'Il codice «{$a}» è già utilizzato dalla competizione di un\'altra struttura (società, comitato o federazione). Scelga un altro codice.';
 $lang['CodeUnowned']        = 'Il codice «{$a}» è già utilizzato da una competizione esistente (gestita dall\'amministratore del server). Scelga un altro codice.';
 $lang['CodeOwn']            = 'Il codice «{$a}» è già utilizzato da una delle sue competizioni. Scelga un altro codice — oppure usi Competizione → Importa se voleva ripristinare un backup di questa.';
-$lang['IskDowngraded']      = '⚠️ Questa competizione utilizzava l\'inserimento <b>ISK {$a}</b>, non supportato su questo server condiviso (ne revocherebbe la licenza). È stata riportata a <b>ISK Lite</b>; adatti l\'inserimento se necessario dalla pagina della competizione.';
+$lang['IskDowngraded']      = '⚠️ Questa competizione utilizzava l\'inserimento <b>ISK {$a}</b>, che non è aperto su questo server condiviso. È stata riportata a <b>ISK Lite</b>; adatti l\'inserimento se necessario dalla pagina della competizione.';
+$lang['IskNoImport']        = 'Su questo server condiviso un telefono entra in una competizione scansionando il suo codice QR: non è possibile importare un elenco di telefoni.';
+$lang['IskProTitle']        = 'Inserimento dei punteggi da telefono (ISK)';
+$lang['IskProBox']          = 'Aprire ISK Pro a tutti gli organizzatori di questo server';
+$lang['IskProInfo']         = 'Ognuno può allora sceglierlo nella pagina della propria competizione, dove inserisce la chiave di licenza. Senza questa casella nessuno vi ha accesso, e le competizioni che lo utilizzavano tornano subito a ISK Lite. ISK Live resta chiuso online.';
+$lang['IskProErr']          = 'ISK Pro non è stato aperto: il sito non può scrivere il file {$a}. Senza di esso, un telefono proveniente da un\'altra competizione manterrebbe il suo vecchio bersaglio.';
 $lang['SaveReadOnly']       = 'Vista in sola lettura — impossibile salvare.';
 $lang['SaveNoCreate']       = 'Il suo account non consente di creare una competizione su questo server.';
 $lang['SfaBox']            = 'Creare le gare solo tramite il modulo SYNCHRO_FFTA';
@@ -757,6 +762,8 @@ $lang['CfRawSave']      = 'Salva il JSON';
 $lang['CfNoneM'] = 'nessuna';
 
 /* Server state (health-lib.php) */
+$lang['HlIskProT']       = 'ISK Pro: righe mancanti';
+$lang['HlIskPro']        = 'Mancano alcune righe all\'inizio del file {$a}. Senza di esse, un telefono che passa da una competizione a un\'altra in ISK Pro mantiene il suo vecchio bersaglio. Apra la pagina «Moduli attivi» e la salvi; se il messaggio rimane, il sito non può scrivere quel file: aggiunga Lei stesso queste righe.';
 $lang['HlMysqlSlowT']    = 'MySQL {$a}: impostazione di velocità mancante';
 $lang['HlMysqlSlow']     = 'L\'ottimizzazione «derived_condition_pushdown» di MySQL 8 rende quadratica la verifica dei numeri di piazzola del nucleo di ianseo: su un server reale, aggiungere un arciere a un turno da 80 000 posti richiedeva 10 minuti (1,2 s una volta disattivata), con il processore saturo per tutti. Impostazione solo di velocità: risultati identici, conservata al riavvio, reversibile (=on).';
 $lang['HlMysqlOk']       = 'Impostazione derived_condition_pushdown=off attiva.';

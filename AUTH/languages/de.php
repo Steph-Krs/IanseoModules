@@ -29,7 +29,12 @@ $lang['CodeInvalid']        = 'Turniercode leer oder ungültig.';
 $lang['CodeOther']          = 'Der Code „{$a}“ wird bereits vom Turnier einer anderen Struktur (Verein, Komitee oder Verband) verwendet. Wählen Sie einen anderen Code.';
 $lang['CodeUnowned']        = 'Der Code „{$a}“ wird bereits von einem bestehenden Turnier verwendet (vom Server-Administrator verwaltet). Wählen Sie einen anderen Code.';
 $lang['CodeOwn']            = 'Der Code „{$a}“ wird bereits von einem Ihrer Turniere verwendet. Wählen Sie einen anderen Code — oder verwenden Sie Turnier → Importieren, wenn Sie eine Sicherung dieses Turniers wiederherstellen wollten.';
-$lang['IskDowngraded']      = '⚠️ Dieses Turnier verwendete die Erfassung <b>ISK {$a}</b>, die auf diesem gemeinsam genutzten Server nicht unterstützt wird (sie würde dessen Lizenz widerrufen). Es wurde auf <b>ISK Lite</b> zurückgestellt; passen Sie die Erfassung bei Bedarf auf der Turnierseite an.';
+$lang['IskDowngraded']      = '⚠️ Dieses Turnier verwendete die Erfassung <b>ISK {$a}</b>, die auf diesem gemeinsam genutzten Server nicht freigegeben ist. Es wurde auf <b>ISK Lite</b> zurückgestellt; passen Sie die Erfassung bei Bedarf auf der Turnierseite an.';
+$lang['IskNoImport']        = 'Auf diesem gemeinsam genutzten Server tritt ein Telefon einem Turnier bei, indem es dessen QR-Code scannt: Eine Liste von Telefonen kann nicht importiert werden.';
+$lang['IskProTitle']        = 'Ergebniserfassung per Telefon (ISK)';
+$lang['IskProBox']          = 'ISK Pro für alle Veranstalter dieses Servers freigeben';
+$lang['IskProInfo']         = 'Jeder kann es dann auf der Seite seines Turniers wählen und gibt dort seinen Lizenzschlüssel ein. Ohne dieses Häkchen hat niemand Zugriff darauf, und Turniere, die es verwendeten, kehren sofort zu ISK Lite zurück. ISK Live bleibt online gesperrt.';
+$lang['IskProErr']          = 'ISK Pro wurde nicht freigegeben: Die Website kann die Datei {$a} nicht schreiben. Ohne sie würde ein Telefon aus einem anderen Turnier seine frühere Scheibe behalten.';
 $lang['SaveReadOnly']       = 'Nur-Lese-Ansicht — Speichern nicht möglich.';
 $lang['SaveNoCreate']       = 'Mit Ihrem Konto können Sie auf diesem Server kein Turnier anlegen.';
 $lang['SfaBox']            = 'Wettkämpfe nur über das Modul SYNCHRO_FFTA erstellen';
@@ -757,6 +762,8 @@ $lang['CfRawSave']      = 'JSON speichern';
 $lang['CfNoneM'] = 'keine';
 
 /* Server state (health-lib.php) */
+$lang['HlIskProT']       = 'ISK Pro: fehlende Zeilen';
+$lang['HlIskPro']        = 'Am Anfang der Datei {$a} fehlen einige Zeilen. Ohne sie behält ein Telefon, das in ISK Pro von einem Turnier zu einem anderen wechselt, seine frühere Scheibe. Öffnen Sie die Seite „Aktive Module“ und speichern Sie sie; bleibt die Meldung bestehen, kann die Website diese Datei nicht schreiben: Fügen Sie diese Zeilen selbst ein.';
 $lang['HlMysqlSlowT']    = 'MySQL {$a}: Geschwindigkeitseinstellung fehlt';
 $lang['HlMysqlSlow']     = 'Die Optimierung „derived_condition_pushdown“ von MySQL 8 macht die Prüfung der Scheibennummern im ianseo-Kern quadratisch: Auf einem realen Server dauerte das Hinzufügen eines Schützen zu einem Durchgang mit 80 000 Plätzen 10 Minuten (1,2 s, sobald sie abgeschaltet war), bei für alle ausgelastetem Prozessor. Reine Geschwindigkeitseinstellung: identische Ergebnisse, bleibt nach Neustart erhalten, umkehrbar (=on).';
 $lang['HlMysqlOk']       = 'Einstellung derived_condition_pushdown=off aktiv.';

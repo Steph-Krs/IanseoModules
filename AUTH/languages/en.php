@@ -31,7 +31,12 @@ $lang['CodeInvalid']        = 'Empty or invalid competition code.';
 $lang['CodeOther']          = 'The code "{$a}" is already used by the competition of another structure (club, committee or federation). Choose another code.';
 $lang['CodeUnowned']        = 'The code "{$a}" is already used by an existing competition (managed by the server administrator). Choose another code.';
 $lang['CodeOwn']            = 'The code "{$a}" is already used by one of your competitions. Choose another code — or go through Competition → Import Tournament if you meant to restore a backup of it.';
-$lang['IskDowngraded']      = '⚠️ This competition used <b>ISK {$a}</b> entry, which this shared server does not support (it would revoke the server\'s licence). It was brought back to <b>ISK Lite</b>; adjust the entry if needed from the competition page.';
+$lang['IskDowngraded']      = '⚠️ This competition used <b>ISK {$a}</b> entry, which is not open on this shared server. It was brought back to <b>ISK Lite</b>; adjust the entry if needed from the competition page.';
+$lang['IskNoImport']        = 'On this shared server, a phone joins a competition by scanning its QR code: importing a list of phones is not available.';
+$lang['IskProTitle']        = 'Score entry by phone (ISK)';
+$lang['IskProBox']          = 'Open ISK Pro to every organiser of this server';
+$lang['IskProInfo']         = 'Each of them can then choose it on the page of the competition, where the licence key is entered. Without this box, nobody has access to it, and the competitions that used it go back to ISK Lite at once. ISK Live stays closed online.';
+$lang['IskProErr']          = 'ISK Pro was not opened: the site cannot write the file {$a}. Without it, a phone coming from another competition would keep its former target.';
 $lang['SaveReadOnly']       = 'Read-only view — saving is not possible.';
 $lang['SaveNoCreate']       = 'Your account cannot create a competition on this server.';
 $lang['SfaBox']            = 'Create competitions only through the SYNCHRO_FFTA module';
@@ -759,6 +764,8 @@ $lang['CfRawSave']      = 'Save the JSON';
 $lang['CfNoneM'] = 'none';
 
 /* Server state (health-lib.php) */
+$lang['HlIskProT']       = 'ISK Pro: missing lines';
+$lang['HlIskPro']        = 'Some lines are missing at the start of the file {$a}. Without them, a phone moving from one competition to another in ISK Pro keeps its former target. Open the "Active modules" page and save it; if this message stays, the site cannot write that file: add these lines to it yourself.';
 $lang['HlMysqlSlowT']    = 'MySQL {$a}: speed setting missing';
 $lang['HlMysqlSlow']     = 'The "derived_condition_pushdown" optimisation of MySQL 8 makes the check of the target numbers of the ianseo core quadratic: on a real server, adding an archer to a session of 80,000 places took 10 minutes (1.2 s once turned off), processor saturated for everyone. Speed setting only: identical results, kept at restart, reversible (=on).';
 $lang['HlMysqlOk']       = 'Setting derived_condition_pushdown=off in place.';

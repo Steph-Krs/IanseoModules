@@ -8,8 +8,8 @@
  *
  * Loaded on every request from two places:
  *  - a marked block of Common/DebugOverrides.php (modules-lib.php writes it only while a module is
- *    off), which config.php includes before the session and the database: also the pages open
- *    without signing in, and the command line;
+ *    off, or ISK Pro is open), which config.php includes before the session and the
+ *    database: also the pages open without signing in, the phones' calls and the command line;
  *  - lib.php, whose request bootstrap calls aut_gate() again, should that block be missing.
  * So: definitions only, and nothing here may need the rest of ianseo.
  *
@@ -71,6 +71,12 @@ function aut_gate()
 {
     if (!empty($GLOBALS['_aut_gate_done'])) return;
     $GLOBALS['_aut_gate_done'] = true;
+    // A phone calling (isk-lib.php): the rest of AUTH does not run there.
+    if (preg_match('~/Api/ISK-NG/index\.php$~i', str_replace('\\', '/', (string) ($_SERVER['SCRIPT_FILENAME'] ?? '')))) {
+        require_once __DIR__ . '/isk-lib.php';
+        aut_isk_handshake();
+        return;
+    }
     if (!aut_modules_off()) return;
     list($name, $page) = aut_gate_target();
     if ($name === '' || !aut_module_off($name) || strcasecmp($page, 'admin/update.php') === 0) return;

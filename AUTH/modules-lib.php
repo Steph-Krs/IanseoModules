@@ -77,7 +77,7 @@ function aut_modules_title($dir, array $about)
 
 /**
  * Keeps the list of the modules switched off, and puts the block of Common/DebugOverrides.php in
- * place (or takes it away when nothing is off).
+ * place (or takes it away when nothing needs it).
  * @return bool False when the list could not be written: nothing has changed then. The block has its
  *              own check, aut_gate_ready().
  */
@@ -92,7 +92,7 @@ function aut_modules_off_save(array $off)
         return false;
     }
     $GLOBALS['_custom_off'] = $off;
-    aut_gate_install((bool) $off);
+    aut_gate_install(aut_gate_needed());
     return true;
 }
 
@@ -104,6 +104,8 @@ function aut_write_whole($file, $content)
         if (is_file($file)) @chmod($tmp, fileperms($file) & 0777);
         if (@rename($tmp, $file)) return true;
     }
+    // Windows keeps a file that has just received read-only rights.
+    @chmod($tmp, 0666);
     @unlink($tmp);
     // A folder closed to new files, or a file held open by Windows.
     return @file_put_contents($file, $content, LOCK_EX) !== false;
@@ -148,10 +150,15 @@ function aut_gate_install($on)
     return $done;
 }
 
-/** Is everything in place? True when nothing is off. */
+/** Is the block needed? A module is off, or ISK Pro is open (aut_isk_handshake). */
+function aut_gate_needed()
+{
+    return aut_modules_off() || aut_isk_pro_open();
+}
+
+/** Is the block in place, first in the file? */
 function aut_gate_ready()
 {
-    if (!aut_modules_off()) return true;
     $file = aut_gate_file();
     // bytes: strpos on the start of a file we wrote ourselves.
     return is_file($file) && strpos((string) @file_get_contents($file), aut_gate_block()) === 0;

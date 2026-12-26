@@ -510,6 +510,12 @@ function aut_health_checks()
         $out[] = aut_health_item('ok', aut_t('HlFilesT'), aut_t('HlFilesOk'));
     }
 
+    // ISK Pro open: the block of Common/DebugOverrides.php handles the phones' scans.
+    require_once __DIR__ . '/modules-lib.php';
+    if (aut_isk_pro_open() && !aut_gate_ready()) {
+        $out[] = aut_health_item('warn', aut_t('HlIskProT'), aut_t('HlIskPro', aut_gate_file()), aut_gate_block());
+    }
+
     // Database engine — MySQL 8.0.22+ pushes the outer filter into each branch of the core's
     // createAvailableTargetSQL() (one UNION per place): quadratic on big departures.
     $ver   = (string) aut_health_var('version');

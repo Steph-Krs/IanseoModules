@@ -2,6 +2,15 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.31.0 — 2026-12-26
+- **Téléphones de marque (ISK) séparés par compétition** : ianseo tient une seule liste de téléphones pour tout le serveur, et n'importe quel organisateur pouvait voir, prendre ou effacer ceux des autres, même en ISK Lite. Désormais, un téléphone appartient à la compétition dont il a scanné le code QR en dernier ; seuls les comptes de cette compétition le voient et agissent dessus. « Tout effacer » et l'export ne portent que sur ces téléphones. L'import d'une liste de téléphones n'est plus disponible en ligne.
+- **ISK Pro ouvert à tous les organisateurs, ou à aucun** : une seule case pour tout le serveur, sur la page « Modules activés », réservée à l'administrateur et fermée au départ. Une fois ouvert, chaque organisateur le choisit sur la page de sa compétition et y saisit sa clé de licence. Décocher ramène aussitôt en ISK Lite les compétitions qui l'utilisaient. ISK Live reste fermé en ligne.
+- Correction : **un téléphone qui change de compétition en ISK Pro n'y garde plus son ancienne cible**. Il suffisait de scanner deux fois le code QR pour marquer sur la cible du même numéro, sans l'accord de l'organisateur. Il attend maintenant qu'on lui en donne une.
+- Correction : **le retour en ISK Lite était incomplet**. Une compétition importée en ISK Pro ou Live affichait « Lite », mais les menus et les téléphones restaient dans l'ancien mode, et les téléphones en Lite étaient refusés. Elle est corrigée à sa prochaine ouverture.
+- Sur la console du serveur (`localhost`), ianseo n'est pas modifié : ISK Live y reste utilisable.
+- État du serveur : une ligne prévient si le réglage nécessaire à ISK Pro a disparu de `Common/DebugOverrides.php`.
+- Base de données : aucun changement. Rien à faire après la mise à jour.
+
 ## 1.30.0 — 2026-12-26
 - **Thème sombre pour les archers** : page de connexion, espace archer, invitation, points de vente (commande, caisse) et pages légales. Automatique : il suit le réglage de l'appareil. Un bouton dans le coin de la page de connexion, puis « Thème sombre » / « Thème clair » dans le menu du compte (ordinateur, téléphone, menu des bénévoles), permettent de choisir l'autre depuis n'importe quelle page. Rien ne change en clair ni à l'impression. Aucun lien avec le module THEME, qui concerne les écrans des organisateurs.
 - **Un choix gardé avec le compte** : une fois connecté, l'archer retrouve son thème, et le décor masqué s'il l'a masqué, à chaque connexion et sur tous ses appareils. Sans connexion, le navigateur garde le choix. Les organisateurs ont la même mémoire pour les réglages de leur compte : le module [THEME](../THEME/README_THEME_FR.md) (0.2.0) y garde leur mode et leur couleur.

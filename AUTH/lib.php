@@ -23,6 +23,7 @@ if (defined('AUT_LIB_LOADED')) return;
 define('AUT_LIB_LOADED', true);
 
 require_once __DIR__ . '/gate.php';      // modules switched off on this server (functions only)
+require_once __DIR__ . '/isk-lib.php';   // scoring phones, a list per competition (functions only)
 require_once __DIR__ . '/lang-lib.php';
 require_once __DIR__ . '/names-lib.php';
 require_once __DIR__ . '/vol-lib.php';   // volunteers in ianseo's screens (functions only)
@@ -1261,47 +1262,6 @@ function aut_flash_get() {
 }
 
 /**
- * ISK policy of an ONLINE SERVER: only "no ISK" and "ISK-NG lite" are allowed. The ng-pro and
- * ng-live modes fire (on the ianseo side) a trigger that REVOKES the server's licence —
- * unacceptable on a shared online server. These two functions are the source of truth, reused
- * by the UI (menu.php, SYNCHRO_FFTA) and the enforcement (back to lite).
- */
-function aut_isk_blocked_modes() {
-    return array('ng-pro', 'ng-live');
-}
-
-/** Removes the forbidden modes from an $IskType list (key => label). */
-function aut_isk_filter($iskType) {
-    if (!is_array($iskType)) return $iskType;
-    foreach (aut_isk_blocked_modes() as $m) unset($iskType[$m]);
-    return $iskType;
-}
-
-/**
- * Brings the ISK mode of a competition back to "lite" when it is pro/live (import of a
- * competition set to pro, or a choice forced on the core page that cannot be changed). Returns
- * true when a downgrade happened. Safe and cheap (one indexed SELECT).
- */
-function aut_isk_enforce($tourId = 0) {
-    if (!function_exists('getModuleParameter') || !function_exists('setModuleParameter')) return false;
-    if (empty($tourId)) $tourId = intval($_SESSION['TourId'] ?? 0);
-    if ($tourId <= 0) return false;
-    $mode = getModuleParameter('ISK-NG', 'Mode', '', $tourId, true);
-    if (in_array($mode, aut_isk_blocked_modes(), true)) {
-        setModuleParameter('ISK-NG', 'Mode', 'ng-lite', $tourId);
-        aut_log('ISK_DOWNGRADE', 'tour=' . $tourId . ' from=' . $mode);
-        // Tell the organiser (the safety net was silent): "2nd message if detected" on the
-        // import of a competition set to ISK Pro/Live. Do not overwrite a flash already waiting
-        // (e.g. an import refusal — case without an open competition).
-        if (($_SESSION['AUT_Flash'] ?? '') === '') {
-            aut_flash_set(aut_t('IskDowngraded', $mode === 'ng-pro' ? 'Pro' : 'Live'));
-        }
-        return true;
-    }
-    return false;
-}
-
-/**
  * Adopts the competition the session points to when it has no owner yet. The ianseo core sets
  * $_SESSION['TourId'] at creation WITHOUT going through TourOn; for an organiser, a TourId can
  * only come from TourOn (filtered by AUTH_COMP → competition already owned/shared) or from a
@@ -2255,6 +2215,7 @@ function aut_request_bootstrap() {
             aut_quick_setup_guard();             // ianseo's Quick Setup: one set of defaults for the whole server
             aut_photo_guard();                   // photos of the competitions of the account only
             aut_bib_guard();                     // default bib in the colour of the invitation
+            aut_isk_guard();                     // scoring phones: allowed mode, phones of the open competition only
             aut_guard_tournament_save($role);    // anti-overwrite barrier (the core's one can be bypassed)
             // server pages (update / repair): administrator only
             if (empty($_SESSION['AUTH_ROOT']) && aut_is_admin_only_script()) {

@@ -121,11 +121,6 @@ if (aut_modules_off()) {
 if (!empty($GLOBALS['_aut_bar_done'])) return;
 $GLOBALS['_aut_bar_done'] = true;
 
-/* ISK policy of an online server: ng-pro / ng-live revoke the ianseo licence → the open
-   competition is brought back to "lite" when such a mode was saved (import or core page).
-   Server safety net; the UI also hides the choice (below + SYNCHRO_FFTA). */
-if ($_aut_on) aut_isk_enforce();
-
 $_aut_close = function ($top) {
     return '<span onclick="this.parentNode.remove()" title="' . htmlspecialchars(aut_t('BarClose'))
         . '" style="position:absolute; top:' . $top . 'px; right:12px; cursor:pointer; font-weight:bold;">✕</span>';
@@ -341,21 +336,23 @@ JS;
     unset($_aut_blk);
 }
 
-/* ---- ISK policy: removes the forbidden modes (pro/live) from the selector of the competition
-       page. The server enforcement (aut_isk_enforce) stays the safety net. ---- */
-if ($_aut_on && strcasecmp(aut_script_rel(), '/Tournament/index.php') === 0) {
-    echo '<script>var AUT_ISK_BLOCKED = ' . json_encode(array_values(aut_isk_blocked_modes())) . ";</script>\n";
+/* ---- ISK policy: removes the modes closed on this server (isk-lib.php) from the selector of the
+       competition page. The server enforcement (aut_isk_enforce) stays the safety net. ---- */
+if ($_aut_on && !aut_is_localhost() && strcasecmp(aut_script_rel(), '/Tournament/index.php') === 0) {
+    echo '<script>var AUT_ISK_BLOCKED = '
+        . json_encode(aut_isk_blocked_modes()) . ";</script>\n";
     echo <<<'JS'
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     var blocked = AUT_ISK_BLOCKED;
     var sel = document.getElementById('IskSelect');
     if (!sel) return;
+    var saved = blocked.indexOf(sel.value) >= 0;     // a forbidden mode was saved
     blocked.forEach(function (v) {
         var o = sel.querySelector('option[value="' + v + '"]');
         if (o) o.remove();
     });
-    if (blocked.indexOf(sel.value) >= 0) {           // a forbidden mode was saved
+    if (saved) {
         var lite = sel.querySelector('option[value="ng-lite"]');
         sel.value = lite ? 'ng-lite' : '';
         sel.dispatchEvent(new Event('change', { bubbles: true }));

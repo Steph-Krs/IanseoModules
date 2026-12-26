@@ -1302,12 +1302,18 @@ déclencher, mais rien ne remplace une fenêtre de maintenance annoncée.
   exposée : **régler ModSecurity** pour ne pas casser les POST de scores (mettre
   `/Api/` en exclusion ciblée après analyse), et **dimensionner en conséquence** (le
   scoring en ligne est le principal poste de charge — voir la ligne « Charge » ci-dessous).
-  ⚠️ **Modes ISK pro / live INTERDITS sur un serveur en ligne** : ils déclenchent
-  côté ianseo un mécanisme qui **révoque la licence** du serveur. Quand le module
-  AUTH est actif, seuls « aucun ISK » et **ISK-NG lite** sont proposés (menu
-  déroulant filtré sur la page compétition **et** sur SYNCHRO_FFTA), et toute
-  compétition enregistrée/importée en pro/live est **rebasculée en lite** à son
-  ouverture (`aut_isk_enforce`, journalisé `ISK_DOWNGRADE`).
+  ⚠️ **ISK Live INTERDIT sur un serveur en ligne** : ianseo y a **révoqué les licences**
+  de son serveur de sockets (cas réel, trois licences perdues). **ISK Pro** n'a pas de
+  serveur de sockets — une clé par compétition, donnée au téléphone — et s'ouvre **à tous
+  les organisateurs ou à aucun** : page « Modules activés », case sous la liste, fermée au
+  départ. Sans cette case, seuls « aucun ISK » et **ISK-NG lite** sont proposés, et une
+  compétition enregistrée ou importée en pro/live est **rebasculée en lite** à son
+  ouverture (`aut_isk_enforce`, journalisé `ISK_DOWNGRADE`) ; la décocher y ramène aussitôt
+  toutes celles qui sont en pro. Chaque compétition ne voit que ses téléphones
+  (`isk-lib.php`). Tant qu'ISK Pro est ouvert, AUTH pose quelques lignes en tête de
+  `Common/DebugOverrides.php` ; la page
+  « État du serveur » signale si elles manquent. La console du serveur (`localhost`)
+  garde ianseo tel quel.
 - **ACL par IP ianseo** : désactivées en remote par le module — seuls les
   comptes font foi.
 - **Canaux/règles TV** : l'édition est cloisonnée (une règle TV est liée à sa

@@ -9,6 +9,8 @@
  * The line of SYNCHRO_FFTA also holds the option "competitions created only through it" (lib.php:
  * aut_sfa_guard, aut_can_use_code), kept in the core's Parameters table, key SfaCreateOnly.
  *
+ * Under the list, ISK Pro is opened to every organiser of the server or to none (isk-lib.php).
+ *
  * Same guard as the update pages: AclRoot, plus the server administrator view when an account
  * is signed in.
  */
@@ -49,7 +51,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     aut_log('SFA_ONLY_SET', $who . ' ' . ($only === '1' ? 'on' : 'off'));
                 }
             }
-            CD_redirect($CFG->ROOT_DIR . 'Modules/Custom/AUTH/admin/modules.php?ok=1');
+            $pro = !empty($_POST['isk_pro']);
+            $done = empty($_POST['isk_shown']) || $pro === aut_isk_pro_open() || aut_isk_pro_set($pro);
+            CD_redirect($CFG->ROOT_DIR . 'Modules/Custom/AUTH/admin/modules.php?' . ($done ? 'ok=1' : 'isk_err=1'));
             die();
         }
     }
@@ -81,9 +85,10 @@ echo '<style>
 
 $out = '<div id="aut-mod">';
 if (isset($_GET['ok']) && $err === '') $out .= '<div class="msg ok">' . $e(aut_t('SfaSaved')) . '</div>';
+if (isset($_GET['isk_err']) && $err === '') $err = aut_t('IskProErr', aut_gate_file());
 if ($err !== '') $out .= '<div class="msg err">' . $e($err) . '</div>';
-if (!aut_gate_ready()) {
-    $out .= '<div class="msg warn">' . $e(aut_t('ModErrGate', aut_gate_file())) . '<pre>' . $e(aut_gate_block()) . '</pre></div>';
+if (aut_gate_needed() && !aut_gate_ready()) {
+    $out .= '<div class="msg warn">' . $e(aut_t(aut_modules_off() ? 'ModErrGate' : 'HlIskPro', aut_gate_file())) . '<pre>' . $e(aut_gate_block()) . '</pre></div>';
 }
 $out .= '<form method="post" action="" id="aut-mod-form">' . aut_csrf_field()
     . '<table class="Tabella"><tr><th class="Title" colspan="4">' . $e(aut_t('MenuModules')) . '</th></tr>'
@@ -106,7 +111,10 @@ foreach ($modules as $name => $m) {
         . ($m['off'] && $m['update'] ? '<br><a href="' . $e($url) . '">' . $e(aut_t('MenuUpdate')) . '</a>' : '') . '</td></tr>';
 }
 if (!$modules) $out .= '<tr><td colspan="4">' . $e(aut_t('ModNone')) . '</td></tr>';
-$out .= '</table></form>' . ($modules ? aut_adm_save('aut-mod-form') : '') . '</div>';
+$out .= '</table><br><table class="Tabella"><tr><th class="Title">' . $e(aut_t('IskProTitle')) . '</th></tr>'
+    . '<tr><td><input type="hidden" name="isk_shown" value="1"><div class="opt">'
+    . '<label><input type="checkbox" name="isk_pro" value="1"' . (aut_isk_pro_open() ? ' checked' : '') . '> ' . $e(aut_t('IskProBox')) . '</label><br>'
+    . '<small>' . $e(aut_t('IskProInfo')) . '</small></div></td></tr></table></form>' . aut_adm_save('aut-mod-form') . '</div>';
 echo $out;
 
 echo aut_adm_close();

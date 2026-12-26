@@ -275,6 +275,13 @@ the site.
   data stay, and everything comes back when it is switched on again. While a module is off, AUTH
   adds a few lines to ianseo's `Common/DebugOverrides.php`, and takes them away afterwards;
   without AUTH, every module is on.
+- **Scoring phones (ISK) kept apart by competition**: ianseo has one list of phones for the whole
+  server. With AUTH, each competition only sees and changes the phones that scanned its QR code last,
+  « delete all » and the export included.
+- **ISK Pro for all or for none**: closed at first, the administrator opens it to every organiser of
+  the server with one box (**Active modules** page). Each organiser then chooses it on the page of the
+  competition and enters the licence key there. A phone coming from another competition does not keep
+  its former target. ISK Live stays closed online; ISK Lite is always open.
 
 ## Installation, update, uninstallation
 
@@ -335,6 +342,9 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `UPDATE` | `Entries` | `booking/lib/schema.php:790` | — |
 | `UPDATE` | `Qualifications` | `booking/lib/targets.php:231` | — |
 | `UPDATE` | `Qualifications` | `booking/lib/targets.php:821` | — |
+| `UPDATE` | `Tournament` | `isk-lib.php:91` | review scope by hand |
+| `DELETE FROM` | `IskDevices` | `isk-lib.php:158` | review scope by hand |
+| `UPDATE` | `IskDevices` | `isk-lib.php:317` | review scope by hand |
 | `DELETE FROM` | `LookUpEntries` | `licsync-lib.php:241` | review scope by hand |
 | `INSERT INTO` | `LookUpEntries` | `licsync-lib.php:257` | — |
 | `UPDATE` | `LookUpPaths` | `licsync-lib.php:261` | review scope by hand |
@@ -618,48 +628,48 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `ALTER TABLE` | `AuthUsers` | `legal-lib.php:321` | — |
 | `UPDATE` | `AuthUsers` | `legal-lib.php:339` | — |
 | `UPDATE` | `BookingArchers` | `legal-lib.php:355` | — |
-| `ALTER TABLE` | `AuthUsers` | `lib.php:184` | — |
-| `ALTER TABLE` | `AuthUsers` | `lib.php:192` | — |
-| `ALTER TABLE` | `AuthShare` | `lib.php:213` | — |
-| `ALTER TABLE` | `AuthShare` | `lib.php:220` | — |
-| `UPDATE` | `AuthShare` | `lib.php:222` | — |
-| `ALTER TABLE` | `AuthClaim` | `lib.php:247` | — |
-| `ALTER TABLE` | `AuthSessions` | `lib.php:278` | — |
-| `ALTER TABLE` | `AuthSessions` | `lib.php:287` | — |
-| `ALTER TABLE` | `AuthSessions` | `lib.php:294` | — |
-| `ALTER TABLE` | `AuthUsers` | `lib.php:298` | — |
-| `ALTER TABLE` | `AuthUsers` | `lib.php:303` | — |
-| `ALTER TABLE` | `AuthTickets` | `lib.php:334` | — |
-| `ALTER TABLE` | `AuthTickets` | `lib.php:344` | — |
-| `INSERT INTO` | `AuthJobs` | `lib.php:422` | — |
-| `INSERT INTO` | `AuthLog` | `lib.php:484` | — |
-| `DELETE FROM` | `AuthLog` | `lib.php:518` | — |
-| `DELETE FROM` | `AuthJobs` | `lib.php:519` | — |
-| `DELETE FROM` | `BookingLog` | `lib.php:522` | — |
-| `INSERT INTO` | `AuthTickets` | `lib.php:608` | — |
-| `UPDATE` | `AuthTickets` | `lib.php:649` | — |
-| `UPDATE` | `AuthTickets` | `lib.php:671` | — |
-| `UPDATE` | `AuthTickets` | `lib.php:686` | — |
-| `DELETE FROM` | `AuthTickets` | `lib.php:692` | — |
-| `INSERT INTO` | `AuthSessions` | `lib.php:980` | — |
-| `DELETE FROM` | `AuthSessions` | `lib.php:985` | — |
-| `DELETE FROM` | `AuthSessions` | `lib.php:1011` | — |
-| `UPDATE` | `AuthSessions` | `lib.php:1015` | — |
-| `DELETE FROM` | `AuthSessions` | `lib.php:1024` | — |
-| `DELETE FROM` | `AuthShare` | `lib.php:1108` | — |
-| `DELETE FROM` | `AuthShareClub` | `lib.php:1109` | — |
-| `INSERT INTO` | `AuthClaim` | `lib.php:1154` | — |
-| `INSERT INTO` | `AuthShare` | `lib.php:1327` | — |
-| `INSERT INTO` | `AuthShare` | `lib.php:1552` | — |
-| `DELETE FROM` | `AuthClaim` | `lib.php:1558` | — |
-| `DELETE FROM` | `AuthClaim` | `lib.php:1562` | — |
-| `UPDATE` | `AuthSessions` | `lib.php:1623` | — |
-| `UPDATE` | `AuthSessions` | `lib.php:1632` | — |
-| `UPDATE` | `AuthUsers` | `lib.php:1865` | — |
-| `UPDATE` | `AuthUsers` | `lib.php:1997` | — |
-| `UPDATE` | `AuthUsers` | `lib.php:2950` | — |
-| `UPDATE` | `AuthUsers` | `lib.php:2991` | — |
-| `INSERT INTO` | `AuthUsers` | `lib.php:2997` | — |
+| `ALTER TABLE` | `AuthUsers` | `lib.php:185` | — |
+| `ALTER TABLE` | `AuthUsers` | `lib.php:193` | — |
+| `ALTER TABLE` | `AuthShare` | `lib.php:214` | — |
+| `ALTER TABLE` | `AuthShare` | `lib.php:221` | — |
+| `UPDATE` | `AuthShare` | `lib.php:223` | — |
+| `ALTER TABLE` | `AuthClaim` | `lib.php:248` | — |
+| `ALTER TABLE` | `AuthSessions` | `lib.php:279` | — |
+| `ALTER TABLE` | `AuthSessions` | `lib.php:288` | — |
+| `ALTER TABLE` | `AuthSessions` | `lib.php:295` | — |
+| `ALTER TABLE` | `AuthUsers` | `lib.php:299` | — |
+| `ALTER TABLE` | `AuthUsers` | `lib.php:304` | — |
+| `ALTER TABLE` | `AuthTickets` | `lib.php:335` | — |
+| `ALTER TABLE` | `AuthTickets` | `lib.php:345` | — |
+| `INSERT INTO` | `AuthJobs` | `lib.php:423` | — |
+| `INSERT INTO` | `AuthLog` | `lib.php:485` | — |
+| `DELETE FROM` | `AuthLog` | `lib.php:519` | — |
+| `DELETE FROM` | `AuthJobs` | `lib.php:520` | — |
+| `DELETE FROM` | `BookingLog` | `lib.php:523` | — |
+| `INSERT INTO` | `AuthTickets` | `lib.php:609` | — |
+| `UPDATE` | `AuthTickets` | `lib.php:650` | — |
+| `UPDATE` | `AuthTickets` | `lib.php:672` | — |
+| `UPDATE` | `AuthTickets` | `lib.php:687` | — |
+| `DELETE FROM` | `AuthTickets` | `lib.php:693` | — |
+| `INSERT INTO` | `AuthSessions` | `lib.php:981` | — |
+| `DELETE FROM` | `AuthSessions` | `lib.php:986` | — |
+| `DELETE FROM` | `AuthSessions` | `lib.php:1012` | — |
+| `UPDATE` | `AuthSessions` | `lib.php:1016` | — |
+| `DELETE FROM` | `AuthSessions` | `lib.php:1025` | — |
+| `DELETE FROM` | `AuthShare` | `lib.php:1109` | — |
+| `DELETE FROM` | `AuthShareClub` | `lib.php:1110` | — |
+| `INSERT INTO` | `AuthClaim` | `lib.php:1155` | — |
+| `INSERT INTO` | `AuthShare` | `lib.php:1287` | — |
+| `INSERT INTO` | `AuthShare` | `lib.php:1512` | — |
+| `DELETE FROM` | `AuthClaim` | `lib.php:1518` | — |
+| `DELETE FROM` | `AuthClaim` | `lib.php:1522` | — |
+| `UPDATE` | `AuthSessions` | `lib.php:1583` | — |
+| `UPDATE` | `AuthSessions` | `lib.php:1592` | — |
+| `UPDATE` | `AuthUsers` | `lib.php:1825` | — |
+| `UPDATE` | `AuthUsers` | `lib.php:1957` | — |
+| `UPDATE` | `AuthUsers` | `lib.php:2911` | — |
+| `UPDATE` | `AuthUsers` | `lib.php:2952` | — |
+| `INSERT INTO` | `AuthUsers` | `lib.php:2958` | — |
 | `UPDATE` | `BookingArchers` | `login.php:99` | — |
 | `INSERT INTO` | `AuthClubLogos` | `logos-lib.php:158` | — |
 | `UPDATE` | `AuthClubLogos` | `logos-lib.php:166` | — |
