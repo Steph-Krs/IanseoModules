@@ -4,16 +4,20 @@
  *
  * get_which_menu() includes this file on EVERY ianseo page, which is what makes
  * it dangerous: an error here takes the whole installation down. So it reads no
- * table, writes nothing, and only reads the visitor's cookie.
+ * table, writes nothing, and only reads the visitor's cookie, or the preference an
+ * account module has already loaded with their account.
  *
  * The entries switch the mode straight from the menu; the palettes, which need
  * to be seen to be chosen, are on the module's page. Every visitor may choose:
- * it is a display preference kept by their own browser.
+ * it is a display preference kept by their own browser or account.
  *
  * The stylesheets are printed here, once per page, unless hook.php already adds
  * them to the page's head (pages without a menu enabled by the administrator):
  * the menu comes after the head, so this is the fallback, not the best place.
  */
+
+// Switched off on this server (AUTH, Active modules): no entry, no colours.
+if (in_array(basename(__DIR__), $GLOBALS['_custom_off'] ?? [], true)) return;
 
 require_once __DIR__ . '/lib/lang.php';
 require_once __DIR__ . '/lib/theme.php';

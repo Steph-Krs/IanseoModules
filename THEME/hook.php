@@ -11,12 +11,15 @@
  * to switch the block off.
  *
  * This runs on EVERY request, before the session and the database exist, so it
- * must stay trivial: it reads one cookie and, when the choice adds anything to a
- * page, starts an output filter. The filter only ever touches the head of an
- * HTML page that uses the core's colours (see thm_ob_filter()).
+ * must stay trivial: it reads one cookie and, when the choice adds (or, with user
+ * accounts, could add) anything to a page, starts an output filter. The filter
+ * only ever touches the head of an HTML page that uses the core's colours (see
+ * thm_ob_filter()).
  */
 
 if (PHP_SAPI === 'cli' || !empty($GLOBALS['_thm_hooked'])) return;
+// Switched off on this server (AUTH, Active modules).
+if (in_array(basename(__DIR__), $GLOBALS['_custom_off'] ?? [], true)) return;
 
 require_once __DIR__ . '/lib/theme.php';
 

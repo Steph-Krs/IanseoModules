@@ -15,12 +15,13 @@ $lang['UpdateTitle'] = 'Farbschema — Aktualisierung des Moduls';
 $lang['BackToPage'] = 'Zurück zum Farbschema';
 
 // Page
-$lang['Lead'] = 'Wie ianseo in diesem Browser aussieht: hell oder dunkel, und in welcher Farbe.';
+$lang['Lead'] = 'Wie ianseo aussieht: hell oder dunkel, und in welcher Farbe.';
 $lang['ModeTitle'] = 'Modus';
 $lang['ModeHint'] = 'Automatisch folgt der hellen oder dunklen Einstellung dieses Computers und wechselt mit ihr.';
 $lang['PaletteTitle'] = 'Farbe';
 $lang['PaletteHint'] = 'Geben Sie jeder Ihrer ianseo-Installationen eine eigene Farbe, um sie auf einen Blick zu unterscheiden. Jede Farbe gibt es in einer hellen und einer dunklen Version.';
 $lang['StoredNote'] = 'Diese Einstellungen speichert dieser Browser, nur für diese ianseo-Installation: andere Personen und andere Installationen sind nicht betroffen. Ausdrucke und PDF-Dateien ändern sich nicht.';
+$lang['StoredNoteAccount'] = 'Was Sie hier wählen, wird mit Ihrem Konto gespeichert: Sie finden es bei jeder Anmeldung wieder, auf allen Ihren Geräten. Andere Konten behalten ihre eigene Wahl. Ausdrucke und PDF-Dateien ändern sich nicht.';
 $lang['DebugNote'] = 'Der Debug-Modus ist aktiv: seine orangen Farben ersetzen die gewählte Farbe, damit er nicht übersehen wird.';
 
 // Palettes

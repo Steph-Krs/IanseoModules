@@ -4,7 +4,7 @@
  * administrator, the switch that brings the theme to the pages without a menu.
  *
  * Open to every visitor, like the menu entries: the choice belongs to their
- * browser. The only write this page can make is the administrator's switch,
+ * browser or account. The only write this page can make is the administrator's switch,
  * which edits Common/DebugOverrides.php (see lib/overrides.php).
  */
 
@@ -100,7 +100,7 @@ foreach (thm_palette_ids() as $id) {
         . '</span></a>';
 }
 $html .= '</div>';
-$html .= '<p class="thm-hint">' . thm_t('StoredNote') . '</p>';
+$html .= '<p class="thm-hint">' . thm_t(thm_has_account() ? 'StoredNoteAccount' : 'StoredNote') . '</p>';
 
 if ($isAdmin) {
     $state = thm_ovr_state();

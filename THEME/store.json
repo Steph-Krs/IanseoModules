@@ -13,8 +13,8 @@
         "fr": "Un mode sombre pour ianseo, et huit couleurs pour reconnaître d'un coup d'œil sur quelle installation on travaille."
     },
     "description": {
-        "en": "A dark mode for ianseo, and eight colours to tell at a glance which installation you are working on: the club's server, a laptop, an online server.\n\nThe choice is kept per browser and per installation. An option of the administrator extends it to the pages without menu by adding a few lines to Common/DebugOverrides.php, removed when the option is turned off.",
-        "fr": "Un mode sombre pour ianseo, et huit couleurs pour reconnaître d'un coup d'œil sur quelle installation on travaille : le serveur du club, un portable, un serveur en ligne.\n\nLe choix est gardé par navigateur et par installation. Une option de l'administrateur l'étend aux pages sans menu en ajoutant quelques lignes à Common/DebugOverrides.php, retirées quand l'option est désactivée."
+        "en": "A dark mode for ianseo, and eight colours to tell at a glance which installation you are working on: the club's server, a laptop, an online server.\n\nThe choice is kept per browser and per installation, or with the account of the user on a server with accounts (AUTH module). An option of the administrator extends it to the pages without menu by adding a few lines to Common/DebugOverrides.php, removed when the option is turned off.",
+        "fr": "Un mode sombre pour ianseo, et huit couleurs pour reconnaître d'un coup d'œil sur quelle installation on travaille : le serveur du club, un portable, un serveur en ligne.\n\nLe choix est gardé par navigateur et par installation, ou avec le compte de l'utilisateur sur un serveur avec des comptes (module AUTH). Une option de l'administrateur l'étend aux pages sans menu en ajoutant quelques lignes à Common/DebugOverrides.php, retirées quand l'option est désactivée."
     },
     "category": "appearance",
     "tags": [

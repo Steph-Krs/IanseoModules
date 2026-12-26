@@ -21,6 +21,9 @@ ianseo déclare déjà (`Common/Styles/colors.css`), comme le fait le mode debug
   recommandé est de 4,5:1).
 - 🚦 **Les couleurs d'état gardent leur sens** en mode sombre : vert pour un archer qui peut tirer,
   jaune pour ce qui est incomplet, rouge pour une erreur…
+- 🧩 **Les autres modules suivent** : en mode sombre, les pages des modules installés reçoivent une
+  version sombre calculée à partir de leurs propres couleurs, chacune gardant sa teinte. Rien à
+  déclarer dans un module.
 - 🖨️ **Impressions inchangées** : le thème ne s'applique qu'à l'écran, les PDF et les impressions
   restent identiques.
 - 🐞 **Mode debug toujours visible** : ses couleurs orange remplacent la couleur choisie, avec une
@@ -28,12 +31,14 @@ ianseo déclare déjà (`Common/Styles/colors.css`), comme le fait le mode debug
 
 Le choix est **propre à chaque navigateur, pour chaque installation** : deux personnes, ou deux
 installations ouvertes sur le même ordinateur (même sur `localhost` avec des ports différents),
-gardent chacune le leur.
+gardent chacune le leur. Sur un serveur avec des comptes (module AUTH, à partir de sa version
+1.30.0), il est **propre au compte** : chacun le retrouve à chaque connexion, sur n'importe quel
+appareil.
 
 ### Pages sans menu
 
-Les fenêtres pop-up (la fiche d'un participant par exemple) et les pages Speaker n'affichent pas de
-menu : aucun fichier d'un module n'y est chargé. L'administrateur peut leur donner le thème depuis
+Les fenêtres pop-up (la fiche d'un participant par exemple), les pages Speaker et la vue
+commentateur du module POULES n'affichent pas de menu : aucun fichier d'un module n'y est chargé. L'administrateur peut leur donner le thème depuis
 la page **Couleurs…** : un bouton ajoute quelques lignes à `Common/DebugOverrides.php`, un fichier
 que ianseo inclut sur chaque page et que ses mises à jour ne touchent pas. Ces lignes :
 
@@ -47,13 +52,14 @@ Si le serveur web ne peut pas écrire ce fichier, la page affiche les lignes à 
 
 ## Accès
 
-- Choisir un mode et une couleur : tout utilisateur. Le réglage ne concerne que son navigateur.
+- Choisir un mode et une couleur : tout utilisateur. Le réglage ne concerne que son navigateur,
+  ou que son compte.
 - Pages sans menu, mise à jour et désinstallation : administrateur.
 
 ## Base de données
 
-Le module **ne crée aucune table** et **n'écrit rien** en base. Le choix de chaque utilisateur est
-conservé par son navigateur, dans un cookie.
+Le module **ne crée aucune table**. Le choix de chaque utilisateur est conservé par son navigateur,
+dans un cookie, ou avec son compte par le module AUTH quand il est connecté.
 
 ## Installation, mise à jour, désinstallation
 

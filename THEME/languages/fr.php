@@ -15,12 +15,13 @@ $lang['UpdateTitle'] = 'Thème — mise à jour du module';
 $lang['BackToPage'] = 'Retour au thème';
 
 // Page
-$lang['Lead'] = 'L\'apparence de ianseo dans ce navigateur : claire ou sombre, et dans quelle couleur.';
+$lang['Lead'] = 'L\'apparence de ianseo : claire ou sombre, et dans quelle couleur.';
 $lang['ModeTitle'] = 'Mode';
 $lang['ModeHint'] = 'Automatique suit le réglage clair ou sombre de cet ordinateur, et change avec lui.';
 $lang['PaletteTitle'] = 'Couleur';
 $lang['PaletteHint'] = 'Donnez à chacune de vos installations de ianseo sa propre couleur, pour les distinguer d\'un coup d\'œil. Chaque couleur existe en version claire et en version sombre.';
 $lang['StoredNote'] = 'Ces réglages sont conservés par ce navigateur, pour cette installation de ianseo seulement : les autres personnes et les autres installations ne sont pas concernées. Les impressions et les fichiers PDF ne changent pas.';
+$lang['StoredNoteAccount'] = 'Un choix fait ici est gardé avec votre compte : vous le retrouvez à chaque connexion, sur tous vos appareils. Les autres comptes gardent le leur. Les impressions et les fichiers PDF ne changent pas.';
 $lang['DebugNote'] = 'Le mode debug est actif : ses couleurs orange remplacent la couleur choisie, pour qu\'il ne passe pas inaperçu.';
 
 // Palettes

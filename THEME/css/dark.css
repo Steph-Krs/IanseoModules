@@ -43,6 +43,16 @@
     --light-pink: #5A3A22;
     --light-grey: #33373C;
     --dark-grey: #50555C;
+
+    /* Twins of the core's variables for one role, read by the module sheets that
+       js/modules-dark.js turns: some serve as a background and as a text in the core */
+    --thmt-header-dark: var(--thm-link);
+    --thmt-row-background: var(--row-main-text);
+    --thmt-header-light: var(--row-main-text);
+    --thmt-text-white: #FFFFFF;
+    --thmt-dark-red: #F1AEB5;
+    --thml-header-dark: var(--border-dark);
+    --thmb-black: #000000;
 }
 
 /* Common/Styles/Blue_screen.css: --header-dark is the title bar colour, and the
@@ -305,23 +315,23 @@ tr.odd { background-color: var(--text-white); }
  * text becomes light. Scripts write "background-color: yellow" or
  * "rgb(255, 255, 160)", pages write the colour as they please, hence the
  * spellings. The light background rules come last: when an element sets both,
- * the dark text must win.
+ * the dark text must win. What js/modules-dark.js has turned carries data-thm-i.
  */
-[style*="color:black" i], [style*="color: black" i],
-[style*="color:#000" i], [style*="color: #000" i],
-[style*="color: rgb(0, 0, 0)" i],
-[style*="color:navy" i], [style*="color:darkblue" i] { color: var(--black) !important; }
+[style*="color:black" i]:not([data-thm-i]), [style*="color: black" i]:not([data-thm-i]),
+[style*="color:#000" i]:not([data-thm-i]), [style*="color: #000" i]:not([data-thm-i]),
+[style*="color: rgb(0, 0, 0)" i]:not([data-thm-i]),
+[style*="color:navy" i]:not([data-thm-i]), [style*="color:darkblue" i]:not([data-thm-i]) { color: var(--black) !important; }
 
-[bgcolor],
-[style*="background:white" i], [style*="background: white" i],
-[style*="background-color:white" i], [style*="background-color: white" i],
-[style*="background:#f" i], [style*="background: #f" i],
-[style*="background-color:#f" i], [style*="background-color: #f" i],
-[style*="background:#e" i], [style*="background: #e" i],
-[style*="background-color:#e" i], [style*="background-color: #e" i],
-[style*="background-color:#d" i], [style*="background-color: #d" i],
-[style*="background-color: rgb(2" i], [style*="background: rgb(2" i],
-[style*="background-color:yellow" i], [style*="background-color: yellow" i],
-[style*="background-color:light" i], [style*="background-color: light" i],
-[style*="background-color:pink" i], [style*="background-color: pink" i],
-[style*="background:cornsilk" i], [style*="background: cornsilk" i] { color: #111111 !important; }
+[bgcolor]:not([data-thm-i]),
+[style*="background:white" i]:not([data-thm-i]), [style*="background: white" i]:not([data-thm-i]),
+[style*="background-color:white" i]:not([data-thm-i]), [style*="background-color: white" i]:not([data-thm-i]),
+[style*="background:#f" i]:not([data-thm-i]), [style*="background: #f" i]:not([data-thm-i]),
+[style*="background-color:#f" i]:not([data-thm-i]), [style*="background-color: #f" i]:not([data-thm-i]),
+[style*="background:#e" i]:not([data-thm-i]), [style*="background: #e" i]:not([data-thm-i]),
+[style*="background-color:#e" i]:not([data-thm-i]), [style*="background-color: #e" i]:not([data-thm-i]),
+[style*="background-color:#d" i]:not([data-thm-i]), [style*="background-color: #d" i]:not([data-thm-i]),
+[style*="background-color: rgb(2" i]:not([data-thm-i]), [style*="background: rgb(2" i]:not([data-thm-i]),
+[style*="background-color:yellow" i]:not([data-thm-i]), [style*="background-color: yellow" i]:not([data-thm-i]),
+[style*="background-color:light" i]:not([data-thm-i]), [style*="background-color: light" i]:not([data-thm-i]),
+[style*="background-color:pink" i]:not([data-thm-i]), [style*="background-color: pink" i]:not([data-thm-i]),
+[style*="background:cornsilk" i]:not([data-thm-i]), [style*="background: cornsilk" i]:not([data-thm-i]) { color: #111111 !important; }

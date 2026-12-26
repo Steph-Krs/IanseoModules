@@ -15,12 +15,13 @@ $lang['UpdateTitle'] = 'Theme — module update';
 $lang['BackToPage'] = 'Back to the theme';
 
 // Page
-$lang['Lead'] = 'How ianseo looks in this browser: light or dark, and in which colour.';
+$lang['Lead'] = 'How ianseo looks: light or dark, and in which colour.';
 $lang['ModeTitle'] = 'Mode';
 $lang['ModeHint'] = 'Automatic follows the light or dark setting of this computer, and changes with it.';
 $lang['PaletteTitle'] = 'Colour';
 $lang['PaletteHint'] = 'Give each of your ianseo installations its own colour, to tell them apart at a glance. Every colour has a light and a dark version.';
 $lang['StoredNote'] = 'These settings are kept by this browser, for this ianseo installation only: other people and other installations are not affected. Printouts and PDF files do not change.';
+$lang['StoredNoteAccount'] = 'A choice made here is kept with your account: you find it again each time you sign in, on all your devices. Other accounts keep their own. Printouts and PDF files do not change.';
 $lang['DebugNote'] = 'Debug mode is on: its own orange colours replace the chosen colour, so that it cannot be missed.';
 
 // Palettes

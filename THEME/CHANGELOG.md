@@ -1,5 +1,18 @@
 # Changelog — THEME
 
+## 0.2.0 — 2026-12-26
+
+Dark mode now reaches the pages of the other modules, which kept light backgrounds: accounts and
+online registration, FFTA gateway, guide, team pools, draw, score sheet reading and the others. Their
+backgrounds, texts and borders get a dark version worked out from their own colours, each keeping its
+hue and its meaning. A module that comes later is handled the same way, with nothing to declare.
+Light mode and printouts are unchanged. The commentator's view of the POULES module has no menu: it
+needs the option "Pages without a menu".
+
+On a server with user accounts (AUTH module 1.30.0 or later), the mode and the colour are now kept with
+the account: each user finds them again whenever they sign in, on any device. Without accounts nothing
+changes, each browser keeps its own.
+
 ## 0.1.3 — 2026-12-23
 
 Follows the new look ianseo took with its rev 127; earlier versions are drawn as before. In dark

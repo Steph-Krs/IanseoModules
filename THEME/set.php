@@ -3,9 +3,9 @@
  * Stores the visitor's choice of mode or palette, then goes back to the page
  * the choice was made from.
  *
- * Open to every visitor: the choice only changes how this browser draws ianseo,
- * it reaches nobody else and nothing on the server. Values outside the known
- * lists are ignored, and the way back only ever leads to a page of this server.
+ * Open to every visitor: the choice only changes how ianseo is drawn for them, in
+ * this browser or with their account, and reaches nobody else. Values outside the
+ * known lists are ignored, and the way back only ever leads to a page of this server.
  */
 
 // Modules/ and Modules/Custom/ each hold a config.php that only relays to the

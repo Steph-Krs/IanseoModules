@@ -15,12 +15,13 @@ $lang['UpdateTitle'] = 'Tema — actualización del módulo';
 $lang['BackToPage'] = 'Volver al tema';
 
 // Page
-$lang['Lead'] = 'El aspecto de ianseo en este navegador: claro u oscuro, y en qué color.';
+$lang['Lead'] = 'El aspecto de ianseo: claro u oscuro, y en qué color.';
 $lang['ModeTitle'] = 'Modo';
 $lang['ModeHint'] = 'Automático sigue el ajuste claro u oscuro de este ordenador, y cambia con él.';
 $lang['PaletteTitle'] = 'Color';
 $lang['PaletteHint'] = 'Dé a cada una de sus instalaciones de ianseo su propio color, para distinguirlas de un vistazo. Cada color tiene una versión clara y otra oscura.';
 $lang['StoredNote'] = 'Este navegador guarda estos ajustes, solo para esta instalación de ianseo: las demás personas y las demás instalaciones no se ven afectadas. Las impresiones y los archivos PDF no cambian.';
+$lang['StoredNoteAccount'] = 'Lo que elija aquí se guarda con su cuenta: lo encontrará cada vez que se conecte, en todos sus dispositivos. Las demás cuentas conservan lo suyo. Las impresiones y los archivos PDF no cambian.';
 $lang['DebugNote'] = 'El modo debug está activo: sus colores naranjas sustituyen al color elegido, para que no pase desapercibido.';
 
 // Palettes

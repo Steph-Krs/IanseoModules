@@ -19,17 +19,22 @@ already declares (`Common/Styles/colors.css`), the way debug mode does.
   minimum is 4.5:1).
 - 🚦 **Status colours keep their meaning** in dark mode: green for an archer who may shoot, yellow
   for what is incomplete, red for an error…
+- 🧩 **The other modules follow**: in dark mode, the pages of the installed modules get a dark version
+  worked out from their own colours, each keeping its hue. Nothing to declare in a module.
 - 🖨️ **Printouts unchanged**: the theme only applies to the screen, PDF files and printouts stay
   the same.
 - 🐞 **Debug mode stays visible**: its orange colours replace the chosen colour, dark version
   included.
 
 The choice **belongs to each browser, for each installation**: two people, or two installations
-opened on the same computer (even on `localhost` with different ports), each keep their own.
+opened on the same computer (even on `localhost` with different ports), each keep their own. On a
+server with user accounts (AUTH module, from its version 1.30.0), it **belongs to the account**: each
+user finds it again whenever they sign in, on any device.
 
 ### Pages without a menu
 
-Popup windows (the participant editor, for instance) and the Speaker pages print no menu, so no
+Popup windows (the participant editor, for instance), the Speaker pages and the commentator's view of
+the POULES module print no menu, so no
 file of any module is loaded there. The administrator can give them the theme from the
 **Colours…** page: a button adds a few lines to `Common/DebugOverrides.php`, a file ianseo
 includes on every page and that its updates leave alone. These lines:
@@ -43,13 +48,14 @@ If the web server may not write that file, the page shows the lines to copy into
 
 ## Access
 
-- Choosing a mode and a colour: every user. The setting only affects their own browser.
+- Choosing a mode and a colour: every user. The setting only affects their own
+  browser, or their own account.
 - Pages without a menu, update and uninstall: administrator.
 
 ## Database
 
-The module **creates no table** and **writes nothing** to the database. Each user's choice is kept
-by their browser, in a cookie.
+The module **creates no table**. Each user's choice is kept by their browser, in a cookie, or with
+their account by the AUTH module when they are signed in.
 
 ## Installation, update, uninstall
 

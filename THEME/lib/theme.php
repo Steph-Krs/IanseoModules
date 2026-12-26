@@ -13,6 +13,9 @@
  * because browsers do not tell ports apart: two installations reached as
  * localhost and localhost:8080 would otherwise share one choice, and the point
  * of the palettes is precisely to tell installations apart.
+ * With an account module that offers to keep preferences (aut_pref_get() and
+ * aut_pref_set(), optional), the choice of a signed-in user is kept with their
+ * account instead, and found again on any device.
  *
  * WHAT GOES ON THE PAGE, in this order, after the core's stylesheets:
  *   1. the palette's light variables (none for ianseo's own blue);
@@ -20,6 +23,9 @@
  *      variable was meant, so that they follow the palette;
  *   3. css/dark.css and the palette's dark variables, with media="screen" in
  *      dark mode, or only while the computer is set to dark in automatic mode.
+ *   4. js/modules-dark.js, in dark mode only: reads the stylesheets the other
+ *      modules of Modules/Custom/ bring to the page and adds their dark twins,
+ *      under the same media.
  * Every piece is limited to the screen: printouts never change. Light mode with
  * ianseo's blue adds nothing at all.
  */
@@ -47,13 +53,24 @@ function thm_cookie_name() {
 }
 
 /**
- * The current choice, validated, with the defaults for anything missing.
+ * Is somebody signed in with an account that can keep the choice?
+ *
+ * @return bool
+ */
+function thm_has_account() {
+    return function_exists('aut_pref_get') && function_exists('aut_pref_set') && aut_pref_get('theme') !== null;
+}
+
+/**
+ * The current choice, validated, with the defaults for anything missing: the
+ * account's when it has one, otherwise this browser's.
  *
  * @return array ['mode' => string, 'palette' => string]
  */
 function thm_choice() {
     $choice = ['mode' => 'auto', 'palette' => 'ianseo'];
-    $raw = (string)($_COOKIE[thm_cookie_name()] ?? '');
+    $raw = thm_has_account() ? (string)aut_pref_get('theme') : '';
+    if ($raw === '') $raw = (string)($_COOKIE[thm_cookie_name()] ?? '');
     $parts = explode('.', $raw, 2);
     if (in_array($parts[0], thm_modes(), true)) $choice['mode'] = $parts[0];
     if (isset($parts[1]) && in_array($parts[1], thm_palette_ids(), true)) $choice['palette'] = $parts[1];
@@ -61,21 +78,31 @@ function thm_choice() {
 }
 
 /**
- * Store a choice in the cookie, for about a year (browsers cap cookies at 400 days).
+ * Store a choice: with the account of the user, otherwise in the cookie, for about
+ * a year (browsers cap cookies at 400 days).
+ *
+ * Once the account holds it, this browser forgets it: the next person to sign in
+ * on a shared computer must not start with the look of the previous one.
  *
  * @param array $choice ['mode' => string, 'palette' => string], already validated.
  */
 function thm_store($choice) {
     global $CFG;
     $value = $choice['mode'] . '.' . $choice['palette'];
+    $kept = thm_has_account() && aut_pref_set('theme', $value);
+    if ($kept) {
+        if (!isset($_COOKIE[thm_cookie_name()])) return;
+        $value = '';
+    }
     setcookie(thm_cookie_name(), $value, [
-        'expires'  => time() + 400 * 86400,
+        'expires'  => $kept ? 1 : time() + 400 * 86400,
         'path'     => (string)($CFG->ROOT_DIR ?? '/'),
         'secure'   => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
-    $_COOKIE[thm_cookie_name()] = $value;
+    if ($kept) unset($_COOKIE[thm_cookie_name()]);
+    else $_COOKIE[thm_cookie_name()] = $value;
 }
 
 /**
@@ -167,15 +194,67 @@ function thm_markup($choice, $debug) {
     if (!$light && $darkMedia === '') return '';
 
     $html = '';
-    if ($light) $html .= '<style media="screen">' . thm_vars_css(thm_complete($light)) . '</style>';
+    if ($light) $html .= '<style data-thm media="screen">' . thm_vars_css(thm_complete($light)) . '</style>';
     // ianseo's blue in light stays exactly as the core draws it.
     $html .= '<link href="' . thm_asset('css/theme.css') . '" media="' . ($light ? 'screen' : $darkMedia) . '" rel="stylesheet" type="text/css">';
     if ($darkMedia !== '') {
         $dark = $palettes[$debug ? 'debug' : $choice['palette']]['dark'];
         $html .= '<link href="' . thm_asset('css/dark.css') . '" media="' . $darkMedia . '" rel="stylesheet" type="text/css">';
-        $html .= '<style media="' . $darkMedia . '">' . thm_vars_css(thm_complete($dark)) . '</style>';
+        $html .= '<style data-thm media="' . $darkMedia . '">' . thm_vars_css(thm_complete($dark)) . '</style>';
+        $html .= thm_modules_script($dark, $darkMedia);
     }
     return $html;
+}
+
+/**
+ * Script of the stylesheets of the other modules, turned dark in the browser. Not
+ * deferred: the page must not show before it has run.
+ *
+ * @param array $dark The palette's dark variables.
+ * @param string $media Media the dark mode applies to.
+ * @return string
+ */
+function thm_modules_script($dark, $media) {
+    return '<script src="' . thm_asset('js/modules-dark.js') . '" data-media="' . $media . '" data-card="' . $dark['row-background']
+        . '" data-page="' . $dark['header-light'] . '"></script>';
+}
+
+/**
+ * Screens of modules that print neither ianseo's menu nor its stylesheets, yet
+ * belong to the organiser: dark mode reaches them through hook.php. Not listed:
+ * public pages (their own look), video outputs, and the rescue page of the module
+ * catalog, which must depend on nothing.
+ *
+ * @return string[] Paths in Modules/Custom/.
+ */
+function thm_standalone() {
+    return ['POULES/index.php'];
+}
+
+/**
+ * Is the current page one of them?
+ *
+ * @return bool
+ */
+function thm_is_standalone() {
+    foreach (thm_standalone() as $path) {
+        if (preg_match('~/Modules/Custom/' . preg_quote($path, '~') . '$~', (string)($_SERVER['SCRIPT_NAME'] ?? ''))) return true;
+    }
+    return false;
+}
+
+/**
+ * What such a page gets: the dark variables and the script, none of ianseo's rules.
+ *
+ * @return string
+ */
+function thm_standalone_markup() {
+    $choice = thm_choice();
+    if ($choice['mode'] === 'light') return '';
+    $media = $choice['mode'] === 'dark' ? 'screen' : 'screen and (prefers-color-scheme: dark)';
+    $dark = thm_palettes()[$choice['palette']]['dark'];
+    return '<style data-thm media="' . $media . '">:root{color-scheme:dark}' . thm_vars_css(thm_complete($dark)) . '</style>'
+        . thm_modules_script($dark, $media);
 }
 
 /**
@@ -191,11 +270,14 @@ function thm_page_markup() {
  * Start filtering the response, for hook.php.
  *
  * Nothing is started when the choice adds nothing to a page, so a browser that
- * keeps ianseo's light blue costs the server nothing at all.
+ * keeps ianseo's light blue costs the server nothing at all. With user accounts
+ * the choice is not known yet (this runs before the session exists): the filter
+ * starts, and finds out when it reaches the head.
  */
 function thm_hook_start() {
+    global $CFG;
     $choice = thm_choice();
-    if ($choice['mode'] === 'light' && $choice['palette'] === 'ianseo') return;
+    if (empty($CFG->USERAUTH) && $choice['mode'] === 'light' && $choice['palette'] === 'ianseo') return;
     $GLOBALS['_thm_hooked'] = true;
     // A chunk size keeps the page streaming: once the head has gone by, every
     // later chunk is handed on untouched.
@@ -233,7 +315,8 @@ function thm_response_is_html() {
  * Output filter: adds the theme at the end of the page's head.
  *
  * Only pages that link the core's colour variables (Common/Styles/colors.css)
- * are touched, since those are the pages the theme knows how to recolour. TV
+ * are touched, since those are the pages the theme knows how to recolour, and the
+ * few screens of thm_standalone(). TV
  * screens, the scoring apps, JSON, PDF and every other kind of response pass
  * through unchanged. The search stops at the first "</head>" or "<body" (some of
  * the core's templates never close their head), and gives up after 64 KB.
@@ -268,9 +351,9 @@ function thm_ob_filter($buffer, $phase) {
         }
 
         $done = true;
-        if (!$styled) return $buffer;
+        if (!$styled && !thm_is_standalone()) return $buffer;
 
-        $markup = thm_page_markup();
+        $markup = $styled ? thm_page_markup() : thm_standalone_markup();
         if ($markup === '') return $buffer;
         // bytes: $end is a byte offset returned by stripos().
         return substr($buffer, 0, $end) . $markup . substr($buffer, $end);
