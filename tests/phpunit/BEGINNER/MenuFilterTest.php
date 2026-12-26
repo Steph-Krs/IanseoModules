@@ -5,7 +5,7 @@ final class MenuFilterTest extends IanseoTestCase
     public static function setUpBeforeClass(): void
     {
         if (!defined('MENU_DIVIDER')) define('MENU_DIVIDER', '---');
-        self::loadModule('BEGINNER', array('lib/levels.php', 'lib/steps.php', 'lib/menu-end.php'));
+        self::loadModule('BEGINNER', array('lib/levels.php', 'lib/schema.php', 'lib/steps.php', 'lib/menu-end.php'));
     }
 
     protected function setUp(): void
@@ -198,5 +198,32 @@ final class MenuFilterTest extends IanseoTestCase
         $this->assertFalse(bgn_may_choose(actualACL()));
         unset($_SESSION['AUTH_User']);
         $this->assertFalse(bgn_is_volunteer());
+    }
+
+    public function testEachBrowserHasItsLevelWithoutAccounts(): void
+    {
+        bgn_schema();
+        $none = array('own' => 0, 'level' => BGN_EXPERT);
+        $this->assertSame($none, array_slice(bgn_current(true), 1), 'nobody has chosen');
+        safe_w_sql("INSERT INTO BeginnerLevels SET BgnUser = '', BgnLevel = " . BGN_INTERMEDIATE);
+        $this->assertSame(BGN_INTERMEDIATE, bgn_current(true)['level'], 'the default');
+        $_COOKIE[bgn_cookie_name()] = (string) BGN_NOVICE;
+        $this->assertSame(array('everyone' => BGN_INTERMEDIATE, 'own' => BGN_NOVICE, 'level' => BGN_NOVICE), bgn_current(true));
+        foreach (array('0', '4', 'x', '1x', '', array('1')) as $bad) {
+            $_COOKIE[bgn_cookie_name()] = $bad;
+            $this->assertSame(BGN_INTERMEDIATE, bgn_current(true)['level'], json_encode($bad));
+        }
+        $this->assertTrue(bgn_may_choose(array()), 'whatever the rights: only this browser changes');
+
+        // An account does not look at the browser.
+        $_COOKIE[bgn_cookie_name()] = (string) BGN_NOVICE;
+        $_SESSION['AUTH_User'] = 'someone';
+        $this->assertSame(array('everyone' => BGN_INTERMEDIATE, 'own' => 0, 'level' => BGN_INTERMEDIATE), bgn_current(true));
+        safe_w_sql("INSERT INTO BeginnerLevels SET BgnUser = 'someone', BgnLevel = " . BGN_EXPERT);
+        $this->assertSame(BGN_EXPERT, bgn_current(true)['level']);
+        $_SESSION['AUTH_User'] = 'vol:3';
+        $this->assertFalse(bgn_may_choose(array()));
+        unset($_SESSION['AUTH_User'], $_COOKIE[bgn_cookie_name()]);
+        bgn_current(true);
     }
 }

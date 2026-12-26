@@ -1,5 +1,14 @@
 # Changelog — BEGINNER
 
+## 0.2.0 — 2026-12-26
+
+- Without accounts, the level is now kept by each browser: several workstations connected to the same
+  ianseo can each have their own, at the same time, and every user may choose it. Until then one level
+  applied to everyone.
+- The level chosen before the update becomes the **default level**, for the browsers that have not
+  chosen. Whoever has all the rights sets it on the module's page.
+- With accounts nothing changes: one level per account, found again on any device.
+
 ## 0.1.0 — 2026-12-24
 
 First version.

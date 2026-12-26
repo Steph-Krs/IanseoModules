@@ -36,11 +36,13 @@ Après l'installation, rien ne change tant que personne n'a choisi de niveau.
 
 ### À qui s'applique le niveau
 
-- **Poste local, sans comptes** : à tous les utilisateurs de cet ianseo, pour toutes les
-  compétitions.
+- **Sans comptes** (installation locale) : chaque navigateur garde son niveau, pour toutes les
+  compétitions. Plusieurs postes reliés au même ianseo peuvent avoir chacun le leur, en même temps.
 - **Serveur avec des comptes** (module AUTH) : chaque utilisateur a son niveau, retrouvé sur
-  n'importe quel ordinateur ou navigateur. L'administrateur règle le niveau de ceux qui n'ont pas
-  choisi. Les bénévoles gardent le menu que leur organisateur leur a donné.
+  n'importe quel ordinateur ou navigateur. Les bénévoles gardent le menu que leur organisateur leur a
+  donné.
+
+Dans les deux cas, l'administrateur règle un **niveau par défaut**, pour ceux qui n'ont pas choisi.
 
 ### Ce que le module ne fait pas
 
@@ -50,15 +52,15 @@ laissés tels quels, sauf si l'administrateur change le niveau d'une de leurs pa
 
 ## Accès
 
-- Choisir un niveau : chaque utilisateur pour son compte ; sans comptes, toute personne qui a tous
-  les droits sur cet ianseo.
+- Choisir un niveau : chaque utilisateur, pour son compte ou, sans comptes, pour son navigateur.
 - Cocher une étape : toute personne qui peut modifier la compétition ouverte.
-- Personnalisation des niveaux, niveau du serveur, mise à jour et désinstallation : administrateur.
+- Personnalisation des niveaux, niveau par défaut, mise à jour et désinstallation : administrateur ;
+  sans comptes, toute personne qui a tous les droits sur cet ianseo.
 
 ## Base de données
 
 Deux tables, créées à l'ouverture d'une page du module : `BeginnerLevels`, le niveau de chaque compte et
-celui de toute l'installation, et `BeginnerPages`, les pages dont l'administrateur a changé le niveau.
+le niveau par défaut, et `BeginnerPages`, les pages dont l'administrateur a changé le niveau.
 Les étapes cochées sont gardées avec la compétition, dans les réglages de modules du cœur
 (`ModulesParameters`) : elles sont copiées, exportées et supprimées avec elle. Le module ne fait que
 lire les autres tables de ianseo.
@@ -80,7 +82,7 @@ None. This module never writes to a core ianseo table.
 
 | Statement | Table | Location | Notes |
 |---|---|---|---|
-| `INSERT INTO` | `BeginnerLevels` | `set.php:24` | — |
+| `INSERT INTO` | `BeginnerLevels` | `set.php:27` | — |
 | `DELETE FROM` | `BeginnerPages` | `settings.php:22` | — |
 | `DELETE FROM` | `BeginnerPages` | `settings.php:34` | — |
 | `INSERT INTO` | `BeginnerPages` | `settings.php:36` | — |

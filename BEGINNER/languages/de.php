@@ -20,13 +20,14 @@ $lang['Level_Expert'] = 'Experte';
 $lang['About_Novice'] = 'Nur das, was für den Ablauf eines Turniers unentbehrlich ist, vom Anlegen bis zu den Ergebnissen.';
 $lang['About_Intermediate'] = 'Das Unentbehrliche und die gängigsten Zusatzfunktionen: Auslosung, Ausweise, Ehrungen, Sprecher, TV-Bildschirme…';
 $lang['About_Expert'] = 'Das gesamte ianseo-Menü, wie ohne dieses Modul.';
-$lang['ScopeInstallation'] = 'Diese Stufe gilt für alle, die dieses ianseo benutzen, und für alle Turniere.';
+$lang['ScopeBrowser'] = 'Diese Stufe speichert dieser Browser: Jeder Arbeitsplatz hat seine eigene, auch wenn mehrere gleichzeitig arbeiten.';
+$lang['ScopeBrowserDefault'] = 'Sie haben noch nicht gewählt: Dies ist die Standardstufe. Ihre Wahl speichert dieser Browser; an den anderen Arbeitsplätzen ändert sich nichts.';
 $lang['ScopeAccount'] = 'Diese Stufe gehört zu Ihrem Konto: Sie finden sie auf jedem Computer wieder.';
-$lang['ScopeDefault'] = 'Sie haben noch nicht gewählt: Dies ist die Stufe des Servers. Ihre Wahl gehört dann zu Ihrem Konto, auf jedem Computer.';
+$lang['ScopeDefault'] = 'Sie haben noch nicht gewählt: Dies ist die Standardstufe. Ihre Wahl gehört dann zu Ihrem Konto, auf jedem Computer.';
 $lang['ScopeAdmin'] = 'Nur der Administrator dieses ianseo kann sie ändern.';
 $lang['ScopeRights'] = 'Nur das Menü ändert sich: Zugriffsrechte und Daten bleiben gleich.';
-$lang['DefaultTitle'] = 'Stufe des Servers';
-$lang['DefaultText'] = 'Für die Konten, die noch keine eigene Stufe gewählt haben.';
+$lang['DefaultTitle'] = 'Standardstufe';
+$lang['DefaultText'] = 'Für alle, die noch keine eigene Stufe gewählt haben.';
 
 // Settings of the levels
 $lang['MenuSettings'] = 'Stufen anpassen…';

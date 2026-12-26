@@ -1,7 +1,7 @@
 {
-    "version": "0.1.0",
-    "date": "2026-12-24",
-    "notes": "First version.\n\nThree display levels for the ianseo menu. Novice keeps only what a competition cannot run without, intermediate adds the most common extras, expert is the whole menu, as it is without the module. The level is chosen from the Modules menu, in one click, and can be changed at any time.\n\nWhat novice and intermediate show can be customised: the administrator chooses, page by page, the first level that has it in its menu, the pages of the other modules included, and can go back to the original levels at any time. Expert always stays the whole menu of ianseo.\n\nOn a local workstation the level applies to everyone and to all competitions. On a server with user accounts, each user has their own, found again on any computer; the administrator sets the level of those who have not chosen.\n\nA page shows the open competition step by step: what is done, what remains, and the pages of ianseo each step needs, each state in its colour. What ianseo cannot tell by itself (entries complete, scorecards ready, results published, no matches) has a box to tick, kept with the competition. It opens from the Competition menu too, for the novice and intermediate levels. It also lists what the level leaves out of the menu, still reachable from there.\n\nOnly the menu changes: access rights, pages and data stay the same, and an entry the core marks because it waits for the organiser is never hidden. No core file is modified. After installation nothing changes until a level is chosen. Two tables.",
+    "version": "0.2.0",
+    "date": "2026-12-26",
+    "notes": "0.2.0: Without accounts, the display level is now kept by each browser: several workstations connected to the same ianseo can each have their own, at the same time, and every user may choose it. The level chosen before the update becomes the default level, for the browsers that have not chosen; whoever has all the rights sets it on the module's page. With accounts nothing changes: one level per account, found again on any device.",
     "files": [
         "menu.php",
         "index.php",

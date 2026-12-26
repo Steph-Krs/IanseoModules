@@ -14,7 +14,7 @@ const BGN_NOVICE = 1;
 const BGN_INTERMEDIATE = 2;
 const BGN_EXPERT = 3;
 
-/** Row of the table that holds for the whole installation. */
+/** Row of the table for those who have not chosen: the default of the installation. */
 const BGN_EVERYONE = '';
 
 /** @return array Level to the name used in the language files. */
@@ -48,7 +48,28 @@ function bgn_has_accounts() {
 }
 
 /**
- * May this user set the level of the whole installation? The administrator, and
+ * Cookie keeping the level of a browser, without accounts. It is named after the
+ * installation, because browsers do not tell the ports of an address apart.
+ */
+function bgn_cookie_name() {
+    global $CFG;
+    return 'ianseo_level_' . hash('crc32b', (string)($_SERVER['HTTP_HOST'] ?? '') . '|' . (string)$CFG->ROOT_DIR);
+}
+
+/** Keeps the level of this browser, for about a year (browsers cap cookies at 400 days). */
+function bgn_store_browser($level) {
+    global $CFG;
+    setcookie(bgn_cookie_name(), (string)$level, [
+        'expires'  => time() + 400 * 86400,
+        'path'     => (string)$CFG->ROOT_DIR,
+        'secure'   => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
+/**
+ * May this user set the default level of the installation? The administrator, and
  * whoever has every right without an account: the local workstation. A visitor of
  * an online server who has not signed in has none.
  *
@@ -59,16 +80,16 @@ function bgn_may_set_everyone($acl) {
         && (bgn_account() === '' || !empty($_SESSION['AUTH_ROOT']));
 }
 
-/** May this user change the level they are seeing? */
+/** May this user change the level they are seeing? Not a visitor who has not signed in yet. */
 function bgn_may_choose($acl) {
     if (bgn_is_volunteer()) return false;
-    return bgn_account() !== '' || bgn_may_set_everyone($acl);
+    return bgn_account() !== '' || !bgn_has_accounts() || bgn_may_set_everyone($acl);
 }
 
 /**
- * Levels in force: 'everyone' (installation), 'own' (0 when the account has not
- * chosen) and 'level', the one to apply. Expert until somebody chooses, so
- * installing the module changes nothing.
+ * Levels in force: 'everyone' (the default), 'own' (the account's, or without
+ * accounts the browser's; 0 when not chosen) and 'level', the one to apply.
+ * Expert until somebody chooses, so installing the module changes nothing.
  *
  * @param bool $fresh Read again, after a change made by this request.
  */
@@ -87,6 +108,8 @@ function bgn_current($fresh = false) {
         if ((string)$row->BgnUser === BGN_EVERYONE) $everyone = $level;
         else $own = $level;
     }
+    $kept = $account === '' ? ($_COOKIE[bgn_cookie_name()] ?? '') : '';
+    if (is_string($kept) && isset(bgn_levels()[$kept])) $own = (int)$kept;
     return $current = ['everyone' => $everyone, 'own' => $own, 'level' => $own ?: $everyone];
 }
 

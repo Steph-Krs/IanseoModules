@@ -63,14 +63,13 @@ $html = '<div id="bgn"><h1>' . bgn_t('ModuleName') . '</h1>';
 $may = bgn_may_choose($acl);
 $html .= bgn_choice($now['level'], $may, false);
 if (!$may) $scope = 'ScopeAdmin';
-elseif (bgn_account() === '') $scope = bgn_has_accounts() ? 'DefaultText' : 'ScopeInstallation';
+elseif (bgn_account() === '') $scope = $now['own'] ? 'ScopeBrowser' : 'ScopeBrowserDefault';
 else $scope = $now['own'] ? 'ScopeAccount' : 'ScopeDefault';
 $html .= '<p class="bgn-hint">' . bgn_t($scope) . ' ' . bgn_t('ScopeRights') . '</p>';
 
-if (bgn_may_set_everyone($acl)) $html .= '<p><a href="' . bgn_esc(bgn_url() . 'settings.php') . '">' . bgn_t('MenuSettings') . '</a></p>';
-
-if (bgn_account() !== '' && bgn_may_set_everyone($acl)) {
-    $html .= '<h2>' . bgn_t('DefaultTitle') . '</h2><p class="bgn-hint">' . bgn_t('DefaultText') . '</p>'
+if (bgn_may_set_everyone($acl)) {
+    $html .= '<p><a href="' . bgn_esc(bgn_url() . 'settings.php') . '">' . bgn_t('MenuSettings') . '</a></p>'
+        . '<h2>' . bgn_t('DefaultTitle') . '</h2><p class="bgn-hint">' . bgn_t('DefaultText') . '</p>'
         . bgn_choice($now['everyone'], true, true);
 }
 

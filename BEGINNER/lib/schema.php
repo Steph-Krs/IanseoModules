@@ -4,7 +4,7 @@
  *
  * Two tables, created when a page of the module opens, never from menu.php:
  *   BeginnerLevels     (Bgn) the level chosen by each account, and under the empty
- *                       name the one of the whole installation;
+ *                       name the default, for those who have not chosen;
  *   BeginnerPages (Bgp) the pages whose level the administrator has changed, and
  *                       only those: the others follow lib/pages.php, updates included.
  *

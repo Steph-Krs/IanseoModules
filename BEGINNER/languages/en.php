@@ -20,13 +20,14 @@ $lang['Level_Expert'] = 'Expert';
 $lang['About_Novice'] = 'Only what a competition cannot run without, from its creation to the results.';
 $lang['About_Intermediate'] = 'The essentials, plus the most common extras: draw, badges, awards, speaker, TV screens…';
 $lang['About_Expert'] = 'The whole ianseo menu, as it is without this module.';
-$lang['ScopeInstallation'] = 'This level applies to everyone using this ianseo, for all competitions.';
+$lang['ScopeBrowser'] = 'This level is kept by this browser: each workstation has its own, even when several are working at the same time.';
+$lang['ScopeBrowserDefault'] = 'You have not chosen yet: this is the default level. Your choice will be kept by this browser and changes nothing for the other workstations.';
 $lang['ScopeAccount'] = 'This level belongs to your account: you find it again on any computer.';
-$lang['ScopeDefault'] = 'You have not chosen yet: this is the level of this server. Your choice will belong to your account, on any computer.';
+$lang['ScopeDefault'] = 'You have not chosen yet: this is the default level. Your choice will belong to your account, on any computer.';
 $lang['ScopeAdmin'] = 'Only the administrator of this ianseo can change it.';
 $lang['ScopeRights'] = 'Only the menu changes: access rights and data stay the same.';
-$lang['DefaultTitle'] = 'Level of the server';
-$lang['DefaultText'] = 'For the accounts that have not chosen their own level.';
+$lang['DefaultTitle'] = 'Default level';
+$lang['DefaultText'] = 'For those who have not chosen their own level.';
 
 // Settings of the levels
 $lang['MenuSettings'] = 'Customise the levels…';

@@ -35,10 +35,13 @@ After installation nothing changes until somebody chooses a level.
 
 ### Who the level applies to
 
-- **Local workstation, without accounts**: everyone using this ianseo, for all competitions.
+- **Without accounts** (a local installation): each browser keeps its own level, for all
+  competitions. Several workstations connected to the same ianseo can each have a different one, at
+  the same time.
 - **Server with user accounts** (AUTH module): each user has their own level, found again on any
-  computer or browser. The administrator sets the level of the users who have not chosen. Volunteers
-  keep the menu their organiser gave them.
+  computer or browser. Volunteers keep the menu their organiser gave them.
+
+In both cases the administrator sets a **default level**, for those who have not chosen.
 
 ### What it does not do
 
@@ -48,15 +51,15 @@ unless the administrator changes the level of one of their pages. No file of the
 
 ## Access
 
-- Choosing a level: each user for their account; without accounts, whoever has all the rights on
-  this ianseo.
+- Choosing a level: each user, for their account or, without accounts, for their browser.
 - Ticking a step: whoever may change the open competition.
-- Customising the levels, level of the server, update and uninstall: administrator.
+- Customising the levels, default level, update and uninstall: administrator; without accounts,
+  whoever has all the rights on this ianseo.
 
 ## Database
 
 Two tables, created when a page of the module opens: `BeginnerLevels`, the level of each account and the
-one of the whole installation, and `BeginnerPages`, the pages whose level the administrator has
+default one, and `BeginnerPages`, the pages whose level the administrator has
 changed. The steps ticked are kept with the competition, in the core's own store of module settings
 (`ModulesParameters`): they are copied, exported and deleted with it. The module only reads the other
 tables of ianseo.
@@ -78,7 +81,7 @@ None. This module never writes to a core ianseo table.
 
 | Statement | Table | Location | Notes |
 |---|---|---|---|
-| `INSERT INTO` | `BeginnerLevels` | `set.php:24` | — |
+| `INSERT INTO` | `BeginnerLevels` | `set.php:27` | — |
 | `DELETE FROM` | `BeginnerPages` | `settings.php:22` | — |
 | `DELETE FROM` | `BeginnerPages` | `settings.php:34` | — |
 | `INSERT INTO` | `BeginnerPages` | `settings.php:36` | — |

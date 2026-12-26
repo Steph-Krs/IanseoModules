@@ -2,10 +2,10 @@
 /**
  * Stores a display level, then goes back to the page the choice was made from.
  *
- * With accounts, the level belongs to the account of the user; without, to the
- * whole installation. "all=1" sets the level of the accounts that have not
- * chosen, for the administrator only. The links carry a session token: without
- * it, nothing is stored and the module's page opens.
+ * With accounts, the level belongs to the account of the user; without, to their
+ * browser, so that several workstations each keep their own. "all=1" sets the level
+ * of those who have not chosen, for the administrator only. The links carry a
+ * session token: without it, nothing is stored and the module's page opens.
  */
 
 require_once __DIR__ . '/lib/boot.php';
@@ -20,9 +20,13 @@ if (!isset(bgn_levels()[$level]) || !$allowed || !hash_equals(bgn_token(), (stri
     exit;
 }
 
-$user = $forAll ? BGN_EVERYONE : bgn_account();
-safe_w_sql("INSERT INTO BeginnerLevels SET BgnUser = " . StrSafe_DB($user) . ", BgnLevel = " . $level . "
-    ON DUPLICATE KEY UPDATE BgnLevel = " . $level);
+if (!$forAll && bgn_account() === '') {
+    bgn_store_browser($level);
+} else {
+    $user = $forAll ? BGN_EVERYONE : bgn_account();
+    safe_w_sql("INSERT INTO BeginnerLevels SET BgnUser = " . StrSafe_DB($user) . ", BgnLevel = " . $level . "
+        ON DUPLICATE KEY UPDATE BgnLevel = " . $level);
+}
 
 // Back to the page of this server the choice was made from, without its query
 // string: some pages of the core act on it, and must not act twice.

@@ -11,6 +11,9 @@
  * them looks for an entry already hidden.
  */
 
+// Switched off on this server (AUTH, Active modules): no entry.
+if (in_array(basename(__DIR__), $GLOBALS['_custom_off'] ?? [], true)) return;
+
 require_once __DIR__ . '/lib/lang.php';
 require_once __DIR__ . '/lib/levels.php';
 
