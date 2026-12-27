@@ -128,15 +128,15 @@ désinstallation depuis ianseo : menu **Modules › Synchro FFTA › Mise à jou
 | `UPDATE` | `IdCards` | `create-finish.php:171` | review scope by hand |
 | `INSERT INTO` | `Scheduler` | `create-run.php:60` | — |
 | `INSERT INTO` | `Tournament` | `create-run.php:180` | — |
-| `DELETE FROM` | `LookUpEntries` | `licences-sync.php:164` | review scope by hand |
-| `INSERT INTO` | `LookUpEntries` | `licences-sync.php:182` | — |
-| `UPDATE` | `LookUpPaths` | `licences-sync.php:187` | review scope by hand |
-| `DELETE FROM` | `LookUpEntries` | `licences-sync.php:242` | review scope by hand |
-| `INSERT IGNORE INTO` | `LookUpEntries` | `licences-sync.php:255` | — |
-| `INSERT INTO` | `LookUpPaths` | `licences-sync.php:292` | — |
-| `UPDATE` | `Entries` | `licences-sync.php:306` | — |
-| `UPDATE` | `Entries` | `licences-sync.php:318` | — |
-| `UPDATE` | `Entries` | `licences-sync.php:328` | — |
+| `DELETE FROM` | `LookUpEntries` | `licences-sync.php:215` | review scope by hand |
+| `INSERT INTO` | `LookUpEntries` | `licences-sync.php:230` | — |
+| `UPDATE` | `LookUpPaths` | `licences-sync.php:235` | review scope by hand |
+| `DELETE FROM` | `LookUpEntries` | `licences-sync.php:299` | review scope by hand |
+| `INSERT IGNORE INTO` | `LookUpEntries` | `licences-sync.php:311` | — |
+| `INSERT INTO` | `LookUpPaths` | `licences-sync.php:348` | — |
+| `UPDATE` | `Entries` | `licences-sync.php:362` | — |
+| `UPDATE` | `Entries` | `licences-sync.php:374` | — |
+| `UPDATE` | `Entries` | `licences-sync.php:384` | — |
 
 ### Tables owned by this module
 

@@ -46,6 +46,9 @@ $lang['LsWrongVersion'] = 'Version incompatible : {$a}';
 $lang['LsBadDate'] = 'Format de date invalide';
 $lang['LsNoIoc'] = 'Code IOC manquant';
 $lang['LsNoClubs'] = 'Section CLUBS manquante';
+$lang['LsEmpty'] = 'Le fichier reçu ne contient aucun licencié : la liste en place est gardée.';
+$lang['LsShort'] = 'Fichier refusé : {$a[n]} licenciés, contre {$a[b]} déjà en place (moins de 90 %). La liste en place est gardée.';
+$lang['LsForce'] = 'Charger quand même ce fichier de {$a} licenciés';
 
 // FFTA connections (session.php, DirigeantClient.php, FftaHttp.php)
 $lang['ErrNoSessionExt'] = 'Aucune session extranet — connectez-vous d\'abord.';

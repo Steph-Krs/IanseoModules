@@ -29,6 +29,13 @@ require_once(__DIR__ . '/lib/lang.php');
 CheckTourSession(true);
 checkFullACL(AclParticipants, 'pAdvancedTarget', AclReadWrite);
 
+// One licence list serves every competition of the server: with accounts, the page this comes from is
+// the administrator's, and so is this endpoint (same test as the update entry of menu.php).
+if (!empty($_SESSION['AUTH_User']) && empty($_SESSION['AUTH_ROOT'])) {
+    http_response_code(403);
+    exit;
+}
+
 // Status: is an Espace Dirigeant session already there?
 if ($_POST['ffta_action'] === 'status') {
     while (ob_get_level()) ob_end_clean();   // nothing before the JSON
@@ -44,6 +51,7 @@ ini_set('memory_limit', '512M');
 $_ffta_username = $_POST['ffta_username'] ?? '';
 $_ffta_password = $_POST['ffta_password'] ?? '';
 $_ffta_otp      = $_POST['ffta_otp']      ?? '';
+$_ffta_force    = !empty($_POST['ffta_force']);   // a file shorter than the list in place, taken anyway
 
 foreach (['ffta_username', 'ffta_password', 'ffta_otp'] as $k) {
     if (isset($_POST[$k])) {
@@ -65,7 +73,7 @@ ob_implicit_flush(true);
 echo str_repeat(' ', 1024);
 flush();
 
-_sfa_lic_run($_ffta_username, $_ffta_password, $_ffta_otp);
+_sfa_lic_run($_ffta_username, $_ffta_password, $_ffta_otp, $_ffta_force);
 
 // The local copies are wiped out after use.
 // bytes: the memory of the secrets is overwritten byte for byte
@@ -94,7 +102,7 @@ function _sfa_lic_err(string $text): void
     flush();
 }
 
-function _sfa_lic_run(string $username, string $password, string $otp = ''): void {
+function _sfa_lic_run(string $username, string $password, string $otp = '', bool $force = false): void {
 
     // Credentials given: sign in to the Espace Dirigeant (MFA through AUTH when present).
     if ($username !== '' && $password !== '') {
@@ -135,12 +143,50 @@ function _sfa_lic_run(string $username, string $password, string $otp = ''): voi
         if (file_exists($tmpFile)) @unlink($tmpFile);
     });
 
-    _ffta_import($tmpFile);
+    _ffta_import($tmpFile, $force);
 
     if (file_exists($tmpFile)) @unlink($tmpFile);
 }
 
-function _ffta_import(string $file): void {
+/** Licensees of the JSON file: how many different licences, 0 when it is not a list of them. */
+function _ffta_count_json($archers): int
+{
+    $seen = [];
+    foreach (is_array($archers) ? $archers : [] as $r) {
+        if (is_object($r) && isset($r->FamilyName) && (isset($r->WaId) || isset($r->Id))) {
+            $seen[(string) ($r->WaId ?? $r->Id)] = true;
+        }
+    }
+
+    return count($seen);
+}
+
+/**
+ * Asked before anything is erased: is the file received worth the list in place? One that can be read
+ * may still have been cut short, or be a message instead of the list. Under 90 % of the licensees in
+ * place, the list stays, and the user may ask for the file anyway (the list shrinks for good reasons
+ * too, at the start of a season).
+ */
+function _ffta_refuse(int $n, string $ioc, bool $force): bool
+{
+    if ($n === 0) {
+        _sfa_lic_err(sfa_text('LsEmpty'));
+        return true;
+    }
+    $r = safe_fetch(safe_r_sql("SELECT COUNT(DISTINCT LueCode) AS N FROM LookUpEntries WHERE LueIocCode=" . StrSafe_DB($ioc)));
+    $now = $r ? (int) $r->N : 0;
+    if ($force || $n >= 0.9 * $now) {
+        return false;
+    }
+    _sfa_lic_err(sfa_text('LsShort', ['n' => number_format($n), 'b' => number_format($now)]));
+    // Its click is set by the page (licences-inject.php).
+    echo '<br><button type="button" id="ffta-force">' . sfa_t('LsForce', number_format($n)) . '</button>';
+    flush();
+
+    return true;
+}
+
+function _ffta_import(string $file, bool $force): void {
     $data = file_get_contents($file);
     if (!$data) {
         _sfa_lic_err(sfa_text('LsReadTmp'));
@@ -151,20 +197,22 @@ function _ffta_import(string $file): void {
     $archers = json_decode($data);
     if ($archers !== null) {
         unset($data);
-        _ffta_importJson($archers);
+        _ffta_importJson($archers, $force);
     } else {
-        _ffta_importTabulated($data);
+        _ffta_importTabulated($data, $force);
         unset($data);
     }
 }
 
-function _ffta_importJson($archers): void {
+function _ffta_importJson($archers, bool $force): void {
     $ioc = 'FRA';
-    // The licence list of a country is shared by every competition: replaced as a whole.
-    safe_w_sql("DELETE FROM LookUpEntries WHERE LueIocCode='$ioc'");
+    if (_ffta_refuse(_ffta_count_json($archers), $ioc, $force)) return;
     _sfa_lic_say(sfa_t('LsStep4'));
     $n = 0;
+    // The licence list of a country is shared by every competition: replaced as a whole, in one
+    // transaction. Until its end, everyone still finds the former list, and a stop leaves it there.
     safe_w_BeginTransaction();
+    safe_w_sql("DELETE FROM LookUpEntries WHERE LueIocCode='$ioc'");
     foreach ($archers as $r) {
         $d = "LueCode="         . StrSafe_DB(isset($r->WaId) ? $r->WaId : $r->Id)
            . ", LueIocCode="    . StrSafe_DB($ioc)
@@ -172,7 +220,7 @@ function _ffta_importJson($archers): void {
            . ", LueName="       . StrSafe_DB($r->GivenName)
            . ", LueSex="        . ($r->Gender === 'M' ? 0 : 1)
            . ", LueClassified=" . (empty($r->Para) ? 0 : 1)
-           . ", LueCtrlCode='"  . ConvertDateLoc($r->BirthDate) . "'"
+           . ", LueCtrlCode="   . StrSafe_DB(ConvertDateLoc($r->BirthDate))
            . ", LueCountry="    . StrSafe_DB($r->CountryCode)
            . ", LueCoDescr="    . StrSafe_DB($r->CountryName)
            . ", LueCoShort="    . StrSafe_DB($r->ShortCountryName)
@@ -192,11 +240,10 @@ function _ffta_importJson($archers): void {
     echo sfa_t('LsStep6'); flush();
 }
 
-function _ffta_importTabulated(string $data): void {
-    global $CFG;
-    $dir = $CFG->DOCUMENT_PATH . 'Tournament/TmpDownload';
-    if (!is_dir($dir)) { mkdir($dir, 0777, true); chmod($dir, 0777); }
-    $work = $dir . '/archers_ffta.dat';
+function _ffta_importTabulated(string $data, bool $force): void {
+    // Names and dates of birth: never in a folder of the site, which the web server would hand out.
+    $work = tempnam(sys_get_temp_dir(), 'ffta_tab_');
+    @chmod($work, 0600);
     file_put_contents($work, $data);
 
     $fp = @fopen($work, 'r');
@@ -238,9 +285,18 @@ function _ffta_importTabulated(string $data): void {
         _sfa_lic_err(sfa_text('LsNoClubs')); return;
     }
 
-    // The licence list of a country is shared by every competition: replaced as a whole.
-    safe_w_sql("DELETE FROM LookUpEntries WHERE LueIocCode='$ioc'");
+    // The licensees: the first column of the lines after ENTRIES.
+    $parts = preg_split('/^ENTRIES\r?$/m', $data, 2);
+    preg_match_all('/^([^\t\r\n]+)\t/m', $parts[1] ?? '', $m);
+    if (_ffta_refuse(count(array_flip($m[1])), $ioc, $force)) {
+        fclose($fp); @unlink($work);
+        return;
+    }
+    unset($parts, $m, $data);
+
+    // Replaced as a whole, in one transaction (see _ffta_importJson()).
     safe_w_BeginTransaction();
+    safe_w_sql("DELETE FROM LookUpEntries WHERE LueIocCode='$ioc'");
 
     $clubs = [];
     while (($buf = fgets($fp)) !== false) {
@@ -254,7 +310,7 @@ function _ffta_importTabulated(string $data): void {
     _sfa_lic_say(sfa_t('LsStep4'));
     $tpl = "INSERT IGNORE INTO LookUpEntries SET "
          . "LueCode=%s, LueIocCode=" . StrSafe_DB($ioc)
-         . ", LueFamilyName=%s, LueName=%s, LueSex=%d, LueCtrlCode='%s'"
+         . ", LueFamilyName=%s, LueName=%s, LueSex=%d, LueCtrlCode=%s"
          . ", LueCountry=%s, LueCoDescr=%s, LueCoShort=%s"
          . ", LueCountry2=%s, LueCoDescr2=%s, LueCoShort2=%s"
          . ", LueDivision=%s, LueStatus=%d, LueStatusValidUntil=%s"
@@ -269,7 +325,7 @@ function _ffta_importTabulated(string $data): void {
             safe_w_sql(sprintf($tpl,
                 StrSafe_DB($row[0]),
                 StrSafe_DB($row[2]), StrSafe_DB($row[3]),
-                intval($row[4]), $row[5],
+                intval($row[4]), StrSafe_DB($row[5] ?? ''),
                 StrSafe_DB($row[9]),
                 StrSafe_DB($c1[0]), StrSafe_DB($c1[1] ?: $c1[0]),
                 StrSafe_DB($row[10] ?? ''),

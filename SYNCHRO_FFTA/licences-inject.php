@@ -172,7 +172,7 @@ register_shutdown_function(function () use ($__sfa_endpoint) {
         setTimeout(function(){ document.getElementById('ffta-user').focus(); }, 50);
     }
 
-    function doSync(username, password, otp) {
+    function doSync(username, password, otp, force) {
         clearClose();
         form.insertAdjacentElement('afterend', result);
         result.style.display = 'block';
@@ -190,7 +190,8 @@ register_shutdown_function(function () use ($__sfa_endpoint) {
             ffta_action   : 'sync',
             ffta_username : username,
             ffta_password : password,
-            ffta_otp      : otp
+            ffta_otp      : otp,
+            ffta_force    : force ? '1' : ''
         });
         username = ''; password = ''; otp = '';
 
@@ -207,7 +208,13 @@ register_shutdown_function(function () use ($__sfa_endpoint) {
             var decoder = new TextDecoder();
             function pump() {
                 return reader.read().then(function (chunk) {
-                    if (chunk.done) return;
+                    if (chunk.done) {
+                        // File shorter than the list in place: taken anyway on request. The session just
+                        // opened is reused, no credentials needed.
+                        var again = document.getElementById('ffta-force');
+                        if (again) again.addEventListener('click', function () { doSync('', '', '', true); });
+                        return;
+                    }
                     result.innerHTML += decoder.decode(chunk.value, {stream: true});
                     result.scrollTop = result.scrollHeight;
                     return pump();

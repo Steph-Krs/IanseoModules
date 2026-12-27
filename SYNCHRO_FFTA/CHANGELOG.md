@@ -2,6 +2,21 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 0.12.1 — 2026-12-27
+
+Synchronisation des licenciés (page des tables de correspondance d'ianseo) :
+
+- le fichier reçu est **vérifié avant de remplacer la liste** : vide, illisible ou plus court de plus de 10 %, il est refusé
+  et la liste en place reste. Jusqu'ici, elle était effacée avant toute vérification. Un bouton permet de charger quand
+  même un fichier plus court, au début d'une saison par exemple ;
+- le remplacement se fait en une fois : pendant l'import, l'ancienne liste reste utilisable, et une coupure la laisse
+  en place ;
+- le fichier de travail n'est plus écrit dans un dossier du site ;
+- sur un serveur à plusieurs comptes, elle est réservée à l'administrateur, comme la page qui la propose.
+
+Création d'une compétition : un code qui contient autre chose que des lettres sans accent, des chiffres, un point ou un
+tiret est refusé avec la bonne raison.
+
 ## 0.12.0 — 2026-12-26
 
 Création d'une compétition, saisie par téléphone :

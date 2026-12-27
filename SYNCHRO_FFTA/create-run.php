@@ -64,7 +64,7 @@ function sfa_schedule_text(int $tid, string $day, string $hhmm, string $subTitle
 }
 
 // Basic fields
-$code    = preg_replace('/[^0-9a-z._-]+/i', '_', trim($_POST['d_ToCode'] ?? ''));
+$code    = trim((string) ($_POST['d_ToCode'] ?? ''));
 $name    = trim($_POST['d_ToName'] ?? '');
 $toType  = (int) ($_POST['d_ToType'] ?? 0);
 $subIdx  = (int) ($_POST['d_SubRule'] ?? 0);
@@ -75,8 +75,8 @@ $toY     = (int) ($_POST['xx_ToWhenToYear'] ?? 0);
 $toM     = (int) ($_POST['xx_ToWhenToMonth'] ?? 0);
 $toD     = (int) ($_POST['xx_ToWhenToDay'] ?? 0);
 
-// bytes: the code was just reduced to ASCII
-if ($code === '' || strlen($code) > 8) {
+// Letters, digits, dot and hyphen: "_" and "%" are wildcards for ianseo, which finds competitions with LIKE.
+if (!preg_match('/^[0-9a-z.-]{1,8}$/i', $code)) {
     sfa_fail(sfa_text('RunBadCode'));
 }
 if ($name === '' || $toType === 0 || $fromY === 0) {

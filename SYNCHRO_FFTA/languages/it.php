@@ -46,6 +46,9 @@ $lang['LsWrongVersion'] = 'Versione incompatibile: {$a}';
 $lang['LsBadDate'] = 'Formato della data non valido';
 $lang['LsNoIoc'] = 'Codice IOC mancante';
 $lang['LsNoClubs'] = 'Sezione CLUBS mancante';
+$lang['LsEmpty'] = 'Il file ricevuto non contiene alcun tesserato: la lista presente è conservata.';
+$lang['LsShort'] = 'File rifiutato: {$a[n]} tesserati, contro {$a[b]} già presenti (meno del 90 %). La lista presente è conservata.';
+$lang['LsForce'] = 'Caricare comunque questo file di {$a} tesserati';
 
 // FFTA connections (session.php, DirigeantClient.php, FftaHttp.php)
 $lang['ErrNoSessionExt'] = 'Nessuna sessione extranet — acceda prima.';

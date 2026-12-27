@@ -123,7 +123,7 @@ class DirigeantClient
                 return ['ok' => false, 'blocked' => true, 'msg' => FftaHttp::blockMessage('captcha', $this->base)];
             }
 
-            return ['ok' => false, 'msg' => 'Identifiants Espace Dirigeant incorrects.'];
+            return ['ok' => false, 'msg' => sfa_text('ErrDirCredentials')];
         }
 
         return ['ok' => true];

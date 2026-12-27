@@ -46,6 +46,9 @@ $lang['LsWrongVersion'] = 'Incompatible version: {$a}';
 $lang['LsBadDate'] = 'Invalid date format';
 $lang['LsNoIoc'] = 'IOC code missing';
 $lang['LsNoClubs'] = 'CLUBS section missing';
+$lang['LsEmpty'] = 'The file received holds no licensee: the list in place is kept.';
+$lang['LsShort'] = 'File refused: {$a[n]} licensees, against {$a[b]} already in place (less than 90 %). The list in place is kept.';
+$lang['LsForce'] = 'Load this file of {$a} licensees anyway';
 
 // FFTA connections (session.php, DirigeantClient.php, FftaHttp.php)
 $lang['ErrNoSessionExt'] = 'No extranet session — sign in first.';
