@@ -29,15 +29,18 @@ if (in_array($palette, thm_palette_ids(), true)) $choice['palette'] = $palette;
 thm_store($choice);
 
 // Back to the referring page when it belongs to this server, to the module's
-// page otherwise: never to an address another site could have planted.
+// page otherwise: never to an address another site could have planted. The pages of
+// ianseo come back without their query string, on which some of them act: they must
+// not act twice. A module's page never acts on a plain visit, so it keeps its own.
 $back = thm_url() . 'index.php';
 $referer = (string)($_SERVER['HTTP_REFERER'] ?? '');
 if ($referer !== '') {
     $parts = parse_url($referer);
     if (is_array($parts) && isset($parts['host'], $parts['path'])
         && strcasecmp($parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : ''), (string)($_SERVER['HTTP_HOST'] ?? '')) === 0
-        && strpos($parts['path'], (string)$CFG->ROOT_DIR) === 0) {
-        $back = $parts['path'] . (isset($parts['query']) ? '?' . $parts['query'] : '');
+        && preg_match('#^/(?!/)#', $parts['path']) && strpos($parts['path'], (string)$CFG->ROOT_DIR) === 0) {
+        $isModule = strpos($parts['path'], (string)$CFG->ROOT_DIR . 'Modules/Custom/') === 0;
+        $back = $parts['path'] . ($isModule && isset($parts['query']) ? '?' . $parts['query'] : '');
     }
 }
 header('Location: ' . $back);

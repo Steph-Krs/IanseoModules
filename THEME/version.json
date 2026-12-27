@@ -1,7 +1,7 @@
 {
-    "version": "0.2.0",
-    "date": "2026-12-26",
-    "notes": "0.2.0: Dark mode now reaches the pages of the other modules, not only ianseo's own: accounts and online registration, FFTA gateway, guide, team pools, draw, score sheet reading and the others. Their light backgrounds turn dark and each colour keeps its meaning. A module that has not been adapted, or comes later, is handled the same way. Light mode and printouts are unchanged. The commentator's view of the POULES module, which has no menu, needs the option \"Pages without a menu\".\n\nOn a server with user accounts (AUTH module 1.30.0 or later), the mode and the colour are now kept with the account: each user finds them again whenever they sign in, on any device. Without accounts, each browser keeps its own, as before.",
+    "version": "0.2.1",
+    "date": "2026-12-27",
+    "notes": "0.2.1: Changing the mode or the colour on a page of ianseo reached by an address that does something (deleting, adding…) no longer does it a second time.\n\n0.2.0: Dark mode now reaches the pages of the other modules, not only ianseo's own: accounts and online registration, FFTA gateway, guide, team pools, draw, score sheet reading and the others. Their light backgrounds turn dark and each colour keeps its meaning. A module that has not been adapted, or comes later, is handled the same way. Light mode and printouts are unchanged. The commentator's view of the POULES module, which has no menu, needs the option \"Pages without a menu\".\n\nOn a server with user accounts (AUTH module 1.30.0 or later), the mode and the colour are now kept with the account: each user finds them again whenever they sign in, on any device. Without accounts, each browser keeps its own, as before.",
     "uninstall_warning": "If the pages without a menu were given the theme, a few lines remain in Common/DebugOverrides.php after uninstalling. They do nothing without the module; to remove them as well, disable the option on the module's page before uninstalling.",
     "files": [
         "menu.php",

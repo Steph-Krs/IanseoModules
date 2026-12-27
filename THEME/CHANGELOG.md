@@ -1,5 +1,11 @@
 # Changelog — THEME
 
+## 0.2.1 — 2026-12-27
+
+Changing the mode or the colour brings back to the page it was changed from. A page of ianseo now comes back without the
+end of its address: some pages act on it, and could have acted a second time. The pages of the other modules, which never
+act on a plain visit, keep theirs.
+
 ## 0.2.0 — 2026-12-26
 
 Dark mode now reaches the pages of the other modules, which kept light backgrounds: accounts and
