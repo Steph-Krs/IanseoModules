@@ -1,11 +1,12 @@
 {
-    "version": "0.1.0",
-    "date": "2026-12-25",
-    "notes": "0.1.0 : première version. Crée des compétitions dans ianseo à partir d'un fichier de résultats FFTA (TXT), d'une sauvegarde Result'Arc (ZIP), ou des deux ensemble. Plusieurs fichiers à la fois ; tout est vérifié à l'écran avant la création, et une compétition existante n'est jamais modifiée. Repris : archers, clubs, scores, places, départs, arbitres et duels, dont les tableaux sont reconstitués quand le fichier ne donne pas les adversaires. Avec le module SYNCHRO_FFTA, la compétition est rapprochée du calendrier fédéral. Pages en français, anglais, allemand, espagnol et italien.",
+    "version": "0.2.0",
+    "date": "2026-12-27",
+    "notes": "0.2.0 : Sur un serveur qui a le module AUTH (1.32.0 ou plus récent), tous les imports se font sur une seule page, « Importer une compétition » : le fichier ianseo, le fichier de résultats FFTA (TXT) et la sauvegarde Result'Arc se déposent au même endroit. Sans AUTH, ce module garde sa propre page, inchangée.\n\nLes fichiers sont contrôlés avant toute écriture dans ianseo : taille, contenu réel, valeurs possibles, archive complète. Un fichier abîmé, trop gros, ou qui n'est pas ce que dit son nom est refusé, avec la raison.\n\nCorrections : deux clubs sans numéro d'agrément ne sont plus confondus ; deux imports lancés au même instant avec le même code ne créent plus qu'une compétition ; un code de compétition ne peut plus contenir « _ », qu'ianseo lit comme « n'importe quel caractère ». Rien à faire après la mise à jour.",
     "files": [
         "credits.php",
         "menu.php",
         "index.php",
+        "import-panel.php",
         "api.php",
         "lib/boot.php",
         "lib/lang.php",
@@ -17,6 +18,7 @@
         "lib/bracket.php",
         "lib/review.php",
         "lib/build.php",
+        "lib/page.php",
         "assets/app.js",
         "assets/style.css",
         "languages/en.php",

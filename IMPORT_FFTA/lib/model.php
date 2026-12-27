@@ -35,6 +35,15 @@ const IFA_PARA = ['OP' => 'OP*', 'FED' => 'FE*', 'CHA' => 'CH*', 'CRI' => 'CR*',
 /** Rank written for an archer outside the ranking (second shot…). */
 const IFA_OUT = 9000;
 
+/** Most archers of one file: three times the largest competition met. */
+const IFA_MAX_ROWS = 6000;
+
+/**
+ * Highest number a competition can give, well above the real ones (1 254 points in a round, 150 in a
+ * match): beyond, the file is damaged, or its columns are not where they should be.
+ */
+const IFA_HIGHEST = ['score' => 3000, 'golds' => 500, 'xnines' => 500, 'honours' => 100, 'dist' => 200, 'face' => 250, 'target' => 999];
+
 /** An archer of a competition, every field present. */
 function ifa_row() {
     return ['lic' => '', 'last' => '', 'first' => '', 'age' => '', 'cls' => '', 'sex' => 'H', 'bow' => '', 'club' => '', 'clubcode' => '',
@@ -47,21 +56,54 @@ function ifa_int($s) {
     return preg_match('/^\d{1,9}$/', (string)$s) ? intval($s) : 0;
 }
 
+/**
+ * A number of the line that no competition can give, '' when they all make sense.
+ *
+ * @param array $r From ifa_row().
+ * @return string
+ */
+function ifa_row_bad($r) {
+    foreach (IFA_HIGHEST as $k => $max) if ($r[$k] > $max) return (string)$r[$k];
+    foreach ($r['d'] as $v) if ($v > IFA_HIGHEST['score']) return (string)$v;
+    foreach ($r['duels'] as $d) if ($d['s'] > 1000) return (string)$d['s'];
+    return '';
+}
+
+/**
+ * Text as ianseo can keep and show it: no control character, no tag, and none of the characters on
+ * four bytes, which its connection to the database turns into question marks.
+ */
+function ifa_clean($s) {
+    return (string)preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F<>]|[\x{10000}-\x{10FFFF}]/u', '', $s);
+}
+
+/** Text for a column of 255 bytes (TINYTEXT): 200 accented letters may take more. */
+function ifa_cut($s) {
+    return mb_strcut(ifa_clean($s), 0, 255);
+}
+
 /** Text of a file, in UTF-8: Result'Arc writes Windows-1252, ianseo UTF-8. */
 function ifa_utf8($s) {
     if (strncmp($s, "\xEF\xBB\xBF", 3) === 0) $s = substr($s, 3); // bytes: the byte order mark
-    if (!mb_check_encoding($s, 'UTF-8')) return mb_convert_encoding($s, 'UTF-8', 'Windows-1252');
+    if (!mb_check_encoding($s, 'UTF-8')) return ifa_clean(mb_convert_encoding($s, 'UTF-8', 'Windows-1252'));
     // A file saved again on a Mac has its accents turned into control characters: Mac OS Roman 80 to 9F, in Unicode.
     $mac = explode(' ', 'C4 C5 C7 C9 D1 D6 DC E1 E0 E2 E4 E3 E5 E7 E9 E8 EA EB ED EC EE EF F1 F3 F2 F4 F6 F5 FA F9 FB FC');
-    return preg_replace_callback('/[\x{80}-\x{9F}]/u', function ($m) use ($mac) {
+    return ifa_clean(preg_replace_callback('/[\x{80}-\x{9F}]/u', function ($m) use ($mac) {
         return mb_chr(hexdec($mac[mb_ord($m[0]) - 128]));
-    }, $s);
+    }, $s));
 }
 
-/** Club or organiser number on 7 characters: a leading zero is sometimes lost. */
+/** Text to compare: no accent, no case, no punctuation. */
+function ifa_plain($s) {
+    $s = mb_strtolower(strtr($s, ['É' => 'e', 'È' => 'e', 'Ê' => 'e', 'Ë' => 'e', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'À' => 'a', 'Â' => 'a', 'à' => 'a', 'â' => 'a',
+        'Î' => 'i', 'Ï' => 'i', 'î' => 'i', 'ï' => 'i', 'Ô' => 'o', 'ô' => 'o', 'Û' => 'u', 'Ù' => 'u', 'û' => 'u', 'ù' => 'u', 'Ç' => 'c', 'ç' => 'c']));
+    return trim(preg_replace(['/[^a-z0-9]+/', '/\bst(e?)\b/'], [' ', 'saint$1'], $s));
+}
+
+/** Club or organiser number on 7 characters: a leading zero is sometimes lost. Never more than ianseo keeps (10). */
 function ifa_club_code($s) {
     $s = strtoupper(trim($s)); // bytes: ASCII code
-    return preg_match('/^\d{5,6}$/', $s) ? str_pad($s, 7, '0', STR_PAD_LEFT) : $s; // bytes: digits only
+    return preg_match('/^\d{5,6}$/', $s) ? str_pad($s, 7, '0', STR_PAD_LEFT) : mb_substr($s, 0, 10); // bytes: digits only
 }
 
 /**

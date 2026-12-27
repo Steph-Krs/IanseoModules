@@ -18,7 +18,7 @@ function ifa_txt_parse($raw, $name) {
     $letters = $unknown = $dates = $venues = $seen = [];
     $teams = $untimed = 0;
     $noSession = false;
-    foreach ($lines as $line) {
+    foreach ($lines as $at => $line) {
         $f = array_map('trim', explode("\t", $line));
         if (preg_match('/^VERSION/', $f[0])) {
             $v = preg_replace('/\s+/', ' ', $f[1] ?? '');
@@ -100,6 +100,8 @@ function ifa_txt_parse($raw, $name) {
         $same = md5($line);
         if (isset($seen['#' . $same])) continue;
         $seen['#' . $same] = 1;
+        if (($bad = ifa_row_bad($r)) !== '') return ['error' => 'ErrValue', 'a' => ['n' => $at + 1, 'v' => $bad]];
+        if (count($c['rows']) >= IFA_MAX_ROWS) return ['error' => 'TooBig'];
         $c['rows'][] = $r;
     }
     if ($unknown) return ['error' => 'ErrClass', 'a' => implode(', ', array_filter($unknown, 'strlen')) ?: '?'];

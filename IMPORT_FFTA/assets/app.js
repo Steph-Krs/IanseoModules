@@ -3,10 +3,13 @@
  * what each one will become, then creates the checked ones one after the other.
  *
  * The files stay in the page and are sent again at each step: the server keeps nothing.
+ *
+ * Two homes: its own page (index.php), with its drop zone, or the import page of the AUTH module, which
+ * hands the files over through IFA_PAGE.add (import-panel.php).
  */
 (function () {
   'use strict';
-  var T = IFA.t, groups = [], busy = 0, next = 1;
+  var T = IFA.t, groups = [], busy = 0, next = 1, waiting = [];
   var $ = function (id) { return document.getElementById(id); };
 
   /** Text with its values: {$a} or {$a[key]}, as in the language files. */
@@ -62,14 +65,16 @@
   function lock(on) {
     busy += on ? 1 : -1;
     refresh();
+    if (!busy && waiting.length) add(waiting.splice(0));
   }
 
   function refresh() {
     var n = groups.filter(function (g) { return g.on && g.review && !g.done; }).length;
+    $('ifa').setAttribute('aria-busy', busy > 0 ? 'true' : 'false');
     $('ifa-found').hidden = !groups.length;
     $('ifa-create').textContent = text('Create', n);
     $('ifa-create').disabled = busy > 0 || !n;
-    $('ifa-files').disabled = busy > 0;
+    if ($('ifa-files')) $('ifa-files').disabled = busy > 0;
     if ($('ifa-search')) {
       $('ifa-search').hidden = !groups.some(function (g) { return g.review && !g.done && !g.review.calendar && !g.review.choices.length; });
       $('ifa-search').disabled = busy > 0;
@@ -85,8 +90,10 @@
 
   function add(list) {
     var files = [].slice.call(list), packs = [], size = 0, touched = [];
+    // Dropped on the page while the former ones are read: their turn comes (lock).
+    if (busy) { waiting = waiting.concat(files); return; }
     $('ifa-errors').textContent = '';
-    if (!files.length || busy) return;
+    if (!files.length) return;
     files.forEach(function (f) {
       if (f.size > IFA.max) { problem(f.name, T.TooBig); return; }
       if (!packs.length || packs[packs.length - 1].length >= 8 || size + f.size > IFA.max) { packs.push([]); size = 0; }
@@ -311,17 +318,19 @@
 
   /* ---- Events ------------------------------------------------------------------------------- */
 
-  $('ifa-files').addEventListener('change', function () {
-    add(this.files);
-    this.value = '';
-  });
-  ['dragover', 'dragenter'].forEach(function (e) {
-    $('ifa-drop').addEventListener(e, function (ev) { ev.preventDefault(); this.classList.add('on'); });
-  });
-  ['dragleave', 'drop'].forEach(function (e) {
-    $('ifa-drop').addEventListener(e, function (ev) { ev.preventDefault(); this.classList.remove('on'); });
-  });
-  $('ifa-drop').addEventListener('drop', function (ev) { add(ev.dataTransfer.files); });
+  if ($('ifa-drop')) {
+    $('ifa-files').addEventListener('change', function () {
+      add(this.files);
+      this.value = '';
+    });
+    ['dragover', 'dragenter'].forEach(function (e) {
+      $('ifa-drop').addEventListener(e, function (ev) { ev.preventDefault(); this.classList.add('on'); });
+    });
+    ['dragleave', 'drop'].forEach(function (e) {
+      $('ifa-drop').addEventListener(e, function (ev) { ev.preventDefault(); this.classList.remove('on'); });
+    });
+    $('ifa-drop').addEventListener('drop', function (ev) { add(ev.dataTransfer.files); });
+  }
   $('ifa-all').addEventListener('change', function () {
     var on = this.checked;
     groups.forEach(function (g) { if (!g.done && g.review) g.on = on && !g.twin && !g.review.twins.length; });
@@ -329,4 +338,5 @@
   });
   $('ifa-create').addEventListener('click', create);
   if ($('ifa-search')) $('ifa-search').addEventListener('click', search);
+  window.IFA_PAGE = { add: add };
 })();

@@ -69,6 +69,47 @@ final class ResultsFileImportTest extends IanseoTestCase
         $this->assertSame('ErrZip', ifa_ra_parse('not a backup')['error']);
     }
 
+    /** An archive holding one file, as it is: no extension needed. */
+    private static function zip(string $name, string $data, ?int $crc = null): string
+    {
+        $crc = $crc ?? crc32($data);
+        $n = strlen($data); // bytes, as everywhere in an archive
+        $local = "PK\x03\x04" . pack('vvvvvVVVvv', 20, 0, 0, 0, 33, $crc, $n, $n, strlen($name), 0) . $name . $data;
+        $dir = "PK\x01\x02" . pack('vvvvvvVVVvvvvvVV', 20, 20, 0, 0, 0, 33, $crc, $n, $n, strlen($name), 0, 0, 0, 0, 0, 0) . $name;
+        return $local . $dir . "PK\x05\x06" . pack('vvvvVVv', 0, 0, 1, 1, strlen($dir), strlen($local), 0);
+    }
+
+    public function testDamagedFilesRefused(): void
+    {
+        $ask = function (string $raw) {
+            return ifa_read(array('name' => 'AS9999999.TXT', 'raw' => $raw, 'error' => ''));
+        };
+        $this->assertSame('ErrNotFfta', $ask(self::line(1) . "\0")['error'], 'not a text');
+        $this->assertSame('TooBig', $ask(str_repeat('x', IFA_MAX_TXT + 1))['error']);
+        $this->assertSame(array('error' => 'ErrValue', 'a' => array('n' => 2, 'v' => '999999999')), $ask(self::line(1) . "\n" . self::line(2, array(13 => '999999999'))));
+        $this->assertSame('ErrValue', $ask(self::line(1, array(26 => '5000')))['error'], 'points of a match');
+        $this->assertSame('ErrUpload', ifa_read(array('name' => 'x', 'path' => '', 'error' => 'ErrUpload'))['error']);
+    }
+
+    public function testArchiveChecked(): void
+    {
+        $get = function (string $zip) {
+            return ifa_zip_get($zip, ifa_zip_list($zip)['a.fic']);
+        };
+        $this->assertSame('hello', $get(self::zip('A.FIC', 'hello')));
+        $this->assertNull($get(self::zip('A.FIC', 'hello', 12345)), 'content which is not the one packed');
+        $this->assertSame('ErrNotBackup', ifa_ra_parse(self::zip('notes.txt', 'hello'))['error']);
+        $this->assertSame('ErrBackupVersion', ifa_ra_parse(self::zip('RESULTARC/1/Competition.fic', 'hello'))['error'], 'not the layout known');
+    }
+
+    public function testTextsAsIanseoKeepsThem(): void
+    {
+        $c = ifa_txt_parse(self::line(1, array(4 => "ES<b>SAI\x07", 5 => "Zoé \u{1F3F9}")), 'AS9999999.TXT');
+        $this->assertSame(array('ESbSAI', 'Zoé'), array($c['rows'][0]['last'], $c['rows'][0]['first']));
+        // 200 letters of two bytes do not fit in the column.
+        $this->assertSame(127, mb_strlen(ifa_cut(str_repeat('é', 200))));
+    }
+
     public function testOpponentsWorkedOutFromTheRanks(): void
     {
         $e = ifa_events(ifa_txt_parse(self::bracket(), 'AS9999999.TXT'));
@@ -101,9 +142,11 @@ final class ResultsFileImportTest extends IanseoTestCase
     public function testCompetitionCreated(): void
     {
         $file = self::bracket() . "\r\n" . self::line(1, array(13 => 500, 21 => 99999, 22 => 250, 23 => 250, 47 => 99999, 50 => 2, 51 => 2));
+        // Clubs without a number: same first letters for two of them, the first one written in two ways.
+        foreach (array(20 => 'ARCHERS DE X', 21 => 'Archers de Y', 22 => 'archers de x') as $n => $club) $file .= "\r\n" . self::line($n, array(11 => $club, 12 => '', 21 => 99999, 47 => 99999));
         $c = self::read($file);
         $r = ifa_review($c, array());
-        $this->assertSame(array('S251220', 8, 9, 1, 2, 8, 0), array($r['code'], $r['archers'], $r['lines'], $r['extra'], $r['sessions'], $r['matches'], $r['refused']));
+        $this->assertSame(array('S251220', 11, 12, 4, 2, 8, 0), array($r['code'], $r['archers'], $r['lines'], $r['extra'], $r['sessions'], $r['matches'], $r['refused']));
         $done = ifa_build($c, $r + array('source' => 'txt'), array());
         $tour = (int) ($done['tour'] ?? 0);
         $this->assertGreaterThan(0, $tour);
@@ -111,7 +154,7 @@ final class ResultsFileImportTest extends IanseoTestCase
         $this->assertSame('FR', TestDb::value("SELECT ToLocRule FROM Tournament WHERE ToId = $tour"));
         $rows = TestDb::rows("SELECT EnCode, EnDivision, EnClass, QuSession, QuScore, QuD1Score, IndRank, IndRankFinal FROM Entries
             INNER JOIN Qualifications ON EnId = QuId LEFT JOIN Individuals ON IndId = EnId WHERE EnTournament = $tour ORDER BY EnId");
-        $this->assertCount(9, $rows);
+        $this->assertCount(12, $rows);
         $this->assertEquals(array('EnCode' => '9900002Z', 'EnDivision' => 'CL', 'EnClass' => 'S1H', 'QuSession' => 1, 'QuScore' => 578, 'QuD1Score' => 290, 'IndRank' => 2, 'IndRankFinal' => 1), $rows[1]);
         // The second shot is kept, out of the ranking.
         $this->assertEquals(array(2, 500, null), array($rows[8]['QuSession'], $rows[8]['QuScore'], $rows[8]['IndRank']));
@@ -120,6 +163,8 @@ final class ResultsFileImportTest extends IanseoTestCase
         $this->assertEquals(array(array('9900002Z', 6, 1), array('9900005Z', 2, 0)), array_map(function ($f) {
             return array($f['EnCode'], $f['FinSetScore'], $f['FinWinLose']);
         }, $final));
+        $clubs = TestDb::rows("SELECT CoCode, CoName FROM Countries WHERE CoTournament = $tour AND CoName LIKE 'archers%' ORDER BY CoId");
+        $this->assertEquals(array(array('CoCode' => 'ARCHERS DE', 'CoName' => 'ARCHERS DE X'), array('CoCode' => 'Archers2', 'CoName' => 'Archers de Y')), $clubs);
         // Read by the archers' history of the AUTH module.
         $this->assertSame('txt', getModuleParameter('IMPORT_FFTA', 'Source', '', $tour));
     }

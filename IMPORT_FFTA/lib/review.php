@@ -4,8 +4,9 @@
  * with the licence file, compared with the calendar and with the competitions of the server.
  */
 
-/** Largest file accepted, in bytes. */
-const IFA_MAX_FILE = 20000000;
+/** Largest file accepted, in bytes: a real results file is under 1 MB, a real backup under 200 kB. */
+const IFA_MAX_FILE = 10000000;
+const IFA_MAX_TXT = 4000000;
 
 /** ianseo category of each discipline (Tournament.ToCategory). */
 const IFA_CATEGORIES = ['T' => 1, 'S' => 2, 'C' => 4, '3' => 8, 'B' => 16];
@@ -14,17 +15,18 @@ const IFA_CATEGORIES = ['T' => 1, 'S' => 2, 'C' => 4, '3' => 8, 'B' => 16];
 const IFA_CALENDAR = ['S' => '/\b(18|25)\s*m|salle/iu', 'T' => '/ext[ée]rieur/iu', 'C' => '/campagne/iu', '3' => '/\b3\s*D\b/iu', 'B' => '/beursault/iu'];
 
 /**
- * Files of the request.
+ * Files of the request. Their content is read when needed (ifa_read): all of them together would take the memory of the page.
  *
- * @return array List of ['name' => …, 'raw' => content or null, 'error' => language key]
+ * @return array List of ['name' => …, 'path' => temporary file, 'error' => language key or '']
  */
 function ifa_uploads() {
     $out = [];
     $f = $_FILES['files'] ?? null;
     if (!is_array($f) || !is_array($f['name'])) return $out;
     foreach ($f['name'] as $i => $name) {
-        $ok = $f['error'][$i] === UPLOAD_ERR_OK && is_uploaded_file($f['tmp_name'][$i]) && $f['size'][$i] <= IFA_MAX_FILE;
-        $out[] = ['name' => basename((string)$name), 'raw' => $ok ? (string)file_get_contents($f['tmp_name'][$i]) : null, 'error' => $ok ? '' : 'ErrUpload'];
+        $big = in_array($f['error'][$i], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || $f['size'][$i] > IFA_MAX_FILE;
+        $ok = $f['error'][$i] === UPLOAD_ERR_OK && is_uploaded_file($f['tmp_name'][$i]);
+        $out[] = ['name' => basename((string)$name), 'path' => $ok ? (string)$f['tmp_name'][$i] : '', 'error' => $big ? 'TooBig' : ($ok ? '' : 'ErrUpload')];
     }
     return $out;
 }
@@ -41,20 +43,24 @@ function ifa_upload_limit() {
 }
 
 /**
- * Competitions of a file: a TXT holds one, a backup may hold several.
+ * Competitions of a file: a TXT holds one, a backup may hold several. What it holds decides, not its name.
  *
- * @param array $file From ifa_uploads().
+ * @param array $file From ifa_uploads(), or with its content already read ('raw').
  * @return array [competitions] or ['error' => language key, 'a' => value]
  */
 function ifa_read($file) {
-    if ($file['raw'] === null) return ['error' => $file['error']];
-    if (strncmp($file['raw'], "PK\x03\x04", 4) === 0) { // bytes: signature of a ZIP
-        $out = ifa_ra_parse($file['raw']);
+    if ($file['error'] !== '') return ['error' => $file['error']];
+    $raw = $file['raw'] ?? (string)@file_get_contents($file['path']);
+    if (strncmp($raw, "PK\x03\x04", 4) === 0) { // bytes: signature of a ZIP
+        $out = ifa_ra_parse($raw);
         if (isset($out['error'])) return $out;
         foreach ($out as &$c) $c['kind'] = 'zip';
         return $out;
     }
-    $c = ifa_txt_parse($file['raw'], $file['name']);
+    if (strlen($raw) > IFA_MAX_TXT) return ['error' => 'TooBig']; // bytes
+    // A zero byte: a photo, a PDF, a spreadsheet, never a text.
+    if (strpos($raw, "\0") !== false) return ['error' => 'ErrNotFfta'];
+    $c = ifa_txt_parse($raw, $file['name']);
     return isset($c['error']) ? $c : [['kind' => 'txt'] + $c];
 }
 
@@ -192,13 +198,6 @@ function ifa_has_calendar() {
 /** May the calendar be asked again from the page? */
 function ifa_can_search() {
     return ifa_has_calendar() && is_file(dirname(__DIR__, 2) . '/SYNCHRO_FFTA/module.json') && is_file(dirname(__DIR__, 2) . '/SYNCHRO_FFTA/ajax-create.php');
-}
-
-/** Text to compare: no accent, no case, no punctuation. */
-function ifa_plain($s) {
-    $s = mb_strtolower(strtr($s, ['É' => 'e', 'È' => 'e', 'Ê' => 'e', 'Ë' => 'e', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'À' => 'a', 'Â' => 'a', 'à' => 'a', 'â' => 'a',
-        'Î' => 'i', 'Ï' => 'i', 'î' => 'i', 'ï' => 'i', 'Ô' => 'o', 'ô' => 'o', 'Û' => 'u', 'Ù' => 'u', 'û' => 'u', 'ù' => 'u', 'Ç' => 'c', 'ç' => 'c']));
-    return trim(preg_replace(['/[^a-z0-9]+/', '/\bst(e?)\b/'], [' ', 'saint$1'], $s));
 }
 
 /**

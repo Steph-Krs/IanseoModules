@@ -64,7 +64,7 @@ function ifa_ra_str($r, $at, $len) {
     $s = substr($r, $at, $len); // bytes
     $end = strpos($s, "\0");
     if ($end !== false) $s = substr($s, 0, $end); // bytes
-    return trim(mb_convert_encoding($s, 'UTF-8', 'Windows-1252'));
+    return trim(ifa_clean(mb_convert_encoding($s, 'UTF-8', 'Windows-1252')));
 }
 
 /** Number of a record, on 4 bytes. */
@@ -96,6 +96,7 @@ function ifa_ra_parse($zip) {
         $t = [];
         foreach (array_keys(IFA_RA_FILES) as $table) {
             if (!isset($files[$table])) return ['error' => 'ErrBackup'];
+            if ($files[$table][2] > IFA_ZIP_MAX) return ['error' => 'TooBig'];
             $raw = ifa_zip_get($zip, $files[$table]);
             if ($raw === null) return ['error' => 'ErrZip'];
             $t[$table] = ifa_ra_records($raw, $table);
@@ -200,6 +201,9 @@ function ifa_ra_competition($r, $t) {
             if (isset($d['with'], $keys[$d['with']])) $o['duels'][$i]['with'] = $keys[$d['with']];
             else unset($o['duels'][$i]['with']);
         }
+        // Numbers out of reach: the fields are not where this version puts them.
+        if (ifa_row_bad($o) !== '') return ['error' => 'ErrBackupVersion'];
+        if (count($c['rows']) >= IFA_MAX_ROWS) return ['error' => 'TooBig'];
         $c['rows'][] = $o;
     }
     ifa_mark_out($c['rows']);

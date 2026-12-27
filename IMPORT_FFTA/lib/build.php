@@ -95,10 +95,12 @@ function ifa_build($c, $meta, $people) {
 
     // One import at a time: two of them would wait for each other's lines in the core's tables.
     safe_w_sql("DO GET_LOCK(CONCAT('ifa_build_', DATABASE()), 60)");
+    // Asked again once alone: another page may have created it while this one waited.
+    if (ifa_all("SELECT ToId FROM Tournament WHERE ToCode = " . StrSafe_DB($meta['code']))) return ['error' => 'ErrCodeTaken', 'a' => $meta['code']];
     // Written as the core's competition settings write a new competition (Tournament/index.php).
-    $tid = ifa_insert('Tournament', ['ToType' => $type, 'ToCode' => $meta['code'], 'ToName' => mb_substr($meta['name'], 0, 200),
-        'ToNameShort' => mb_substr($meta['name'], 0, 60), 'ToIocCode' => 'FRA', 'ToCommitee' => mb_substr($meta['organiser'], 0, 10),
-        'ToComDescr' => mb_substr($meta['orgname'], 0, 200), 'ToWhere' => mb_substr($meta['where'], 0, 200), 'ToVenue' => mb_substr($meta['venue'], 0, 200),
+    $tid = ifa_insert('Tournament', ['ToType' => $type, 'ToCode' => $meta['code'], 'ToName' => ifa_cut($meta['name']),
+        'ToNameShort' => mb_substr(ifa_cut($meta['name']), 0, 60), 'ToIocCode' => 'FRA', 'ToCommitee' => mb_substr($meta['organiser'], 0, 10),
+        'ToComDescr' => ifa_cut($meta['orgname']), 'ToWhere' => ifa_cut($meta['where']), 'ToVenue' => ifa_cut($meta['venue']),
         'ToTimeZone' => (new DateTime($meta['from'] . ' 12:00', new DateTimeZone('Europe/Paris')))->format('P'), 'ToWhenFrom' => $meta['from'], 'ToWhenTo' => $meta['to'],
         'ToCurrency' => 'EUR', 'ToPrintLang' => '', 'ToPrintChars' => 0, 'ToPrintPaper' => 0, 'ToUseHHT' => 0, 'ToDbVersion' => (string)GetParameter('DBUpdate'),
         'ToTypeSubRule' => $rule[1], 'ToLocRule' => 'FR', 'ToIsORIS' => '', 'ToCountry' => 'FRA']);
@@ -347,12 +349,17 @@ function ifa_build_sessions($tid, $day, $rows) {
  * @return array Position of the archer => EnId
  */
 function ifa_build_entries($tid, $disc, $rows, $places, $sessions, $people) {
-    $clubs = $ids = $foreign = [];
+    $clubs = $codes = $ids = $foreign = [];
     $now = date('Y-m-d H:i:s');
     foreach ($rows as $x => $r) {
-        $club = $r['clubcode'] !== '' ? $r['clubcode'] : mb_substr($r['club'], 0, 10);
+        // Compared as the database does, without case nor accents: a code is taken once in a competition.
+        $club = $r['clubcode'] !== '' ? $r['clubcode'] : '|' . ifa_plain($r['club']);
         if (!isset($clubs[$club])) {
-            $clubs[$club] = ifa_insert('Countries', ['CoTournament' => $tid, 'CoCode' => mb_substr($club, 0, 10), 'CoName' => mb_substr($r['club'], 0, 30),
+            $code = $r['clubcode'] !== '' ? $r['clubcode'] : mb_substr($r['club'], 0, 10);
+            // Clubs without a number may start with the same letters.
+            for ($n = 2; isset($codes['|' . ifa_plain($code)]); $n++) $code = mb_substr($r['club'], 0, 7) . $n;
+            $codes['|' . ifa_plain($code)] = true;
+            $clubs[$club] = ifa_insert('Countries', ['CoTournament' => $tid, 'CoCode' => $code, 'CoName' => mb_substr($r['club'], 0, 30),
                 'CoNameComplete' => mb_substr($r['club'], 0, 80)]);
         }
         list($div, $cls, $face) = $places[$x];

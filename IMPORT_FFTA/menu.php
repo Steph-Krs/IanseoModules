@@ -8,6 +8,9 @@
  * The import creates competitions: shown to whoever may create one, organisers included.
  */
 
+// Switched off for the whole installation (AUTH module): no entry, no work.
+if (in_array(basename(__DIR__), $GLOBALS['_custom_off'] ?? [], true)) return;
+
 // Guarded: an update that brought this menu but not yet its libraries must not stop ianseo.
 if (is_file(__DIR__ . '/lib/lang.php')) require_once __DIR__ . '/lib/lang.php';
 

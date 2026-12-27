@@ -1,5 +1,13 @@
 # Import FFTA — historique des versions
 
+## 0.2.0 — 2026-12-27
+
+- **Une seule page pour tous les imports**, sur un serveur qui a le module AUTH (1.32.0 ou plus récent) : « Importer une compétition » reçoit le fichier ianseo, le fichier de résultats FFTA (TXT) et la sauvegarde Result'Arc, ensemble si besoin. Le menu du module y mène. Sans AUTH, le module garde sa propre page, inchangée.
+- **Fichiers contrôlés avant toute écriture** : taille (10 Mo, 4 Mo pour un TXT), nombre de lignes, contenu réel et non le seul nom du fichier, valeurs impossibles, archive complète (somme de contrôle de chaque fichier). Un fichier refusé l'est avec sa raison, les autres continuent.
+- Correction : deux clubs sans numéro d'agrément ne sont plus confondus.
+- Correction : deux imports lancés au même instant avec le même code ne créent plus qu'une compétition.
+- Correction : un code de compétition ne peut plus contenir « _ », qu'ianseo lit comme « n'importe quel caractère ».
+- Chaque fichier n'est lu qu'au moment où il sert : un dépôt de nombreux fichiers demande moins de mémoire au serveur.
 ## 0.1.0 — 2026-12-25
 
 - Première version : création de compétitions dans ianseo, aux règles françaises, à partir de fichiers de résultats déjà produits.

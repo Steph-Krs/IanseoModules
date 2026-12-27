@@ -16,6 +16,8 @@ new installation, or to build up the archers' history on a server.
   (able-bodied and para, TXT and backup).
 - 👀 **Checked before anything is created**: name, code and last day can be changed; archers,
   sessions, matches and everything that could not be taken over are shown.
+- 🛡️ **Files checked before anything is written**: size, real content, possible values, complete archive.
+  A refused file says why, the others go on.
 - 🔒 **An existing competition is never changed**: it is pointed out, and the code must be free.
 - 🏹 **Taken over**: archers, clubs, licences, scores per distance, tens and nines, distance and face,
   sessions, ranks, final ranks, matches, judges.
@@ -47,6 +49,9 @@ new installation, or to build up the archers' history on a server.
 Menu **Modules → FFTA import**: whoever may create a competition in ianseo, organisers included. The
 files are read by the server and not kept.
 
+With the [AUTH](../AUTH/README_AUTH.md) module (1.32.0 or later), this menu leads to its page "Import a
+competition", shared by every import: ianseo file, TXT and Result'Arc.
+
 ## Database
 
 No table of its own. Each import creates one ordinary ianseo competition, in the core tables.
@@ -65,21 +70,21 @@ by the removal.
 
 | Statement | Table | Location | Notes |
 |---|---|---|---|
-| `DELETE FROM` | `TournamentDistances` | `lib/build.php:279` | review scope by hand |
-| `UPDATE` | `DistanceInformation` | `lib/build.php:322` | review scope by hand |
-| `INSERT IGNORE INTO` | `DistanceInformation` | `lib/build.php:324` | — |
-| `UPDATE` | `TournamentDistances` | `lib/build.php:325` | review scope by hand |
-| `UPDATE` | `Tournament` | `lib/build.php:327` | review scope by hand |
-| `INSERT IGNORE INTO` | `DistanceInformation` | `lib/build.php:334` | — |
-| `UPDATE` | `DistanceInformation` | `lib/build.php:337` | review scope by hand |
-| `UPDATE` | `Tournament` | `lib/build.php:338` | review scope by hand |
-| `DELETE FROM` | `EventClass` | `lib/build.php:442` | — |
-| `DELETE FROM` | `Events` | `lib/build.php:459` | — |
-| `DELETE FROM` | `Finals` | `lib/build.php:460` | review scope by hand |
-| `UPDATE` | `Events` | `lib/build.php:498` | review scope by hand |
-| `DELETE FROM` | `Finals` | `lib/build.php:501` | review scope by hand |
-| `UPDATE` | `Finals` | `lib/build.php:520` | review scope by hand |
-| `UPDATE` | `Individuals` | `lib/build.php:533` | review scope by hand |
+| `DELETE FROM` | `TournamentDistances` | `lib/build.php:281` | review scope by hand |
+| `UPDATE` | `DistanceInformation` | `lib/build.php:324` | review scope by hand |
+| `INSERT IGNORE INTO` | `DistanceInformation` | `lib/build.php:326` | — |
+| `UPDATE` | `TournamentDistances` | `lib/build.php:327` | review scope by hand |
+| `UPDATE` | `Tournament` | `lib/build.php:329` | review scope by hand |
+| `INSERT IGNORE INTO` | `DistanceInformation` | `lib/build.php:336` | — |
+| `UPDATE` | `DistanceInformation` | `lib/build.php:339` | review scope by hand |
+| `UPDATE` | `Tournament` | `lib/build.php:340` | review scope by hand |
+| `DELETE FROM` | `EventClass` | `lib/build.php:449` | — |
+| `DELETE FROM` | `Events` | `lib/build.php:466` | — |
+| `DELETE FROM` | `Finals` | `lib/build.php:467` | review scope by hand |
+| `UPDATE` | `Events` | `lib/build.php:505` | review scope by hand |
+| `DELETE FROM` | `Finals` | `lib/build.php:508` | review scope by hand |
+| `UPDATE` | `Finals` | `lib/build.php:527` | review scope by hand |
+| `UPDATE` | `Individuals` | `lib/build.php:540` | review scope by hand |
 
 ### Tables owned by this module
 
