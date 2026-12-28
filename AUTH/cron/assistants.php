@@ -165,7 +165,7 @@ foreach (array_chunk($cases, 3) as $some) {
         if ($says) $open[$c[0]] = true;
         if (getenv('MCP_VERBOSE') || !$same) {
             echo ($same ? ($says ? 'ok       ' : 'nothing  ') : 'DIFFERENT') . ' ' . $c[0] . ' ' . json_encode($c[2]) . ' ' . mb_strlen($a) . ' / ' . mb_strlen($b)
-                . ($same ? '' : ' ' . mb_substr($b, 0, 200)) . "\n";
+                . ($same ? '' : ' ' . (strpos($a, 'STOPPED') === 0 ? 'usual account: ' . mb_substr($a, 0, 300) : mb_substr($b, 0, 200))) . "\n";
         }
     }
 }

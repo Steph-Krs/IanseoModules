@@ -364,7 +364,9 @@ function bk_tp_block_rules($tourId, $cfg, $d)
         foreach ($c['blasons'] as $t) $li .= '<li>' . bk_e(bk_t('TgFacesClash', intval($t))) . '</li>';
         foreach ($c['meme'] as $place => $who) $li .= '<li>' . bk_e(bk_t('TgSamePlace', array('place' => $place, 'who' => implode(', ', $who)))) . '</li>';
         foreach ($c['doublons'] as $lic => $n) $li .= '<li>' . bk_e(bk_t('TgTwice', array('lic' => $lic, 'n' => intval($n)))) . '</li>';
-        $out .= ($li !== '' ? '<ul class="bk-viol">' . $li . '</ul>' : '') . '</td></tr>';
+        $out .= $li !== '' ? '<ul class="bk-viol">' . $li . '</ul>' : '';
+        foreach ($c['moities'] as $t) $out .= '<div class="bk-hint">' . bk_e(bk_t('TgHalfMixed', intval($t))) . '</div>';
+        $out .= '</td></tr>';
     }
     return $out . '</table></div>';
 }

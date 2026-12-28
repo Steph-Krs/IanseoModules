@@ -1230,6 +1230,7 @@ $lang['TgAlone']              = 'Diana {$a}: un arquero solo';
 $lang['TgSameClubPair']       = 'Diana {$a[target]}: 2 arqueros del club {$a[club]} solos (se anotarían entre ellos)';
 $lang['TgWheelTarget']         = 'Diana {$a}: el puesto junto a un arquero en silla de ruedas o con soporte de arco está ocupado';
 $lang['TgFacesClash']          = 'Diana {$a}: blasones que no pueden compartir la diana (una familia de blasones por mitad del parapeto: A y C a la izquierda, B y D a la derecha)';
+$lang['TgHalfMixed']          = 'Diana {$a}: un trispot recurvo y un trispot compuesto en la misma mitad del parapeto (A-C o B-D). Permitido; avisar al equipo que coloca los blasones.';
 $lang['TgWishes']             = 'Preferencias de los arqueros: {$a[ok]} de {$a[all]} satisfecha(s).';
 $lang['TgLocked']             = 'Los participantes de esta competición están bloqueados.';
 $lang['TgFreed']              = 'Turno {$a[dep]}: {$a[n]} plaza(s) liberada(s).';

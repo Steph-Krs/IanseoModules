@@ -2,6 +2,12 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.33.1 — 2026-12-28
+- **Assistants connectés** : le contrôle fermait à tort tous les outils qui passent par des tables temporaires (inscriptions, résultats, détail d'une compétition, points à vérifier, paiements…) quand le compte de base de données d'ianseo n'a pas le droit `CREATE TEMPORARY TABLES`. Relancer `ianseo-mcp-db` n'y changeait rien ; le script donne maintenant ce droit au compte existant, et le guide du serveur le cite.
+- **Contrôle des outils** : quand c'est le compte habituel qui échoue, le message montre son erreur au lieu de la réponse de l'autre compte.
+- **Dernière place d'un départ en salle** : avec un nombre impair de classiques et de poulies, la dernière place n'était proposée qu'à une des deux armes. Un trispot classique et un trispot poulies de 40 peuvent maintenant partager une moitié de butte, en dernier recours : seulement quand un archer resterait sinon sans cible. Tant que tout le monde tient sans mélange, le placement ne change pas. La cible est signalée dans le contrôle du règlement, pour l'équipe qui pose les blasons.
+- **À faire** seulement si la page Assistants liste des outils fermés : réinstaller le script et le relancer (les deux lignes sont sur la page).
+
 ## 1.33.0 — 2026-12-28
 - **Assistants connectés**, fermé par défaut : un archer ou un organisateur peut relier l'assistant qu'il utilise (Claude, ChatGPT) et lui poser des questions sur ses données. Lecture seule : pour agir, l'assistant donne le lien de la page. Ouverture par l'administrateur (Multi-comptes › Assistants), séparément pour les archers et les organisateurs.
 - **Archer** : calendrier, une compétition en détail, ses inscriptions et listes d'attente, ses tirs, ses records, distinctions et objectifs, son minimum pour une compétition. Jamais les données d'un autre archer.

@@ -377,7 +377,7 @@ appliquées au site.
 ### 6.2 MySQL
 - `bind-address = 127.0.0.1` (jamais exposé).
 - Utilisateur dédié `ianseo` limité à la base `ianseo`
-  (`GRANT SELECT,INSERT,UPDATE,DELETE,CREATE,ALTER,INDEX,DROP ON ianseo.* …`),
+  (`GRANT SELECT,INSERT,UPDATE,DELETE,CREATE,ALTER,INDEX,DROP,CREATE TEMPORARY TABLES ON ianseo.* …`),
   **pas** de `FILE`, `SUPER`, `GRANT`. Mot de passe long généré.
   Ajouter `CREATE VIEW, SHOW VIEW` pour la mise à jour vers 1.2.0 : les tables alors renommées
   gardent leur ancien nom sous forme de vue, pour les fichiers déployés jusqu'au prochain
@@ -1426,7 +1426,8 @@ nécessaire**, sauf pour le bulletin de santé.
    sudo install -m 0750 -o root -g root /var/www/ianseo/Modules/Custom/AUTH/serveur/bin/ianseo-mcp-db /usr/local/bin/
    sudo ianseo-mcp-db
    ```
-   La commande finit par un contrôle : chaque outil doit répondre la même chose sous son compte et sous le compte habituel.
+   Elle donne aussi au compte habituel d'ianseo le droit `CREATE TEMPORARY TABLES`, dont le contrôle a besoin.
+   La commande finit par ce contrôle : chaque outil doit répondre la même chose sous son compte et sous le compte habituel.
    La maintenance de nuit le refait, et après une mise à jour du module les outils restent fermés jusque-là (ou jusqu'à
    `sudo -u www-data php …/AUTH/cron/assistants.php --check`) ; un outil qui diffère se ferme, la page et l'« État du serveur » le disent. Un outil
    qui n'a encore rien à comparer (aucun questionnaire rempli, aucun paiement…) reste fermé jusque-là. Le plus souvent,

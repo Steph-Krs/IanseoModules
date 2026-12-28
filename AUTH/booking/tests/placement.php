@@ -211,7 +211,8 @@ function check_valid(Plan $p, $res)
                     $half = array_unique(array_values(array_intersect_key($fams, array_flip($ls))));
                     truthy(count($half) <= 1, "target $t, distance " . ($d + 1) . ", $side half: several families " . show(array_values($half)));
                     $draw = array_unique(array_values(array_intersect_key($phys, array_flip($ls))));
-                    truthy(count($draw) <= 1, "target $t, distance " . ($d + 1) . ", $side half: several faces " . show(array_values($draw)));
+                    // Two drawings on a half: 40 triple faces only, and only when the plan says so.
+                    truthy(count($draw) <= 1 || ($half === array('tri') && $res['mixedHalf'] > 0), "target $t, distance " . ($d + 1) . ", $side half: several faces " . show(array_values($draw)));
                 }
             }
             truthy(bk_target_layout($in['disc'], $in['rhythm'], $fams)['ok'], "target $t impossible at distance " . ($d + 1) . ': ' . show($fams));
@@ -832,6 +833,73 @@ test_case('local improvement: two compound archers beside a fixed recurve archer
     same(0, $s[2], 'no rule broken');
     same(2, $s[3], 'two targets');
     same(4, $s[7], 'four archers moved');
+});
+
+section('Last resort: a recurve and a compound 40 triple face on one half (1.33.1)');
+
+$CL = array('div' => 'CL', 'phys' => array('T2W40', 'T2W40'));
+$CO = array('div' => 'CO', 'phys' => array('T4W40', 'T4W40'));
+test_case('3 recurve and 1 compound, one target: everyone placed, one half mixed', function () use ($CL, $CO) {
+    $p = new Plan('salle', 1, 4, 4);
+    $p->add(3, 'tri', $CL); $p->add(1, 'tri', $CO);
+    $res = $p->run();
+    same(array(), $res['unplaced']);
+    same(1, $res['mixedHalf']);
+});
+test_case('the same with one more target: no half mixed', function () use ($CL, $CO) {
+    $p = new Plan('salle', 2, 4, 4);
+    $p->add(3, 'tri', $CL); $p->add(1, 'tri', $CO);
+    same(0, $p->run()['mixedHalf']);
+});
+test_case('full field, an even number of each: no half mixed', function () use ($CL, $CO) {
+    $p = new Plan('salle', 5, 4, 4);
+    $p->add(14, 'tri', $CL); $p->add(6, 'tri', $CO);
+    $res = $p->run();
+    same(array(), $res['unplaced']);
+    same(0, $res['mixedHalf']);
+});
+test_case('full field, an odd number of each: a single half mixed', function () use ($CL, $CO) {
+    $p = new Plan('salle', 6, 4, 4);
+    $p->add(2, '40', array('div' => 'BB')); $p->add(13, 'tri', $CL); $p->add(9, 'tri', $CO);
+    $res = $p->run();
+    same(array(), $res['unplaced']);
+    same(1, $res['mixedHalf']);
+});
+test_case('never a single face with a triple one on a half, even if somebody is left out', function () use ($CL) {
+    $p = new Plan('salle', 1, 4, 4);
+    $p->add(1, '40', array('div' => 'BB', 'phys' => array('T1W40', 'T1W40'))); $p->add(3, 'tri', $CL);
+    $res = $p->run();
+    same(1, count($res['unplaced']));
+    same(0, $res['mixedHalf']);
+});
+test_case('never two drawings of 60 triple faces: the half shares one', function () {
+    $p = new Plan('salle', 1, 4, 4);
+    $p->add(3, '60t', array('div' => 'CL', 'phys' => array('T2W60', 'T2W60')));
+    $p->add(1, '60t', array('div' => 'CO', 'phys' => array('T4W60', 'T4W60')));
+    same(1, count($p->run()['unplaced']));
+});
+test_case('the field settings hold: no compound archer on a target kept for the recurve faces', function () use ($CL, $CO) {
+    $p = new Plan('salle', 1, 4, 4);
+    $p->in['caps'] = array(1 => array('faces' => array(11)));
+    $p->add(3, 'tri', $CL + array('face' => 11)); $p->add(1, 'tri', $CO + array('face' => 3));
+    same(1, count($p->run()['unplaced']));
+});
+test_case('archers who do not move: the last one beside them, on the half with a free place', function () use ($CL, $CO) {
+    $p = new Plan('salle', 1, 4, 4);
+    foreach (array('A', 'B', 'C') as $i => $l) $p->fixed(1, $l, 'tri', 'F' . $i, array(18, 18), false, $CL['phys']);
+    $id = $p->add(1, 'tri', $CO)[0];
+    $res = $p->run();
+    same('D', Plan::at($res, $id)['l']);
+    same(1, $res['mixedHalf']);
+});
+test_case('a place freed: the plan without a mixed half is the better one', function () use ($CL, $CO) {
+    $p = new Plan('salle', 2, 4, 4);
+    $cl = $p->add(4, 'tri', $CL); $co = $p->add(3, 'tri', $CO);
+    $cur = array($cl[0] => array('t' => 1, 'l' => 'A'), $cl[1] => array('t' => 1, 'l' => 'B'), $cl[2] => array('t' => 1, 'l' => 'C'),
+                 $co[0] => array('t' => 1, 'l' => 'D'), $cl[3] => array('t' => 2, 'l' => 'A'), $co[1] => array('t' => 2, 'l' => 'B'), $co[2] => array('t' => 2, 'l' => 'D'));
+    $ctx = bk_plan_ctx($p->in);
+    same(1, bk_plan_result($ctx, $cur)['mixedHalf']);
+    same(0, bk_plan_result($ctx, bk_plan_improve($ctx, $cur, $cur))['mixedHalf']);
 });
 
 section('A large departure');

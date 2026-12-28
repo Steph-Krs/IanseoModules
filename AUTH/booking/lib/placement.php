@@ -13,6 +13,8 @@
  *    physically possible: one distance series, indoors the halves of the buttress (left A C,
  *    right B D, one family of faces per half), outdoors the sharing rules of
  *    lib/cohabitation.php, no 4 archers on the target of a wheelchair archer;
+ *  - a recurve and a compound 40 triple face on one half only as a LAST RESORT, when somebody
+ *    would otherwise be left without a target (bk_plan_session);
  *  - at least `minTargets` targets with 2 archers or more while the archers allow it (spread
  *    first, then complete);
  *  - club quota per target and no two archers of one club alone on a target: swaps with the
@@ -158,7 +160,10 @@ function bk_wheel_pairs($rhythm)
  * (type and diameter, bk_plan_norm), optional: indoors, one face per half of the buttress — two
  * triple faces of the same family but of two drawings (recurve, compound) never share a half, the
  * field team would put up the wrong one (user's rule, 2026-12-19). Returns
- * ['ok' => bool, 'mixed40tri' => bool].
+ * ['ok' => bool, 'mixed40tri' => bool, 'half' => int].
+ * 'half': when that is all that stands in the way, the number of halves carrying a recurve and a
+ * compound 40 triple face, else 0. The regulations allow it (REGLES_COHABITATION.md): the planner
+ * takes it as a last resort (bk_plan_session, user's rule, 2026-12-28).
  */
 function bk_target_layout($disc, $rhythm, $byLetter, $phys = null)
 {
@@ -182,17 +187,18 @@ function bk_target_layout_calc($disc, $rhythm, $byLetter, $phys)
     $letters = bk_rhythm_letters($rhythm);
     foreach (array_keys($byLetter) as $l) {
         // bytes: target letters are ASCII
-        if (!in_array(strtoupper((string) $l), $letters, true)) return array('ok' => false, 'mixed40tri' => false);
+        if (!in_array(strtoupper((string) $l), $letters, true)) return array('ok' => false, 'mixed40tri' => false, 'half' => 0);
     }
     $fams = array_values($byLetter);
-    if (!$fams) return array('ok' => true, 'mixed40tri' => false);
-    if (count($fams) > $rhythm) return array('ok' => false, 'mixed40tri' => false);
+    if (!$fams) return array('ok' => true, 'mixed40tri' => false, 'half' => 0);
+    if (count($fams) > $rhythm) return array('ok' => false, 'mixed40tri' => false, 'half' => 0);
 
     if ($disc === 'salle') {
         $same = count(array_unique($fams)) === 1 && ($phys === null || count(array_unique(array_values($phys))) <= 1);
-        if (in_array('?', $fams, true)) return array('ok' => count($fams) === 1, 'mixed40tri' => false);
-        if (in_array('80', $fams, true)) return array('ok' => $same, 'mixed40tri' => false);
-        if ($rhythm > 4) return array('ok' => $same, 'mixed40tri' => false);
+        if (in_array('?', $fams, true)) return array('ok' => count($fams) === 1, 'mixed40tri' => false, 'half' => 0);
+        if (in_array('80', $fams, true)) return array('ok' => $same, 'mixed40tri' => false, 'half' => 0);
+        if ($rhythm > 4) return array('ok' => $same, 'mixed40tri' => false, 'half' => 0);
+        $mixed = 0;
         foreach (bk_plan_halves($rhythm) as $half) {
             $in = array();
             $draw = array();
@@ -202,19 +208,24 @@ function bk_target_layout_calc($disc, $rhythm, $byLetter, $phys)
                 $in[$f] = true;
                 if ($phys !== null) $draw[(string) ($phys[$l] ?? $f)] = true;
             }
-            if (count($in) > 1 || count($draw) > 1) return array('ok' => false, 'mixed40tri' => false);
+            if (count($in) > 1) return array('ok' => false, 'mixed40tri' => false, 'half' => 0);
+            if (count($draw) > 1) {
+                // A 60 triple is shared by the two archers of the half: never two drawings.
+                if (!isset($in['tri'])) return array('ok' => false, 'mixed40tri' => false, 'half' => 0);
+                $mixed++;
+            }
         }
-        return array('ok' => true, 'mixed40tri' => in_array('40', $fams, true) && in_array('tri', $fams, true));
+        return array('ok' => !$mixed, 'mixed40tri' => in_array('40', $fams, true) && in_array('tri', $fams, true), 'half' => $mixed);
     }
 
     // Outdoors and the others: the faces sharing rules of lib/cohabitation.php.
-    if (in_array('?', $fams, true)) return array('ok' => count($fams) === 1, 'mixed40tri' => false);
+    if (in_array('?', $fams, true)) return array('ok' => count($fams) === 1, 'mixed40tri' => false, 'half' => 0);
     $classes = array();
     foreach ($fams as $f) {
         $p = explode('|', (string) $f, 2);
         $classes[] = array('dia' => intval($p[0]), 'type' => (string) ($p[1] ?? ''));
     }
-    return array('ok' => bk_cohabit_ok($classes, $disc, $rhythm), 'mixed40tri' => false);
+    return array('ok' => bk_cohabit_ok($classes, $disc, $rhythm), 'mixed40tri' => false, 'half' => 0);
 }
 
 /* ---- Context ------------------------------------------------------------------------------ */
@@ -226,6 +237,7 @@ function bk_target_layout_calc($disc, $rhythm, $byLetter, $phys)
  * archers (to place). An archer: id, dist (metres per series), fam (family, or one per distance),
  * face (TfId), club, wheelchair, with (id), letter, div, cls, age (ClAgeFrom, null = no age
  * range), sex (ClSex: 1 woman, 0 man, -1 mixed), fsize (optional: [diameter, reduced] per distance).
+ * loose: a recurve and a compound 40 triple face may share a half (last resort, bk_plan_session).
  */
 function bk_plan_ctx($in)
 {
@@ -238,6 +250,7 @@ function bk_plan_ctx($in)
         'uid' => ++$uid,   // bk_plan_fit keeps its results per context
         'disc' => $disc, 'rhythm' => $rhythm, 'letters' => bk_rhythm_letters($rhythm),
         'halves' => bk_plan_halves_model($disc, $rhythm) ? bk_plan_halves($rhythm) : null,
+        'loose' => !empty($in['loose']),
         'max' => max(1, intval($in['maxPerClub'] ?? 99)),
         'minTargets' => max(0, intval($in['minTargets'] ?? 0)),
         'caps' => $in['caps'] ?? array(),
@@ -366,11 +379,41 @@ function bk_plan_gap($ctx, $x, $y)
 
 /**
  * Plans the targets of a departure. Returns ['places' => [id => ['t', 'l']], 'unplaced' => ids,
- * 'overQuota', 'mixed40tri', 'alone', 'sameClubPairs', 'wheelchairFull', 'wishes' => [asked, kept]].
+ * 'overQuota', 'mixed40tri', 'mixedHalf', 'alone', 'sameClubPairs', 'wheelchairFull',
+ * 'wishes' => [asked, kept]].
  * $quick (the gauge, which only counts who is left out): no local improvement (it never changes
  * that), and no second plan when the first one places everyone (no plan can do better on it).
+ *
+ * Last resort (user's rule, 2026-12-28): when somebody is left out, the same plan again where a
+ * recurve and a compound 40 triple face may share a half of the buttress. An odd number of archers
+ * on each side otherwise loses a place the regulations allow. Kept only when it leaves fewer
+ * archers out; bk_plan_improve then clears every half that need not be mixed.
  */
 function bk_plan_session($in, $quick = false)
+{
+    $res = bk_plan_session_rules($in, $quick);
+    if (!$res['unplaced'] || !empty($in['loose']) || !bk_plan_two_triples($in)) return $res;
+    $alt = bk_plan_session_rules(array('loose' => true) + $in, $quick);
+    return count($alt['unplaced']) < count($res['unplaced']) ? $alt : $res;
+}
+
+/** Does the departure carry 40 triple faces of two drawings, the only ones a half may mix? */
+function bk_plan_two_triples($in)
+{
+    if (!bk_plan_halves_model((string) ($in['disc'] ?? 'ext'), max(1, intval($in['rhythm'] ?? 4)))) return false;
+    $seen = array();
+    foreach (array('archers', 'fixed') as $k) {
+        foreach ($in[$k] ?? array() as $a) {
+            if (!isset($a['phys']) || !in_array('tri', (array) ($a['fam'] ?? array()), true)) continue;
+            $seen[implode('/', (array) $a['phys'])] = true;
+            if (count($seen) > 1) return true;
+        }
+    }
+    return false;
+}
+
+/** The plan of bk_plan_session, on the rules of $in as they are ('loose' or not). */
+function bk_plan_session_rules($in, $quick)
 {
     $res = bk_plan_session_one($in, false);
     if ($res['unplaced']) {
@@ -405,7 +448,8 @@ function bk_plan_session($in, $quick = false)
 
 /**
  * How good a placement is, to choose between plans (smaller is better, read in order):
- * [archers left out, targets impossible (layout, settings), rules of the regulations broken (club
+ * [archers left out, targets impossible (layout, settings: 1000 each) and halves mixing two
+ * drawings of 40 triple faces (1 each, last resort), rules of the regulations broken (club
  * over its quota, archer alone, two of a club alone, place beside a wheelchair taken), targets used,
  * 40 with a triple face, targets carrying several kinds of face, − wishes kept, archers moved from
  * $cur]. The regulations come before the targets and the wishes (user's rule, 2026-12-19: "the
@@ -445,13 +489,15 @@ function bk_plan_moved($cur, $places, $id)
 
 /**
  * One target in the score: [impossible, rules broken, used, 40 with a triple face, several kinds].
- * Impossible: two distances, a letter the rhythm has not, the field settings, the faces, or somebody
+ * Impossible (1000; a half mixing two drawings of 40 triple faces: 1, whatever the rules in force,
+ * so that a plan without any always wins): two distances, a letter the rhythm has not, the field settings, the faces, or somebody
  * on the place a wheelchair or a bow stand needs — never the price of not leaving an archer alone.
  */
 function bk_plan_tvec($ctx, $t, $here)
 {
     if (!$here) return array(0, 0, 0, 0, 0);
     $bad = 0;
+    $half = 0;
     $first = reset($here);
     $kinds = array();
     foreach ($here as $l => $o) {
@@ -465,7 +511,9 @@ function bk_plan_tvec($ctx, $t, $here)
                 $by[$l] = $o['fams'][$d] ?? $o['fams'][0];
                 $ph[$l] = $o['phys'][$d] ?? ($o['phys'][0] ?? $by[$l]);
             }
-            if (!bk_target_layout($ctx['disc'], $ctx['rhythm'], $by, $ph)['ok']) { $bad = 1; break; }
+            $r = bk_target_layout($ctx['disc'], $ctx['rhythm'], $by, $ph);
+            if (!$r['ok'] && !$r['half']) { $bad = 1; break; }
+            $half = max($half, $r['half']);
         }
     }
     $n = array();
@@ -474,7 +522,7 @@ function bk_plan_tvec($ctx, $t, $here)
     if ($wheel) $bad = 1;
     $reg = $alone + $pair;
     foreach ($n as $c) $reg += max(0, $c - $ctx['max']);
-    return array($bad, $reg, 1, bk_plan_mixed40tri($here) ? 1 : 0, count($kinds) > 1 ? 1 : 0);
+    return array($bad ? 1000 : $half, $reg, 1, bk_plan_mixed40tri($here) ? 1 : 0, count($kinds) > 1 ? 1 : 0);
 }
 
 /**
@@ -610,7 +658,7 @@ function bk_plan_prefill($ctx, $in)
             if (!$same) continue;
             foreach ($ctx['letters'] as $l) {
                 $cost = bk_plan_slot_cost($ctx, $occ, $t, $l, $a);
-                if ($cost === null || $cost[0] || $cost[1]) continue;
+                if ($cost === null || $cost[0] || $cost[1] || $cost[2]) continue;
                 $places[$id] = array('t' => $t, 'l' => $l);
                 $occ[$t][$l] = $a;
                 continue 3;
@@ -835,6 +883,7 @@ function bk_plan_dp($ctx, $ids, $k)
         if ($s === 1 && $n > 1) $cost += 200;
         if ($fit['kinds'] > 1) $cost += 4;
         if ($fit['mix40tri']) $cost += 30;
+        $cost += 100 * $fit['half'];   // last resort (bk_plan_session)
         $cats = array(); $clubs = array();
         foreach ($m as $id) {
             $a = $ctx['archers'][$id];
@@ -884,7 +933,7 @@ function bk_plan_dp($ctx, $ids, $k)
  * distance series, the rhythm, the wheelchair rule, indoors one family of faces per half (the
  * first family in the order on the left half), the sharing rules at every distance. Letter wishes
  * are kept when asked ($wishes) and possible, the oldest registration first. Returns ['letters' => [id => letter],
- * 'kinds' => families, 'mix40tri' => bool].
+ * 'kinds' => families, 'mix40tri' => bool, 'half' => halves mixing two drawings (last resort)].
  */
 function bk_plan_fit($ctx, $ids, $wishes = false)
 {
@@ -898,11 +947,18 @@ function bk_plan_fit($ctx, $ids, $wishes = false)
     return $memo[$mk] = bk_plan_fit_calc($ctx, $ids, $wishes);
 }
 
-/** bk_plan_fit, computed. */
+/** bk_plan_fit, computed: one drawing per half, else two drawings of 40 triple faces if allowed. */
 function bk_plan_fit_calc($ctx, $ids, $wishes)
 {
+    $r = bk_plan_fit_rules($ctx, $ids, $wishes, false);
+    return $r === null && $ctx['loose'] ? bk_plan_fit_rules($ctx, $ids, $wishes, true) : $r;
+}
+
+/** bk_plan_fit on one rule. $mix: the archers are grouped by family of faces only. */
+function bk_plan_fit_rules($ctx, $ids, $wishes, $mix)
+{
     $n = count($ids);
-    if (!$n) return array('letters' => array(), 'kinds' => 0, 'mix40tri' => false);
+    if (!$n) return array('letters' => array(), 'kinds' => 0, 'mix40tri' => false, 'half' => 0);
     if ($n > count($ctx['letters'])) return null;
     $A = array();
     $byKind = array();
@@ -914,7 +970,7 @@ function bk_plan_fit_calc($ctx, $ids, $wishes)
         elseif ($dk !== $a['dk']) return null;
         if ($a['wheel']) $wheel = true;
         $A[$id] = $a;
-        $byKind[$a['fk']][] = $id;
+        $byKind[$mix ? implode('/', $a['fams']) : $a['fk']][] = $id;
     }
     // Regulations B.1.2: two places for an archer in a wheelchair or with a bow stand
     // (bk_wheel_pairs); beyond rhythm 4, never 4 archers on their target.
@@ -959,7 +1015,8 @@ function bk_plan_fit_calc($ctx, $ids, $wishes)
     }
     if ($best === null) return null;
 
-    $mix = false;
+    $mix40tri = false;
+    $half = 0;
     $nd = count(reset($A)['fams']);
     for ($d = 0; $d < $nd; $d++) {
         $by = array(); $ph = array();
@@ -968,10 +1025,11 @@ function bk_plan_fit_calc($ctx, $ids, $wishes)
             $ph[$l] = $A[$id]['phys'][$d] ?? $A[$id]['phys'][0];
         }
         $r = bk_target_layout($ctx['disc'], $ctx['rhythm'], $by, $ph);
-        if (!$r['ok']) return null;
-        if ($r['mixed40tri']) $mix = true;
+        if (!$r['ok'] && !($mix && $r['half'])) return null;
+        if ($r['mixed40tri']) $mix40tri = true;
+        $half = max($half, $r['half']);
     }
-    return array('letters' => $best, 'kinds' => count($kinds), 'mix40tri' => $mix);
+    return array('letters' => $best, 'kinds' => count($kinds) + ($half ? 1 : 0), 'mix40tri' => $mix40tri, 'half' => $half);
 }
 
 /** Ids in order of seniority: the oldest registration first ('since'), then the id. */
@@ -1145,6 +1203,20 @@ function bk_plan_swaps($ctx, $plan)
     return $plan;
 }
 
+/**
+ * Can the two targets take these archers after a swap ($a2, $b2; $a, $b before)? A swap never
+ * mixes one more half: that is only for the archers nobody else has room for.
+ */
+function bk_plan_swap_fits($ctx, $a2, $b2, $a, $b)
+{
+    $x = bk_plan_fit($ctx, $a2);
+    if ($x === null) return false;
+    $y = bk_plan_fit($ctx, $b2);
+    if ($y === null) return false;
+    if (!$x['half'] && !$y['half']) return true;
+    return $x['half'] + $y['half'] <= (bk_plan_fit($ctx, $a)['half'] ?? 0) + (bk_plan_fit($ctx, $b)['half'] ?? 0);
+}
+
 /** Sum of the problems of two groups. */
 function bk_plan_issues2($ctx, $a, $b)
 {
@@ -1207,7 +1279,7 @@ function bk_plan_swap_one($ctx, $plan, $pos)
                         $a2 = $c['ids']; $a2[$xi] = $y;
                         $b2 = $d['ids']; $b2[$yi] = $x;
                         if (!bk_plan_caps_ok($ctx, $c['t'], $ctx['archers'][$y]) || !bk_plan_caps_ok($ctx, $d['t'], $ctx['archers'][$x])) continue;
-                        if (bk_plan_fit($ctx, $a2) === null || bk_plan_fit($ctx, $b2) === null) continue;
+                        if (!bk_plan_swap_fits($ctx, $a2, $b2, $c['ids'], $d['ids'])) continue;
                         $best = array($ci, $xi, $cj, $yi);
                         $bestCost = $cost;
                     }
@@ -1262,7 +1334,7 @@ function bk_plan_swap_two($ctx, $plan, $pos)
                         if ((bk_plan_issues2($ctx, $a2, $b2) <=> $before) >= 0) continue;
                         if (!bk_plan_caps_ok($ctx, $c['t'], $ctx['archers'][$y1]) || !bk_plan_caps_ok($ctx, $c['t'], $ctx['archers'][$y2])
                             || !bk_plan_caps_ok($ctx, $d['t'], $ctx['archers'][$x1]) || !bk_plan_caps_ok($ctx, $d['t'], $ctx['archers'][$x2])) continue;
-                        if (bk_plan_fit($ctx, $a2) === null || bk_plan_fit($ctx, $b2) === null) continue;
+                        if (!bk_plan_swap_fits($ctx, $a2, $b2, $c['ids'], $d['ids'])) continue;
                         $best = array($ci, $a2, $cj, $b2);
                         $bestCost = $cost;
                     }
@@ -1288,7 +1360,10 @@ function bk_plan_occupants($ctx, $places)
     return $occ;
 }
 
-/** Can archer $a go on target $t, letter $l, given its occupants? Returns null or [overQuota, mixes]. */
+/**
+ * Can archer $a go on target $t, letter $l, given its occupants? Returns null or [overQuota, mixes a
+ * 40 and a triple face, mixes two drawings of 40 triple faces on a half (last resort: $ctx['loose'])].
+ */
 function bk_plan_slot_cost($ctx, $occ, $t, $l, $a)
 {
     $here = $occ[$t] ?? array();
@@ -1308,6 +1383,7 @@ function bk_plan_slot_cost($ctx, $occ, $t, $l, $a)
     }
     if (!bk_plan_caps_ok($ctx, $t, $a)) return null;
     $mix = 0;
+    $half = 0;
     foreach ($a['fams'] as $d => $f) {
         $by = array($l => $f);
         $ph = array($l => $a['phys'][$d] ?? $f);
@@ -1316,12 +1392,17 @@ function bk_plan_slot_cost($ctx, $occ, $t, $l, $a)
             $ph[$ol] = $o['phys'][$d] ?? ($o['phys'][0] ?? $by[$ol]);
         }
         $r = bk_target_layout($ctx['disc'], $ctx['rhythm'], $by, $ph);
-        if (!$r['ok']) return null;
+        if (!$r['ok']) {
+            if (!$ctx['loose'] || !$r['half']) return null;
+            // A half already mixed costs nothing more to an archer going on the other one.
+            unset($by[$l], $ph[$l]);
+            if ($r['half'] > ($by ? bk_target_layout($ctx['disc'], $ctx['rhythm'], $by, $ph)['half'] : 0)) $half = 1;
+        }
         if ($r['mixed40tri']) $mix = 1;
     }
     $club = 0;
     foreach ($here as $o) if ($o['club'] === $a['club']) $club++;
-    return array($club >= $ctx['max'] ? 1 : 0, $mix);
+    return array($club >= $ctx['max'] ? 1 : 0, $mix, $half);
 }
 
 /**
@@ -1340,11 +1421,11 @@ function bk_plan_leftovers($ctx, $places)
             foreach ($ctx['letters'] as $l) {
                 $cost = bk_plan_slot_cost($ctx, $occ, $t, $l, $a);
                 if ($cost === null) continue;
-                $key = array($cost[0], $cost[1], $rank, $l);
+                $key = array($cost[2], $cost[0], $cost[1], $rank, $l);
                 if ($best === null || $key < $bestKey) { $best = array($t, $l); $bestKey = $key; }
             }
         }
-        if ($best === null || $bestKey[0]) {
+        if ($best === null || $bestKey[0] || $bestKey[1]) {
             // No room within the quota on a target in use: the first empty target that takes them.
             foreach ($ctx['targets'] as $t) {
                 if (!empty($occ[$t]) || bk_plan_slot_cost($ctx, $occ, $t, 'A', $a) === null) continue;
@@ -1416,7 +1497,7 @@ function bk_plan_repair_one($ctx, $places, $occ)
                 unset($occ2[$p['t']][$p['l']]);
                 if (!$occ2[$p['t']]) unset($occ2[$p['t']]);
                 $cost = bk_plan_slot_cost($ctx, $occ2, $t, $l, $a);
-                if ($cost === null || $cost[0]) continue;   // the club quota comes first
+                if ($cost === null || $cost[0] || $cost[2]) continue;   // the club quota comes first
                 $occ2[$t][$l] = $a;
                 $score = bk_plan_repair_score($ctx, $occ2);
                 if ($score < $bestScore) { $best = array($id, $t, $l); $bestScore = $score; }
@@ -1426,10 +1507,10 @@ function bk_plan_repair_one($ctx, $places, $occ)
     return $best;
 }
 
-/** What the repair minimises, by priority: quota, same-club pairs, archers alone, wheelchair, 40 + triple. */
+/** What the repair minimises, by priority: halves mixing two drawings (last resort only), quota, same-club pairs, archers alone, wheelchair, 40 + triple. */
 function bk_plan_repair_score($ctx, $occ)
 {
-    $over = 0; $pairs = 0; $alone = 0; $wheel = 0; $mixed = 0;
+    $half = 0; $over = 0; $pairs = 0; $alone = 0; $wheel = 0; $mixed = 0;
     foreach ($occ as $here) {
         if (!$here) continue;
         $n = array();
@@ -1438,8 +1519,9 @@ function bk_plan_repair_score($ctx, $occ)
         list($a, $p, $w) = bk_plan_target_issues($ctx, $here);
         $alone += $a; $pairs += $p; $wheel += $w;
         if (bk_plan_mixed40tri($here)) $mixed++;
+        if ($ctx['loose']) $half += bk_plan_mixed_half($ctx, $here);
     }
-    return array($over, $pairs, $alone, $wheel, $mixed);
+    return array($half, $over, $pairs, $alone, $wheel, $mixed);
 }
 
 /** Does a target carry a 40 and a 40 triple at one of its distances? */
@@ -1452,6 +1534,21 @@ function bk_plan_mixed40tri($here)
         if (in_array('40', $f, true) && in_array('tri', $f, true)) return true;
     }
     return false;
+}
+
+/** Halves of a target carrying two drawings of 40 triple faces ($here: letter => archer). */
+function bk_plan_mixed_half($ctx, $here)
+{
+    $half = 0;
+    for ($d = 0; $d < count(reset($here)['fams']); $d++) {
+        $by = array(); $ph = array();
+        foreach ($here as $l => $o) {
+            $by[$l] = $o['fams'][$d] ?? $o['fams'][0];
+            $ph[$l] = $o['phys'][$d] ?? ($o['phys'][0] ?? $by[$l]);
+        }
+        $half = max($half, bk_target_layout($ctx['disc'], $ctx['rhythm'], $by, $ph)['half']);
+    }
+    return $half;
 }
 
 /**
@@ -1467,7 +1564,9 @@ function bk_plan_room($ctx, $occ, $t, $a)
         $slot = null;
         foreach ($ctx['letters'] as $l) {
             $cost = bk_plan_slot_cost($ctx, $occ, $t, $l, $a);
-            if ($cost !== null && ($slot === null || $cost[1] < $slot[1])) $slot = array($l, $cost[1]);
+            if ($cost === null) continue;
+            $c = 2 * $cost[2] + $cost[1];
+            if ($slot === null || $c < $slot[1]) $slot = array($l, $c);
         }
         if ($slot === null) break;
         $occ[$t][$slot[0]] = $a;
@@ -1589,7 +1688,7 @@ function bk_plan_result($ctx, $places)
     $occ = bk_plan_occupants($ctx, $places);
     $touched = array();
     foreach ($places as $p) $touched[$p['t']] = true;
-    $over = 0; $mixed = 0; $alone = 0; $pairs = 0; $wheel = 0;
+    $over = 0; $mixed = 0; $half = 0; $alone = 0; $pairs = 0; $wheel = 0;
     foreach (array_keys($touched) as $t) {
         list($ia, $ip, $iw) = bk_plan_target_issues($ctx, $occ[$t]);
         $alone += $ia; $pairs += $ip; $wheel += $iw;
@@ -1597,10 +1696,11 @@ function bk_plan_result($ctx, $places)
         foreach ($occ[$t] as $o) $n[$o['club']] = ($n[$o['club']] ?? 0) + 1;
         foreach ($n as $c) $over += max(0, $c - $ctx['max']);
         if (bk_plan_mixed40tri($occ[$t])) $mixed++;
+        $half += bk_plan_mixed_half($ctx, $occ[$t]);
     }
     $unplaced = array();
     foreach (array_keys($ctx['archers']) as $id) if (!isset($places[$id])) $unplaced[] = $id;
     return array('places' => $places, 'unplaced' => $unplaced, 'overQuota' => $over,
-                 'mixed40tri' => $mixed, 'alone' => $alone, 'sameClubPairs' => $pairs,
+                 'mixed40tri' => $mixed, 'mixedHalf' => $half, 'alone' => $alone, 'sameClubPairs' => $pairs,
                  'wheelchairFull' => $wheel, 'wishes' => bk_plan_wishes($ctx, $places));
 }

@@ -360,8 +360,8 @@ les règles d'accès.
 | `UPDATE` | `IdCardElements` | `booking/lib/bib-colour.php:73` | review scope by hand |
 | `INSERT INTO` | `ModulesParameters` | `booking/lib/bib-colour.php:81` | — |
 | `UPDATE` | `Entries` | `booking/lib/clubmoves.php:94` | review scope by hand |
-| `UPDATE` | `Qualifications` | `booking/lib/compose.php:161` | — |
-| `UPDATE` | `Qualifications` | `booking/lib/compose.php:167` | — |
+| `UPDATE` | `Qualifications` | `booking/lib/compose.php:162` | — |
+| `UPDATE` | `Qualifications` | `booking/lib/compose.php:168` | — |
 | `DELETE FROM` | `LookUpEntries` | `booking/lib/fedlic.php:222` | review scope by hand |
 | `UPDATE` | `Entries` | `booking/lib/licences.php:76` | review scope by hand |
 | `UPDATE` | `Qualifications` | `booking/lib/licences.php:104` | — |
@@ -382,7 +382,7 @@ les règles d'accès.
 | `INSERT INTO` | `Qualifications` | `booking/lib/registration.php:754` | — |
 | `UPDATE` | `Entries` | `booking/lib/schema.php:1041` | — |
 | `UPDATE` | `Qualifications` | `booking/lib/targets.php:247` | — |
-| `UPDATE` | `Qualifications` | `booking/lib/targets.php:888` | — |
+| `UPDATE` | `Qualifications` | `booking/lib/targets.php:891` | — |
 | `UPDATE` | `Tournament` | `isk-lib.php:91` | review scope by hand |
 | `DELETE FROM` | `IskDevices` | `isk-lib.php:158` | review scope by hand |
 | `UPDATE` | `IskDevices` | `isk-lib.php:317` | review scope by hand |
@@ -530,10 +530,10 @@ les règles d'accès.
 | `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:1029` | — |
 | `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:1034` | — |
 | `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:1036` | — |
-| `REPLACE INTO` | `BookingFieldUndo` | `booking/lib/compose.php:204` | — |
-| `DELETE FROM` | `BookingAutoPlaces` | `booking/lib/compose.php:241` | — |
-| `REPLACE INTO` | `BookingAutoPlaces` | `booking/lib/compose.php:246` | — |
-| `DELETE FROM` | `BookingFieldUndo` | `booking/lib/compose.php:247` | — |
+| `REPLACE INTO` | `BookingFieldUndo` | `booking/lib/compose.php:205` | — |
+| `DELETE FROM` | `BookingAutoPlaces` | `booking/lib/compose.php:242` | — |
+| `REPLACE INTO` | `BookingAutoPlaces` | `booking/lib/compose.php:247` | — |
+| `DELETE FROM` | `BookingFieldUndo` | `booking/lib/compose.php:248` | — |
 | `UPDATE` | `BookingArchers` | `booking/lib/delegates.php:84` | — |
 | `UPDATE` | `BookingArchers` | `booking/lib/delegates.php:97` | — |
 | `INSERT IGNORE INTO` | `BookingDelegates` | `booking/lib/delegates.php:156` | — |
@@ -633,9 +633,9 @@ les règles d'accès.
 | `REPLACE INTO` | `BookingAutoPlaces` | `booking/lib/targets.php:258` | — |
 | `INSERT IGNORE INTO` | `BookingAutoPlaces` | `booking/lib/targets.php:262` | — |
 | `DELETE FROM` | `BookingAutoPlaces` | `booking/lib/targets.php:268` | — |
-| `UPDATE` | `BookingRegistrations` | `booking/lib/targets.php:862` | — |
-| `UPDATE` | `BookingRegistrations` | `booking/lib/targets.php:878` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/targets.php:1083` | — |
+| `UPDATE` | `BookingRegistrations` | `booking/lib/targets.php:865` | — |
+| `UPDATE` | `BookingRegistrations` | `booking/lib/targets.php:881` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/targets.php:1094` | — |
 | `INSERT INTO` | `BookingArchers` | `booking/lib/transfer.php:514` | — |
 | `INSERT INTO` | `AuthShare` | `booking/lib/transfer.php:536` | — |
 | `INSERT IGNORE INTO` | `AuthShareClub` | `booking/lib/transfer.php:543` | — |

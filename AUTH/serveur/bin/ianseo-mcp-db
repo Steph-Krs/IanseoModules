@@ -5,15 +5,18 @@
 # service, and again when the "Server state" page asks for it (a new version may read one more table).
 #
 #   sudo ianseo-mcp-db            creates or renews the accounts, then checks them
-#   sudo ianseo-mcp-db --remove   deletes them: the service closes
+#   sudo ianseo-mcp-db --remove   deletes these two accounts: the service closes
 #
 # What an assistant asks for is read under these accounts. They can only read, and nothing that names a
 # person: the archer's account has no right on the tables of people (their own rows are put in temporary
 # tables, mcp/lib/people.php), the organiser's one reads the entries without names, licences nor birth
 # dates. Passwords, sessions, licence file, settings and logs are out of reach of both.
 #
-# The lists below are part of this file on purpose: it is run by root, so it takes nothing but the name
-# of the database from files the web server can write. The passwords are random, never shown, and
+# The usual account of ianseo receives one more right, CREATE TEMPORARY TABLES: the check compares both
+# accounts on the same temporary tables, and closes every tool that needs them when this one cannot.
+#
+# The lists below are part of this file on purpose: it is run by root, so it takes nothing but the names
+# of the database and of ianseo's account from files the web server can write. The passwords are random, never shown, and
 # written by www-data in config.local.json.
 set -euo pipefail
 
@@ -72,6 +75,7 @@ CONF="$ROOT/Common/config.inc.php"
 DB="$(sed -nE "s/^[[:space:]]*\\\$CFG->DB_NAME[[:space:]]*=[[:space:]]*['\"]([A-Za-z0-9_]+)['\"].*/\1/p" "$CONF" | tail -n 1)"
 [ -n "$DB" ] || die "Name of the database not found in $CONF."
 CRON="$ROOT/Modules/Custom/AUTH/cron/assistants.php"
+USUAL="$(sed -nE "s/^[[:space:]]*\\\$CFG->R_USER[[:space:]]*=[[:space:]]*['\"]([A-Za-z0-9_.-]+)['\"].*/\1/p" "$CONF" | tail -n 1)"
 
 if [ "$MODE" = --remove ]; then
     { account "$ARCHER_USER" ''; account "$ORG_USER" ''; } | $MYSQL
@@ -85,6 +89,11 @@ P1="$(openssl rand -hex 24)"
 P2="$(openssl rand -hex 24)"
 { account "$ARCHER_USER" "$P1"; rights "$ARCHER_USER" "$ARCHER_TABLES" "$ARCHER_COLUMNS"
   account "$ORG_USER" "$P2"; rights "$ORG_USER" "$ORG_TABLES" "$ORG_COLUMNS"; } | $MYSQL
+# Only on the accounts that exist: a GRANT to a new user@host could create it, without a password.
+GRANTS=""
+[ -z "$USUAL" ] || GRANTS="$($MYSQL -N -r -e "SELECT CONCAT('GRANT CREATE TEMPORARY TABLES ON \`$DB\`.* TO ', QUOTE(User), '@', QUOTE(Host), ';') FROM mysql.user WHERE User = '$USUAL' AND Host <> ''")"
+if [ -n "$GRANTS" ]; then echo "$GRANTS" | $MYSQL
+else echo "Account of ianseo not found: give it CREATE TEMPORARY TABLES on $DB, or the check below closes most tools." >&2; fi
 printf '%s\n%s\n%s\n%s\n' "$ARCHER_USER" "$P1" "$ORG_USER" "$P2" | sudo -u "$WEB" php "$CRON" --save-accounts
 echo "Accounts created. Checking what the tools answer with them (about a minute):"
 sudo -u "$WEB" php "$CRON" --check

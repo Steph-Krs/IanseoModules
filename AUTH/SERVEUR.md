@@ -371,7 +371,7 @@ applied to the site.
 ### 6.2 MySQL
 - `bind-address = 127.0.0.1` (never exposed).
 - Dedicated `ianseo` user limited to the `ianseo` database
-  (`GRANT SELECT,INSERT,UPDATE,DELETE,CREATE,ALTER,INDEX,DROP ON ianseo.* …`),
+  (`GRANT SELECT,INSERT,UPDATE,DELETE,CREATE,ALTER,INDEX,DROP,CREATE TEMPORARY TABLES ON ianseo.* …`),
   **no** `FILE`, `SUPER`, `GRANT`. Long generated password.
   Add `CREATE VIEW, SHOW VIEW` for the update to 1.2.0: the tables renamed then keep their old
   name as a view, for the files deployed until the next deployment (README_AUTH.md › Database).
@@ -1409,7 +1409,8 @@ company's network, over https, on port 443 only. **MariaDB is needed**, except f
    sudo install -m 0750 -o root -g root /var/www/ianseo/Modules/Custom/AUTH/serveur/bin/ianseo-mcp-db /usr/local/bin/
    sudo ianseo-mcp-db
    ```
-   The command ends with a check: every tool must answer the same under its own account and under the usual one.
+   It also gives ianseo's own account the right `CREATE TEMPORARY TABLES`, which the check needs.
+   The command ends with this check: every tool must answer the same under its own account and under the usual one.
    The nightly maintenance does it again, and after an update of the module the tools stay closed until then (or until
    `sudo -u www-data php …/AUTH/cron/assistants.php --check`); a tool that differs closes, the page and the "Server state" say so. A tool with
    nothing to compare yet (no survey answered, no payment…) stays closed until there is. It usually

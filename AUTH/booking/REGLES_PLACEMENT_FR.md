@@ -103,6 +103,13 @@ famille, vont sur deux moitiés différentes (A-C d'un côté, B-D de l'autre), 
 terrain, l'équipe qui pose les blasons ne peut ainsi pas se tromper. Quand une solution sans aucun
 mélange existe sans cible de plus, elle est prise.
 
+**Dernier recours** : quand un archer resterait sinon sans cible, un trispot classique et un trispot
+poulies de 40 peuvent partager une moitié — le règlement l'autorise. Exemple : 57 classiques et
+16 poulies ; les classiques laissent une place sur une moitié, et il ne reste qu'un poulies pour la
+prendre. Le placement mélange alors le moins de moitiés possible, et revient à une disposition sans
+mélange dès qu'il y en a une. La cible est signalée à l'organisateur, pour l'équipe qui pose les
+blasons. Jamais avec des trispots de 60 : les deux archers de la moitié tirent sur le même.
+
 Exemple : un 60 en A peut côtoyer un 40 en B ou en D, **jamais en C**. Un 40 à côté d'un trispot
 est possible mais évité (une cible de plus si le terrain l'a), et signalé.
 
@@ -145,7 +152,8 @@ seulement prévenu). Au-delà de 4, ancienne règle : jamais 4 archers sur sa ci
 1. **Tout le monde a une cible.** Si le placement laisse quelqu'un sans cible, une seconde découpe
    qui ne mélange jamais deux blasons sur une cible est essayée, et gardée si elle place plus
    d'archers : sur un départ plein, un archer peut alors rester seul sur sa cible (cible réservée
-   à son blason) plutôt qu'un autre reste sans cible.
+   à son blason) plutôt qu'un autre reste sans cible. S'il reste encore quelqu'un, un trispot classique
+   et un trispot poulies de 40 peuvent partager une moitié (voir « La butte en salle »).
 2. **Au moins 6 cibles occupées** (2 archers ou plus) par départ, règle du règlement avec les
    3 clubs : tant que les 6 cibles ne sont pas atteintes, on étale ; au-delà, on complète les
    cibles normalement. Jamais une cible d'un seul archer pour atteindre le minimum. Réglage de la
@@ -223,7 +231,8 @@ sont pleines. La composition finale se fait donc de préférence une fois les in
 6. Vœux de lettre encore non tenus, du plus ancien au plus récent : échanges qui n'aggravent aucune
    règle.
 7. S'il reste des archers sans cible : la même chose avec une découpe par blason (voir « Tout le
-   monde a une cible »), gardée si elle en laisse moins.
+   monde a une cible »), gardée si elle en laisse moins ; puis tout le plan avec le dernier recours (un
+   trispot classique et un trispot poulies de 40 sur une moitié), à la même condition.
 8. Si des archers qui ne bougent pas tiennent une partie d'une cible : second plan où leurs places
    libres sont d'abord données à des archers du même profil, gardé s'il est meilleur.
 9. Amélioration locale (voir « Qui est replacé »).

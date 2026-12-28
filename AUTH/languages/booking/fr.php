@@ -1229,6 +1229,7 @@ $lang['TgAlone']              = 'Cible {$a} : un archer seul';
 $lang['TgSameClubPair']       = 'Cible {$a[target]} : 2 archers du club {$a[club]} seuls (ils se marqueraient)';
 $lang['TgWheelTarget']         = 'Cible {$a} : la place voisine d\'un archer en fauteuil ou avec potence est occupée';
 $lang['TgFacesClash']          = 'Cible {$a} : blasons qui ne peuvent pas partager la cible (une famille de blasons par moitié de butte : A et C à gauche, B et D à droite)';
+$lang['TgHalfMixed']          = 'Cible {$a} : un trispot classique et un trispot poulies sur la même moitié de butte (A-C ou B-D). Autorisé ; à signaler à l\'équipe qui pose les blasons.';
 $lang['TgWishes']             = 'Souhaits des archers : {$a[ok]} sur {$a[all]} satisfait(s).';
 $lang['TgLocked']             = 'Les participants de cette compétition sont verrouillés.';
 $lang['TgFreed']              = 'Départ {$a[dep]} : {$a[n]} place(s) libérée(s).';

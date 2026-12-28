@@ -75,7 +75,8 @@ function bk_compose_plan($read, $mode, $first)
         for ($k = $need; $k < count($range); $k++) {
             $in['targets'] = array_slice($range, 0, $k);
             $try = bk_plan_session($in);
-            if (count($try['unplaced']) <= count($res['unplaced'])) { $res = $try; break; }
+            // Never two drawings on a half just to use fewer targets: that is a last resort.
+            if (count($try['unplaced']) <= count($res['unplaced']) && $try['mixedHalf'] <= $res['mixedHalf']) { $res = $try; break; }
         }
         $caps = bk_compose_caps($in, $res['places']);
     }

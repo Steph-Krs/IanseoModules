@@ -100,6 +100,13 @@ the same family, go on two different halves (A-C on one side, B-D on the other),
 The field team setting the faces cannot then make a mistake. When a solution without any mixing
 exists without one more target, it is taken.
 
+**Last resort**: when an archer would otherwise have no target, a recurve and a compound 40 triple face
+may share a half — the regulations allow it. Example: 57 recurve and 16 compound archers; the recurve
+archers leave one place on a half, and only a compound archer is left to take it. The placement then
+mixes as few halves as possible, and goes back to a layout without mixing as soon as there is one. The
+target is shown to the organiser, for the team setting the faces. Never with 60 triple faces: the two
+archers of the half shoot the same one.
+
 Example: a 60 in A may stand beside a 40 in B or in D, **never in C**. A 40 beside a triple face is
 possible but avoided (one more target when the field has it), and reported.
 
@@ -139,7 +146,8 @@ organiser is only told). Beyond 4, the former rule: never 4 archers on their tar
 1. **Everyone gets a target.** When the placement leaves someone without a target, a second cut
    that never mixes two faces on a target is tried, and kept if it places more archers: on a full
    session, an archer may then shoot alone on their target (a target reserved to their face)
-   rather than another archer having none.
+   rather than another archer having none. Then, if somebody is still left out, a recurve and a compound
+   40 triple face may share a half (see "The indoor buttress").
 2. **At least 6 targets in use** (2 archers or more) per session, rule of the regulations with the
    3 clubs: while the 6 targets are not reached, the archers are spread; beyond, the targets are
    filled normally. Never a target of a single archer to reach the minimum. Competition setting
@@ -212,7 +220,8 @@ is therefore best done once registrations are closed.
 5. The archers left go where they can; last moves for the B.1.2 rules.
 6. Letter wishes still unmet, from the oldest to the newest: swaps that make no rule worse.
 7. When archers are still without a target: the same with a cut per face (see "Everyone gets a
-   target"), kept if it leaves fewer of them.
+   target"), kept if it leaves fewer of them; then the whole plan again with the last resort (a recurve
+   and a compound 40 triple face on one half), on the same condition.
 8. When archers who do not move hold part of a target: a second plan where their free places go
    first to archers of the same profile, kept when better.
 9. Local improvement (see "Who is placed again").

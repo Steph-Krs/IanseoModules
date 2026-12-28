@@ -460,10 +460,13 @@ function bk_profile_base(&$ctx)
     $static = $src;
     $static['fixed'] = $fixed;
     $static['archers'] = array();
+    // The room a last resort still gives counts (bk_plan_session): the re-planning reaches it.
+    $static['loose'] = true;
     $ctx['plan'] = bk_plan_ctx($static);
     $ctx['occ'] = bk_plan_occupants($ctx['plan'], array());
     $hard = $ctx['in'];
     $hard['archers'] = array();
+    $hard['loose'] = true;
     $ctx['hard'] = bk_plan_ctx($hard);
     $ctx['hardOcc'] = bk_plan_occupants($ctx['hard'], array());
 }
@@ -907,7 +910,9 @@ function bk_clear_session($tourId, $sessionOrder)
  * with 2 archers or more against the minimum, archers alone, two archers of one club alone,
  * the place beside a wheelchair archer taken, faces that cannot share their target (one
  * family per half of the buttress indoors, sharing rules outdoors, one distance), archers not
- * placed, the same licence twice.
+ * placed, the same licence twice. `moities`: targets where a recurve and a compound 40 triple
+ * face share a half, which the regulations allow — said for the team putting the faces up, not a
+ * breach.
  */
 function bk_rules_check($tourId, $cfg)
 {
@@ -948,7 +953,7 @@ function bk_rules_check($tourId, $cfg)
         }
 
         // Wheelchair and faces, from the placement rules (lib/placement.php).
-        $fauteuil = array(); $blasons = array();
+        $fauteuil = array(); $blasons = array(); $moities = array();
         $data = bk_plan_read($tourId, $order, $cfg);
         if ($data !== null) {
             $ctx = bk_plan_ctx($data['in']);
@@ -956,16 +961,21 @@ function bk_rules_check($tourId, $cfg)
                 if (bk_plan_target_issues($ctx, $here)[2]) $fauteuil[] = $cible;
                 $ok = count(array_unique(array_map(function ($o) { return $o['dk']; }, $here))) === 1;
                 $nd = count(reset($here)['fams']);
+                $half = 0;
                 for ($d = 0; $ok && $d < $nd; $d++) {
                     $by = array(); $ph = array();
                     foreach ($here as $l => $o) {
                         $by[$l] = $o['fams'][$d] ?? $o['fams'][0];
                         $ph[$l] = $o['phys'][$d] ?? ($o['phys'][0] ?? $by[$l]);
                     }
-                    $ok = bk_target_layout($ctx['disc'], $ctx['rhythm'], $by, $ph)['ok'];
+                    $r = bk_target_layout($ctx['disc'], $ctx['rhythm'], $by, $ph);
+                    $ok = $r['ok'] || $r['half'];
+                    $half = max($half, $r['half']);
                 }
                 if (!$ok) $blasons[] = $cible;
+                elseif ($half) $moities[] = $cible;
             }
+            sort($moities);
             sort($fauteuil);
             sort($blasons);
         }
@@ -1012,6 +1022,7 @@ function bk_rules_check($tourId, $cfg)
             'paires'     => $paires,
             'fauteuil'   => $fauteuil,
             'blasons'    => $blasons,
+            'moities'    => $moities,
             'ok'         => !$exces && count($clubs) >= $minClubs && $remplies >= $minTargets && $nonPlaces === 0 && !$doublons && !$meme
                             && !$seuls && !$paires && !$fauteuil && !$blasons,
         );

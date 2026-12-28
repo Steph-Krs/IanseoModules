@@ -1230,6 +1230,7 @@ $lang['TgAlone']              = 'Piazzola {$a}: un arciere da solo';
 $lang['TgSameClubPair']       = 'Piazzola {$a[target]}: 2 arcieri della società {$a[club]} da soli (si segnerebbero a vicenda)';
 $lang['TgWheelTarget']         = 'Piazzola {$a}: il posto accanto a un arciere in carrozzina o con supporto per l\'arco è occupato';
 $lang['TgFacesClash']          = 'Piazzola {$a}: bersagli che non possono condividere la piazzola (una famiglia di bersagli per metà del paglione: A e C a sinistra, B e D a destra)';
+$lang['TgHalfMixed']          = 'Piazzola {$a}: un trispot ricurvo e un trispot compound sulla stessa metà del paglione (A-C o B-D). Consentito; da segnalare a chi posiziona i bersagli.';
 $lang['TgWishes']             = 'Preferenze degli arcieri: {$a[ok]} su {$a[all]} soddisfatta/e.';
 $lang['TgLocked']             = 'I partecipanti di questa competizione sono bloccati.';
 $lang['TgFreed']              = 'Turno {$a[dep]}: {$a[n]} posto/i liberato/i.';

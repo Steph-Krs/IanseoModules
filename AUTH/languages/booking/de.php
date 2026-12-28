@@ -1230,6 +1230,7 @@ $lang['TgAlone']              = 'Scheibe {$a}: ein Schütze allein';
 $lang['TgSameClubPair']       = 'Scheibe {$a[target]}: 2 Schützen des Vereins {$a[club]} allein (sie würden sich gegenseitig schreiben)';
 $lang['TgWheelTarget']         = 'Scheibe {$a}: Der Platz neben einem Schützen im Rollstuhl oder mit Bogenstütze ist belegt';
 $lang['TgFacesClash']          = 'Scheibe {$a}: Auflagen, die sich die Scheibe nicht teilen können (eine Auflagenfamilie pro Scheibenhälfte: A und C links, B und D rechts)';
+$lang['TgHalfMixed']          = 'Scheibe {$a}: eine Recurve- und eine Compound-Dreifachauflage auf derselben Scheibenhälfte (A-C oder B-D). Erlaubt; dem Team, das die Auflagen anbringt, mitteilen.';
 $lang['TgWishes']             = 'Wünsche der Schützen: {$a[ok]} von {$a[all]} erfüllt.';
 $lang['TgLocked']             = 'Die Teilnehmer dieses Turniers sind gesperrt.';
 $lang['TgFreed']              = 'Durchgang {$a[dep]}: {$a[n]} Platz/Plätze freigegeben.';

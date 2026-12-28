@@ -1231,6 +1231,7 @@ $lang['TgAlone']              = 'Target {$a}: an archer alone';
 $lang['TgSameClubPair']       = 'Target {$a[target]}: 2 archers of club {$a[club]} alone (they would mark each other)';
 $lang['TgWheelTarget']         = 'Target {$a}: the place beside an archer in a wheelchair or with a bow stand is taken';
 $lang['TgFacesClash']          = 'Target {$a}: faces that cannot share the target (one family of faces per half of the buttress: A and C on the left, B and D on the right)';
+$lang['TgHalfMixed']          = 'Target {$a}: a recurve and a compound triple face on the same half of the buttress (A-C or B-D). Allowed; to be told to the team putting the faces up.';
 $lang['TgWishes']             = 'Archers\' wishes: {$a[ok]} of {$a[all]} met.';
 $lang['TgLocked']             = 'The participants of this competition are locked.';
 $lang['TgFreed']              = 'Session {$a[dep]}: {$a[n]} place(s) freed.';
