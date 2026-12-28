@@ -6,8 +6,8 @@
  *
  *   ?e=<EnId>         a shoot of this server: compared with the competition, the category, or an
  *                     archer of the competition picked in a list (?cmp=<EnId>: that archer's figures,
- *                     as JSON) — once the results are public (competition over, or results shown by
- *                     the organiser), the same results ianseo publishes.
+ *                     as JSON) — once the results are public (bk_cs_can_compare), the same results
+ *                     ianseo publishes.
  *   ?wa=<id>&c=<cat>  a World Archery result of the athlete the archer linked (lib/wahistory.php),
  *                     hosted here or not: the archer's own arrows only, never the other athletes —
  *                     nothing is fetched on people who are not on this server.

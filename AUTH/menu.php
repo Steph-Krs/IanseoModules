@@ -71,10 +71,10 @@ if ($_aut_on && !aut_is_localhost() && !empty($ret['MODS']) && is_array($ret['MO
     });
 }
 
-/* ---- Export and import of a competition WITH the module's data (booking/lib/transfer.php):
-       "Export with AUTH" right after the Set's "Export for FFTA" (end of the Exports sub-menu
-       otherwise), "Import of a competition with AUTH" right after the core's import. The sub-menu
-       is found by its links: a module before may have renumbered the menu. Menu keys kept. ---- */
+/* ---- Export of a competition WITH the module's data (booking/lib/transfer.php), right after the
+       Set's "Export for FFTA" (end of the Exports sub-menu otherwise), and one import page for every
+       file (import.php) behind the core's own entry. The sub-menu is found by its links: a module
+       before may have renumbered the menu. Menu keys kept. ---- */
 if (!$_aut_vol && !empty($ret['COMP']) && is_array($ret['COMP'])) {
     $_aut_xdir = $CFG->ROOT_DIR . 'Modules/Custom/AUTH/booking/admin/';
     if (!empty($on) && empty($_SESSION['AUTH_RO']) && isset($acl)
@@ -99,15 +99,11 @@ if (!$_aut_vol && !empty($ret['COMP']) && is_array($ret['COMP'])) {
             break;
         }
     }
-    $_aut_new = array();
+    // One import page for every kind of file (import.php): the core's entry leads there.
     foreach ($ret['COMP'] as $_aut_k => $_aut_v) {
-        if (is_int($_aut_k)) $_aut_new[] = $_aut_v; else $_aut_new[$_aut_k] = $_aut_v;
-        if (is_string($_aut_v) && strpos($_aut_v, 'Tournament/TournamentImport.php') !== false) {
-            $_aut_new[] = aut_t('XferMenuImport') . '|' . $_aut_xdir . 'transfer-import.php';
-        }
+        if (is_string($_aut_v)) $ret['COMP'][$_aut_k] = str_replace('Tournament/TournamentImport.php', 'Modules/Custom/AUTH/import.php', $_aut_v);
     }
-    $ret['COMP'] = $_aut_new;
-    unset($_aut_xdir, $_aut_k, $_aut_v, $_aut_at, $_aut_is, $_aut_i, $_aut_item, $_aut_entry, $_aut_new);
+    unset($_aut_xdir, $_aut_k, $_aut_v, $_aut_at, $_aut_is, $_aut_i, $_aut_item, $_aut_entry);
 }
 
 /* ---- Modules switched off on this server (admin/modules.php): what they add to the menus is taken
@@ -375,31 +371,6 @@ document.addEventListener('DOMContentLoaded', function () {
         var tr = a.closest('tr');
         if (tr) tr.remove();
     });
-});
-</script>
-
-JS;
-}
-
-/* ---- Import page of a competition (ianseo core, not editable): warns that a competition set
-       up outside this server is not guaranteed to work. The ISK Pro/Live case is reported AFTER
-       the import (flash of aut_isk_enforce, "when detected"). ---- */
-if ($_aut_on && strcasecmp(aut_script_rel(), '/Tournament/TournamentImport.php') === 0) {
-    // A file of "Export with AUTH" imported here would lose the module's data: the way to the
-    // module's import is given just under the warning.
-    echo '<script>var AUT_IMPORT_WARN = ' . json_encode(aut_t('ImportWarn') . '<br><br>'
-        . aut_t('XferImportNote', $CFG->ROOT_DIR . 'Modules/Custom/AUTH/booking/admin/transfer-import.php')) . ";</script>\n";
-    echo <<<'JS'
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    var form = document.querySelector('form[enctype="multipart/form-data"]');
-    if (!form) return;
-    var box = document.createElement('div');
-    box.style.cssText = 'max-width:640px; margin:14px auto; text-align:left; background:#fff8e1;'
-        + ' border:1px solid #e0a800; border-radius:6px; padding:12px 16px; color:#5b4300;'
-        + ' font:13px Verdana,Arial,sans-serif; line-height:1.5;';
-    box.innerHTML = AUT_IMPORT_WARN;
-    form.parentNode.insertBefore(box, form);
 });
 </script>
 

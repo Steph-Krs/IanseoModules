@@ -2,13 +2,12 @@
 /**
  * lib/club.php — registration by a club manager.
  *
- * Standalone: the module NEVER `require`s AUTH and does not assume it is there.
  * Two sources of rights, added together:
- *   1. BookingClubManagers — the module's own table, filled by the administrator. This is the
- *      fallback that makes the feature usable without any accounts module.
- *   2. The ianseo session, IF an accounts module set one: read-only use of
- *      $_SESSION['AUTH_ROLE'] / ['AUTH_SCOPE'] (session convention shared by the modules).
- *      No AUTH function is called.
+ *   1. BookingClubManagers — filled by the administrator, without any organiser account.
+ *   2. The organiser account signed in in the same browser (club, department, region), checked
+ *      again at each page (aut_space_org_session: account active, session not closed). What the PHP
+ *      session says is not enough: the archer's pages skip the organisers' checks, and a disabled
+ *      account would keep its club until its next page there.
  */
 
 if (defined('BK_CLUB_LOADED')) return;
@@ -31,9 +30,12 @@ function bk_manager_scopes($archer)
         while ($r = safe_fetch($rs)) $out[] = $r->BmClub;
     }
 
-    // Session of an accounts module, if there is one — never required.
-    $role  = (string) ($_SESSION['AUTH_ROLE'] ?? '');
-    $scope = (string) ($_SESSION['AUTH_SCOPE'] ?? '');
+    // The view of the organiser's session, else the account's own (as aut_request_bootstrap).
+    require_once dirname(__DIR__, 2) . '/space-lib.php';
+    $org   = aut_space_org_session();
+    $view  = $org && (string) $org->AsnRole !== '';
+    $role  = $org ? (string) ($view ? $org->AsnRole : $org->AuRole) : '';
+    $scope = $org ? (string) ($view ? $org->AsnScope : $org->AuScope) : '';
     if ($scope !== '' && in_array($role, array('CLUB', 'CD', 'CR'), true)) {
         if ($role === 'CD')      $out[] = '__' . $scope . '%';
         elseif ($role === 'CR')  $out[] = $scope . '%';

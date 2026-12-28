@@ -1559,11 +1559,15 @@ function bk_comp_sessions_read($tourId)
                    WHERE DiTournament = $tourId AND DiSession = SesOrder
                      AND DiType = 'Q' AND DiDistance = 1 LIMIT 1) AS SesStart,
                 (SesTar4Session * SesAth4Target) AS Places,
-                (SELECT COUNT(*)
-                   FROM Qualifications
-                   INNER JOIN Entries ON EnId = QuId AND EnTournament = $tourId
-                  WHERE QuSession = SesOrder) AS Pris
+                COALESCE(Taken, 0) AS Pris
         FROM Session
+        /* Counted once for all the departures, from the participants of this competition: the
+           optimiser may otherwise read those of every competition on the same departure number. */
+        LEFT JOIN (SELECT QuSession AS TakenOn, COUNT(*) AS Taken
+                     FROM Entries
+                     STRAIGHT_JOIN Qualifications ON QuId = EnId
+                    WHERE EnTournament = $tourId
+                    GROUP BY QuSession) AS BkTaken ON TakenOn = SesOrder
         WHERE SesTournament = $tourId AND SesType = 'Q'
         ORDER BY SesOrder");
     $out = array();

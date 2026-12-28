@@ -241,6 +241,18 @@ function bk_reg_existing($tourId, $licence)
     return $out;
 }
 
+/**
+ * The face of a category when nobody chose one (registered by a club manager): the first the
+ * registration form offers, 0 when the category has none.
+ */
+function bk_reg_default_face($tourId, $division, $class)
+{
+    require_once __DIR__ . '/caps.php';
+    return intval(bk_with_tournament($tourId, function () use ($tourId, $division, $class) {
+        return array_key_first(bk_caps_face_choices($tourId, $division, $class));
+    }));
+}
+
 /** Places left on a departure (0 when the departure does not exist). */
 function bk_reg_session_left($tourId, $order)
 {
@@ -515,7 +527,6 @@ function bk_reg_org_unregister($tourId, $enId)
     if (!bk_reg_lock($tourId)) return array('ok' => false, 'msg' => bk_t('RegBusy'));
     try {
         if (!bk_reg_remove($tourId, $enId)) return array('ok' => false, 'msg' => bk_t('RgLocked'));
-        safe_w_sql("DELETE FROM BookingRegistrations WHERE BrEnId = $enId AND BrTournament = $tourId");
     } finally {
         bk_reg_unlock($tourId);
     }
@@ -523,6 +534,13 @@ function bk_reg_org_unregister($tourId, $enId)
     require_once __DIR__ . '/waitlist.php';
     bk_waitlist_process($tourId);
     return array('ok' => true, 'msg' => '');
+}
+
+/** The position an archer asks for on their target, as sent by a form: a letter or two, nothing else. */
+function bk_wish_letter($v)
+{
+    // bytes: only ASCII letters are left
+    return substr(preg_replace('/[^A-Z]/', '', strtoupper((string) $v)), 0, 2);
 }
 
 /**
@@ -568,6 +586,8 @@ function bk_register($tourId, $lue, $division, $class, $sessionOrder, $request, 
 
     if (!bk_reg_lock($tourId)) return array('ok' => false, 'msg' => bk_t('RegBusy'));
     try {
+        // Neither the waiting list itself nor the organiser: the list comes first.
+        $direct = empty($opts['from_wait']) && empty($opts['skip_capacity']);
         $mineOn = function () use ($tourId, $lue, $sessionOrder) {
             foreach (bk_reg_existing($tourId, $lue->LueCode) as $e) {
                 if (intval($e->QuSession) === intval($sessionOrder)) return true;
@@ -575,7 +595,7 @@ function bk_register($tourId, $lue, $division, $class, $sessionOrder, $request, 
             return false;
         };
         $wasOn = $mineOn();
-        if (empty($opts['from_wait']) && empty($opts['skip_capacity'])) {
+        if ($direct) {
             require_once __DIR__ . '/waitlist.php';
             bk_waitlist_process($tourId);
         }
@@ -583,22 +603,34 @@ function bk_register($tourId, $lue, $division, $class, $sessionOrder, $request, 
             // The waiting list has just given this archer the place they came for.
             return array('ok' => false, 'msg' => bk_t($wasOn ? 'RgAlreadyDep' : 'RgFromWait'));
         }
+        // One registration per archer (option of level 3), asked again once alone: two requests on
+        // two departures may have come at the same moment.
+        if (empty($opts['skip_capacity']) && !empty(bk_comp_config($tourId)->BcSingleReg) && bk_reg_existing($tourId, $lue->LueCode)) {
+            return array('ok' => false, 'msg' => bk_t('RgSingleOnly'));
+        }
         // A departure where every registration waits for the organiser (BdWaitAll): only the
         // waiting list registers on it — the form puts the archer on it (register-comp.php).
-        if (empty($opts['from_wait']) && empty($opts['skip_capacity'])) {
+        if ($direct) {
             $rules = bk_session_rules($tourId);
             if (!empty($rules[intval($sessionOrder)]->BdWaitAll)) return array('ok' => false, 'msg' => bk_t('RgDepWaitAll'));
         }
-        if (empty($opts['skip_capacity']) && bk_reg_session_left($tourId, $sessionOrder) < 1) {
-            return array('ok' => false, 'msg' => bk_t('RgDepFull'));
+        for ($turn = 1; ; $turn++) {
+            if (empty($opts['skip_capacity']) && bk_reg_session_left($tourId, $sessionOrder) < 1) {
+                return array('ok' => false, 'msg' => bk_t('RgDepFull'));
+            }
+            $res = bk_register_write($tourId, $lue, $division, $class, $sessionOrder, $request, $by,
+                $opts + array('list_first' => $direct && $turn < BK_WAIT_TURNS));
+            if (empty($res['again'])) break;
+            // A place freed since the list was served: it is the list's, served again first.
+            bk_waitlist_process($tourId);
+            if ($mineOn()) return array('ok' => false, 'msg' => bk_t('RgFromWait'));
         }
-        $res = bk_register_write($tourId, $lue, $division, $class, $sessionOrder, $request, $by, $opts);
         // The last place of a departure may open another one, for good (lib/sessionrules.php).
         if (!empty($res['ok'])) bk_session_autoopen($tourId);
         // Registered directly: the archer's waiting request for this departure (or for any) is
         // met — it would otherwise register them a second time later.
         if (!empty($res['ok']) && empty($opts['from_wait'])) {
-            safe_w_sql("UPDATE BookingWaitlist SET BwStatus = 2, BwSeen = 0, BwNote = " . StrSafe_DB(mb_substr(bk_t('WlServedDirect'), 0, 120)) . "
+            safe_w_sql("UPDATE BookingWaitlist SET BwStatus = 2, BwSeen = 0, BwNote = '@WlServedDirect'
                 WHERE BwTournament = $tourId AND BwStatus = 0 AND BwReturn = 0
                   AND BwLicence = " . StrSafe_DB(bk_clean_licence($lue->LueCode)) . " AND BwDivision = " . StrSafe_DB($division) . "
                   AND BwSession IN (0, " . intval($sessionOrder) . ")");
@@ -652,9 +684,10 @@ function bk_register_write($tourId, $lue, $division, $class, $sessionOrder, $req
         if (empty($opts['skip_capacity']) && function_exists('bk_profile_remaining')) {
             $rem = bk_profile_remaining($tourId, $sessionOrder, $division, $class, $face, $wheel);
             if ($rem !== null && $rem < 1) {
-                return array('ok' => false, 'msg' => bk_t('RgProfileFull'));
+                return array('ok' => false, 'full' => true, 'msg' => bk_t('RgProfileFull'));
             }
         }
+        if (!empty($opts['list_first']) && bk_waitlist_moved($tourId)) return array('ok' => false, 'again' => true);
 
         // Events (lib/events.php): what the archer chose, within what the category is offered
         // and the championship's area. Inserted with "Tir Ind." alone; bk_events_normalise then
@@ -669,6 +702,23 @@ function bk_register_write($tourId, $lue, $division, $class, $sessionOrder, $req
         } else {
             $carry = bk_ev_flags($offer, 0);
         }
+
+        // Lookup table the archer comes from (EnIocCode), always written, as the core's entry form
+        // does (PopEdit.php: the table chosen). An empty one is not "the competition's": the FFTA
+        // export (Modules/Sets/FR/exports) writes the licence only for EnIocCode = 'FRA' and
+        // 999999 otherwise — real case, every online registration lost its licence in the TXT.
+        $to = safe_fetch(safe_r_sql("SELECT ToIocCode, ToNumDist FROM Tournament WHERE ToId = $tourId"));
+        $ioc = (string) ($lue->LueIocCode ?: ($to ? $to->ToIocCode : ''));
+
+        // Wishes (position, same target as, other request): offered to every archer.
+        $wLetter = bk_wish_letter($opts['letter'] ?? '');
+        $wWith   = bk_clean_licence($opts['with'] ?? '');
+        $wReq    = mb_substr(trim((string) $request), 0, 2000);
+
+        // Validation by the organiser goes through the waiting list (BdWaitAll, lib/waitlist.php):
+        // a registration written is always validated. BrValidated = 0 is left only by the former
+        // "validate each registration by hand" option (schema v55), handled on the organiser's page.
+        $validated = 1;
 
         $sql = "EnTournament = $tourId,
             EnDivision = "   . StrSafe_DB($division) . ",
@@ -686,64 +736,23 @@ function bk_register_write($tourId, $lue, $division, $class, $sessionOrder, $req
             EnTargetFace = $face,
             EnWChair = $wheel,
             EnStatus = 1,
+            EnIocCode = " . StrSafe_DB($ioc) . ",
             EnIndClEvent = 1, EnTeamClEvent = 0,
             EnIndFEvent = 0, EnTeamFEvent = 0, EnTeamMixEvent = 0";
 
+        // The three rows of a registration together or not at all: a stop in between left a
+        // participant nobody saw, still owing the entry fee. The recalculations come after: the
+        // core reads through its other connection, which does not see a transaction in progress.
+        safe_w_BeginTransaction();
         safe_w_sql("INSERT INTO Entries SET EnTimestamp = '$now', EnMainInfoUpdate = '$now', $sql");
         $enId = intval(safe_w_last_id());
-        if (!$enId) return array('ok' => false, 'msg' => bk_t('RegFailed'));
-
-        // Lookup table the archer comes from (EnIocCode), always written, as the core's entry form
-        // does (PopEdit.php: the table chosen). An empty one is not "the competition's": the FFTA
-        // export (Modules/Sets/FR/exports) writes the licence only for EnIocCode = 'FRA' and
-        // 999999 otherwise — real case, every online registration lost its licence in the TXT.
-        $rs = safe_r_sql("SELECT ToIocCode FROM Tournament WHERE ToId = $tourId");
-        $to = safe_fetch($rs);
-        $ioc = (string) ($lue->LueIocCode ?: ($to ? $to->ToIocCode : ''));
-        if ($ioc !== '') {
-            safe_w_sql("UPDATE Entries SET EnIocCode = " . StrSafe_DB($ioc)
-                . ", EnTimestamp = EnTimestamp WHERE EnId = $enId");
+        if (!$enId) {
+            safe_w_Rollback();
+            return array('ok' => false, 'msg' => bk_t('RegFailed'));
         }
-
-        // Matching Qualifications row (1:1, QuId = EnId), then the departure.
+        // Matching Qualifications row (1:1, QuId = EnId), with the departure.
         safe_w_sql("INSERT INTO Qualifications (QuId, QuSession, QuTarget, QuLetter) VALUES ($enId, "
             . intval($sessionOrder) . ", 0, '')");
-
-        // The events go to the first shoot of the competition with this weapon — this one, or
-        // an earlier departure registered before.
-        if ($carry === null) {
-            $carry = array_fill_keys(bk_ev_carry_cols(), 0);
-            foreach ($sameBow as $sb) foreach (bk_ev_carry_cols() as $c) if (intval($sb->$c) === 1) $carry[$c] = 1;
-            $carry = bk_ev_constrain($offer, $carry);
-        }
-        $changed = bk_events_normalise($tourId, $lue->LueCode, $division, $carry);
-
-        // Core recalculation hooks, as Partecipants/PopEdit.php does — without them rankings
-        // and teams stay out of date. Then those of the event switches changed on the other
-        // shoots (as the core's event access screen does).
-        $rs = safe_r_sql("SELECT ToNumDist FROM Tournament WHERE ToId = $tourId");
-        $t = safe_fetch($rs);
-        $p = Params4Recalc($enId);
-        if ($p !== false) {
-            list($indF, $teamF, $country, $div, $cl, $subCl, $zero) = $p;
-            RecalculateShootoffAndTeams($indF, $teamF, $country, $div, $cl, $subCl, $zero);
-            if ($t) for ($i = 0; $i < intval($t->ToNumDist); $i++) CalcQualRank($i, $div . $cl);
-        }
-        if ($changed) bk_events_recalc($tourId, $changed);
-        MakeIndAbs();
-        checkAgainstLUE($enId);
-
-        // Wishes (position, same target as, other request): offered to every archer.
-        // bytes: target letters and numbers are ASCII
-        $wLetter = strtoupper(substr(trim((string) ($opts['letter'] ?? '')), 0, 2));
-        $wWith   = bk_clean_licence($opts['with'] ?? '');
-        $wReq    = mb_substr(trim((string) $request), 0, 2000);
-
-        // Validation by the organiser goes through the waiting list (BdWaitAll, lib/waitlist.php):
-        // a registration written is always validated. BrValidated = 0 is left only by the former
-        // "validate each registration by hand" option (schema v55), handled on the organiser's page.
-        $validated = 1;
-
         // Booking tracking (author, special requests).
         safe_w_sql("INSERT INTO BookingRegistrations SET
             BrEnId = $enId,
@@ -761,6 +770,29 @@ function bk_register_write($tourId, $lue, $division, $class, $sessionOrder, $req
             BrSession = "  . intval($sessionOrder) . ",
             BrFace = $face,
             BrEvOpts = " . ($evOpts === null ? 'NULL' : intval($evOpts)));
+        safe_w_Commit();
+
+        // The events go to the first shoot of the competition with this weapon — this one, or
+        // an earlier departure registered before.
+        if ($carry === null) {
+            $carry = array_fill_keys(bk_ev_carry_cols(), 0);
+            foreach ($sameBow as $sb) foreach (bk_ev_carry_cols() as $c) if (intval($sb->$c) === 1) $carry[$c] = 1;
+            $carry = bk_ev_constrain($offer, $carry);
+        }
+        $changed = bk_events_normalise($tourId, $lue->LueCode, $division, $carry);
+
+        // Core recalculation hooks, as Partecipants/PopEdit.php does — without them rankings
+        // and teams stay out of date. Then those of the event switches changed on the other
+        // shoots (as the core's event access screen does).
+        $p = Params4Recalc($enId);
+        if ($p !== false) {
+            list($indF, $teamF, $country, $div, $cl, $subCl, $zero) = $p;
+            RecalculateShootoffAndTeams($indF, $teamF, $country, $div, $cl, $subCl, $zero);
+            if ($to) for ($i = 0; $i < intval($to->ToNumDist); $i++) CalcQualRank($i, $div . $cl);
+        }
+        if ($changed) bk_events_recalc($tourId, $changed);
+        MakeIndAbs();
+        checkAgainstLUE($enId);
 
         if ($evOpts !== null) bk_events_store_opts($tourId, $lue->LueCode, $division, $evOpts);
 
@@ -775,6 +807,8 @@ function bk_register_write($tourId, $lue, $division, $class, $sessionOrder, $req
  * BookingRegistrations): an archer must never be able to delete a participant entered by the
  * organiser. Allowed when the registration is the archer's ($licence) OR when they are its
  * AUTHOR (group registration made for a club mate, BrArcher = $archerId).
+ * Returns ['ok' => true, 'session' => the departure left (0: it was suspended)] or ['ok' => false,
+ * 'msg' => …]. The caller places THAT departure again (bk_replan_session): on the others nobody moves.
  */
 function bk_unregister($enId, $archerId, $licence, $force = false)
 {
@@ -784,7 +818,7 @@ function bk_unregister($enId, $archerId, $licence, $force = false)
     $enId = intval($enId);
     $archerId = intval($archerId);
 
-    $rs = safe_r_sql("SELECT BrTournament, BrLicence, BrArcher, BrByRole, EnTournament
+    $rs = safe_r_sql("SELECT BrTournament, BrLicence, BrArcher, BrByRole, BrLicHold, BrHoldSession, EnTournament
         FROM BookingRegistrations
         INNER JOIN Entries ON EnId = BrEnId
         WHERE BrEnId = $enId");
@@ -809,8 +843,13 @@ function bk_unregister($enId, $archerId, $licence, $force = false)
     // starts, or the eve at 23:59 for a departure without a time) — whatever its closing says.
     // Deleting one's account follows the same limit: what has started stays.
     $cfg    = bk_comp_config($tourId);
+    // Out of its departure while suspended (lib/licences.php): the limit is that of the departure kept.
+    // An entry of the organiser: only on a competition they published, as for a change — on a closed
+    // one that only uses the payments, the archers registered nothing here.
+    if ($org && intval($cfg->BcOpen ?? 0) !== 1) return array('ok' => false, 'msg' => bk_t('RgLocked'));
     $ses    = safe_fetch(safe_r_sql("SELECT QuSession FROM Qualifications WHERE QuId = $enId"));
-    $w      = bk_change_window($tourId, $cfg, $ses ? intval($ses->QuSession) : 0);
+    $dep    = $ses ? intval($ses->QuSession) : 0;
+    $w      = bk_change_window($tourId, $cfg, !empty($r->BrLicHold) ? intval($r->BrHoldSession) : $dep);
     // $force: the account goes, a locked departure does not hold its registration.
     $held = $w['locked'] && !($force && $w['now'] <= $w['cancel']['until']);
     if ($held) return array('ok' => false, 'msg' => bk_t('RgDepLocked'));
@@ -819,15 +858,13 @@ function bk_unregister($enId, $archerId, $licence, $force = false)
     }
 
     if (!bk_reg_remove($tourId, $enId)) return array('ok' => false, 'msg' => bk_t('RgLocked'));
-
-    if (!$org) safe_w_sql("DELETE FROM BookingRegistrations WHERE BrEnId = $enId");
-    return array('ok' => true);
+    return array('ok' => true, 'session' => $dep);
 }
 
 /**
  * Removes a participant from the competition, as the core does (events taken over by the next
- * shoot of the archer, ranks recalculated). False when the organiser locked the participants.
- * The BookingRegistrations row is left to the caller.
+ * shoot of the archer, ranks recalculated), with its online registration when it has one. False when
+ * the organiser locked the participants.
  */
 function bk_reg_remove($tourId, $enId)
 {
@@ -845,7 +882,11 @@ function bk_reg_remove($tourId, $enId)
         $old = safe_fetch($rs);
 
         $p = Params4Recalc($enId);
+        // Together or not at all: interrupted, the registration is still whole and can be cancelled again.
+        safe_w_BeginTransaction();
         deleteArcher($enId);
+        safe_w_sql("DELETE FROM BookingRegistrations WHERE BrEnId = $enId AND BrTournament = $tourId");
+        safe_w_Commit();
 
         // The first remaining shoot of the competition takes the events over.
         bk_events_after_removal($tourId, $old);

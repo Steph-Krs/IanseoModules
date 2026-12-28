@@ -122,7 +122,6 @@ function bk_club_daily($tourId)
         if ($isOnline && $open && $geo) {
             // The new club may not take part: the registration is cancelled.
             if (bk_reg_remove($tourId, $enId)) {
-                safe_w_sql("DELETE FROM BookingRegistrations WHERE BrEnId = $enId");
                 safe_w_sql("UPDATE BookingWaitlist SET BwStatus = 2, BwSeen = 1
                     WHERE BwTournament = $tourId AND BwEnId = $enId AND BwStatus = 0");
                 $result = 'cancel';

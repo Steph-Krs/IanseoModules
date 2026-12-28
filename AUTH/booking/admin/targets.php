@@ -362,6 +362,7 @@ function bk_tp_block_rules($tourId, $cfg, $d)
         foreach ($c['paires'] as $pr) $li .= '<li>' . bk_e(bk_t('TgSameClubPair', array('target' => intval($pr['cible']), 'club' => $pr['club']))) . '</li>';
         foreach ($c['fauteuil'] as $t) $li .= '<li>' . bk_e(bk_t('TgWheelTarget', intval($t))) . '</li>';
         foreach ($c['blasons'] as $t) $li .= '<li>' . bk_e(bk_t('TgFacesClash', intval($t))) . '</li>';
+        foreach ($c['meme'] as $place => $who) $li .= '<li>' . bk_e(bk_t('TgSamePlace', array('place' => $place, 'who' => implode(', ', $who)))) . '</li>';
         foreach ($c['doublons'] as $lic => $n) $li .= '<li>' . bk_e(bk_t('TgTwice', array('lic' => $lic, 'n' => intval($n)))) . '</li>';
         $out .= ($li !== '' ? '<ul class="bk-viol">' . $li . '</ul>' : '') . '</td></tr>';
     }

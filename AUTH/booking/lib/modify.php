@@ -68,124 +68,145 @@ function bk_reg_modify($enId, $archer, $new)
     if (!$r) return array('ok' => false, 'msg' => $why);
     $enId = intval($enId);
     $tourId = intval($r->BrTournament);
-    $cfg = bk_comp_config($tourId);
     $lue = bk_lookup_licence($r->BrLicence);
     if (!$lue) return array('ok' => false, 'msg' => bk_t('RgModNoLicence'));
 
+    require_once __DIR__ . '/waitlist.php';
+    if (!bk_reg_lock($tourId)) return array('ok' => false, 'msg' => bk_t('RegBusy'));
+    try {
+        for ($turn = 1; ; $turn++) {
+            bk_waitlist_process($tourId);   // the list first, as for a new registration (bk_register)
+            // Read again once alone: a second request on this registration may have changed it.
+            list($r, $why) = bk_reg_modifiable($enId, $archer);
+            if (!$r) return array('ok' => false, 'msg' => $why);
+            $res = bk_reg_modify_run($enId, $r, $lue, $new, $turn < BK_WAIT_TURNS);
+            if (empty($res['again'])) return $res;
+        }
+    } finally {
+        bk_reg_unlock($tourId);
+    }
+}
+
+/**
+ * The change itself (bk_reg_modify, under the competition's lock). $strict: a place freed since the
+ * waiting list was served is not taken but left to the list ('again').
+ */
+function bk_reg_modify_run($enId, $r, $lue, $new, $strict)
+{
+    $tourId   = intval($r->BrTournament);
+    $cfg      = bk_comp_config($tourId);
     $division = (string) ($new['division'] ?? '');
     $class    = (string) ($new['class'] ?? '');
     $session  = intval($new['session'] ?? 0);
     $wheel    = !empty($new['wheelchair']) ? 1 : 0;
 
-    if (!bk_reg_lock($tourId)) return array('ok' => false, 'msg' => bk_t('RegBusy'));
-    try {
-        $err = bk_reg_blocked($tourId, $cfg, $r->BrLicence, $lue->LueCountry, $division, $class, $session, $lue, true, $enId);
-        if ($err !== '') return array('ok' => false, 'msg' => $err);
-        // Full departure: 'full' lets the page offer the waiting list instead of a plain refusal.
-        if ($session !== intval($r->QuSession) && bk_reg_session_left($tourId, $session) === 0) {
-            return array('ok' => false, 'full' => true, 'msg' => bk_t('RgDepFull'));
-        }
-        // A departure where every registration waits for the organiser: only through its list.
-        $rules = bk_session_rules($tourId);
-        if ($session !== intval($r->QuSession) && !empty($rules[$session]->BdWaitAll)) {
-            return array('ok' => false, 'full' => true, 'msg' => bk_t('RgDepWaitAll'));
-        }
-
-        return bk_with_tournament($tourId, function () use ($tourId, $enId, $r, $cfg, $lue, $division, $class, $session, $wheel, $new) {
-            if (IsBlocked(BIT_BLOCK_PARTICIPANT)) return array('ok' => false, 'msg' => bk_t('RgLocked'));
-
-            $rs = safe_r_sql("SELECT (DivAthlete AND ClAthlete) AS Athlete
-                FROM Divisions INNER JOIN Classes ON DivTournament = ClTournament
-                WHERE DivTournament = $tourId AND DivId = " . StrSafe_DB($division) . " AND ClId = " . StrSafe_DB($class));
-            $a = safe_fetch($rs);
-            if (!$a || !$a->Athlete) return array('ok' => false, 'msg' => bk_t('RgBadCategory'));
-
-            // Face: as a new registration (bk_register_write) — the one chosen when the settings
-            // offer it for the category, otherwise the first offered.
-            $face = 0;
-            $all = getTargets(true);
-            if (!empty($all[$division][$class])) {
-                $ids = array_map('intval', array_keys($all[$division][$class]));
-                $want = intval($new['face'] ?? 0);
-                $face = ($want && in_array($want, $ids, true)) ? $want : $ids[0];
-            }
-
-            // Profile or departure changed: the field must still take it (admission check), its
-            // own place counting as free.
-            $oldSes = intval($r->QuSession);
-            $moved = $session !== $oldSes || $division !== (string) $r->EnDivision || $class !== (string) $r->EnClass
-                || $face !== intval($r->EnTargetFace) || $wheel !== (intval($r->EnWChair) > 0 ? 1 : 0);
-            if ($moved && function_exists('bk_profile_remaining')) {
-                $rem = bk_profile_remaining($tourId, $session, $division, $class, $face, $wheel, $enId);
-                if ($rem !== null && $rem < 1) return array('ok' => false, 'full' => true, 'msg' => bk_t('RgProfileFull'));
-            }
-
-            $before = Params4Recalc($enId);
-            $oldRow = (object) array('EnCode' => $r->EnCode, 'EnDivision' => $r->EnDivision);
-            foreach (bk_event_cols() as $c) $oldRow->$c = $r->$c;
-
-            safe_w_sql("UPDATE Entries SET
-                EnDivision = " . StrSafe_DB($division) . ",
-                EnClass = " . StrSafe_DB($class) . ",
-                EnAgeClass = " . StrSafe_DB($class) . ",
-                EnAthlete = 1,
-                EnTargetFace = $face,
-                EnWChair = $wheel,
-                EnTimestamp = '" . date('Y-m-d H:i:s') . "'
-                WHERE EnId = $enId AND EnTournament = $tourId");
-            if ($moved) {
-                // Off its target: the placement puts it back (on its new departure).
-                safe_w_sql("UPDATE Qualifications INNER JOIN Entries ON EnId = QuId AND EnTournament = $tourId
-                    SET QuSession = $session, QuTarget = 0, QuLetter = '', QuTargetNo = ''
-                    WHERE QuId = $enId");
-            }
-
-            // Events: a bow left behind hands its events to the archer's next shoot with it; the
-            // choices made here go to the first shoot of the new bow.
-            $changed = array();
-            if ($division !== (string) $r->EnDivision) $changed = bk_events_after_removal($tourId, $oldRow);
-            $offer = bk_ev_offer($tourId, $division, $class, $lue->LueCountry, $cfg);
-            $evOpts = bk_ev_opts_clean($offer, intval($new['events'] ?? 0));
-            $changed = bk_events_merge($changed, bk_events_normalise($tourId, $r->EnCode, $division, bk_ev_flags($offer, $evOpts)));
-
-            // Core recalculations: for the category left, for the new one, for the switches changed.
-            $t = safe_fetch(safe_r_sql("SELECT ToNumDist FROM Tournament WHERE ToId = $tourId"));
-            $after = Params4Recalc($enId);
-            foreach (array($before, $after) as $p) {
-                if ($p === false) continue;
-                list($indF, $teamF, $country, $div, $cl, $subCl, $zero) = $p;
-                RecalculateShootoffAndTeams($indF, $teamF, $country, $div, $cl, $subCl, $zero);
-                if ($t) for ($i = 0; $i < intval($t->ToNumDist); $i++) CalcQualRank($i, $div . $cl);
-            }
-            if ($changed) bk_events_recalc($tourId, $changed);
-            MakeIndAbs();
-            checkAgainstLUE($enId);
-
-            // Wishes: offered to every archer (as bk_register_write).
-            // bytes: target letters and numbers are ASCII
-            $wLetter = strtoupper(substr(trim((string) ($new['letter'] ?? '')), 0, 2));
-            $wWith   = bk_clean_licence($new['with'] ?? '');
-            $wReq    = mb_substr(trim((string) ($new['request'] ?? '')), 0, 2000);
-            if ($wWith === bk_clean_licence($r->BrLicence)) $wWith = '';
-            // A change with an effect on the field dates from now: NOW() inside bk_with_tournament,
-            // the clock BrCreated is written with by bk_register.
-            safe_w_sql("UPDATE BookingRegistrations SET" . ($moved ? " BrCreated = NOW()," : '') . "
-                BrRequest = " . StrSafe_DB($wReq) . ",
-                BrWantLetter = " . StrSafe_DB($wLetter) . ",
-                BrWantWith = " . StrSafe_DB($wWith) . ",
-                BrDivision = " . StrSafe_DB($division) . ",
-                BrClass = " . StrSafe_DB($class) . ",
-                BrSession = $session,
-                BrFace = $face
-                WHERE BrEnId = $enId");
-            bk_events_store_opts($tourId, $r->EnCode, $division, $evOpts);
-            bk_wheelchair_set($r->BrLicence, $wheel);
-
-            return array('ok' => true, 'from' => $oldSes, 'to' => $session, 'validated' => intval($r->BrValidated));
-        });
-    } finally {
-        bk_reg_unlock($tourId);
+    $err = bk_reg_blocked($tourId, $cfg, $r->BrLicence, $lue->LueCountry, $division, $class, $session, $lue, true, $enId);
+    if ($err !== '') return array('ok' => false, 'msg' => $err);
+    // Full departure: 'full' lets the page offer the waiting list instead of a plain refusal.
+    if ($session !== intval($r->QuSession) && bk_reg_session_left($tourId, $session) === 0) {
+        return array('ok' => false, 'full' => true, 'msg' => bk_t('RgDepFull'));
     }
+    // A departure where every registration waits for the organiser: only through its list.
+    $rules = bk_session_rules($tourId);
+    if ($session !== intval($r->QuSession) && !empty($rules[$session]->BdWaitAll)) {
+        return array('ok' => false, 'full' => true, 'msg' => bk_t('RgDepWaitAll'));
+    }
+
+    return bk_with_tournament($tourId, function () use ($tourId, $enId, $r, $cfg, $lue, $division, $class, $session, $wheel, $new, $strict) {
+        if (IsBlocked(BIT_BLOCK_PARTICIPANT)) return array('ok' => false, 'msg' => bk_t('RgLocked'));
+
+        $rs = safe_r_sql("SELECT (DivAthlete AND ClAthlete) AS Athlete
+            FROM Divisions INNER JOIN Classes ON DivTournament = ClTournament
+            WHERE DivTournament = $tourId AND DivId = " . StrSafe_DB($division) . " AND ClId = " . StrSafe_DB($class));
+        $a = safe_fetch($rs);
+        if (!$a || !$a->Athlete) return array('ok' => false, 'msg' => bk_t('RgBadCategory'));
+
+        // Face: as a new registration (bk_register_write) — the one chosen when the settings
+        // offer it for the category, otherwise the first offered.
+        $face = 0;
+        $all = getTargets(true);
+        if (!empty($all[$division][$class])) {
+            $ids = array_map('intval', array_keys($all[$division][$class]));
+            $want = intval($new['face'] ?? 0);
+            $face = ($want && in_array($want, $ids, true)) ? $want : $ids[0];
+        }
+
+        // Profile or departure changed: the field must still take it (admission check), its
+        // own place counting as free.
+        $oldSes = intval($r->QuSession);
+        $moved = $session !== $oldSes || $division !== (string) $r->EnDivision || $class !== (string) $r->EnClass
+            || $face !== intval($r->EnTargetFace) || $wheel !== (intval($r->EnWChair) > 0 ? 1 : 0);
+        if ($moved && function_exists('bk_profile_remaining')) {
+            $rem = bk_profile_remaining($tourId, $session, $division, $class, $face, $wheel, $enId);
+            if ($rem !== null && $rem < 1) return array('ok' => false, 'full' => true, 'msg' => bk_t('RgProfileFull'));
+        }
+        if ($moved && $strict && bk_waitlist_moved($tourId)) return array('ok' => false, 'again' => true);
+
+        $before = Params4Recalc($enId);
+        $oldRow = (object) array('EnCode' => $r->EnCode, 'EnDivision' => $r->EnDivision);
+        foreach (bk_event_cols() as $c) $oldRow->$c = $r->$c;
+
+        // The new profile and the place left, together or not at all.
+        safe_w_BeginTransaction();
+        safe_w_sql("UPDATE Entries SET
+            EnDivision = " . StrSafe_DB($division) . ",
+            EnClass = " . StrSafe_DB($class) . ",
+            EnAgeClass = " . StrSafe_DB($class) . ",
+            EnAthlete = 1,
+            EnTargetFace = $face,
+            EnWChair = $wheel,
+            EnTimestamp = '" . date('Y-m-d H:i:s') . "'
+            WHERE EnId = $enId AND EnTournament = $tourId");
+        if ($moved) {
+            // Off its target: the placement puts it back (on its new departure).
+            safe_w_sql("UPDATE Qualifications INNER JOIN Entries ON EnId = QuId AND EnTournament = $tourId
+                SET QuSession = $session, QuTarget = 0, QuLetter = '', QuTargetNo = ''
+                WHERE QuId = $enId");
+        }
+        safe_w_Commit();
+
+        // Events: a bow left behind hands its events to the archer's next shoot with it; the
+        // choices made here go to the first shoot of the new bow.
+        $changed = array();
+        if ($division !== (string) $r->EnDivision) $changed = bk_events_after_removal($tourId, $oldRow);
+        $offer = bk_ev_offer($tourId, $division, $class, $lue->LueCountry, $cfg);
+        $evOpts = bk_ev_opts_clean($offer, intval($new['events'] ?? 0));
+        $changed = bk_events_merge($changed, bk_events_normalise($tourId, $r->EnCode, $division, bk_ev_flags($offer, $evOpts)));
+
+        // Core recalculations: for the category left, for the new one, for the switches changed.
+        $t = safe_fetch(safe_r_sql("SELECT ToNumDist FROM Tournament WHERE ToId = $tourId"));
+        $after = Params4Recalc($enId);
+        foreach (array($before, $after) as $p) {
+            if ($p === false) continue;
+            list($indF, $teamF, $country, $div, $cl, $subCl, $zero) = $p;
+            RecalculateShootoffAndTeams($indF, $teamF, $country, $div, $cl, $subCl, $zero);
+            if ($t) for ($i = 0; $i < intval($t->ToNumDist); $i++) CalcQualRank($i, $div . $cl);
+        }
+        if ($changed) bk_events_recalc($tourId, $changed);
+        MakeIndAbs();
+        checkAgainstLUE($enId);
+
+        // Wishes: offered to every archer (as bk_register_write).
+        $wLetter = bk_wish_letter($new['letter'] ?? '');
+        $wWith   = bk_clean_licence($new['with'] ?? '');
+        $wReq    = mb_substr(trim((string) ($new['request'] ?? '')), 0, 2000);
+        if ($wWith === bk_clean_licence($r->BrLicence)) $wWith = '';
+        // A change with an effect on the field dates from now: NOW() inside bk_with_tournament,
+        // the clock BrCreated is written with by bk_register.
+        safe_w_sql("UPDATE BookingRegistrations SET" . ($moved ? " BrCreated = NOW()," : '') . "
+            BrRequest = " . StrSafe_DB($wReq) . ",
+            BrWantLetter = " . StrSafe_DB($wLetter) . ",
+            BrWantWith = " . StrSafe_DB($wWith) . ",
+            BrDivision = " . StrSafe_DB($division) . ",
+            BrClass = " . StrSafe_DB($class) . ",
+            BrSession = $session,
+            BrFace = $face
+            WHERE BrEnId = $enId");
+        bk_events_store_opts($tourId, $r->EnCode, $division, $evOpts);
+        bk_wheelchair_set($r->BrLicence, $wheel);
+
+        return array('ok' => true, 'from' => $oldSes, 'to' => $session, 'validated' => intval($r->BrValidated));
+    });
 }
 
 /**

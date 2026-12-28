@@ -5,8 +5,8 @@
  * One file: the core's complete export (Common/Lib/Fun_Export.php, the same array as
  * Tournament/TournamentExport.php) plus a key AuthTransfer holding the module's data as JSON (never
  * PHP serialisation for our part). tour_import() ignores unknown keys: a server without the module
- * imports the file as a plain competition, and so does the core's import page here — hence the
- * module's own import page (admin/transfer-import.php), which runs the core's import then this one.
+ * imports the file as a plain competition. Here every import goes through AUTH/import.php, which
+ * checks the file (import-lib.php: same key and format as below), runs the core's import then this one.
  *
  * Tables and columns are read from the schema at BOTH ends, never from a list frozen today:
  *   - bk_xfer_plan() names the tables tied to a competition and their internal links (shop,
@@ -26,8 +26,6 @@ require_once __DIR__ . '/payment.php';   // bk_shp(): the shop's schema with its
 
 define('BK_XFER_FORMAT', 1);
 define('BK_XFER_KEY', 'AuthTransfer');
-define('BK_XFER_MAX_FILE', 64 * 1024 * 1024);      // compressed file, as uploaded
-define('BK_XFER_MAX_DATA', 256 * 1024 * 1024);     // once uncompressed
 
 /**
  * Tables of a competition, in the order of the import (a table after those it points to).
@@ -38,7 +36,9 @@ define('BK_XFER_MAX_DATA', 256 * 1024 * 1024);     // once uncompressed
  *              itself is settled in a second pass);
  *   need     : columns that must be remapped, or the row is dropped (a dangling link);
  *   code     : columns holding the competition's code;
- *   unique   : column unique on the WHOLE server => kind of value made again when already taken.
+ *   unique   : column unique on the WHOLE server => kind of value made again when already taken;
+ *   as       : column => SQL written in the file in its place;
+ *   inward   : read from a file that has it (older version), never written in one.
  */
 function bk_xfer_plan()
 {
@@ -82,8 +82,12 @@ function bk_xfer_plan()
                                        'refs' => array('BlgOrder' => 'ShopOrders', 'BlgStand' => 'ShopStands', 'BlgStaff' => 'ShopStaff',
                                            'BlgDeskClose' => 'ShopDeskCloses', 'BlgCancels' => 'BookingLedger', 'BlgCancelled' => 'BookingLedger')),
         'BookingRefunds'      => array('tour' => 'BfTournament', 'pk' => 'BfId'),
-        'BookingSurveys'      => array('tour' => 'BqTournament', 'pk' => 'BqId'),
-        'BookingSurveyVoters' => array('tour' => 'BvTournament'),
+        // The survey is anonymous and its organiser can open the file: no licence, no time, and no roll
+        // either (next to a single answer, the list of who answered gives its author).
+        'BookingSurveys'      => array('tour' => 'BqTournament', 'pk' => 'BqId', 'as' => array(
+                                       'BqLicence' => "CONCAT('#', `BqId`)", 'BqCreated' => "DATE_FORMAT(`BqCreated`, '%Y-%m-01')",
+                                       'BqUpdated' => 'NULL')),
+        'BookingSurveyVoters' => array('tour' => 'BvTournament', 'inward' => true),
         'BookingChecks'       => array('tour' => 'CkTournament', 'refs' => array('CkStaff' => 'ShopStaff')),
         'BookingCheckLog'     => array('tour' => 'KlTournament', 'pk' => 'KlId', 'refs' => array('KlStaff' => 'ShopStaff')),
         'BookingCheckEntries' => array('tour' => 'CeTournament', 'need' => array('CeEntry')),
@@ -204,6 +208,7 @@ function bk_xfer_export($tourId)
 
     $archers = array();
     foreach ($plan as $table => $p) {
+        if (!empty($p['inward'])) continue;
         $cols = array_keys(array_filter($schema[$table], function ($d) { return !$d['gen']; }));
         if (!empty($p['tour'])) {
             $where = "`{$p['tour']}` = $tourId";
@@ -217,7 +222,9 @@ function bk_xfer_export($tourId)
         $bin = array();
         foreach ($cols as $c) if (bk_xfer_is_bin($schema[$table][$c]['type'])) $bin[] = $c;
         $rows = array();
-        $rs = safe_r_sql("SELECT `" . implode('`, `', $cols) . "` FROM `$table` WHERE $where$order");
+        $sel = array();
+        foreach ($cols as $c) $sel[] = (isset($p['as'][$c]) ? $p['as'][$c] . ' AS ' : '') . "`$c`";
+        $rs = safe_r_sql("SELECT " . implode(', ', $sel) . " FROM `$table` WHERE $where$order");
         while ($r = safe_fetch_assoc($rs)) {
             $row = array();
             foreach ($cols as $c) {
@@ -268,54 +275,6 @@ function bk_xfer_file($tourId)
     $gara[BK_XFER_KEY] = json_encode(bk_xfer_export($tourId),
         JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
     return gzcompress(serialize($gara), 9);
-}
-
-/* ------------------------------------------------------------------ */
-/* Reading an uploaded file (untrusted)                                */
-/* ------------------------------------------------------------------ */
-
-/** True when an unserialised value holds an object anywhere (refused: arrays and scalars only). */
-function bk_xfer_has_object($v)
-{
-    if (is_object($v)) return true;
-    if (!is_array($v)) return false;
-    foreach ($v as $x) {
-        if (bk_xfer_has_object($x)) return true;
-    }
-    return false;
-}
-
-/**
- * Reads an uploaded file. Returns ['ok' => true, 'gara' => core array without our key, 'auth' =>
- * our part or null] or ['ok' => false, 'err' => language key].
- */
-function bk_xfer_read($path)
-{
-    // bytes: a file size
-    $size = @filesize($path);
-    if (!$size) return array('ok' => false, 'err' => 'XferErrFile');
-    if ($size > BK_XFER_MAX_FILE) return array('ok' => false, 'err' => 'XferErrSize');
-    $raw = @file_get_contents($path);
-    $plain = ($raw === false) ? false : @gzuncompress($raw, BK_XFER_MAX_DATA);
-    unset($raw);
-    if ($plain === false) return array('ok' => false, 'err' => 'XferErrFormat');
-    $gara = @unserialize($plain, array('allowed_classes' => false));
-    unset($plain);
-    if (!is_array($gara) || empty($gara['Tournament']) || !is_array($gara['Tournament'])
-        || !isset($gara['Tournament']['ToCode']) || !is_scalar($gara['Tournament']['ToCode'])) {
-        return array('ok' => false, 'err' => 'XferErrFormat');
-    }
-    if (bk_xfer_has_object($gara)) return array('ok' => false, 'err' => 'XferErrFormat');
-
-    $auth = null;
-    if (isset($gara[BK_XFER_KEY])) {
-        $auth = is_string($gara[BK_XFER_KEY]) ? json_decode($gara[BK_XFER_KEY], true) : null;
-        unset($gara[BK_XFER_KEY]);
-        if (!is_array($auth) || intval($auth['format'] ?? 0) !== BK_XFER_FORMAT || !is_array($auth['tables'] ?? null)) {
-            return array('ok' => false, 'err' => 'XferErrFormat');
-        }
-    }
-    return array('ok' => true, 'gara' => $gara, 'auth' => $auth);
 }
 
 /* ------------------------------------------------------------------ */
@@ -451,8 +410,9 @@ function bk_xfer_import(array $auth, $newTour, $newCode, array $enMap)
                 } elseif (in_array($c, (array) ($p['code'] ?? array()), true)) {
                     $v = $newCode;
                 } elseif (is_string($v) && preg_match('/(Account|Licence)$/', $c) && preg_match('/^#(\d+)$/', $v, $m)) {
-                    // account of a participant without a licence: "#<EnId>"
-                    if (isset($enMap[intval($m[1])])) $v = '#' . $enMap[intval($m[1])];
+                    // account of a participant without a licence: "#<EnId>" (an answer of the survey bears
+                    // "#<its own id>", nothing to follow: remapped, two of them could become the same)
+                    if ($table !== 'BookingSurveys' && isset($enMap[intval($m[1])])) $v = '#' . $enMap[intval($m[1])];
                 }
                 if (isset($p['unique'][$c]) && $v !== null && isset($uniqueTaken[(string) $v])) {
                     $v = ($p['unique'][$c] === 'key' && function_exists('shp_key_new')) ? shp_key_new() : hash('sha256', random_bytes(32));

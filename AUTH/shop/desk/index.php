@@ -50,6 +50,9 @@ if (($post === 'reg' && !$canReg) || ($post === 'equip' && !$canEquip)) {
     exit;
 }
 $deskKey = (string) shp_settings($TOUR)->SgPublicKey;
+// The camera reads the QR code of a back number. Many servers refuse it to all their pages with the
+// same header (camera=()): of two, the browser goes by the last one, which is the page's own.
+header('Permissions-Policy: camera=(self)');
 
 $texts = shp_ts(array(
     'DkSearchPh', 'DkSearchHelp', 'DkScan', 'DkScanTitle', 'DkScanHelp', 'DkScanFail', 'DkNoResult', 'DkMoreResults',

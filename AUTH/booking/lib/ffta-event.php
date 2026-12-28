@@ -44,7 +44,7 @@ function bk_ffta_cols_sql()
 /** LEFT JOIN of FftaEvents for a query on Tournament ('' without the table). */
 function bk_ffta_join_sql()
 {
-    return bk_ffta_ready() ? " LEFT JOIN FftaEvents ON FeCode" . bk_coll() . "= ToCode " : '';
+    return bk_ffta_ready() ? " LEFT JOIN FftaEvents ON FeCode = ToCode" . bk_coll() : '';
 }
 
 /** Row of a competition (ToWhere, ToVenue + the columns above), or null. */

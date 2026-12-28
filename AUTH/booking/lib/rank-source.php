@@ -233,7 +233,9 @@ function bk_rs_parse_list($html, $disc)
             );
         }
     }
-    if (!$lists && preg_match('/R.sultats\s*:\s*(\d+)/ui', $html, $mr) && (int) $mr[1] > 0) {
+    // No ranking is an answer only when the page says so ("Résultats : 0"): a maintenance page, an
+    // anti-robot page or an empty answer says nothing of the kind.
+    if (!$lists && !(preg_match('/R.sultats\s*:\s*(\d+)/ui', $html, $mr) && (int) $mr[1] === 0)) {
         return array('ok' => false, 'err' => 'unreadable list page', 'lists' => array());
     }
     return array('ok' => true, 'err' => '', 'lists' => $lists);

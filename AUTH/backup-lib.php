@@ -264,23 +264,54 @@ function aut_backup_db($dir, $stamp, &$err, &$log, $kind = 'db', $logos = true)
     // Streamed compression: the dump may be far bigger than memory_limit. The logo tables'
     // structure comes first, turned into "create only if missing" (see above).
     $final = $dir . '/ianseo-' . $kind . '-' . $stamp . '.sql.gz';
-    $gz = gzopen($final, 'wb6');
+    $gz = @gzopen($final, 'wb6');
+    if (!$gz) {
+        foreach ($parts as $p) @unlink($p);
+        $err = 'Could not compress the dump.';
+        return false;
+    }
+    $put = 0;   // bytes handed over, to be found again when the copy is read back
+    $write = function ($s) use ($gz, &$put) { $put += strlen($s); gzwrite($gz, $s); };   // bytes
     foreach ($parts as $i => $p) {
         $in = fopen($p, 'rb');
         if ($skip && $i === 0) {
             while (($line = fgets($in)) !== false) {
-                gzwrite($gz, preg_replace('/^CREATE TABLE(?= `)/', '$0 IF NOT EXISTS', $line));
+                $write(preg_replace('/^CREATE TABLE(?= `)/', '$0 IF NOT EXISTS', $line));
             }
         } else {
-            while (!feof($in)) gzwrite($gz, fread($in, 1048576));
+            while (!feof($in)) $write((string) fread($in, 1048576));
         }
         fclose($in);
         @unlink($p);
     }
     gzclose($gz);
     @chmod($final, 0600);
-    if (!is_file($final) || filesize($final) === 0) { $err = 'Could not compress the dump.'; return false; }
+    if (!aut_backup_gz_complete($final, $put)) {
+        @unlink($final);
+        $err = 'The compressed copy is not complete (disk full?).';
+        return false;
+    }
     return $final;
+}
+
+/**
+ * Is a compressed dump whole? Read back to its end (its checksum with it): as many bytes as were
+ * written, and the last words of mysqldump. A disk that fills up during the compression leaves a file
+ * that looks fine and cannot be restored.
+ */
+function aut_backup_gz_complete($file, $bytes)
+{
+    $gz = is_file($file) ? @gzopen($file, 'rb') : false;
+    if (!$gz) return false;
+    $n = 0; $tail = '';
+    while (!gzeof($gz)) {
+        $s = @gzread($gz, 1048576);
+        if ($s === false || $s === '') break;
+        $n += strlen($s);                            // bytes, as written
+        $tail = substr($tail . $s, -200);            // bytes: ASCII end of the dump
+    }
+    gzclose($gz);
+    return $n === $bytes && strpos($tail, 'Dump completed') !== false;
 }
 
 /**
@@ -564,7 +595,7 @@ function aut_backup_step_label($code)
     if (strpos($code, 'module:') === 0) return aut_t('BuStepModule', mb_substr($code, 7));
     if (strpos($code, 'fed:') === 0) return aut_t('BuStepFedSrc', mb_substr($code, 4));
     $keys = array('backup' => 'BuStepBackup', 'core' => 'BuStepCore', 'core-skipped' => 'BuStepCoreSkipped',
-        'unlock' => 'BuStepUnlock', 'lock' => 'BuStepLock', 'deploy' => 'BuStepDeploy',
+        'reopen' => 'BuStepReopen', 'unlock' => 'BuStepUnlock', 'lock' => 'BuStepLock', 'deploy' => 'BuStepDeploy',
         'licences' => 'BuStepLicences', 'logos' => 'BuStepLogos', 'online-backup' => 'BuStepOnline',
         'shop-purge' => 'BuStepShopPurge', 'other-purge' => 'BuStepOtherPurge', 'fed-sync' => 'BuStepFedSync',
         'maintenance' => 'BuStepMaint', 'modules' => 'BuStepModules', 'rankings' => 'BuStepRankings');

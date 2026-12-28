@@ -61,6 +61,14 @@ function due_name($a)
     return $a['licence'] !== '' ? $a['licence'] : bk_t('DuNoLicence');
 }
 
+// Mark of the forms of this display (bk_idem_of): a double click writes one line, not two.
+$FORM = bin2hex(random_bytes(12));
+function due_mark()
+{
+    global $FORM;
+    return bk_csrf_field() . '<input type="hidden" name="form" value="' . $FORM . '">';
+}
+
 $accounts = bk_accounts($TOUR);
 
 /** bk_accounts() row of an account that can be opened and written to (summary line excluded). */
@@ -75,6 +83,7 @@ function due_row($acc)
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $act = (string) ($_POST['act'] ?? '');
     $acc = (string) ($_POST['acc'] ?? '');
+    $form = (string) ($_POST['form'] ?? '');
     $back = array('a' => $acc, 'sort' => (string) ($_POST['sort'] ?? ''));
     $done = '';
     if (!bk_csrf_check()) {
@@ -91,10 +100,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         } else {
             $note = trim((string) ($_POST['note'] ?? ''));
             $method = (string) ($_POST['method'] ?? '');
+            $date = (string) ($_POST['date'] ?? '');
+            $ref = bk_cheque_ref($method, $_POST['ref'] ?? '');
             $id = bk_ledger_add($TOUR, $acc, $act === 'pay' ? 'payment' : 'refund', $amount, $method,
-                (string) ($_POST['date'] ?? ''), $note !== '' ? $note : bk_t($act === 'pay' ? 'KindPayment' : 'KindRefund'), $WHO, 0,
-                array('ref' => bk_cheque_ref($method, $_POST['ref'] ?? '')));
-            $done = $id ? $act : 'amount';
+                $date, $note !== '' ? $note : bk_t($act === 'pay' ? 'KindPayment' : 'KindRefund'), $WHO, 0,
+                array('ref' => $ref, 'idem' => bk_idem_of($form, $act, $acc, $amount, $method, $date, $ref, $note)));
+            $done = !$id ? 'amount' : (bk_ledger_existing() ? 'again' : $act);
         }
     } elseif ($act === 'waive' && $CAN_WAIVE) {
         // The rest as it stands now, not an amount sent by the page.
@@ -105,9 +116,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         } elseif (trim((string) ($_POST['reason'] ?? '')) === '') {
             $done = 'waive_reason';
         } elseif ($left <= 0.005) {
-            $done = 'waive_none';
+            // Nothing left, because the first click has just offered it.
+            $done = bk_ledger_by_idem($TOUR, bk_idem_of($form, 'waive', $acc)) ? 'again' : 'waive_none';
         } else {
-            $done = bk_ledger_waive($TOUR, $acc, $left, (string) $_POST['reason'], $WHO) ? 'waive' : 'waive_none';
+            $ok = bk_ledger_waive($TOUR, $acc, $left, (string) $_POST['reason'], $WHO, 0, bk_idem_of($form, 'waive', $acc));
+            $done = !$ok ? 'waive_none' : (bk_ledger_existing() ? 'again' : 'waive');
         }
     } elseif ($act === 'cancel') {
         $done = bk_ledger_cancel($TOUR, intval($_POST['id'] ?? 0), $WHO) ? 'cancel' : 'cancel_no';
@@ -117,9 +130,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $amounts = array();
         foreach ((array) ($_POST['amt'] ?? array()) as $k => $v) $amounts[(string) $k] = bk_money_in($v);
         $r = bk_ledger_pay_club($TOUR, (string) ($_POST['club'] ?? ''), $amounts, (string) ($_POST['method'] ?? ''),
-            (string) ($_POST['date'] ?? ''), (string) ($_POST['note'] ?? ''), $WHO, (string) ($_POST['ref'] ?? ''));
+            (string) ($_POST['date'] ?? ''), (string) ($_POST['note'] ?? ''), $WHO, (string) ($_POST['ref'] ?? ''), $form);
         $back = array('sort' => (string) ($_POST['sort'] ?? ''), 'n' => $r['count'], 'tot' => $r['total']);
-        $done = $r['count'] ? 'club' : 'club_none';
+        $done = !$r['count'] ? 'club_none' : ($r['existing'] ? 'again' : 'club');
     }
     header('Location: ' . due_url($back + array('done' => $done)));
     exit;
@@ -161,6 +174,7 @@ $messages = array(
     'amount' => array('err', bk_t('DuBadAmount', due_in(12.5))),
     'pay' => array('ok', bk_t('DuPaySaved')),
     'refund' => array('ok', bk_t('DuRefundSaved')),
+    'again' => array('ok', bk_t('DuAlready')),
     'cancel' => array('ok', bk_t('DuCancelled')),
     'waive' => array('ok', bk_t('DuWaiveSaved')),
     'waive_reason' => array('err', bk_t('DuWaiveNoReason')),
@@ -221,7 +235,7 @@ function due_cheque_field()
 function due_form($act, $acc, $amount, $method, $sort, $label)
 {
     global $today;
-    return '<form method="post" class="due-form">' . bk_csrf_field()
+    return '<form method="post" class="due-form">' . due_mark()
         . '<input type="hidden" name="act" value="' . $act . '"><input type="hidden" name="acc" value="' . bk_e($acc) . '">'
         . '<input type="hidden" name="sort" value="' . bk_e($sort) . '">'
         . '<label>' . bk_e(bk_t('ColAmount')) . ' <input type="text" name="amount" inputmode="decimal" size="7" value="'
@@ -469,7 +483,7 @@ if ($open === BK_SHOP_SUMMARY && isset($accounts[$open])) {
         echo '<details class="due-box" style="margin-top:8px"><summary>' . bk_e(bk_t('DuWaiveTitle')) . '</summary>'
             . '<p class="due-mut" style="margin:6px 0">' . bk_e(bk_t('DuWaiveHint')) . '</p>'
             . '<form method="post" class="due-form" onsubmit="return confirm('
-            . htmlspecialchars(json_encode(bk_t('DuWaiveConfirm', due_eur($acc['remaining'])), JSON_UNESCAPED_UNICODE), ENT_QUOTES) . ')">' . bk_csrf_field()
+            . htmlspecialchars(json_encode(bk_t('DuWaiveConfirm', due_eur($acc['remaining'])), JSON_UNESCAPED_UNICODE), ENT_QUOTES) . ')">' . due_mark()
             . '<input type="hidden" name="act" value="waive"><input type="hidden" name="acc" value="' . bk_e($open) . '">'
             . '<input type="hidden" name="sort" value="' . bk_e($sort) . '">'
             . '<label class="due-note">' . bk_e(bk_t('DuWaiveReason')) . ' <input type="text" name="reason" maxlength="120" required placeholder="'
@@ -519,7 +533,7 @@ if (!$rows) {
                     . ' value="' . bk_e(due_in($a['remaining'])) . '" data-rest="' . $a['remaining'] . '"'
                     . ' data-reg="' . $p['reg'] . '" data-shop="' . $p['shop'] . '"> ' . bk_e(bk_currency($TOUR)) . '</td></tr>';
             }
-            echo '<form method="post" id="due-club" onsubmit="return confirm(' . htmlspecialchars(json_encode(bk_t('DuClubConfirm'), JSON_UNESCAPED_UNICODE), ENT_QUOTES) . ')">' . bk_csrf_field()
+            echo '<form method="post" id="due-club" onsubmit="return confirm(' . htmlspecialchars(json_encode(bk_t('DuClubConfirm'), JSON_UNESCAPED_UNICODE), ENT_QUOTES) . ')">' . due_mark()
                 . '<input type="hidden" name="act" value="club"><input type="hidden" name="club" value="' . bk_e($clubSel) . '">'
                 . '<input type="hidden" name="sort" value="' . bk_e($sort) . '">'
                 . '<p class="due-fill" hidden>' . bk_e(bk_t('DuPrefill')) . ' '
@@ -660,5 +674,14 @@ if (!$rows) {
 })();
 </script>';
 }
+// One click is enough: the button waits for the answer (given back when the browser returns to the page).
+echo '<script>
+(function () {
+  var box = document.getElementById("bkdue");
+  function set(on) { Array.prototype.forEach.call(box.querySelectorAll("form[method=post] button[type=submit]"), function (b) { b.disabled = on; }); }
+  box.addEventListener("submit", function (e) { if (!e.defaultPrevented && e.target.method === "post") setTimeout(function () { set(true); }, 0); });
+  window.addEventListener("pageshow", function () { set(false); });
+})();
+</script>';
 echo '</div>' . aut_adm_close();
 include($CFG->DOCUMENT_PATH . 'Common/Templates/tail.php');

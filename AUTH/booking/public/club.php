@@ -68,6 +68,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['go'] ?? '') === '1
             $rules = bk_session_rules($tourId);
             $toWait = $session > 0 && (!empty($rules[$session]->BdWaitAll) || ($err !== ''
                 && bk_reg_blocked($tourId, $cfg, $licence, $lue->LueCountry, $division, $class, $session, $lue, true) === ''));
+            if (!$toWait && $err === '') {
+                $res = bk_register($tourId, $lue, $division, $class, $session, $request, array(
+                    'role' => 'MANAGER', 'who' => $archer->BaLicence, 'archer' => 0,
+                ));
+                if (!empty($res['ok'])) {
+                    bk_log('REG_CLUB', $licence);
+                    // A target at once, as for an archer registering alone.
+                    if (!empty($res['validated'])) bk_replan_session($tourId, $session, $cfg);
+                    $ok = bk_t('ClubRegistered', $lue->LueFamilyName . ' ' . $lue->LueName);
+                } else {
+                    $err = $res['msg'] ?? bk_t('RegFailed');
+                    // Places left, none for this bow and face: the waiting list, as from the archer's own form.
+                    $toWait = !empty($res['full']);
+                }
+            }
             if ($toWait) {
                 $res = bk_waitlist_join($tourId, $cfg, $lue, $division, $class, 0, $session,
                     array('role' => 'MANAGER', 'who' => $archer->BaLicence, 'archer' => 0),
@@ -77,16 +92,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['go'] ?? '') === '1
                     bk_waitlist_process($tourId);
                     $err = '';
                     $ok = bk_t('ClubWaitJoined', $lue->LueFamilyName . ' ' . $lue->LueName);
-                } else {
-                    $err = $res['msg'] ?? bk_t('RegFailed');
-                }
-            } elseif ($err === '') {
-                $res = bk_register($tourId, $lue, $division, $class, $session, $request, array(
-                    'role' => 'MANAGER', 'who' => $archer->BaLicence, 'archer' => 0,
-                ));
-                if (!empty($res['ok'])) {
-                    bk_log('REG_CLUB', $licence);
-                    $ok = bk_t('ClubRegistered', $lue->LueFamilyName . ' ' . $lue->LueName);
                 } else {
                     $err = $res['msg'] ?? bk_t('RegFailed');
                 }

@@ -343,7 +343,9 @@ function aut_vol_bootstrap()
         die();
     }
     if (!aut_is_admin_only_script() && aut_vol_path_allowed($script, $st['groups'])) {
+        require_once __DIR__ . '/guard-lib.php';
         aut_photo_guard();
+        aut_output_guard();
         return;
     }
 

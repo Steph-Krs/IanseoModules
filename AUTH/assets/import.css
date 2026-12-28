@@ -1,0 +1,18 @@
+/* Import page (import.php): the core's look, its colours from the variables a theme may change. */
+#aut-ic { max-width: 1100px; margin: 0 auto; }
+#aut-ic p { margin: 4px 0; }
+#aut-ic ul { margin: 4px 0 8px 20px; padding: 0; }
+#aut-ic td { padding: 6px 8px; vertical-align: top; text-align: left; }
+#ic-drop { display: block; margin: 8px 0; padding: 18px 12px; text-align: center; cursor: pointer;
+    border: 2px dashed var(--header-dark, #0254a8); border-radius: 8px; }
+#ic-drop.on { background: var(--light-green, #d2f4cd); }
+#ic-list .Tabella, #aut-ic .ic-panel { margin-top: 10px; }
+.ic-msg { padding: 6px 10px; border-radius: 6px; background: var(--light-blue, #f0f4ff); }
+.ic-msg.ic-bad, .ic-tag.ic-bad { background: var(--light-red, #FFA0A0); color: var(--dark-red, #a80000); }
+.ic-msg.ic-mid { background: #fdebd6; color: #7a4a10; }
+.ic-msg.ic-good, .ic-tag { background: var(--light-green, #d2f4cd); color: var(--dark-green, #04700a); }
+.ic-tag { display: inline-block; padding: 1px 8px; border-radius: 5px; font-weight: bold; }
+.ic-sub { color: var(--text-muted, #6b7075); font-size: 90%; }
+.ic-act { white-space: nowrap; text-align: right !important; }
+.ic-check { display: block; margin: 6px 0; cursor: pointer; }
+.ic-code { width: 9em; }

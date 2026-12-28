@@ -9,8 +9,9 @@ require_once(HTDOCS . '/config.php');
 require_once(__DIR__ . '/lib.php');
 require_once('Common/Fun_FormatText.inc.php');
 
-// same normalisation as the core (Tournament/index.php)
-$code = preg_replace('/[^0-9a-z._-]+/sim', '_', $_REQUEST['code'] ?? '');
+// same normalisation as the core (Tournament/index.php); what was typed is kept for the message
+$typed = trim((string) ($_REQUEST['code'] ?? ''));
+$code = preg_replace('/[^0-9a-z._-]+/sim', '_', $typed);
 
 // admin / local console / authentication off: no restriction (the core overwrites knowingly)
 // — an existing code is still reported
@@ -35,5 +36,5 @@ $state = aut_code_status($code, $_SESSION['AUTH_ROLE'] ?? '', $_SESSION['AUTH_SC
 JsonOut(array(
     'error' => 0,
     'free' => $state == 'free',
-    'msg'  => $state == 'free' ? '' : aut_code_reason($state, $code, false),
+    'msg'  => $state == 'free' ? '' : aut_code_reason($state, $state == 'chars' ? $typed : $code, false),
 ));

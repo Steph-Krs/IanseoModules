@@ -188,9 +188,10 @@ function bk_mn_data_state($key, &$date)
 {
     $p = explode('|', $key);
     $cat = bk_rk_catalog((int) $p[0], $p[1]);
-    if (!$cat || $cat->RqStatus !== 'ok') return 'pending';
+    if (!$cat) return 'pending';
+    // The last reading failed: the copy of the one before still answers.
     $lists = bk_rk_lists_for($key);
-    if (!$lists) return 'none';
+    if (!$lists) return $cat->RqStatus === 'ok' ? 'none' : 'pending';
     foreach ($lists as $l) {
         if ($l->RlReadAt === null) return 'pending';
         $d = $l->RlFftaUpdate !== null ? (string) $l->RlFftaUpdate : (string) $l->RlReadAt;

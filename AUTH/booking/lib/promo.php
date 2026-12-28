@@ -236,7 +236,7 @@ function bk_promo_image($tourId, $cfg, $kind, $fmt)
     $r = safe_fetch(safe_r_sql("SELECT ToImgL, ToImgB, ToImgR FROM Tournament WHERE ToId = $tourId"));
     $logos = array();
     foreach (array('ToImgL', 'ToImgB', 'ToImgR') as $k) {
-        $im = (string) $r->$k !== '' ? @imagecreatefromstring($r->$k) : false;
+        $im = bk_img_open((string) $r->$k);
         if ($im !== false) $logos[] = $im;
     }
     $im = bk_promo_draw($c, $logos, $fonts);

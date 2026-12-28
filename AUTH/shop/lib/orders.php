@@ -191,7 +191,7 @@ function shp_order_create($tourId, $standId, array $lines, array $customer, arra
     $licence = ''; $guestId = 0; $label = '';
     if ($kind === 'ARCHER') {
         $licence = bk_clean_licence($customer['licence'] ?? '');
-        if (!preg_match('/^[A-Z0-9]{1,25}$/', $licence)) return shp_err('customer', 'ShErrCustomer');
+        if (!shp_licence_ok($licence)) return shp_err('customer', 'ShErrCustomer');
         $label = (string) ($customer['label'] ?? '');
     } elseif ($kind === 'GUEST') {
         $guestId = intval($customer['guest'] ?? 0);
@@ -285,20 +285,24 @@ function shp_order_create($tourId, $standId, array $lines, array $customer, arra
     }
     unset($w);
 
-    // Limit per person (per order for an anonymous counter sale).
-    foreach ($perProduct as $pid => $qty) {
-        $maxper = intval($products[$pid]->SpMaxPer);
-        if ($maxper <= 0) continue;
-        $already = 0;
-        if ($kind === 'ARCHER' || $kind === 'GUEST') {
-            $who = $kind === 'ARCHER' ? "ShCustKind = 'ARCHER' AND ShLicence = " . StrSafe_DB($licence) : "ShGuest = $guestId";
-            $r = safe_fetch(safe_r_sql("SELECT COALESCE(SUM(SnQty - SnCancelled), 0) AS q FROM ShopOrderLines
-                INNER JOIN ShopOrders ON ShId = SnOrder
-                WHERE ShTournament = $tourId AND ShStatus <> 'cancelled' AND SnProduct = $pid AND $who"));
-            $already = $r ? intval($r->q) : 0;
+    // Limit per person (per order for an anonymous counter sale): the product over it, 0 when none.
+    $overMax = function () use ($perProduct, $products, $kind, $licence, $guestId, $tourId) {
+        foreach ($perProduct as $pid => $qty) {
+            $maxper = intval($products[$pid]->SpMaxPer);
+            if ($maxper <= 0) continue;
+            $already = 0;
+            if ($kind === 'ARCHER' || $kind === 'GUEST') {
+                $who = $kind === 'ARCHER' ? "ShCustKind = 'ARCHER' AND ShLicence = " . StrSafe_DB($licence) : "ShGuest = $guestId";
+                $r = safe_fetch(safe_r_sql("SELECT COALESCE(SUM(SnQty - SnCancelled), 0) AS q FROM ShopOrderLines
+                    INNER JOIN ShopOrders ON ShId = SnOrder
+                    WHERE ShTournament = $tourId AND ShStatus <> 'cancelled' AND SnProduct = $pid AND $who"));
+                $already = $r ? intval($r->q) : 0;
+            }
+            if ($already + $qty > $maxper) return $pid;
         }
-        if ($already + $qty > $maxper) return shp_err('max_per', 'ShErrMaxPer', $maxper, array('line' => $productIndex[$pid]));
-    }
+        return 0;
+    };
+    if ($pid = $overMax()) return shp_err('max_per', 'ShErrMaxPer', intval($products[$pid]->SpMaxPer), array('line' => $productIndex[$pid]));
 
     // Stock rows always taken in the same order.
     uasort($want, function ($a, $b) { return array($a['product'], $a['variant']) <=> array($b['product'], $b['variant']); });
@@ -310,6 +314,11 @@ function shp_order_create($tourId, $standId, array $lines, array $customer, arra
     if ($seq <= 0) {
         safe_w_Rollback();
         return shp_err('internal', 'ShErrInternal');
+    }
+    // Asked again once alone at the stand: two orders of one person may have come at the same moment.
+    if ($pid = $overMax()) {
+        safe_w_Rollback();
+        return shp_err('max_per', 'ShErrMaxPer', intval($products[$pid]->SpMaxPer), array('line' => $productIndex[$pid]));
     }
     $number = sprintf('%s-%03d', $stand->SdPrefix !== '' ? $stand->SdPrefix : 'A', $seq);
     $ok = safe_w_sql("INSERT INTO ShopOrders SET ShTournament = $tourId, ShStand = $standId,
@@ -499,6 +508,16 @@ function shp_order_cancel_line($orderId, $lineId, $qty, $staffId = 0)
     $tourId = intval($o->ShTournament);
     $now = shp_local_now_sql($tourId);
     safe_w_BeginTransaction();
+    // Money may have come in while this was asked: looked at again under the lock of shp_pay_order().
+    $fresh = safe_fetch(safe_w_sql("SELECT ShTotal, ShPaid, ShStatus FROM ShopOrders WHERE ShId = $id FOR UPDATE"));
+    if (!$fresh || (string) $fresh->ShStatus !== $from || abs((float) $fresh->ShTotal - (float) $o->ShTotal) > 0.004) {
+        safe_w_Rollback();
+        return shp_err('changed', 'ShErrChanged');
+    }
+    if ((float) $fresh->ShPaid > $newTotal + 0.004) {
+        safe_w_Rollback();
+        return shp_err('refund_first', 'ShErrRefundFirst');
+    }
     safe_w_sql("UPDATE ShopOrderLines SET SnCancelled = SnCancelled + $qty
         WHERE SnId = " . intval($l->SnId) . " AND SnQty - SnCancelled >= $qty");
     if (safe_w_affected_rows() < 1) {

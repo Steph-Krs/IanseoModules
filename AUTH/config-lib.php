@@ -9,8 +9,8 @@
  *  1. Secrets are never sent to the browser. They are replaced by a placeholder; a
  *     placeholder coming back means "unchanged".
  *  2. "Locked" settings cannot be changed from the web, only from the command line:
- *     shell commands (maintenance.on/off/lock/unlock), file/dir/binary paths, and
- *     URLs/hosts. Otherwise a stolen admin session would turn into:
+ *     shell commands (maintenance.on/off/lock/unlock), file/dir/binary paths,
+ *     URLs/hosts, and the lists of pages open to more people (public_paths…). Otherwise a stolen admin session would turn into:
  *       - running any command as the web user (maintenance.on is exec()'d by cron),
  *       - writing a .php file in the web root (log_file receives the typed login name),
  *       - relaying every organiser's FFTA password to another server (sso.base).
@@ -72,6 +72,8 @@ function aut_cfg_is_locked($path, $value = null)
     $path = (string) $path;
     if ($path === 'backup.dir' || $path === 'backup.remote') return false;   // validated separately
     if (preg_match('/^maintenance\.(on|off|lock|unlock)$/', $path)) return true;
+    // Pages opened without an account, or to the volunteers: a door left open must not outlive a stolen session.
+    if (preg_match('/^(public_paths|admin_only_paths|vol_paths)(\.|$)/', $path)) return true;
     // bytes: configuration keys are ASCII
     $leaf = strtolower((string) substr(strrchr('.' . $path, '.'), 1));
     if (preg_match('/(^|_)(file|dir|path|bin|cmd|command|exec|base|url|host)$/', $leaf)) return true;

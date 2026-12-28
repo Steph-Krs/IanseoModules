@@ -188,6 +188,10 @@ function aut_logos_fetch_one($code, $timeout = 15)
 function aut_logos_to_jpeg($bin)
 {
     if (!function_exists('imagecreatefromstring')) return null;
+    // The federation serves 600 x 400 at most. A logo of enormous dimensions would take all the memory
+    // of the job, and the clubs after it would wait for the next night.
+    $s = @getimagesizefromstring($bin);
+    if ($s && $s[0] * $s[1] > 16000000) return null;
     $img = @imagecreatefromstring($bin);
     if (!$img) return null;
     $w = imagesx($img);

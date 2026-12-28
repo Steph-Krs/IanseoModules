@@ -22,6 +22,19 @@ require_once dirname(__DIR__) . '/lib/ui.php';
 
 bk_schema();
 
+// A competition imported again has a new number: a link shared before (invitation, QR code,
+// calendar) leads to the version in place.
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && intval($_GET['t'] ?? 0) > 0
+    && !safe_fetch(safe_r_sql("SELECT ToId FROM Tournament WHERE ToId = " . intval($_GET['t'])))) {
+    require_once dirname(__DIR__) . '/lib/adopt.php';
+    if ($bk_moved = bk_moved_to($_GET['t'])) {
+        // bytes: the path of the request, up to its first "?"
+        header('Location: ' . strtok((string) $_SERVER['REQUEST_URI'], '?') . '?' . http_build_query(array('t' => $bk_moved) + $_GET), true, 302);
+        exit;
+    }
+    unset($bk_moved);
+}
+
 // The same person is also signed in as an organiser in this browser: their archer session,
 // lost when the core emptied the PHP session (a competition was opened), is put back.
 if (empty($_SESSION['BK_Token']) && !empty($_SESSION['AUTH_Pwd']) && is_file(dirname(__DIR__, 2) . '/space-lib.php')) {

@@ -102,13 +102,38 @@ function bk_ct_band($hex)
 }
 
 /**
+ * A picture opened with GD, false when it cannot be. ianseo keeps a logo of 256 KB at most, but of
+ * any dimensions: a plain one of 4000 × 4000 passes, and opening it took all the memory of the page
+ * — one logo, and the calendar of every archer was an error. What it needs is worked out from its
+ * head, before opening it.
+ */
+function bk_img_open($bin)
+{
+    $s = $bin !== '' ? @getimagesizefromstring($bin) : false;
+    if (!$s) return false;
+    // Bytes a pixel at the peak, as measured, and what is left to the rest of the page: a PNG is held
+    // twice while it is opened, then gives half back.
+    $px = 4.3;
+    $rest = 8388608;
+    if ($s[2] === IMAGETYPE_PNG) {
+        // bytes: the colour type, in the head of the file
+        $px = in_array(ord($bin[25]), array(0, 3), true) ? 2.2 : 8.5;
+        $rest = 2097152;
+    }
+    $m = (string) ini_get('memory_limit');
+    $max = (int) $m * (stripos($m, 'G') ? 1073741824 : (stripos($m, 'M') ? 1048576 : (stripos($m, 'K') ? 1024 : 1)));
+    if ($max > 0 && $s[0] * $s[1] * $px + $rest > $max - memory_get_usage(true)) return false;
+    return @imagecreatefromstring($bin);
+}
+
+/**
  * Dominant colour of a picture as '#rrggbb', white and transparency left out; '' when nothing
  * usable remains. The hues count first (weighted by their saturation): the black outline or
  * lettering of a logo must not win over its colour. A logo with no hue at all gives its dark tone.
  */
 function bk_ct_dominant($bin)
 {
-    $im = $bin !== '' ? @imagecreatefromstring($bin) : false;
+    $im = bk_img_open($bin);
     if ($im === false) return '';
     $w = imagesx($im); $h = imagesy($im);
     $s = min(1, 64 / max(1, $w), 64 / max(1, $h));
@@ -376,7 +401,7 @@ function bk_ct_blank()
  */
 function bk_ct_render($bin)
 {
-    $im = $bin !== '' ? @imagecreatefromstring($bin) : false;
+    $im = bk_img_open($bin);
     if ($im === false) return '';
     $w = imagesx($im); $h = imagesy($im);
     $s = min(1, 360 / max(1, $w), 240 / max(1, $h));

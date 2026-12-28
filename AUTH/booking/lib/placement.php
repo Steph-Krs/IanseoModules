@@ -445,7 +445,8 @@ function bk_plan_moved($cur, $places, $id)
 
 /**
  * One target in the score: [impossible, rules broken, used, 40 with a triple face, several kinds].
- * Impossible: two distances, a letter the rhythm has not, the field settings, or the faces.
+ * Impossible: two distances, a letter the rhythm has not, the field settings, the faces, or somebody
+ * on the place a wheelchair or a bow stand needs — never the price of not leaving an archer alone.
  */
 function bk_plan_tvec($ctx, $t, $here)
 {
@@ -469,7 +470,9 @@ function bk_plan_tvec($ctx, $t, $here)
     }
     $n = array();
     foreach ($here as $o) $n[$o['club']] = ($n[$o['club']] ?? 0) + 1;
-    $reg = array_sum(bk_plan_target_issues($ctx, $here));
+    list($alone, $pair, $wheel) = bk_plan_target_issues($ctx, $here);
+    if ($wheel) $bad = 1;
+    $reg = $alone + $pair;
     foreach ($n as $c) $reg += max(0, $c - $ctx['max']);
     return array($bad, $reg, 1, bk_plan_mixed40tri($here) ? 1 : 0, count($kinds) > 1 ? 1 : 0);
 }

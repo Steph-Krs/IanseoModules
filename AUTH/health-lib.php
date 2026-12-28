@@ -330,41 +330,142 @@ function aut_health_template_list()
     );
 }
 
+/** HTTP code of an address of this server, asked on its own loopback; 0: nobody answers. */
+function aut_health_head($url)
+{
+    $c = curl_init($url);
+    // The headers only. The certificate is made out to the site's name, not to 127.0.0.1: not
+    // checked, on this machine's own loopback.
+    curl_setopt_array($c, array(CURLOPT_NOBODY => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_CONNECTTIMEOUT_MS => 500, CURLOPT_TIMEOUT_MS => 1500, CURLOPT_PROXY => '',
+        CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0));
+    curl_exec($c);
+    $code = intval(curl_getinfo($c, CURLINFO_RESPONSE_CODE));
+    curl_close($c);
+    return $code;
+}
+
 /**
- * Do the web server's doors hand out the module's local settings? A rule written in the HTTPS vhost
- * does not cover the port 80 one: with certbot, a request on the bare address of the server is
- * answered in clear, without that rule (case met on a real server, December 2026).
- * Asks this server itself for the headers of the file, never its content, on ports 80 and 443.
- * $status: function ($url) => HTTP code, 0 = nobody answers (tests).
- * Returns null when nothing can be concluded, else the addresses that hand the file out.
+ * The doors (http://, https://) at which this web server hands out a file of the site; null when
+ * nobody answers. $status: function ($url) => HTTP code, 0 = nobody answers (tests).
  */
-function aut_health_open_files($status = null)
+function aut_health_handed_out($path, $status = null)
 {
     global $CFG;
-    if (!is_file(__DIR__ . '/config.local.json')) return null;
     if ($status === null) {
         if (!function_exists('curl_init')) return null;
-        $status = function ($url) {
-            $c = curl_init($url);
-            // The certificate is made out to the site's name, not to 127.0.0.1: not checked, on
-            // this machine's own loopback.
-            curl_setopt_array($c, array(CURLOPT_NOBODY => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
-                CURLOPT_CONNECTTIMEOUT_MS => 500, CURLOPT_TIMEOUT_MS => 1500, CURLOPT_PROXY => '',
-                CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0));
-            curl_exec($c);
-            $code = intval(curl_getinfo($c, CURLINFO_RESPONSE_CODE));
-            curl_close($c);
-            return $code;
-        };
+        $status = 'aut_health_head';
     }
     $open = array();
     $answered = false;
     foreach (array('http', 'https') as $scheme) {
-        $code = $status($scheme . '://127.0.0.1' . $CFG->ROOT_DIR . 'Modules/Custom/AUTH/config.local.json');
+        $code = call_user_func($status, $scheme . '://127.0.0.1' . $CFG->ROOT_DIR . $path);
         if ($code > 0) $answered = true;
         if ($code === 200) $open[] = $scheme . '://';
     }
     return $answered ? $open : null;
+}
+
+/**
+ * Do the web server's doors hand out the module's local settings? A rule written in the HTTPS vhost
+ * does not cover the port 80 one: with certbot, a request on the bare address of the server is
+ * answered in clear, without that rule (case met on a real server, December 2026).
+ * Returns null when nothing can be concluded, else the addresses that hand the file out.
+ */
+function aut_health_open_files($status = null)
+{
+    if (!is_file(__DIR__ . '/config.local.json')) return null;
+    return aut_health_handed_out('Modules/Custom/AUTH/config.local.json', $status);
+}
+
+/* ------------------------------------------------------------------ */
+/* Folder of the pictures                                              */
+/* ------------------------------------------------------------------ */
+
+define('AUT_MEDIA_MARK', 'AUTH-MEDIA v1');
+
+/**
+ * TV/Photos holds the pictures ianseo makes: logos, flags, photos, backgrounds of the bibs and of
+ * the TV screens — .jpg and .svg files, nothing else that a browser asks for. The web server's
+ * account writes there, by design: its .htaccess says that pictures are served as before, that any
+ * other file is refused, and that a drawing opened on its own runs nothing. PDFs and PHP pages read
+ * these files from the disk: nothing changes for them.
+ */
+function aut_media_htaccess()
+{
+    return "# " . AUT_MEDIA_MARK . " — written by the AUTH module: pictures only in this folder.\n"
+        . "<IfModule mod_authz_core.c>\n"
+        . "    Require all denied\n"
+        . "    <FilesMatch \"\\.(?i:jpe?g|png|gif|svg|webp)$\">\n"
+        . "        Require all granted\n"
+        . "    </FilesMatch>\n"
+        . "</IfModule>\n"
+        . "<IfModule mod_php.c>\n    php_flag engine off\n</IfModule>\n"
+        . "<IfModule mod_php7.c>\n    php_flag engine off\n</IfModule>\n"
+        . "<IfModule mod_headers.c>\n"
+        . "    <FilesMatch \"\\.(?i:svg)$\">\n"
+        . "        Header set Content-Security-Policy \"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; sandbox\"\n"
+        . "    </FilesMatch>\n"
+        . "</IfModule>\n";
+}
+
+/** A picture of the folder, any; '' when it holds none yet. */
+function aut_media_sample($dir)
+{
+    $h = @opendir($dir);
+    $pic = '';
+    while ($h && $pic === '' && ($f = readdir($h)) !== false) if (preg_match('/^[\w.\-]+\.jpg$/', $f)) $pic = $f;
+    if ($h) closedir($h);
+    return $pic;
+}
+
+/**
+ * Keeps the .htaccess of TV/Photos in place (nightly maintenance). A server that does not accept
+ * these rules in a .htaccess answers 500 for every file of the folder: a picture is asked for before
+ * and after, and the file is taken away again when it no longer comes. One written by hand is left
+ * alone. Returns 'ok', 'set' (just written), 'custom' (somebody else's), 'refused' (by the web
+ * server: serveur/apache/ianseo-files.conf is then the place for these rules), 'unchecked' (no
+ * picture yet, or nobody answers), 'readonly' or 'nodir'.
+ */
+function aut_media_protect($status = null)
+{
+    global $CFG;
+    $dir = $CFG->DOCUMENT_PATH . 'TV/Photos';
+    if (!is_dir($dir)) return 'nodir';
+    $f = $dir . '/.htaccess';
+    $want = aut_media_htaccess();
+    $have = is_file($f) ? (string) @file_get_contents($f) : '';
+    if ($have === $want) return 'ok';
+    if (trim($have) !== '' && strpos($have, 'AUTH-MEDIA') === false) return 'custom';
+    $pic = aut_media_sample($dir);
+    $before = $pic === '' ? null : aut_health_handed_out('TV/Photos/' . $pic, $status);
+    if (!$before) return 'unchecked';
+    // Written aside then renamed: the web server never reads half a file.
+    $put = function ($text) use ($f) {
+        $tmp = $f . '.' . getmypid();
+        if (@file_put_contents($tmp, $text) !== false && @rename($tmp, $f)) return true;
+        @unlink($tmp);
+        return false;
+    };
+    if (!$put($want)) return 'readonly';
+    if (aut_health_handed_out('TV/Photos/' . $pic, $status) === $before) return 'set';
+    if ($have === '' || !$put($have)) @unlink($f);
+    return 'refused';
+}
+
+/**
+ * The doors at which the web server hands out a file of TV/Photos that is not a picture, asked for
+ * real with a text file put there for the time of the question. null: nothing can be concluded.
+ */
+function aut_health_open_media($status = null)
+{
+    global $CFG;
+    $name = 'auth-' . bin2hex(random_bytes(8)) . '.txt';
+    $file = $CFG->DOCUMENT_PATH . 'TV/Photos/' . $name;
+    if (@file_put_contents($file, 'AUTH') === false) return null;
+    $open = aut_health_handed_out('TV/Photos/' . $name, $status);
+    @unlink($file);
+    return $open;
 }
 
 /**
@@ -504,10 +605,20 @@ function aut_health_checks()
     $open = aut_health_open_files();
     if ($open) {
         $out[] = aut_health_item('warn', aut_t('HlFilesT'), aut_t('HlFilesOpen', implode(', ', $open)),
-            "sudo cp serveur/apache/ianseo-files.conf /etc/apache2/conf-available/\n"
+            "sudo cp " . __DIR__ . "/serveur/apache/ianseo-files.conf /etc/apache2/conf-available/\n"
             . "sudo a2enconf ianseo-files && sudo apachectl configtest && sudo systemctl reload apache2\n" . aut_t('HlFilesFix'));
     } elseif ($open !== null) {
         $out[] = aut_health_item('ok', aut_t('HlFilesT'), aut_t('HlFilesOk'));
+    }
+
+    // The one folder of the site the web server writes to and serves: pictures only.
+    $open = aut_health_open_media();
+    if ($open) {
+        $out[] = aut_health_item('warn', aut_t('HlMediaT'), aut_t('HlMediaOpen', implode(', ', $open)),
+            "sudo cp " . __DIR__ . "/serveur/apache/ianseo-files.conf /etc/apache2/conf-available/\n"
+            . "sudo a2enconf ianseo-files && sudo apachectl configtest && sudo systemctl reload apache2");
+    } elseif ($open !== null) {
+        $out[] = aut_health_item('ok', aut_t('HlMediaT'), aut_t('HlMediaOk'));
     }
 
     // ISK Pro open: the block of Common/DebugOverrides.php handles the phones' scans.
@@ -592,6 +703,23 @@ function aut_health_checks()
         $out[] = aut_health_item('info', aut_t('HlSessT'), aut_t('HlSessMid', $dur), $fix);
     } elseif ($gc > 0) {
         $out[] = aut_health_item('ok', aut_t('HlSessT'), aut_t('HlSessOk', $dur));
+    }
+
+    // Session cookie — a script slipped into a page must not be able to read it, another site must
+    // not send it along, and an identifier the server did not give must not be accepted.
+    $want = array('session.cookie_httponly' => '1', 'session.use_strict_mode' => '1', 'session.cookie_samesite' => 'Lax');
+    $miss = array();
+    foreach ($want as $k => $v) {
+        $cur = (string) ini_get($k);
+        // bytes: Lax, Strict or None, a PHP setting
+        if ($k === 'session.cookie_samesite' ? !in_array(strtolower($cur), array('lax', 'strict'), true) : !filter_var($cur, FILTER_VALIDATE_BOOLEAN)) $miss[$k] = $v;
+    }
+    if ($miss) {
+        $lines = array();
+        foreach ($miss as $k => $v) $lines[] = "$k = $v";
+        $out[] = aut_health_item('info', aut_t('HlCookieT'), aut_t('HlCookieMiss'), implode("\n", $lines) . "\n" . $restart);
+    } else {
+        $out[] = aut_health_item('ok', aut_t('HlCookieT'), aut_t('HlCookieOk'));
     }
 
     // Upload size — PHP, then ModSecurity, which has its own, smaller limit.

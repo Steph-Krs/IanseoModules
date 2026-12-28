@@ -40,7 +40,7 @@ function acf_lic_purge()
 {
     $r = safe_fetch(safe_r_sql("SELECT COUNT(*) AS n FROM LookUpEntries WHERE LueIocCode = 'FRA'"));
     safe_w_sql("DELETE FROM LookUpEntries WHERE LueIocCode = 'FRA'");
-    foreach (array('AutLicHash', 'AutLicAt', 'AutLicFileOk') as $p) SetParameter($p, '');
+    foreach (array('AutLicHash', 'AutLicAt', 'AutLicFileOk', 'AutLicShort') as $p) SetParameter($p, '');
     return $r ? intval($r->n) : 0;
 }
 
@@ -135,6 +135,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $cfg !== null) {
         if (!$r['states']) $msgOk = aut_t('JbFedAllOff', $acfA);
         elseif ($okN === count($r['states'])) $msgOk = aut_t('CfFedSynced', $acfA);
         else $msgErr = aut_t('CfFedSynced', $acfA);
+    } elseif ($action === 'lic_force') {
+        // The FFTA file under 90 % of the list in place, taken anyway (licsync-lib.php).
+        @set_time_limit(600);
+        @ini_set('memory_limit', '512M');
+        require_once(dirname(__DIR__) . '/licsync-lib.php');
+        $lr = aut_licsync_run(false, function ($m) {}, $_SESSION['AUTH_User'] ?? 'local', $_SERVER['REMOTE_ADDR'] ?? '', true);
+        if (in_array($lr['status'], array('ok', 'warn'), true)) $msgOk = aut_t('CfFedForced', 'FFTA');
+        else $msgErr = aut_t('CfFedForceKo', 'FFTA');
     } elseif ($acfFed && $action === 'fed_force' && isset(bk_fed_sources()[$src])) {
         // A file under 90 % of the day before, taken anyway: the federation may have cleaned it.
         @set_time_limit(600);
@@ -315,6 +323,12 @@ if ($acfN === 0) echo '<span class="warn">ℹ ' . acf_h(aut_t('CfLicNever')) . '
 elseif ($acfAtD) echo '<span class="ok">✔ ' . acf_h(aut_t('CfFedLoaded', array('n' => $num($acfN), 'when' => $acfAtD->format('d/m/Y H:i')))) . '</span>';
 else echo '<span class="ok">✔ ' . acf_h(aut_t('CfLicCount', $num($acfN))) . '</span>';
 $acfOn = array_key_exists('licences', $steps) ? !empty($steps['licences']) : true;
+$acfShort = intval(GetParameter('AutLicShort', false, ''));   // last file refused: too short (licsync-lib.php)
+if ($acfShort > 0) {
+    echo '<div class="ko">⚠ ' . acf_h(aut_t('CfFedShort', array('n' => $num($acfShort), 'b' => $num($acfN)))) . '</div>'
+        . '<div style="margin:6px 0 0"><button type="submit" name="action" value="lic_force" data-confirm="' . acf_h(aut_t('CfLicForceConfirm'))
+        . '" onclick="return confirm(this.dataset.confirm);"' . $dis . '>' . acf_h(aut_t('CfFedForce', $num($acfShort))) . '</button></div>';
+}
 echo $jobState('licences');
 if ($acfN > 0) echo $purge('lic_purge', aut_t('CfFedPurge', $num($acfN)), aut_t('CfLicPurgeConfirm', $num($acfN)), $acfOn);
 echo $auto('lf_licences', $acfOn) . '</td></tr>';

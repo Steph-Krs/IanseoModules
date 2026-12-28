@@ -391,7 +391,7 @@ function bk_fed_refresh_accounts()
     $in = implode(', ', array_map('StrSafe_DB', array_keys(bk_fed_countries())));
     $rs = safe_r_sql("SELECT DISTINCT LueCode FROM LookUpEntries
         WHERE LueIocCode IN ($in) AND LueCode LIKE CONCAT(LueIocCode, '-%')
-          AND NOT EXISTS (SELECT 1 FROM BookingArchers WHERE BaLicence COLLATE utf8mb4_unicode_ci = LueCode)");
+          AND NOT EXISTS (SELECT 1 FROM BookingArchers WHERE BaLicence = LueCode COLLATE utf8mb4_unicode_ci)");
     while ($r = safe_fetch($rs)) bk_fed_lue_ensure($r->LueCode);
     return $n;
 }

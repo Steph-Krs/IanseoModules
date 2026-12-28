@@ -27,7 +27,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if (!aut_csrf_check()) {
         $err = aut_t('LoginSessionExpired');
     } else {
-        $mode = isset($modes[$_POST['mode'] ?? '']) ? $_POST['mode'] : 'off';
+        $mode = (string) ($_POST['mode'] ?? '');
+        if (!isset($modes[$mode])) $mode = 'off';
         $save = array('mode' => $mode, 'themes' => array());
         foreach ($themes as $id => $def) {
             $p = is_array($_POST['t'][$id] ?? null) ? $_POST['t'][$id] : array();

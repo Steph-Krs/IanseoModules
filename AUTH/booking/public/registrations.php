@@ -43,8 +43,10 @@ function rg_when($r, $withPerson)
         if (isset($keys[$r->BrByRole])) $by = '<span class="bk-reg-by">' . bk_e(bk_t($keys[$r->BrByRole])) . '</span>';
     }
     $ts = strtotime((string) ($r->BrCreated ?? ''));
+    // An entry of the organiser has no hour of its own: the core notes its last change, on the server's clock.
+    $hour = (string) ($r->BrByRole ?? '') === 'IMPORT' ? '' : '<span>' . date('H:i', $ts) . '</span>';
     $date = $ts ? '<span class="bk-reg-date" title="' . bk_e(bk_t('RegDateTip')) . '"><span>' . bk_e(date(bk_t('HomeDepDateFmt'), $ts))
-        . '</span><span>' . date('H:i', $ts) . '</span></span>' : '';
+        . '</span>' . $hour . '</span>' : '';
     return ($by . $date) === '' ? '' : '<span class="bk-reg-when">' . $by . $date . '</span>';
 }
 
@@ -112,16 +114,19 @@ function rg_action()
 /**
  * The "Change" and "Cancel" buttons of a registration, each while its deadline runs
  * (bk_change_window: by default until the registration closes / the eve of the competition, or
- * until the departure starts when the organiser allows it). '' when neither applies.
+ * until the departure starts when the organiser allows it). '' when neither applies. Same rules as
+ * bk_unregister: a suspended registration follows the departure it was taken from, an entry of the
+ * organiser is left to them on a competition they did not publish.
  */
 function rg_action_buttons($r, $confirmKey, $labelKey)
 {
     static $cfgs = array();
     $t = intval($r->BrTournament);
     if (!isset($cfgs[$t])) $cfgs[$t] = bk_comp_config($t);
-    $w = bk_change_window($t, $cfgs[$t], intval($r->QuSession));
+    $w = bk_change_window($t, $cfgs[$t], intval(!empty($r->BrLicHold) ? $r->BrHoldSession : $r->QuSession));
+    $mine = (string) ($r->BrByRole ?? '') !== 'IMPORT' || intval($cfgs[$t]->BcOpen ?? 0) === 1;
     return ($w['modify']['ok'] && empty($r->BrLicHold) ? rg_modify_link($r->BrEnId) : '')
-         . ($w['cancel']['ok'] ? rg_cancel_form($r->BrEnId, $confirmKey, $labelKey) : '');
+         . ($w['cancel']['ok'] && $mine ? rg_cancel_form($r->BrEnId, $confirmKey, $labelKey) : '');
 }
 
 /** Cancellation form of a registration. */
@@ -138,8 +143,9 @@ function rg_doc_buttons($r, $own)
     $h = '';
     // Official score sheet: blank in advance when the organiser allows it, with the results from
     // the first score (bk_sheet_mode). A suspended registration has no departure.
-    if (!empty($r->BrLicHold) ? '' : bk_sheet_mode($r->BrTournament, $r->QuSession, !empty($r->BcAllowScoresheet),
-            !empty($r->BkHasScore), $r->ToWhenFrom, $r->ToWhenTo)) {
+    if (empty($r->BrLicHold) && !bk_sheet_no_target($r->ToType, $r->QuTarget)
+            && bk_sheet_mode($r->BrTournament, $r->QuSession, !empty($r->BcAllowScoresheet),
+                !empty($r->BkHasScore), $r->ToWhenFrom, $r->ToWhenTo) !== '') {
         $h .= '<a class="bk-btn" href="' . bk_e(bk_public_url('scoresheet-official.php?enid=' . intval($r->BrEnId)))
             . '" target="_blank" rel="noopener">' . bk_e(bk_t('Scoresheet')) . '</a>';
     }
@@ -269,7 +275,7 @@ function rg_waits($waits, $archer)
                 . bk_e(bk_t($self ? 'WaitGotTextSelf' : 'WaitGotTextMate', array('date' => bk_date_fr($w->BwDone), 'dep' => intval($w->BwSession))))
                 . '</p>';
         } else {
-            echo '<span class="bk-tag">' . bk_e(bk_t('WaitRemovedTag')) . '</span></p><p class="bk-org">' . bk_e($w->BwNote) . '</p>';
+            echo '<span class="bk-tag">' . bk_e(bk_t('WaitRemovedTag')) . '</span></p><p class="bk-org">' . bk_e(bk_waitlist_note($w)) . '</p>';
         }
         echo '</div>';
     }
@@ -367,8 +373,16 @@ function rg_one_competition($tourId, $archer, $regs, $authored, $waits, $svOpen)
     $mates = rg_by_competition($authored)[$tourId] ?? array();
     $waits = array_values(array_filter($waits, function ($w) use ($tourId) { return intval($w->BwTournament) === $tourId; }));
     $c = $mine ? $mine[0] : ($mates ? $mates[0] : null);
-    if (!$c) $c = safe_fetch(safe_r_sql("SELECT ToName, ToWhere, ToWhenFrom, ToWhenTo, ToType, ToTypeSubRule, ToTypeName
-        FROM Tournament WHERE ToId = $tourId"));
+    if (!$c) {
+        $c = safe_fetch(safe_r_sql("SELECT ToName, ToWhere, ToWhenFrom, ToWhenTo, ToType, ToTypeSubRule, ToTypeName, BcOpen
+            FROM Tournament INNER JOIN BookingCompetitions ON BcTournament = ToId WHERE ToId = $tourId"));
+        // Nothing of theirs on a competition the organiser has not published: not even its name — but
+        // for an account they have there (payments, orders of the shop).
+        if ($c && intval($c->BcOpen) !== 1) {
+            $due = bk_due_total($tourId, bk_clean_licence($archer->BaLicence));
+            if ($due['total'] <= 0 && abs($due['paid']) < 0.005) $c = null;
+        }
+    }
 
     if ($c) {
         echo '<p class="bk-back"><a href="' . bk_e(bk_public_url('competition.php?t=' . $tourId)) . '">← '
@@ -436,7 +450,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!empty($res['ok'])) {
             bk_log('REG_CANCEL', $rT ? bk_clean_licence($rT->EnCode) : $archer->BaLicence);
             if ($rT) {
-                bk_replan_all(intval($rT->BrTournament), bk_comp_config(intval($rT->BrTournament)));
+                // The departure left, never the others: some may be shooting, or have their score sheets printed.
+                if ($res['session']) bk_replan_session(intval($rT->BrTournament), $res['session'], bk_comp_config(intval($rT->BrTournament)));
                 bk_waitlist_process(intval($rT->BrTournament));   // the place goes to the waiting list
             }
             $ok = bk_t('RegCancelled');

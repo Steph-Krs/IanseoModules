@@ -36,18 +36,19 @@ function aut_licsync_enabled()
 
 /**
  * One synchronisation. $ifNew: morning run (see cron/sync-licences.php). $say(string) receives the
- * progress lines (English, as every command line journal). $user / $ip: the AuthLog entries.
+ * progress lines (English, as every command line journal). $user / $ip: the AuthLog entries. $force:
+ * a file far shorter than the list in place is taken all the same (button of the settings page).
  * Returns ['status' => ok | warn | skip | fail | none, 'msg' => text]; none = nothing to do (morning
  * run before the publication, file of the day already in, or unchanged since the last import).
  */
-function aut_licsync_run($ifNew, $say, $user = 'cron', $ip = 'cli')
+function aut_licsync_run($ifNew, $say, $user = 'cron', $ip = 'cli', $force = false)
 {
     $lock = fopen(__DIR__ . '/cron/.sync.lock', 'c');
     try {
         if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
             throw new AutLicSyncStop('fail', 'a synchronisation is already running.');
         }
-        return aut_licsync_body($ifNew, $say, $user, $ip);
+        return aut_licsync_body($ifNew, $say, $user, $ip, $force);
     } catch (AutLicSyncStop $e) {
         if ($e->status === 'skip') {
             // Officers' space under maintenance: NOT a failure of the sync. Distinct log entry, no
@@ -55,6 +56,13 @@ function aut_licsync_run($ifNew, $say, $user = 'cron', $ip = 'cli')
             $say('POSTPONED: ' . $e->getMessage());
             aut_log('LICSYNC_SKIP', $user, $ip);
             aut_job_log('licences', 'skip', 'JbLicSkip', $e->getMessage());
+        } elseif ($e->status === 'short') {
+            // The list in place stays: a short file would close the sign-in and the registration to
+            // every archer missing from it.
+            $say('REFUSED: ' . $e->getMessage());
+            aut_log('LICSYNC_SHRINK', $user, $ip);
+            aut_job_log('licences', 'fail', 'JbLicRefused', $GLOBALS['AUT_LIC_SHORT'] ?? array('n' => 0, 'b' => 0));
+            return array('status' => 'fail', 'msg' => $e->getMessage());
         } else {
             $say('ERROR: ' . $e->getMessage());
             aut_log('LICSYNC_FAIL', $user, $ip);
@@ -69,7 +77,7 @@ function aut_licsync_run($ifNew, $say, $user = 'cron', $ip = 'cli')
     }
 }
 
-function aut_licsync_body($ifNew, $say, $user, $ip)
+function aut_licsync_body($ifNew, $say, $user, $ip, $force)
 {
     // Hour the federation publishes its file of the day (local time of the server).
     $publishAt = (string) (aut_local_config()['licsync']['publish_at'] ?? '08:00');
@@ -132,7 +140,12 @@ function aut_licsync_body($ifNew, $say, $user, $ip)
     $say('File received (' . number_format(strlen($data)) . ' bytes).');
 
     if ($u = @gzuncompress($data)) $data = $u;
+    return aut_licsync_take($data, $ifNew, $say, $user, $ip, $force);
+}
 
+/** The file received: checked, loaded, then the statuses of the registrations (aut_licsync_run). */
+function aut_licsync_take($data, $ifNew, $say, $user, $ip, $force)
+{
     // The same file as the last one imported: the federation has not published a new one yet.
     $hash = md5($data);
     $same = $hash === (string) GetParameter('AutLicHash', false, '');
@@ -155,6 +168,15 @@ function aut_licsync_body($ifNew, $say, $user, $ip)
         $fileOk = (string) GetParameter('AutLicFileOk', false, '') === '1';
     } else {
         $archers = json_decode($data);
+        // Counted BEFORE anything is erased: an answer that can be read may still be cut short, or be
+        // a message instead of the list. Under 90 % of the licensees in place, the list stays.
+        $got = $archers !== null ? lic_count_json($archers) : lic_count_tabulated($data);
+        if ($got === 0) throw new AutLicSyncStop('fail', 'no licensee in the file received.');
+        if (!$force && $got < 0.9 * $before) {
+            SetParameter('AutLicShort', (string) $got);
+            $GLOBALS['AUT_LIC_SHORT'] = array('n' => $got, 'b' => $before);
+            throw new AutLicSyncStop('short', "$got licensees in the file against $before in place: the list in place is kept.");
+        }
         if ($archers !== null) {
             $n = lic_import_json($archers);
         } else {
@@ -163,12 +185,13 @@ function aut_licsync_body($ifNew, $say, $user, $ip)
         unset($data, $archers);
         $say(number_format($n) . ' licensees imported into LookUpEntries.');
 
-        // The file is the licence: an archer missing from it has none today. A file cut short would
-        // suspend registrations by the hundred, so it is believed only when it holds at least 90 % of
-        // the licensees of the day before (booking/lib/licences.php, licence-lib.php read this verdict).
+        // The file is the licence: an archer missing from it has none today. A short file taken on
+        // the administrator's word ($force) is not believed on that point the same day: it would suspend
+        // registrations by the hundred (booking/lib/licences.php, licence-lib.php read this verdict).
         $after = $licCount();
         $fileOk = $after > 0 && ($before === 0 || $after >= 0.9 * $before);
         SetParameter('AutLicFileOk', $fileOk ? '1' : '0');
+        SetParameter('AutLicShort', '');
         SetParameter('AutLicHash', $hash);
         // A file believed: the morning runs stop for today. A file cut short: they go on trying,
         // the federation may put a complete one back.
@@ -229,6 +252,25 @@ function aut_licsync_body($ifNew, $say, $user, $ip)
     aut_job_log('licences', $fileOk ? 'ok' : 'warn', $fileOk ? 'JbLicOk' : 'JbLicShrink',
         array('n' => $after, 'b' => $before, 'c' => $nComp, 'h' => $nHeld));
     return array('status' => $fileOk ? 'ok' : 'warn', 'msg' => '');
+}
+
+/** Licensees of the JSON file: how many different licences, 0 when it is not a list of them. */
+function lic_count_json($archers)
+{
+    if (!is_array($archers)) return 0;
+    $seen = array();
+    foreach ($archers as $r) {
+        if (is_object($r) && isset($r->FamilyName) && (isset($r->WaId) || isset($r->Id))) $seen[(string) (isset($r->WaId) ? $r->WaId : $r->Id)] = true;
+    }
+    return count($seen);
+}
+
+/** The same for the tab-separated format: the first column of the lines after ENTRIES. */
+function lic_count_tabulated($data)
+{
+    $parts = preg_split('/^ENTRIES\r?$/m', (string) $data, 2);
+    if (count($parts) < 2 || !preg_match_all('/^([^\t\r\n]+)\t/m', $parts[1], $m)) return 0;
+    return count(array_flip($m[1]));
 }
 
 function lic_import_json($archers)
@@ -307,7 +349,7 @@ function lic_import_tabulated($data)
 
     $tpl = "INSERT IGNORE INTO LookUpEntries SET "
          . "LueCode=%s, LueIocCode=" . StrSafe_DB($ioc)
-         . ", LueFamilyName=%s, LueName=%s, LueSex=%d, LueCtrlCode='%s'"
+         . ", LueFamilyName=%s, LueName=%s, LueSex=%d, LueCtrlCode=%s"
          . ", LueCountry=%s, LueCoDescr=%s, LueCoShort=%s"
          . ", LueCountry2=%s, LueCoDescr2=%s, LueCoShort2=%s"
          . ", LueDivision=%s, LueStatus=%d, LueStatusValidUntil=%s"
@@ -322,7 +364,7 @@ function lic_import_tabulated($data)
             safe_w_sql(sprintf($tpl,
                 StrSafe_DB($row[0]),
                 StrSafe_DB($row[2]), StrSafe_DB($row[3]),
-                intval($row[4]), $row[5],
+                intval($row[4]), StrSafe_DB($row[5] ?? ''),
                 StrSafe_DB($row[9]),
                 StrSafe_DB($c1[0]), StrSafe_DB($c1[1] ?: $c1[0]),
                 StrSafe_DB($row[10] ?? ''),

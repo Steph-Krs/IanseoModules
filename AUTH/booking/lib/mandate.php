@@ -434,6 +434,7 @@ function bk_mandate_event_grid($tourId, $team = false, $okCats = null, $okEvents
 {
     $tourId = intval($tourId);
     $tr = safe_fetch(safe_r_sql("SELECT ToLocRule, ToType FROM Tournament WHERE ToId = $tourId"));
+    // bytes: the code of a set of rules is ASCII
     $tae = $tr && strtoupper(trim((string) $tr->ToLocRule)) === 'FR' && intval($tr->ToType) === 3;
     $divs = array();
     $rs = safe_r_sql("SELECT DivId, DivDescription FROM Divisions WHERE DivTournament = $tourId AND DivAthlete = 1 ORDER BY DivViewOrder, DivId");
@@ -1200,29 +1201,27 @@ function bk_final_events($tourId, $team)
 /**
  * Is an official document offered to the archers? Programme, participants and results always are
  * on a published competition (level 2 or 3, user's rule of 2026-12-20: the organiser no longer
- * chooses); the dossard stays an option, and an unpublished competition reads its columns.
+ * chooses), never on another: "you alone see it". Their columns, which a competition closed again
+ * keeps from the time it was published, are no longer read. Any other document stays an option.
  */
 function bk_doc_on($cfg, $flag)
 {
-    $get = function ($k) use ($cfg) { return is_object($cfg) ? ($cfg->$k ?? null) : (is_array($cfg) ? ($cfg[$k] ?? null) : null); };
-    if (in_array($flag, array('BcShowProgram', 'BcShowParticipants', 'BcShowResults'), true)
-        && intval($get('BcPublishLevel') ?? 0) >= 2) return true;
-    return intval($get($flag) ?? 0) === 1;
+    if (in_array($flag, array('BcShowProgram', 'BcShowParticipants', 'BcShowResults'), true)) return bk_mandate_visible($cfg);
+    return intval(is_object($cfg) ? ($cfg->$flag ?? 0) : (is_array($cfg) ? ($cfg[$flag] ?? 0) : 0)) === 1;
 }
 
 /**
- * Documents of the competition the archers may read. Returns a list of
- * ['key', 'label', 'icon', 'url', 'external'?]: mandate (when visible) + ianseo.net link (when
- * set) + the official ianseo documents whose box the organiser ticked.
+ * Documents of the competition the archers may read: none until it is published. Returns a list of
+ * ['key', 'label', 'icon', 'url', 'external'?]: the invitation, the official ianseo documents that
+ * have something to show, and its ianseo.net page.
  */
 function bk_docs_list($cfg, $tourId)
 {
     $tourId = intval($tourId);
     $out = array();
-    if (bk_mandate_visible($cfg)) {
-        $out[] = array('key' => 'mandat', 'icon' => '📄', 'label' => bk_t('DocMandate'),
-            'url' => bk_public_url('mandate.php?t=' . $tourId));
-    }
+    if (!bk_mandate_visible($cfg)) return $out;
+    $out[] = array('key' => 'mandat', 'icon' => '📄', 'label' => bk_t('DocMandate'),
+        'url' => bk_public_url('mandate.php?t=' . $tourId));
     foreach (bk_doc_defs() as $key => $d) {
         if (!bk_doc_on($cfg, $d['flag'])) continue;
         // A document only makes sense with content (bk_has_* of the def): no programme
@@ -1232,10 +1231,8 @@ function bk_docs_list($cfg, $tourId)
         $out[] = array('key' => $key, 'icon' => $d['icon'], 'label' => $d['label'],
             'url' => bk_public_url('document.php?t=' . $tourId . '&doc=' . $key));
     }
-    $url = trim((string) (is_object($cfg) ? ($cfg->BcIanseoUrl ?? '') : ($cfg['BcIanseoUrl'] ?? '')));
-    // Published competition: its ianseo.net page as soon as it has one (rebuilt, never typed).
-    $level = intval(is_object($cfg) ? ($cfg->BcPublishLevel ?? 0) : ($cfg['BcPublishLevel'] ?? 0));
-    if ($level >= 2) $url = bk_ianseo_url($tourId);
+    // Its ianseo.net page as soon as it has one (rebuilt, never typed).
+    $url = bk_ianseo_url($tourId);
     if ($url !== '' && preg_match('#^https?://#i', $url)) {
         $out[] = array('key' => 'ianseo', 'icon' => '🔗', 'label' => bk_t('DocIanseo'),
             'url' => $url, 'external' => true);
@@ -1363,6 +1360,15 @@ function bk_sheet_mode($tourId, $order, $allow, $hasScore, $first, $last)
     // bytes: an ASCII date and time
     if (substr($start, 11, 8) === '00:00:00') $start = substr($start, 0, 10) . ' 23:59:59';
     return bk_comp_now($tourId) < $start ? 'blank' : '';
+}
+
+/**
+ * Does the archer's score sheet have to wait for their target? The Beursault sheets come from a
+ * generator of the core that prints whole targets: without one it would print the whole departure.
+ */
+function bk_sheet_no_target($toType, $target)
+{
+    return intval($toType) === 50 && intval($target) <= 0;
 }
 
 /**

@@ -397,6 +397,50 @@ function bk_reimport_bulk($tourId, $side)
 }
 
 /**
+ * Every table of the module that carries a competition: [table => column], read from the schema
+ * (bk_xfer_schema): one added later follows a re-import without being named here. BookingCompetitions
+ * apart: it is the anchor. Accounts of the payments journal are licences, they follow as they are; an
+ * account "#<EnId>" (participant without a licence) keeps the old EnId and shows apart, with its
+ * payments. A promoted row of the waiting list points at an Entry of the old version: history.
+ */
+function bk_adopt_tables()
+{
+    require_once __DIR__ . '/transfer.php';
+    $out = array();
+    foreach (bk_xfer_schema() as $table => $cols) {
+        if ($table === 'BookingCompetitions') continue;
+        foreach ($cols as $c => $d) {
+            if (!preg_match('/^[A-Z][a-z]+(Tournament|Tour)$/', $c) || !bk_xfer_is_int($d['type'])) continue;
+            $out[$table] = $c;
+            break;
+        }
+    }
+    return $out;
+}
+
+/** Tables made again for the new version: what they say is about the participants of the old one. */
+function bk_adopt_dropped()
+{
+    return array('BookingCheckEntries', 'BookingAutoPlaces', 'BookingFieldUndo', 'BookingReimportConflicts');
+}
+
+/** Remembers that competition $old is now $new, for the links already shared (public/boot.php). */
+function bk_moved_note($old, $new, $code)
+{
+    $old = intval($old); $new = intval($new);
+    if ($old <= 0 || $new <= 0 || $old === $new) return;
+    safe_w_sql("UPDATE BookingMoved SET MvNew = $new WHERE MvNew = $old");
+    safe_w_sql("REPLACE INTO BookingMoved SET MvOld = $old, MvNew = $new, MvCode = " . StrSafe_DB(mb_substr((string) $code, 0, 50)));
+}
+
+/** Present number of a competition known under $id, 0 when it never was imported again. */
+function bk_moved_to($id)
+{
+    $r = safe_fetch(safe_r_sql("SELECT MvNew FROM BookingMoved INNER JOIN Tournament ON ToId = MvNew WHERE MvOld = " . intval($id)));
+    return $r ? intval($r->MvNew) : 0;
+}
+
+/**
  * Adopts the booking data of a previous version into the new competition. Call only through
  * bk_adopt_check() (which ensures the preconditions). Returns a report.
  */
@@ -431,41 +475,24 @@ function bk_adopt($newId)
     $shopOld = $shopMove && safe_fetch(safe_r_sql("SELECT SgTournament FROM ShopSettings WHERE SgTournament = $old"));
 
     // ---- Phase A: move the tables tied to the ToId (old → new) ----
+    $tables = bk_adopt_tables();   // read before the transaction
     safe_w_sql("START TRANSACTION");
-    safe_w_sql("UPDATE BookingCompetitions   SET BcTournament = $newId, BcCode = " . StrSafe_DB($code) . " WHERE BcTournament = $old");
-    safe_w_sql("UPDATE BookingTargetCaps     SET BtTournament = $newId WHERE BtTournament = $old");
-    safe_w_sql("UPDATE BookingShopItems      SET SiTournament = $newId WHERE SiTournament = $old");
-    safe_w_sql("UPDATE BookingShopOrders     SET SoTournament = $newId WHERE SoTournament = $old");
-    safe_w_sql("UPDATE BookingPayments       SET PyTournament = $newId WHERE PyTournament = $old");
-    safe_w_sql("UPDATE BookingRegistrations  SET BrTournament = $newId WHERE BrTournament = $old");
-    safe_w_sql("UPDATE BookingSurveys        SET BqTournament = $newId WHERE BqTournament = $old");
-    safe_w_sql("UPDATE BookingSurveyVoters   SET BvTournament = $newId WHERE BvTournament = $old");
-    // Waiting list: the archers keep their place in the queue across a re-import. A
-    // promoted row points at an Entry of the old version (BwEnId): the history stays.
-    safe_w_sql("UPDATE BookingWaitlist       SET BwTournament = $newId WHERE BwTournament = $old");
-    safe_w_sql("UPDATE BookingRefunds        SET BfTournament = $newId WHERE BfTournament = $old");
-    // Payments journal: accounts are licences, they follow as they are. An account "#<EnId>"
-    // (participant without a licence) keeps the old EnId and shows apart, with its payments.
-    safe_w_sql("UPDATE BookingLedger         SET BlgTournament = $newId WHERE BlgTournament = $old");
-    // Closings of the desk's till: the journal lines point to them (BlgDeskClose), they go with
-    // the journal — left behind, closed lines would vanish from the open till AND from every
-    // departure. 1146: the table comes with the shop's schema v11, which may not have run yet.
-    safe_w_sql("UPDATE ShopDeskCloses        SET DcTournament = $newId WHERE DcTournament = $old", false, array(1146));
-    // Check-in desk: decisions and journal are per account (licence), they follow as they are.
-    // The statuses found by the desk were those of the old entries: they go.
-    safe_w_sql("UPDATE BookingChecks         SET CkTournament = $newId WHERE CkTournament = $old");
-    safe_w_sql("UPDATE BookingCheckLog       SET KlTournament = $newId WHERE KlTournament = $old");
-    safe_w_sql("DELETE FROM BookingCheckEntries WHERE CeTournament = $old");
-    if ($shopMove) {
-        // The settings of the old version win (its public key is the one printed on the posters):
-        // an empty row made by a visit to the new version goes.
-        if ($shopOld) safe_w_sql("DELETE FROM ShopSettings WHERE SgTournament = $newId");
-        foreach (array('ShopSettings' => 'SgTournament', 'ShopStands' => 'SdTournament', 'ShopProducts' => 'SpTournament',
-                'ShopOrders' => 'ShTournament', 'ShopStockMoves' => 'SmTournament', 'ShopStaff' => 'SfTournament',
-                'ShopInvites' => 'SqTournament', 'ShopGuests' => 'SuTournament', 'ShopStaffLog' => 'SjTournament') as $tb => $col) {
-            safe_w_sql("UPDATE $tb SET $col = $newId WHERE $col = $old");
+    safe_w_sql("UPDATE BookingCompetitions SET BcTournament = $newId, BcCode = " . StrSafe_DB($code) . " WHERE BcTournament = $old");
+    // The settings of the old version win (its public key is the one printed on the posters): an
+    // empty row made by a visit to the new version goes.
+    if ($shopMove && $shopOld) safe_w_sql("DELETE FROM ShopSettings WHERE SgTournament = $newId");
+    foreach ($tables as $tb => $col) {
+        if (in_array($tb, bk_adopt_dropped(), true)) {
+            safe_w_sql("DELETE FROM $tb WHERE $col = $old");
+            continue;
         }
+        // Points of sale of its own on the new version: those of the old one stay where they are,
+        // but for the closings of the desk's till, which go with the payments journal (its lines
+        // point to them: left behind, closed lines would vanish from the open till).
+        if (strpos($tb, 'Shop') === 0 && !$shopMove && $tb !== 'ShopDeskCloses') continue;
+        safe_w_sql("UPDATE IGNORE $tb SET $col = $newId WHERE $col = $old");
     }
+    bk_moved_note($old, $newId, $code);
     safe_w_sql("COMMIT");
     // A former shop that was waiting on the old version (no longer in Tournament) moves now.
     if (bk_shp()) {

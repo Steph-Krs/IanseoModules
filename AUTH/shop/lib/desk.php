@@ -126,7 +126,7 @@ function shp_desk_pay_methods()
 /** Is this an account key: a licence (letters, digits, dash) or '#<EnId>'? */
 function shp_desk_account_ok($account)
 {
-    return (bool) preg_match('/^(#[0-9]{1,10}|[A-Za-z0-9][A-Za-z0-9-]{0,24})$/', (string) $account);
+    return shp_licence_ok($account) || preg_match('/^#[0-9]{1,10}$/', (string) $account) === 1;
 }
 
 /** SQL condition on Entries: the participants of an account. */

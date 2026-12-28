@@ -153,8 +153,9 @@ if ($over) {
 }
 $scoresheets = false;
 foreach (array_merge($mineRows, $mateRows) as $r) {
-    if (empty($r->BrLicHold) && bk_sheet_mode($tourId, $r->QuSession, !empty($c->BcAllowScoresheet), !empty($r->BkHasScore),
-            $r->ToWhenFrom, $r->ToWhenTo) !== '') { $scoresheets = true; break; }
+    if (empty($r->BrLicHold) && !bk_sheet_no_target($r->ToType, $r->QuTarget)
+            && bk_sheet_mode($tourId, $r->QuSession, !empty($c->BcAllowScoresheet), !empty($r->BkHasScore),
+                $r->ToWhenFrom, $r->ToWhenTo) !== '') { $scoresheets = true; break; }
 }
 // The archer's statistics of this competition are in its documents too (lib/compstats.php).
 require_once dirname(__DIR__) . '/lib/compstats.php';

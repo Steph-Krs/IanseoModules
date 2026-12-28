@@ -159,14 +159,15 @@ function _lop($op, $key, $fallback = '')
 
 /**
  * HTML of a legal document. When the operator typed a custom text (custom[$doc]), it is used
- * as is (turned into paragraphs); otherwise the text is GENERATED from the operator's
- * information.
+ * as is (turned into paragraphs), followed on the privacy page by what the other modules keep;
+ * otherwise the text is GENERATED from the operator's information.
  */
 function aut_legal_render($doc)
 {
     $conf = aut_legal_conf();
     $custom = trim((string) ($conf['custom'][$doc] ?? ''));
-    if ($custom !== '') return aut_legal_textify($custom);
+    // what the other modules keep changes with the modules installed: said after a custom text too
+    if ($custom !== '') return aut_legal_textify($custom) . ($doc === 'confidentialite' ? aut_legal_modules_html() : '');
 
     $op = aut_legal_operator();
     switch ($doc) {
@@ -254,6 +255,35 @@ function aut_legal_gen_cgu($op)
     return $h;
 }
 
+/**
+ * What the other modules of Custom/ keep, each in its own words: a module concerned has a
+ * privacy.php at its root, returning [[title, text]…] (plain text, in the visitor's language), none
+ * when it keeps nothing. The page thus follows the modules of the server, without a change here nor
+ * a new acceptance of the terms, which only refer to it. A module switched off is asked too: what it
+ * kept is still there.
+ */
+function aut_legal_modules_html()
+{
+    $h = '';
+    foreach ((array) glob(dirname(__DIR__) . '/*/privacy.php') as $file) {
+        foreach (aut_legal_module_sections($file) as $s) {
+            if (is_array($s) && isset($s[0], $s[1])) $h .= '<h2>' . _le($s[0]) . '</h2><p>' . nl2br(_le($s[1])) . '</p>';
+        }
+    }
+    return $h;
+}
+
+/** The sections a module's privacy.php returns; none when the file fails (the page stays whole). */
+function aut_legal_module_sections($file)
+{
+    try {
+        $sections = include $file;
+    } catch (Throwable $e) {
+        return array();
+    }
+    return is_array($sections) ? $sections : array();
+}
+
 function aut_legal_gen_confid($op)
 {
     $name = _lop($op, 'name', aut_t('LgOperatorFallback'));
@@ -266,7 +296,7 @@ function aut_legal_gen_confid($op)
         . aut_legal_list(array('LgPData1', 'LgPData2', 'LgPData3', 'LgPData4', 'LgPData5'));
     $h .= '<p>' . aut_t('LgPPassword', _le(aut_legal_url('cookies'))) . '</p>';
     $h .= '<h2>' . _le(aut_t('LgPPurposeH')) . '</h2>'
-        . aut_legal_list(array('LgPPurpose1', 'LgPPurpose2', 'LgPPurpose3'));
+        . aut_legal_list(array('LgPPurpose1', 'LgPPurpose2', 'LgPPurpose3', 'LgPPurpose4'));
     $h .= aut_legal_section('LgPRecipientsH', aut_t('LgPRecipients'));
     $h .= '<h2>' . _le(aut_t('LgPRetentionH')) . '</h2>'
         . aut_legal_list(array('LgPRetention1', 'LgPRetention2', 'LgPRetention3'));
@@ -286,6 +316,7 @@ function aut_legal_gen_confid($op)
     if (is_file(__DIR__ . '/booking/public/stats-wa.php')) $h .= aut_legal_section('LgPWaH', aut_t('LgPWa'));
     // minimum scores: public national rankings copied for the categories concerned (booking/lib/rankings.php)
     if (is_file(__DIR__ . '/booking/lib/rankings.php')) $h .= aut_legal_section('LgPRankH', aut_t('LgPRank'));
+    $h .= aut_legal_modules_html();
     $h .= aut_legal_section('LgPRightsH', aut_t('LgPRights', $dpo !== ''
         ? '<a href="mailto:' . _le($dpo) . '">' . _le($dpo) . '</a>'
         : _le(aut_t('LgPRightsOperator'))));

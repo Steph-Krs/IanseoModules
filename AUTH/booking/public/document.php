@@ -6,7 +6,7 @@
  * Strict guard BEFORE any elevation (bk_doc_relay):
  *  1. connected archer (bk_require_archer) — these documents are not anonymous;
  *  2. known document (bk_doc_defs);
- *  3. existing competition AND the organiser ticked the matching box.
+ *  3. existing competition, published (bk_doc_on).
  * Only then does the relay generate the official PDF in an elevated context LIMITED to this
  * competition (see bk_doc_relay).
  */

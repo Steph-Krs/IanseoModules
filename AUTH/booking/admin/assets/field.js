@@ -394,12 +394,9 @@
             }
             if (a === 'clearsel') {
                 if (!s.length) { flash(T('FjSelectFirst'), true); return; }
-                var reste = s.length;
-                s.forEach(function (t) {
-                    post({ action: 'set', targets: [t], def: 0, min: 0, max: 0, f: [] }, function () {
-                        if (--reste === 0) flash(T('FjCleared', s.length));
-                    });
-                });
+                // One request for the whole selection, as ecrire(): each answer recomputes the events.
+                post({ action: 'batch', groups: JSON.stringify([{ t: s, def: 0, min: 0, max: 0, f: [] }]) },
+                    function () { flash(T('FjCleared', s.length)); });
             }
             if (a === 'clearall') {
                 if (!confirm(T('FjClearAllConfirm'))) return;

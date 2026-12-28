@@ -41,7 +41,8 @@ function aut_space_bk_hash()
 
 /**
  * The organiser session of this PHP session, checked again (token, expiry, active account), or
- * null: AsnId, AsnBkSession, AuId, AuUsername, AuName, AuPassword, AuArcher. Never a volunteer.
+ * null: AsnId, AsnBkSession, AsnRole, AsnScope, AuId, AuUsername, AuName, AuPassword, AuArcher, AuRole,
+ * AuScope. Never a volunteer.
  */
 function aut_space_org_session()
 {
@@ -51,7 +52,7 @@ function aut_space_org_session()
     if ($user === '' || strpos($user, 'vol:') === 0 || strlen($token) !== 64) return null;
     $abs = defined('AUT_SESSION_ABS_D') ? AUT_SESSION_ABS_D : 7;
     $idle = defined('AUT_SESSION_IDLE_H') ? AUT_SESSION_IDLE_H : 12;
-    $q = safe_r_sql("SELECT AsnId, AsnBkSession, AuId, AuUsername, AuName, AuPassword, AuArcher
+    $q = safe_r_sql("SELECT AsnId, AsnBkSession, AsnRole, AsnScope, AuId, AuUsername, AuName, AuPassword, AuArcher, AuRole, AuScope
         FROM AuthSessions INNER JOIN AuthUsers ON AuId = AsnUser
         WHERE AsnTokenHash = '" . hash('sha256', $token) . "' AND AuUsername = " . StrSafe_DB($user) . " AND AuActive = 1
           AND AsnCreated >= DATE_SUB(NOW(), INTERVAL $abs DAY) AND AsnLastSeen >= DATE_SUB(NOW(), INTERVAL $idle HOUR)", false, true);
@@ -124,24 +125,27 @@ function aut_space_remember_now()
     }
 }
 
-/** Folded text for the name comparison: lower case, no accents, letters only. */
-function aut_space_fold($s)
+/** Words of a name for the comparison: lower case, no accents, in alphabetical order, one space between them. */
+function aut_space_words($s)
 {
     $s = mb_strtolower((string) $s, 'UTF-8');
     if (class_exists('Normalizer')) $s = preg_replace('/\p{Mn}/u', '', Normalizer::normalize($s, Normalizer::FORM_D));
-    return preg_replace('/[^a-z]/', '', $s);
+    $w = preg_split('/[^\p{L}]+/u', $s, -1, PREG_SPLIT_NO_EMPTY);
+    sort($w);
+    return implode(' ', $w);
 }
 
 /**
  * May this organiser account be linked to this archer account without a second proof? Same
- * licence as the officers' space identifier (the federation proved both), or the archer's family
- * name inside the account's name.
+ * licence as the officers' space identifier (the federation proved both), or the very same name:
+ * family name and given name, every word of them and no other, in any order. A family name found
+ * inside a longer text is not enough: two people sharing a computer may share it.
  */
 function aut_space_same_person($org, $archer)
 {
     if (strcasecmp(trim((string) $org->AuUsername), trim((string) $archer->BaLicence)) === 0) return true;
-    $fam = aut_space_fold($archer->BaFamilyName ?? '');
-    return mb_strlen($fam) >= 2 && strpos(aut_space_fold($org->AuName ?? ''), $fam) !== false;
+    if (trim((string) ($archer->BaFamilyName ?? '')) === '' || trim((string) ($archer->BaName ?? '')) === '') return false;
+    return aut_space_words($archer->BaFamilyName . ' ' . $archer->BaName) === aut_space_words($org->AuName ?? '');
 }
 
 /** The organiser account linked to an archer account, or null (AuId, AuUsername, AuName). */

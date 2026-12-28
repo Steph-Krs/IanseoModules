@@ -391,11 +391,11 @@ function bk_other_self_delete($archer)
     $replan = array();
     while ($r = safe_fetch($rs)) {
         $res = bk_unregister($r->BrEnId, $id, $lic, true);
-        if (!empty($res['ok'])) { $out['deleted']++; $replan[intval($r->BrTournament)] = true; }
+        if (!empty($res['ok'])) { $out['deleted']++; $replan[intval($r->BrTournament)][intval($res['session'])] = true; }
         else $out['kept'][] = $r->ToName;
     }
-    foreach (array_keys($replan) as $t) {
-        bk_replan_all($t, bk_comp_config($t));
+    foreach ($replan as $t => $left) {
+        foreach (array_keys($left) as $o) if ($o) bk_replan_session($t, $o, bk_comp_config($t));
         bk_waitlist_process($t);   // the places freed go to the waiting list
     }
     safe_w_sql("DELETE BookingWaitlist FROM BookingWaitlist INNER JOIN Tournament ON ToId = BwTournament

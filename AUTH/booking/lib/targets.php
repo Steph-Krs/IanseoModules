@@ -53,7 +53,7 @@ function bk_session_archers_full($tourId, $sessionOrder)
 {
     $tourId = intval($tourId);
     $rs = safe_r_sql("SELECT EnId, EnCode, EnFirstName, EnName, EnDivision, EnClass,
-                EnCountry, EnTargetFace, EnWChair, CoCode, CoName,
+                EnCountry, EnTargetFace, EnWChair, EnDoubleSpace, CoCode, CoName,
                 QuTarget, QuLetter,
                 BrEnId, BrByRole, BrRequest, BrWantLetter, BrWantWith, BrValidated, UNIX_TIMESTAMP(BrCreated) AS BrSince,
                 BoTargetNo
@@ -86,7 +86,8 @@ function bk_session_archers_full($tourId, $sessionOrder)
  * Returns null when the departure does not exist, else
  * ['in' => planner input, 'rows' => [EnId => row], 'type' => ToType, 'disc' => discipline,
  *  'nDist' => int, 'classes' => [ClId => ['age', 'sex']], 'locked' => bool,
- *  'cur' => [EnId => ['t', 'l']] where the archers to place stand now, 'drop' => [EnId…]].
+ *  'cur' => [EnId => ['t', 'l']] where the archers to place stand now, 'drop' => [EnId…],
+ *  'dup' => [EnId…] archers to place again because another one holds their place].
  */
 function bk_plan_read($tourId, $sessionOrder, $cfg = null, $replan = false)
 {
@@ -130,6 +131,15 @@ function bk_plan_read($tourId, $sessionOrder, $cfg = null, $replan = false)
     $byLicence = array();
     $archers = bk_session_archers_full($tourId, $sessionOrder);
     foreach ($archers as $a) $byLicence[bk_clean_licence($a->EnCode)] = intval($a->EnId);
+    // Two archers on one place (written by hand, or by two placements at the same moment): one keeps
+    // it, the one the organiser put there before any other, and the other is to place again.
+    $holder = array();
+    foreach ($archers as $a) {
+        if (intval($a->QuTarget) <= 0) continue;
+        $no = bk_target_no($sessionOrder, $a->QuTarget, $a->QuLetter);
+        if (!isset($holder[$no]) || (bk_place_manual($a, $sessionOrder) && !bk_place_manual($holder[$no], $sessionOrder))) $holder[$no] = $a;
+    }
+    $dup = array();
     foreach ($archers as $a) {
         $id = intval($a->EnId);
         $rows[$id] = $a;
@@ -138,12 +148,18 @@ function bk_plan_read($tourId, $sessionOrder, $cfg = null, $replan = false)
         $cl = $classes[(string) $a->EnClass] ?? array('age' => null, 'sex' => null);
         $one = array('id' => $id, 'dist' => $dist, 'fam' => $face['fams'], 'fsize' => $face['fsize'], 'phys' => $face['phys'],
                      'face' => intval($a->EnTargetFace), 'club' => (string) ($a->CoCode ?: '?'),
-                     // Wheelchair or bow stand (ianseo's own field): two places on the target (B.1.2).
-                     'wheelchair' => intval($a->EnWChair ?? 0) > 0,
+                     // Wheelchair or bow stand, ianseo's own fields (EnDoubleSpace: ticked by the
+                     // organiser in the participants): two places on the target (B.1.2).
+                     'wheelchair' => intval($a->EnWChair ?? 0) > 0 || intval($a->EnDoubleSpace ?? 0) > 0,
                      'div' => (string) $a->EnDivision, 'cls' => (string) $a->EnClass, 'age' => $cl['age'], 'sex' => $cl['sex']);
         $pending = !empty($a->BrEnId) && intval($a->BrValidated) === 0;
         $placed = intval($a->QuTarget) > 0;
         $manual = $locked && bk_place_manual($a, $sessionOrder);
+        if ($placed && $holder[bk_target_no($sessionOrder, $a->QuTarget, $a->QuLetter)] !== $a
+            && !(($locked || !$replan) && bk_place_manual($a, $sessionOrder))) {
+            $placed = false;
+            $dup[] = $id;
+        }
         if ($replan === 'all') $held = $placed && ($pending || $manual);
         elseif ($replan)       $held = $placed && $manual;
         else                   $held = $placed;
@@ -168,7 +184,7 @@ function bk_plan_read($tourId, $sessionOrder, $cfg = null, $replan = false)
         $in['archers'][] = $one;
     }
     return array('in' => $in, 'rows' => $rows, 'type' => $type, 'disc' => $disc, 'nDist' => $nDist, 'classes' => $classes,
-                 'locked' => $locked, 'cur' => $cur, 'drop' => $drop);
+                 'locked' => $locked, 'cur' => $cur, 'drop' => $drop, 'dup' => $dup);
 }
 
 /**
@@ -356,7 +372,8 @@ const BK_GAUGE_SIM_MAX = 1500;
  */
 function bk_profile_ctx($tourId, $sessionOrder, $except = 0)
 {
-    $data = bk_plan_read($tourId, $sessionOrder, null, true);
+    // Places frozen (bk_places_frozen): the next placement moves nobody, the gauge neither.
+    $data = bk_plan_read($tourId, $sessionOrder, null, !bk_places_frozen($tourId, $sessionOrder));
     if ($data === null) return null;
     $data['inKeep'] = bk_plan_read($tourId, $sessionOrder)['in'];
     if ($except) {
@@ -581,7 +598,9 @@ function bk_profile_left(&$ctx, $division, $class, $faceId, $wheel = false)
             // whole plan, so search up from the lower bound again, below what failed.
             $hi = max(0, $start - 2);
             $from = min($low, $hi);
-            if ($from > 0 && $fits($from)) list($lo, $hi) = $up($from, $hi);
+            // From 0 as well (nothing free around the planned places): the re-planning may still
+            // find some, and a 0 given without a try would close the departure to the profile.
+            if ($fits($from)) list($lo, $hi) = $up($from, $hi);
             else { $lo = 0; $hi = $from - 1; }
         }
         while ($lo < $hi) {
@@ -594,6 +613,18 @@ function bk_profile_left(&$ctx, $division, $class, $faceId, $wheel = false)
     }
     bk_gauge_cache($ctx, $key, $n);
     return $ctx['left'][$key] = $n;
+}
+
+/**
+ * Does no target of the departure take this profile (distances, faces allowed: the organiser's
+ * field settings)? "Full" is something else: a place may be freed, while here only another face, or
+ * another departure, will do. $ctx: bk_profile_ctx().
+ */
+function bk_profile_never($ctx, $division, $class, $faceId)
+{
+    $a = bk_profile_probe($ctx, $division, $class, $faceId, false);
+    foreach ($ctx['in']['targets'] as $t) if (bk_plan_caps_ok($ctx['in'], $t, $a)) return false;
+    return (bool) $ctx['in']['targets'];
 }
 
 /**
@@ -710,8 +741,42 @@ function bk_gauge_hint($ctx, $key)
  * ($all false), the plan of the archers kept where they stand competes with a new plan
  * (bk_replan_pick); the organiser's "Reassign" buttons ($all true) take the new plan. Only the
  * archers whose place changes are written.
+ *
+ * Once the places are frozen (bk_places_frozen: score sheets printed, or arrows already scored),
+ * nobody moves any more but by the organiser's own buttons: the archers without a target take a
+ * free place around the others.
+ *
+ * Read, planned and written under the competition's lock (bk_reg_lock, re-entrant): two of them
+ * at the same moment would give one place twice.
  */
 function bk_replan_session($tourId, $sessionOrder, $cfg, $all = false)
+{
+    $lock = bk_reg_lock($tourId);
+    try {
+        if (!$all && bk_places_frozen($tourId, $sessionOrder)) return bk_assign_session($tourId, $sessionOrder, $cfg);
+        return bk_replan_session_run($tourId, $sessionOrder, $cfg, $all);
+    } finally {
+        if ($lock) bk_reg_unlock($tourId);
+    }
+}
+
+/**
+ * Do the places of a departure stand as they are? From an hour before it starts (the eve at 23:59
+ * without a time: bk_session_limit_at — the score sheets are printed, the phones know the targets),
+ * and as soon as a score is typed: an archer moved then would leave their arrows to another one.
+ */
+function bk_places_frozen($tourId, $sessionOrder)
+{
+    $tourId = intval($tourId);
+    $limit = bk_session_limit_at($tourId, $sessionOrder);
+    if ($limit !== '' && bk_comp_now($tourId) >= $limit) return true;
+    return (bool) safe_fetch(safe_r_sql("SELECT QuId FROM Qualifications
+        INNER JOIN Entries ON EnId = QuId AND EnTournament = $tourId
+        WHERE QuSession = " . intval($sessionOrder) . " AND (QuScore > 0 OR QuHits > 0) LIMIT 1"));
+}
+
+/** The re-planning itself (bk_replan_session). */
+function bk_replan_session_run($tourId, $sessionOrder, $cfg, $all)
 {
     $tourId = intval($tourId);
     $zero = array('places' => 0, 'restants' => 0, 'compromis' => 0, 'melanges' => 0, 'fauteuil' => 0,
@@ -728,7 +793,9 @@ function bk_replan_session($tourId, $sessionOrder, $cfg, $all = false)
     }
     // A registration waiting for validation is not placed (manual mode): its target is freed.
     bk_place_write($tourId, $sessionOrder, $full['drop'], array(), array_fill_keys($full['drop'], array('t' => -1, 'l' => '')));
-    bk_place_write($tourId, $sessionOrder, array_keys($ctx['archers']), $res['places'], $full['cur']);
+    // An archer whose place belongs to another one leaves it, a new one found or not.
+    bk_place_write($tourId, $sessionOrder, array_keys($ctx['archers']), $res['places'],
+        $full['cur'] + array_fill_keys($full['dup'], array('t' => -1, 'l' => '')));
     return $ctx['archers'] ? bk_assign_stats($full['in'], $res) : $zero;
 }
 
@@ -855,12 +922,14 @@ function bk_rules_check($tourId, $cfg)
         $archers = bk_session_archers($tourId, $order);
         if (!$archers) continue;
 
-        $parCible = array(); $clubs = array(); $nonPlaces = 0; $doublons = array();
+        $parCible = array(); $clubs = array(); $nonPlaces = 0; $doublons = array(); $meme = array();
         foreach ($archers as $a) {
             $club = (string) ($a->CoCode ?: '?');
             $clubs[$club] = true;
             if (intval($a->QuTarget) > 0) {
                 $parCible[intval($a->QuTarget)][$club][] = $a;
+                // bytes: target letters are ASCII
+                $meme[intval($a->QuTarget) . strtoupper((string) $a->QuLetter)][] = trim($a->EnFirstName . ' ' . $a->EnName);
             } else {
                 $nonPlaces++;
             }
@@ -910,6 +979,10 @@ function bk_rules_check($tourId, $cfg)
             }
         }
 
+        // Two archers on one place: written by hand, or by an earlier version. The next placement
+        // separates them (bk_plan_read).
+        $meme = array_filter($meme, function ($who) { return count($who) > 1; });
+
         // The same archer twice on one departure (should never happen through booking, but the
         // organiser also enters by hand).
         $vus = array();
@@ -934,11 +1007,12 @@ function bk_rules_check($tourId, $cfg)
             'exces'      => $exces,
             'nonPlaces'  => $nonPlaces,
             'doublons'   => $doublons,
+            'meme'       => $meme,
             'seuls'      => $seuls,
             'paires'     => $paires,
             'fauteuil'   => $fauteuil,
             'blasons'    => $blasons,
-            'ok'         => !$exces && count($clubs) >= $minClubs && $remplies >= $minTargets && $nonPlaces === 0 && !$doublons
+            'ok'         => !$exces && count($clubs) >= $minClubs && $remplies >= $minTargets && $nonPlaces === 0 && !$doublons && !$meme
                             && !$seuls && !$paires && !$fauteuil && !$blasons,
         );
     }

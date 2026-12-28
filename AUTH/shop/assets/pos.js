@@ -730,7 +730,7 @@
             done = post(C.sell, { stand: S.stand, lines: lines, customer: cust, pay: way, idem: d.idem,
                 wanted: prep ? (d.wanted || '') : '', wait: prep && !d.wanted ? d.wait : '' }).then(function (res) {
                 if (!res) return fail(sh, '');
-                if (res.error) { sh.busy = false; d.error = res.msg || T('ShPosUnknown'); d.idem = Shp.uuid(); drawSheet(); refresh(); return; }
+                if (res.error) { sh.busy = false; d.error = res.msg || T('ShPosUnknown'); newKey(d, res); drawSheet(); refresh(); return; }
                 ui.ticket = [];
                 ui.ticketOpen = false;
                 finishSale(res, way, d);
@@ -757,6 +757,10 @@
         }
         return done;
     }
+
+    /* A new key once the server has said no. An answer that cannot be read (the server stopped on
+       the way) says nothing: the sale may be done, and the same key finds it. */
+    function newKey(d, res) { if (res.code !== 'bad_response') d.idem = Shp.uuid(); }
 
     /* The request could not be sent for good (two minutes without a network): nothing is known. */
     function fail(sh, msg) {
@@ -1215,7 +1219,7 @@
                 drawSheet();
                 post(C.stock, { product: d.product, variant: d.variant, action: d.action, qty: d.qty, idem: d.idem }).then(function (res) {
                     if (!res) { sh.busy = false; d.error = T('ShErrNetwork'); drawSheet(); return; }
-                    if (res.error) { sh.busy = false; d.error = res.msg || T('ShPosUnknown'); d.idem = Shp.uuid(); drawSheet(); return; }
+                    if (res.error) { sh.busy = false; d.error = res.msg || T('ShPosUnknown'); newKey(d, res); drawSheet(); return; }
                     closeSheet();
                     note(T('ShPosStockSaved', res.stock));
                     refresh();

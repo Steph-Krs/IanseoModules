@@ -58,7 +58,8 @@ in a few clicks. Designed for ianseo servers reachable online.
 - 📋 **My registrations**: viewing, changing and cancelling up to the limits of the session, target
   shown as soon as it is assigned — for all competitions, or for one from its page.
 - ⏳ **Waiting list**, always offered: from the usual form when a session is full, or for every
-  registration of a session the organiser validates by hand.
+  registration of a session the organiser validates by hand. A freed place always goes to the first of the
+  list who can take it, before any new registration.
 - 🏷️ **Official competition or not**: a choice of the organiser, at the top right of the settings page.
   A competition that is not official stays in the calendar and in the archers' registrations, with
   its documents, but counts in no statistics. Those of the FFTA calendar (read by SYNCHRO_FFTA) are

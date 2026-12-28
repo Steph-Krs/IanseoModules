@@ -236,22 +236,24 @@ logs finds nothing.
         Require all denied
     </FilesMatch>
 
-    # NO PHP execution in the uploaded-files folders
-    <Directory /var/www/ianseo/TourData>
-        php_admin_flag engine off
-        <FilesMatch "\.ph(p[0-9]?|tml|ar)$"> Require all denied </FilesMatch>
-    </Directory>
-    <Directory /var/www/ianseo/Images>
-        php_admin_flag engine off
-    </Directory>
+    # NO PHP execution in the folders the site writes to (TourData, TV/Photos): § 5.2, on every vhost
 
     # installation & server tools: localhost only once in service
-    <Location "/Install"> Require ip 127.0.0.1 ::1 </Location>
-    <Location "/Update">  Require ip 127.0.0.1 ::1 </Location>
+    # (Apache wants each line of a section on its own)
+    <Location "/Install">
+        Require ip 127.0.0.1 ::1
+    </Location>
+    <Location "/Update">
+        Require ip 127.0.0.1 ::1
+    </Location>
     # server-wide repair/maintenance scripts — the AUTH module already
     # blocks them for non-admins, but we double up at the Apache level:
-    <Files "RepairXAMPP.php"> Require ip 127.0.0.1 ::1 </Files>
-    <Location "/Modules/Help/RepairTables.php"> Require ip 127.0.0.1 ::1 </Location>
+    <Files "RepairXAMPP.php">
+        Require ip 127.0.0.1 ::1
+    </Files>
+    <Location "/Modules/Help/RepairTables.php">
+        Require ip 127.0.0.1 ::1
+    </Location>
     # (ideally, DELETE RepairXAMPP.php from the server: an XAMPP/Windows script
     #  that restarts MySQL, pointless on Linux production.)
     # if phpMyAdmin is present on the machine: do NOT expose it
@@ -261,12 +263,10 @@ logs finds nothing.
     Header always set X-Content-Type-Options "nosniff"
     Header always set X-Frame-Options "SAMEORIGIN"
     Header always set Referrer-Policy "same-origin"
-    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=()"
 </VirtualHost>
 ```
 Certificate: `certbot --apache -d YOUR-DOMAIN` (automatic renewal).
-With PHP-FPM: replace `php_admin_flag engine off` with an equivalent
-`<FilesMatch \.php$> SetHandler none </FilesMatch>`.
 
 **htdigest**: keep it during the WHOLE set-up, then either
 remove it (comfort for clubs) — the module+WAF layers take over — or
@@ -323,6 +323,13 @@ everything. With the one written by certbot, add after its last `RewriteRule`, b
 Check: `curl -sI http://<IP address>/Modules/Custom/AUTH/config.local.json` must answer `403`, or
 `301` from outside. The page *Multi-account › Server configuration* checks it too ("Configuration
 files"). If the file could be read, change the passwords and keys it holds.
+
+**3. Pictures only in `TV/Photos`.** This is the folder ianseo writes its logos, flags, photos and
+the backgrounds of the TV screens to, and the site then serves it: any other file is refused there,
+and an `.svg` drawing opened on its own runs nothing. The rule is in `ianseo-files.conf` above; the
+nightly maintenance also puts it in a `.htaccess` of the folder, after checking that the pictures
+still come. Never aim at the whole `TV` folder: its pages are the TV screens. The page *Server
+configuration* checks it ("Pictures folder").
 
 ## 6. Hardened PHP & MySQL
 

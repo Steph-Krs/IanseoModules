@@ -11,7 +11,7 @@
  * already" — otherwise the ALTER fails on a new installation and stops the whole function.
  */
 
-if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 59);
+if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 62);
 
 // Every library of the module loads this file: the right "now" and the texts come with it.
 require_once __DIR__ . '/clock.php';
@@ -468,6 +468,41 @@ function bk_schema()
     safe_w_sql("INSERT IGNORE INTO BookingSurveyVoters (BvTournament, BvLicence)
         SELECT BqTournament, BqLicence FROM BookingSurveys WHERE BqLicence NOT LIKE '#%'");
 
+    // v61: opinion of the archers on the ONLINE REGISTRATION itself (lib/site-survey.php): asked at the
+    // end of the survey, once per season, read by the server administrator only. In tables of
+    // its own, without any competition: it never travels with the export of a competition, which its
+    // organiser may open. Bz* is the answer (BzClose: last day it can be changed, then the licence
+    // is taken off it), By* the roll of who has answered, apart, like BookingSurveyVoters above.
+    safe_w_sql("CREATE TABLE IF NOT EXISTS BookingSiteSurveys (
+        BzId       INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        BzSeason   SMALLINT UNSIGNED NOT NULL,
+        BzLicence  VARCHAR(25) NOT NULL,
+        BzWho      VARCHAR(8) NULL,
+        BzDevice   VARCHAR(8) NULL,
+        BzView     VARCHAR(8) NULL,
+        BzLogin    TINYINT NULL,
+        BzFind     TINYINT NULL,
+        BzRegister TINYINT NULL,
+        BzDocs     TINYINT NULL,
+        BzStats    TINYINT NULL,
+        BzOverall  TINYINT NULL,
+        BzComment  TEXT NULL,
+        BzClose    DATE NOT NULL,
+        UNIQUE KEY BzSeasonLicence (BzSeason, BzLicence)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    safe_w_sql("CREATE TABLE IF NOT EXISTS BookingSiteVoters (
+        BySeason  SMALLINT UNSIGNED NOT NULL,
+        ByLicence VARCHAR(25) NOT NULL,
+        PRIMARY KEY (BySeason, ByLicence)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    // v62: month of the competition an opinion was given with (its first day), to read the opinions
+    // over a period. The month only: the day would point at the competition, hence at its archers.
+    if (bk_colonne('BookingSiteSurveys', 'BzMonth', "DATE NULL AFTER BzSeason")) {
+        safe_w_sql("UPDATE BookingSiteSurveys SET BzMonth = DATE_FORMAT(DATE_SUB(BzClose, INTERVAL 30 DAY), '%Y-%m-01')");
+    }
+    // v62: the improvements wished for are asked about the competition too, not only its organisation.
+    bk_colonne('BookingSurveys', 'BqCompIdeas', "TEXT NULL AFTER BqCompComment");
+
     // v22: waiting list. A departure full for an archer's profile (weapon, category,
     // target face): the archer queues, and the first compatible one is registered
     // automatically when a place frees (lib/waitlist.php). Kept apart from Entries on
@@ -783,16 +818,6 @@ function bk_schema()
     // registration copies it to ianseo's own field (Entries.EnWChair).
     bk_colonne('BookingArchers', 'BaWheelchair', "TINYINT NOT NULL DEFAULT 0");
 
-    // v41 — online registrations written without their lookup table (EnIocCode empty): the FFTA
-    // export writes their licence as 999999. Repaired with the table of their competition, as the
-    // registration writes it now (lib/registration.php). Only empty ones are touched: replaying it
-    // changes nothing.
-    safe_w_sql("UPDATE Entries
-        INNER JOIN BookingRegistrations ON BrEnId = EnId AND BrTournament = EnTournament
-        INNER JOIN Tournament ON ToId = EnTournament
-        SET EnIocCode = ToIocCode, EnTimestamp = EnTimestamp
-        WHERE EnIocCode = '' AND ToIocCode <> ''");
-
     // v42 — events chosen by the archer (lib/events.php): duels declined, team / mixed team
     // events (bit set BK_EV_*, NULL = registered before the choice existed: kept as it is), with
     // the registration and with the waiting row; a championship may keep its individual and its
@@ -996,6 +1021,29 @@ function bk_schema()
     // already makes: never computed on a page outside the module.
     bk_colonne('BookingCompetitions', 'BcAttention', "TINYINT NOT NULL DEFAULT 0");
     bk_colonne('BookingCompetitions', 'BcAttentionAt', "DATETIME NULL");
+
+    // v60 — former numbers of a competition imported again (lib/adopt.php): a link already shared
+    // (?t=) leads to the version in place (public/boot.php).
+    $first = !safe_fetch(safe_r_sql("SELECT 1 AS x FROM information_schema.TABLES
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'BookingMoved'"));
+    safe_w_sql("CREATE TABLE IF NOT EXISTS BookingMoved (
+        MvOld  INT UNSIGNED NOT NULL PRIMARY KEY,
+        MvNew  INT UNSIGNED NOT NULL,
+        MvCode VARCHAR(50)  NOT NULL DEFAULT '',
+        MvWhen DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY MvNew (MvNew)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    if ($first) {
+        // Former v41, once: it reads every registration of the server, and this function runs again
+        // at the first page of every visitor. Online registrations written without their lookup
+        // table (EnIocCode empty), whose licence the FFTA export wrote as 999999: registration.php
+        // has written it ever since.
+        safe_w_sql("UPDATE Entries
+            INNER JOIN BookingRegistrations ON BrEnId = EnId AND BrTournament = EnTournament
+            INNER JOIN Tournament ON ToId = EnTournament
+            SET EnIocCode = ToIocCode, EnTimestamp = EnTimestamp
+            WHERE EnIocCode = '' AND ToIocCode <> ''");
+    }
 
     $_SESSION[$flag] = true;
 }

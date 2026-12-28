@@ -63,7 +63,8 @@ quelques clics. Pensé pour les serveurs ianseo accessibles en ligne.
   cible affichée dès qu'elle est attribuée — pour toutes les compétitions, ou pour une seule depuis
   sa page.
 - ⏳ **Liste d'attente**, toujours proposée : depuis le formulaire habituel quand un départ est
-  complet, ou pour toute inscription d'un départ que l'organisateur valide à la main.
+  complet, ou pour toute inscription d'un départ que l'organisateur valide à la main. Une place libérée va
+  toujours au premier de la liste qui peut la prendre, avant toute nouvelle inscription.
 - 🏷️ **Compétition officielle ou non** : un choix de l'organisateur, en haut à droite de la page des
   réglages. Une compétition non officielle reste dans le calendrier et dans les inscriptions des
   archers, avec ses documents, mais ne compte dans aucune statistique. Celles du calendrier de la

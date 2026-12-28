@@ -81,14 +81,16 @@ $link = bk_wh_link_get($lic);
 $v = '?v=' . rawurlencode(bk_version());
 $msgs = array('unlink' => 'WhOkUnlink', 'link' => 'WhOkLink', 'refresh' => 'WhOkRefresh');
 $errs = array('session' => 'WhErrSession', 'many' => 'WhErrMany', 'net' => 'WhErrNet', 'pick' => 'WhErrPick', 'soon' => 'WhErrSoon');
+$msg = is_string($_GET['ok'] ?? null) ? ($msgs[$_GET['ok']] ?? '') : '';
+$err = is_string($_GET['e'] ?? null) ? ($errs[$_GET['e']] ?? '') : '';
 
 bk_head(bk_t('WhTitle'));
 $out = '<link rel="stylesheet" href="' . bk_e(bk_public_url('assets/stats.css') . $v) . '">'
     . '<a class="bk-sx-back" href="' . bk_e(bk_public_url('stats.php')) . '">← ' . bk_e(bk_t('NavStatsTitle')) . '</a>'
     . '<h1 class="bk-pal-h1">' . bk_e(bk_t('WhTitle')) . '</h1>'
     . '<p class="bk-pal-intro">' . bk_e(bk_t('WhIntro')) . '</p>'
-    . (isset($msgs[$_GET['ok'] ?? '']) ? bk_msg('ok', bk_t($msgs[$_GET['ok']])) : '')
-    . (isset($errs[$_GET['e'] ?? '']) ? bk_msg('err', bk_t($errs[$_GET['e']], BK_WH_REFRESH_HOURS)) : '');
+    . ($msg !== '' ? bk_msg('ok', bk_t($msg)) : '')
+    . ($err !== '' ? bk_msg('err', bk_t($err, BK_WH_REFRESH_HOURS)) : '');
 
 $post = function ($action, $label, $cls, $extra = '', $confirm = '') {
     return '<form method="post" class="bk-wa-inline"' . ($confirm !== '' ? ' data-confirm="' . bk_e($confirm) . '" onsubmit="return confirm(this.dataset.confirm)"' : '')

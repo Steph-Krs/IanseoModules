@@ -291,7 +291,10 @@ function aut_anon_bk_tables($lic)
     }
     // Payments journal: the money did come in (and, for a competition to come, is to be given
     // back): the lines stay, under the anonymous code. No unique key there.
-    if (aut_anon_table('BookingLedger')) safe_w_sql("UPDATE BookingLedger SET BlgAccount = $a WHERE BlgAccount = $l");
+    if (aut_anon_table('BookingLedger')) {
+        safe_w_sql("UPDATE BookingLedger SET BlgAccount = $a WHERE BlgAccount = $l");
+        safe_w_sql("UPDATE BookingLedger SET BlgBy = $a WHERE BlgBy = $l");   // lines they wrote themselves
+    }
     // The federation record the person imported into their statistics: theirs alone, erased.
     if (aut_anon_table('BookingPalmares')) safe_w_sql("DELETE FROM BookingPalmares WHERE BpLicence = $l");
     // Same for the World Archery athlete they linked and the copy of their results.
@@ -319,13 +322,21 @@ function aut_anon_bk_tables($lic)
     }
     // Survey: the answer keeps its anonymous form "#<id>" (bk_survey_anonymise); the roll of
     // who answered is only about a licence, it goes.
-    if (aut_anon_table('BookingSurveys')) safe_w_sql("UPDATE BookingSurveys SET BqLicence = CONCAT('#', BqId) WHERE BqLicence = $l");
+    if (aut_anon_table('BookingSurveys')) safe_w_sql("UPDATE BookingSurveys
+        SET BqLicence = CONCAT('#', BqId), BqCreated = DATE_FORMAT(BqCreated, '%Y-%m-01'), BqUpdated = NULL WHERE BqLicence = $l");
     if (aut_anon_table('BookingSurveyVoters')) safe_w_sql("DELETE FROM BookingSurveyVoters WHERE BvLicence = $l");
+    // Same for their opinion on the online registration (bk_site_anonymise).
+    if (aut_anon_table('BookingSiteSurveys')) safe_w_sql("UPDATE BookingSiteSurveys
+        SET BzLicence = CONCAT('#', BzId), BzClose = DATE_FORMAT(BzClose, '%Y-%m-01') WHERE BzLicence = $l");
+    if (aut_anon_table('BookingSiteVoters')) safe_w_sql("DELETE FROM BookingSiteVoters WHERE ByLicence = $l");
     if (aut_anon_table('BookingLog')) {
         safe_w_sql("UPDATE BookingLog SET BlUser = $a WHERE BlUser = $l");
         // What the account did for others (1054: the column is newer than the table).
         safe_w_sql("UPDATE BookingLog SET BlBy = $a WHERE BlBy = $l", false, array(1054));
     }
+    // Tickets they sent, and the organisers' log, where a licence may follow a user name.
+    if (aut_anon_table('AuthTickets')) safe_w_sql("UPDATE AuthTickets SET TkUser = $a WHERE TkUser = $l");
+    if (aut_anon_table('AuthLog')) safe_w_sql("UPDATE AuthLog SET AlUser = REPLACE(AlUser, $l, $a) WHERE AlUser LIKE " . aut_anon_like($lic));
     // Changes of club: the clubs and the amount stay (a refund may be due), not who it was.
     if (aut_anon_table('BookingClubMoves')) safe_w_sql("UPDATE BookingClubMoves SET BmvLicence = $a, BmvName = '' WHERE BmvLicence = $l");
     if (aut_anon_table('BookingRefunds')) safe_w_sql("UPDATE BookingRefunds SET BfLabel = '' WHERE BfLabel LIKE " . StrSafe_DB('%(' . $lic . ')'));

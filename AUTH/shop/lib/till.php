@@ -176,7 +176,7 @@ function shp_till_state($me, $standId = 0)
 function shp_till_find_archer($tourId, $licence)
 {
     $licence = bk_clean_licence($licence);
-    if (!preg_match('/^[A-Z0-9]{1,25}$/', $licence)) return null;
+    if (!shp_licence_ok($licence)) return null;
     $r = safe_fetch(safe_r_sql("SELECT EnCode, EnFirstName, EnName, CoCode FROM Entries
         LEFT JOIN Countries ON CoId = EnCountry
         WHERE EnTournament = " . intval($tourId) . " AND EnCode = " . StrSafe_DB($licence) . " LIMIT 1"));
@@ -215,7 +215,7 @@ function shp_till_search($tourId, $q)
         $found[bk_clean_licence($r->EnCode)] = array('name' => trim($r->EnFirstName . ' ' . $r->EnName), 'club' => (string) $r->CoCode);
     }
     $lic = count($terms) === 1 ? bk_clean_licence($terms[0]) : '';
-    if (count($found) < 12 && preg_match('/^[A-Z0-9]{5,25}$/', $lic) && !isset($found[$lic])) {
+    if (count($found) < 12 && mb_strlen($lic) >= 5 && shp_licence_ok($lic) && !isset($found[$lic])) {
         $r = safe_fetch(safe_r_sql("SELECT BaFamilyName, BaName, BaClubCode FROM BookingArchers
             WHERE BaActive = 1 AND BaLicence = " . StrSafe_DB($lic)));
         if ($r) $found[$lic] = array('name' => trim($r->BaFamilyName . ' ' . $r->BaName), 'club' => (string) $r->BaClubCode);

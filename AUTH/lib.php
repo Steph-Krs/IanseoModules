@@ -1073,25 +1073,29 @@ function aut_compute_comp($role, $scope) {
         $where = '(' . implode(' OR ', $parts) . ')';
     }
 
+    // The collation goes on the column of the core: on the module's one, its index would be lost
+    // (every row of the register read for each competition, on every page of an organiser).
     $codes = array();
     $q = safe_r_sql("SELECT ToCode FROM Tournament
-        INNER JOIN AuthShare ON AsToCode COLLATE utf8mb4_unicode_ci = ToCode
+        INNER JOIN AuthShare ON AsToCode = ToCode COLLATE utf8mb4_unicode_ci
         WHERE $where");
-    while ($r = safe_fetch($q)) $codes[$r->ToCode] = true;
+    while ($r = safe_fetch($q)) $codes[] = (string) $r->ToCode;
 
     if ($role == AUT_ROLE_CLUB) {
         $q = safe_r_sql("SELECT ToCode FROM Tournament
-            INNER JOIN AuthShareClub ON AscToCode COLLATE utf8mb4_unicode_ci = ToCode
+            INNER JOIN AuthShareClub ON AscToCode = ToCode COLLATE utf8mb4_unicode_ci
             WHERE AscScope=" . StrSafe_DB($scope));
-        while ($r = safe_fetch($q)) $codes[$r->ToCode] = true;
+        while ($r = safe_fetch($q)) $codes[] = (string) $r->ToCode;
     }
-    return array_keys($codes);
+    // Strings kept as strings: as array keys, "2026" would come back as a number.
+    return array_values(array_unique(array_filter($codes, 'aut_code_core_safe')));
 }
 
 /**
  * State of a competition code for a structure (role + scope):
  * 'free' (available), 'own' (its competition), 'other' (another structure),
- * 'unowned' (exists without an owner → admin), 'invalid'.
+ * 'unowned' (exists without an owner → admin), 'chars' (would be new, with a character a new code
+ * may not have), 'invalid'.
  * Purges on the way the orphan register row of a deleted competition.
  */
 function aut_code_status($code, $role, $scope) {
@@ -1109,11 +1113,25 @@ function aut_code_status($code, $role, $scope) {
             safe_w_sql("DELETE FROM AuthShare WHERE AsToCode=" . StrSafe_DB($code));
             safe_w_sql("DELETE FROM AuthShareClub WHERE AscToCode=" . StrSafe_DB($code));
         }
-        return 'free';
+        return aut_code_valid($code) ? 'free' : 'chars';
     }
     if (!$own || $own->AsOwnerRole === '') return 'unowned';
     return (strcasecmp($own->AsOwnerRole, $role) === 0 && strcasecmp($own->AsOwnerScope, $scope) === 0)
         ? 'own' : 'other';
+}
+
+/**
+ * Characters of a NEW competition code: letters, digits, dot and hyphen. The core cleans the code
+ * typed in its form but keeps that of an imported file as it stands, then writes codes into its
+ * own queries, where "%" and "_" are patterns.
+ */
+function aut_code_valid($code) {
+    return (bool) preg_match('/^[0-9A-Za-z][0-9A-Za-z.\-]*$/', (string) $code);
+}
+
+/** May the code of an existing competition be handed to the core (AUTH_COMP)? "_" may, these never. */
+function aut_code_core_safe($code) {
+    return (string) $code !== '' && !preg_match('/[%\'"\\\\,\x00-\x1F]/', (string) $code);
 }
 
 /** User message for a refused code. */
@@ -1122,6 +1140,8 @@ function aut_code_reason($state, $code, $isImport = false) {
     switch ($state) {
         case 'invalid':
             return aut_t('CodeInvalid');
+        case 'chars':
+            return aut_t('CodeChars', $c);
         case 'other':
             return aut_t('CodeOther', $c);
         case 'unowned':
@@ -1157,7 +1177,10 @@ function aut_can_use_code($code, $role, $scope, $user, $isImport, &$reason = '')
             ON DUPLICATE KEY UPDATE CmRole=VALUES(CmRole), CmScope=VALUES(CmScope), CmUser=VALUES(CmUser), CmWhen=NOW()");
         return true;
     }
-    if ($state == 'own' && $isImport) return true;
+    if ($state == 'own' && $isImport) {
+        if (aut_code_core_safe($code)) return true;
+        $state = 'chars';
+    }
     $reason = aut_code_reason($state, $code, $isImport);
     return false;
 }
@@ -1259,38 +1282,6 @@ function aut_flash_get() {
     $m = $_SESSION['AUT_Flash'] ?? '';
     unset($_SESSION['AUT_Flash']);
     return $m;
-}
-
-/**
- * Adopts the competition the session points to when it has no owner yet. The ianseo core sets
- * $_SESSION['TourId'] at creation WITHOUT going through TourOn; for an organiser, a TourId can
- * only come from TourOn (filtered by AUTH_COMP → competition already owned/shared) or from a
- * creation by them → the adoption is safe.
- */
-function aut_adopt_current($u, $role, $scope) {
-    $tid = intval($_SESSION['TourId'] ?? 0);
-    if ($tid <= 0 || $role === '') return;
-    // Already seen with an owner during this PHP session: nothing to adopt, no query. The core
-    // empties the session at every opening of a competition, so a new one is always checked.
-    $memo = $tid . '|' . (string) ($_SESSION['TourCode'] ?? '');
-    if (($_SESSION['AUT_AdoptSeen'] ?? '') === $memo) return;
-    $q = safe_r_sql("SELECT ToCode FROM Tournament WHERE ToId=$tid");
-    if (!($t = safe_fetch($q))) return;
-    $q = safe_r_sql("SELECT AsOwnerRole FROM AuthShare WHERE AsToCode=" . StrSafe_DB($t->ToCode));
-    $own = safe_fetch($q);
-    if ($own && $own->AsOwnerRole !== '') {
-        $_SESSION['AUT_AdoptSeen'] = $memo;
-        return;
-    }
-    // NB: the assignments of an ON DUPLICATE run left to right → scope/user (depending on the
-    // old AsOwnerRole) BEFORE AsOwnerRole
-    safe_w_sql("INSERT INTO AuthShare (AsToCode, AsOwnerRole, AsOwnerScope, AsOwnerUser) VALUES ("
-        . StrSafe_DB($t->ToCode) . "," . StrSafe_DB($role) . "," . StrSafe_DB($scope) . "," . StrSafe_DB($u->AuUsername) . ")
-        ON DUPLICATE KEY UPDATE
-            AsOwnerScope=IF(AsOwnerRole='', VALUES(AsOwnerScope), AsOwnerScope),
-            AsOwnerUser =IF(AsOwnerRole='', VALUES(AsOwnerUser),  AsOwnerUser),
-            AsOwnerRole =IF(AsOwnerRole='', VALUES(AsOwnerRole),  AsOwnerRole)");
-    aut_log('COMP_ADOPT', $u->AuUsername . ' ' . $t->ToCode);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1507,14 +1498,7 @@ function aut_adopt_claims($u) {
     foreach ($claims as $c) {
         $q = safe_r_sql("SELECT ToId FROM Tournament WHERE ToCode=" . StrSafe_DB($c->CmCode));
         if (safe_fetch($q)) {
-            // owner set only while still empty (race with an admin);
-            // assignments run left to right → AsOwnerRole last
-            safe_w_sql("INSERT INTO AuthShare (AsToCode, AsOwnerRole, AsOwnerScope, AsOwnerUser) VALUES ("
-                . StrSafe_DB($c->CmCode) . "," . StrSafe_DB($c->CmRole) . "," . StrSafe_DB($c->CmScope) . "," . StrSafe_DB($c->CmUser) . ")
-                ON DUPLICATE KEY UPDATE
-                    AsOwnerScope=IF(AsOwnerRole='', VALUES(AsOwnerScope), AsOwnerScope),
-                    AsOwnerUser =IF(AsOwnerRole='', VALUES(AsOwnerUser),  AsOwnerUser),
-                    AsOwnerRole =IF(AsOwnerRole='', VALUES(AsOwnerRole),  AsOwnerRole)");
+            aut_owner_set($c->CmCode, $c->CmRole, $c->CmScope, $c->CmUser);   // only while still empty (race with an admin)
             safe_w_sql("DELETE FROM AuthClaim WHERE CmCode=" . StrSafe_DB($c->CmCode));
             aut_log('COMP_ADOPT', $u->AuUsername . ' ' . $c->CmCode);
         }
@@ -1730,26 +1714,26 @@ function aut_acl_possible($feature, $level, $toCode = null) {
 }
 
 /**
- * Is this request an import of a competition: the core's page, or the module's import with its
- * data (booking/admin/transfer-import.php)? Both go through the same guards (aut_can_use_code).
+ * Is this request an import of a competition: the core's page, or the module's (import.php)? Both go
+ * through the same guards (aut_can_use_code).
  */
 function aut_is_import_script() {
     $s = aut_script_rel();
     return stripos($s, '/Tournament/TournamentImport.php') === 0
-        || stripos($s, '/Modules/Custom/AUTH/booking/admin/transfer-import.php') === 0;
+        || stripos($s, '/Modules/Custom/AUTH/import-api.php') === 0;
 }
 
-/** Does a competition code match the session's rights? */
+/** The core's import page: import-lib.php is loaded for it alone. */
+function aut_import_bootstrap() {
+    if (strcasecmp(aut_script_rel(), '/Tournament/TournamentImport.php') !== 0) return;
+    require_once __DIR__ . '/import-lib.php';
+    aut_import_guard();
+}
+
+/** Is a competition code one of the session's? The whole code, whatever its case: never a pattern. */
 function aut_code_allowed($code, $list = null) {
     if (is_null($list)) $list = $_SESSION['AUTH_COMP'] ?? array();
-    foreach ($list as $p) {
-        if (strpos($p, '%') !== false || strpos($p, '_') !== false) {
-            $rx = '/^' . str_replace(array('%', '_'), array('.*', '.'), preg_quote($p, '/')) . '$/i';
-            if (preg_match($rx, $code)) return true;
-        } elseif (strcasecmp($p, $code) === 0) {
-            return true;
-        }
-    }
+    foreach ((array) $list as $p) if (strcasecmp((string) $p, (string) $code) === 0) return true;
     return false;
 }
 
@@ -2169,6 +2153,7 @@ function aut_request_bootstrap() {
 
     if (aut_is_localhost()) {         // server console: classic ianseo behaviour
         aut_bib_guard();
+        aut_import_bootstrap();
         return;
     }
 
@@ -2198,9 +2183,10 @@ function aut_request_bootstrap() {
                 $role = $u->AuRole;
                 $scope = $u->AuScope;
             }
+            require_once __DIR__ . '/guard-lib.php';
             if (in_array($role, array(AUT_ROLE_CLUB, AUT_ROLE_CD, AUT_ROLE_CR, AUT_ROLE_FED))) {
-                aut_adopt_claims($u);                   // competitions created through import/claims
-                aut_adopt_current($u, $role, $scope);   // competition just created (TourId set by the core)
+                aut_adopt_claims($u);                   // competitions whose code was claimed first
+                aut_created_watch($u, $role, $scope);   // competition created by this very request
             }
             aut_session_apply($u, $role, $scope);
             aut_pref_account($u);                // the organiser's own preferences, an observation included
@@ -2211,6 +2197,9 @@ function aut_request_bootstrap() {
                 require_once __DIR__ . '/space-lib.php';
                 aut_space_bind($s->AsnId, $s->AsnBkSession ?? 0);
             }
+            aut_tour_guard($u);                  // a competition of the account, whichever way it comes in
+            aut_output_guard();                  // a printout is shown or downloaded, never written
+            aut_import_bootstrap();              // the file of a competition is checked before the core opens it
             aut_sfa_guard();                     // option: competitions created only through SYNCHRO_FFTA
             aut_quick_setup_guard();             // ianseo's Quick Setup: one set of defaults for the whole server
             aut_photo_guard();                   // photos of the competitions of the account only

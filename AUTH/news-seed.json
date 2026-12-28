@@ -440,5 +440,35 @@
                 "d": "Il suo spazio segue l'impostazione chiara o scura del dispositivo. Per scegliere l'altra: il pulsante nell'angolo della pagina di accesso oppure, dopo l'accesso, «Tema scuro» nel menu del suo account. Anche l'invito delle gare segue la sua scelta."
             }
         }
+    },
+    {
+        "key": "import",
+        "audience": "org",
+        "date": "2026-12-27",
+        "pinned": 0,
+        "link": "Modules/Custom/AUTH/import.php",
+        "image": "import.svg",
+        "texts": {
+            "fr": {
+                "t": "Importer une compétition : une seule page",
+                "d": "Menu Compétition : déposez au même endroit vos fichiers .ianseo et, si le serveur les propose, les fichiers de résultats FFTA et les sauvegardes Result'Arc. Chaque fichier est contrôlé avant d'entrer sur le serveur, et rien n'est écrit sans votre accord. Une compétition déjà en ligne est remplacée par sa nouvelle version en gardant ses inscriptions et ses paiements."
+            },
+            "en": {
+                "t": "Import a competition: a single page",
+                "d": "Competition menu: drop your .ianseo files and, when the server offers them, FFTA results files and Result'Arc backups in the same place. Each file is checked before it enters the server, and nothing is written without your agreement. A competition already online is replaced by its new version, keeping its registrations and payments."
+            },
+            "es": {
+                "t": "Importar una competición: una sola página",
+                "d": "Menú Competición: deposite en el mismo lugar sus archivos .ianseo y, si el servidor los ofrece, los archivos de resultados FFTA y las copias de Result'Arc. Cada archivo se comprueba antes de entrar en el servidor, y no se escribe nada sin su acuerdo. Una competición ya en línea se sustituye por su nueva versión conservando sus inscripciones y sus pagos."
+            },
+            "de": {
+                "t": "Turnier importieren: eine einzige Seite",
+                "d": "Menü Turnier: Legen Sie Ihre .ianseo-Dateien und, wenn der Server sie anbietet, FFTA-Ergebnisdateien und Result'Arc-Sicherungen an derselben Stelle ab. Jede Datei wird geprüft, bevor sie auf den Server gelangt, und nichts wird ohne Ihre Zustimmung geschrieben. Ein bereits online stehendes Turnier wird durch seine neue Version ersetzt; Anmeldungen und Zahlungen bleiben erhalten."
+            },
+            "it": {
+                "t": "Importare una competizione: una sola pagina",
+                "d": "Menu Torneo: depositi nello stesso posto i suoi file .ianseo e, se il server li propone, i file dei risultati FFTA e i backup di Result'Arc. Ogni file è controllato prima di entrare nel server, e nulla è scritto senza il suo accordo. Una competizione già online è sostituita dalla nuova versione conservando iscrizioni e pagamenti."
+            }
+        }
     }
 ]

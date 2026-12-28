@@ -177,7 +177,7 @@ function aut_trust_preload(array $subjects, $reset = false)
         while ($r = safe_fetch($rs)) $over[$r->TuSubject] = $r;
         $rs = safe_r_sql("SELECT AuthTrustEvents.*, ToName, ToCode, AsOwnerScope FROM AuthTrustEvents
             LEFT JOIN Tournament ON ToId = TnTournament
-            LEFT JOIN AuthShare ON AsToCode COLLATE utf8mb4_unicode_ci = ToCode
+            LEFT JOIN AuthShare ON AsToCode = ToCode COLLATE utf8mb4_unicode_ci
             WHERE TnSubject IN ($in) ORDER BY TnEnd DESC, TnId DESC");
         while ($r = safe_fetch($rs)) $events[$r->TnSubject][] = $r;
         foreach (array_keys($want) as $s) $cache[$s] = aut_trust_eval($s, $over[$s] ?? null, $events[$s] ?? array());

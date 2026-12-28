@@ -30,7 +30,7 @@ if (!$ok) { http_response_code(404); exit; }
 
 $row = safe_fetch(safe_r_sql("SELECT ToImg$type AS Img FROM Tournament WHERE ToId = $tourId"));
 $content = $row ? (string) $row->Img : '';
-$im = $content !== '' ? @imagecreatefromstring($content) : false;
+$im = bk_img_open($content);
 if ($im === false) { http_response_code(404); exit; }
 
 $w = imagesx($im); $h = imagesy($im);

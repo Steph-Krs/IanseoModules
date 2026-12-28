@@ -157,6 +157,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     AuActive=$active
                     WHERE AuId=$id");
                 if (!$active) aut_sessions_revoke($id);
+                // A session keeps the view it was opened with (a structure of the officers' space):
+                // another role or scope takes effect at once on the devices already signed in.
+                elseif ($role !== $u->AuRole || $scope !== (string) $u->AuScope) {
+                    safe_w_sql("UPDATE AuthSessions SET AsnRole = '', AsnScope = '' WHERE AsnUser = $id");
+                }
                 aut_log('USER_SAVE', $u->AuUsername);
                 $msgOk = aut_t('UsSaved', htmlspecialchars($u->AuUsername));
             }
@@ -277,15 +282,35 @@ $q = safe_r_sql("SELECT AsnUser, COUNT(*) AS n FROM AuthSessions
     WHERE AsnLastSeen > DATE_SUB(NOW(), INTERVAL " . AUT_SESSION_IDLE_H . " HOUR) GROUP BY AsnUser");
 while ($r = safe_fetch($q)) $sessCount[$r->AsnUser] = intval($r->n);
 
-// ARCHER accounts (when the online registration is installed).
+// ARCHER accounts (when the online registration is installed): one page at a time, searched and
+// sorted here — every licensee of the federation may have one.
+define('AUS_ARC_LIM', 50);
+$arcCols = array('UsColLicence' => 'BaLicence', 'UsColName' => 'BaFamilyName, BaName', 'UsColClub' => 'BaClubCode', 'UsColEmail' => 'BaEmail',
+    'UsColActive' => 'BaActive', 'UsColSessions' => 'Connected', 'UsColLastLogin' => 'BaLastLogin', 'UsColCgu' => 'BaCguAt');
+$arcQ    = mb_substr(trim((string) ($_GET['aq'] ?? '')), 0, 60);
+$arcSort = isset($arcCols[(string) ($_GET['as'] ?? '')]) ? (string) $_GET['as'] : 'UsColName';
+$arcDesc = !empty($_GET['ad']);
+$arcOff  = max(0, intval($_GET['ap'] ?? 0));
+$arcAll  = $arcFound = 0;
 $archers = array();
 $arcSess = array();
 if ($hasArchers) {
-    $q = safe_r_sql("SELECT * FROM BookingArchers ORDER BY BaFamilyName, BaName, BaLicence");
-    while ($r = safe_fetch($q)) $archers[] = $r;
-    $q = safe_r_sql("SELECT BkArcher, COUNT(*) AS n FROM BookingSessions
-        WHERE BkLastSeen > DATE_SUB(NOW(), INTERVAL 12 HOUR) GROUP BY BkArcher");
-    while ($r = safe_fetch($q)) $arcSess[intval($r->BkArcher)] = intval($r->n);
+    $w = array('1=1');
+    foreach (array_slice(preg_split('/\s+/u', $arcQ, -1, PREG_SPLIT_NO_EMPTY), 0, 4) as $x) {
+        $like = StrSafe_DB('%' . addcslashes($x, '%_\\') . '%');
+        $w[] = "(BaLicence LIKE $like OR BaFamilyName LIKE $like OR BaName LIKE $like OR BaClubCode LIKE $like OR BaClubName LIKE $like OR BaEmail LIKE $like)";
+    }
+    $w = implode(' AND ', $w);
+    $arcAll = intval(safe_fetch(safe_r_sql("SELECT COUNT(*) AS n FROM BookingArchers"))->n);
+    $arcFound = $arcQ === '' ? $arcAll : intval(safe_fetch(safe_r_sql("SELECT COUNT(*) AS n FROM BookingArchers WHERE $w"))->n);
+    if ($arcOff >= $arcFound) $arcOff = 0;
+    $by = array();
+    foreach (explode(', ', $arcCols[$arcSort]) as $c) $by[] = "$c IS NULL, $c" . ($arcDesc ? ' DESC' : '');   // unknown always last
+    $q = safe_r_sql("SELECT BookingArchers.*, COALESCE(Seen, 0) AS Connected FROM BookingArchers
+        LEFT JOIN (SELECT BkArcher, COUNT(*) AS Seen FROM BookingSessions
+            WHERE BkLastSeen > DATE_SUB(NOW(), INTERVAL 12 HOUR) GROUP BY BkArcher) AS Browsers ON BkArcher = BaId
+        WHERE $w ORDER BY " . implode(', ', $by) . ", BaId LIMIT " . AUS_ARC_LIM . " OFFSET $arcOff");
+    while ($r = safe_fetch($q)) { $archers[] = $r; $arcSess[intval($r->BaId)] = intval($r->Connected); }
 }
 
 // Logs per audience: org = AuthLog, archer = BookingLog. Can be filtered (event + search) + paged.
@@ -351,8 +376,12 @@ table.aut-acc th.aut-sort { white-space:nowrap; }
 table.aut-acc .aut-fold-mark::before { content:'\25BE\00A0'; }
 table.aut-acc.aut-folded .aut-fold-mark::before { content:'\25B8\00A0'; }
 table.aut-acc.aut-folded > tbody + tbody { display:none; }
-table.aut-acc th.aut-sort.asc::after { content:'\00A0\25B2'; }
-table.aut-acc th.aut-sort.desc::after { content:'\00A0\25BC'; }
+table.aut-acc th.aut-sort.asc::after, table.aut-acc th.aut-sort-srv.asc::after { content:'\00A0\25B2'; }
+table.aut-acc th.aut-sort.desc::after, table.aut-acc th.aut-sort-srv.desc::after { content:'\00A0\25BC'; }
+table.aut-acc th.aut-sort-srv { white-space:nowrap; }
+table.aut-acc th.aut-sort-srv a { color:inherit; text-decoration:none; }
+table.aut-acc th.aut-sort-srv a:hover { text-decoration:underline; }
+.aut-pager { margin-left:14px; font-size:13px; }
 </style>
 <?php
 $e = function ($s) { return htmlspecialchars((string) $s, ENT_QUOTES); };
@@ -388,7 +417,7 @@ if ($tmpPwd) {
 
 echo '<div id="aut-tabs">'
     . '<button type="button" data-pane="org" class="' . ($activeTab === 'org' ? 'on' : '') . '">🏹 ' . $e(aut_t('UsTabOrg', count($users))) . '</button>'
-    . ($hasArchers ? '<button type="button" data-pane="archers" class="' . ($activeTab === 'archers' ? 'on' : '') . '">🎯 ' . $e(aut_t('UsTabArc', count($archers))) . '</button>' : '')
+    . ($hasArchers ? '<button type="button" data-pane="archers" class="' . ($activeTab === 'archers' ? 'on' : '') . '">🎯 ' . $e(aut_t('UsTabArc', $arcAll)) . '</button>' : '')
     . "</div>\n";
 
 // Account tables: the title row folds the table (to reach the log below), every column but
@@ -469,11 +498,30 @@ echo "</div>\n";
 
 /* ---- Archers ---- */
 if ($hasArchers) {
+    // Links of the list: the search, the order and the page travel in the address, so that an action
+    // on an account comes back to the same place.
+    $arcUrl = function ($sort, $desc, $off) use ($e, $arcQ) {
+        return $e('?' . http_build_query(array_filter(array('tab' => 'archers', 'aq' => $arcQ, 'as' => $sort, 'ad' => $desc ? 1 : null, 'ap' => $off ?: null), 'strlen')));
+    };
+    $arcHead = '<tr>';
+    foreach (array_keys($arcCols) as $k) {
+        $on = $k === $arcSort;
+        $first = in_array($k, array('UsColLastLogin', 'UsColCgu', 'UsColSessions', 'UsColActive'), true);   // latest, most, yes: first
+        $arcHead .= '<th class="Title aut-sort-srv' . ($on ? ($arcDesc ? ' desc' : ' asc') : '') . '"><a href="' . $arcUrl($k, $on ? !$arcDesc : $first, 0)
+            . '" title="' . $e(aut_t('UsSortTip')) . '">' . $e(aut_t($k)) . '</a></th>';
+    }
+    $arcHead .= '<th class="Title">' . $e(aut_t('UsColActions')) . "</th></tr>\n";
+    $arcPager = ' <span class="aut-pager">' . ($arcOff > 0 ? '<a href="' . $arcUrl($arcSort, $arcDesc, max(0, $arcOff - AUS_ARC_LIM)) . '">← ' . $e(aut_t('UsPgPrev')) . '</a> ' : '')
+        . $e(aut_t('UsPgOf', array('from' => $archers ? $arcOff + 1 : 0, 'to' => $arcOff + count($archers), 'n' => $arcFound)))
+        . ($arcOff + count($archers) < $arcFound ? ' <a href="' . $arcUrl($arcSort, $arcDesc, $arcOff + AUS_ARC_LIM) . '">' . $e(aut_t('UsPgNext')) . ' →</a>' : '') . '</span>';
     echo '<div class="aut-pane' . ($activeTab === 'archers' ? ' on' : '') . '" id="pane-archers">' . "\n"
         . $foldHead('acc-arc', 9, aut_t('UsArcTitle'))
         . '<tbody><tr><td colspan="9" style="font-size:11px;">' . aut_t('UsArcIntro') . "</td></tr>\n"
-        . $sortHead(array('UsColLicence', 'UsColName', 'UsColClub', 'UsColEmail', 'UsColActive', 'UsColSessions', 'UsColLastLogin', 'UsColCgu', 'UsColActions'))
-        . "</tbody>\n<tbody class=\"aut-rows\">\n";
+        . '<tr><td colspan="9"><form method="get" action="" style="display:inline"><input type="hidden" name="tab" value="archers">'
+        . '<input type="search" name="aq" size="30" maxlength="60" value="' . $e($arcQ) . '" placeholder="' . $e(aut_t('UsArcSearchPh')) . '" aria-label="' . $e(aut_t('UsArcSearchPh')) . '"> '
+        . '<button type="submit">' . $e(aut_t('UsLogFilter')) . '</button></form>'
+        . ($arcQ !== '' ? ' <a href="?tab=archers">' . $e(aut_t('UsLogReset')) . '</a>' : '') . $arcPager . "</td></tr>\n"
+        . $arcHead . "</tbody>\n<tbody class=\"aut-rows\">\n";
     foreach ($archers as $a) {
         $aid = intval($a->BaId);
         $f = 'a' . $aid;
@@ -501,8 +549,8 @@ if ($hasArchers) {
             . (($a->BaKind ?? '') === 'OTHER' ? ' ' . $btn($f, 'archer_newpwd', aut_t('UsNewPwd'), aut_t('UsConfirmNewPwd', $a->BaLicence)) : '')
             . "</td></tr>\n";
     }
-    if (!count($archers)) echo '<tr><td colspan="9" class="Center">' . $e(aut_t('UsArcNone')) . "</td></tr>\n";
-    echo "</tbody>\n</table>\n";
+    if (!count($archers)) echo '<tr><td colspan="9" class="Center">' . $e(aut_t($arcQ !== '' ? 'UsArcNoMatch' : 'UsArcNone')) . "</td></tr>\n";
+    echo "</tbody>\n</table>\n" . ($arcFound > AUS_ARC_LIM ? '<p>' . $arcPager . '</p>' : '');
     if ($hasBkLog) {
         echo aut_journal_block($CFG->ROOT_DIR . 'Modules/Custom/AUTH/admin/', aut_t('UsLogArc'),
             $arcLogs, $arcMore, $arcEvents, $aEv, $aU, $aOff, $LOG_LIM, 'aev', 'au', 'aoff', 'archers');
@@ -533,13 +581,14 @@ echo '<script>var AUT_TAB = ' . json_encode($activeTab) . ";</script>\n";
 (function () {
   var active = AUT_TAB;
   var tabs = [].slice.call(document.querySelectorAll('#aut-tabs button'));
-  function show(p) {
+  function show(p, moved) {
     if (!document.getElementById('pane-' + p)) p = 'org';
     [].forEach.call(document.querySelectorAll('.aut-pane'), function (x) { x.classList.toggle('on', x.id === 'pane-' + p); });
     tabs.forEach(function (t) { t.classList.toggle('on', t.getAttribute('data-pane') === p); });
-    try { history.replaceState(null, '', location.pathname + '?tab=' + p); } catch (e) {}
+    // The address keeps the search and the page of the list until another tab is chosen.
+    if (moved) try { history.replaceState(null, '', location.pathname + '?tab=' + p); } catch (e) {}
   }
-  tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.getAttribute('data-pane')); }); });
+  tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.getAttribute('data-pane'), true); }); });
   show(active);
 })();
 

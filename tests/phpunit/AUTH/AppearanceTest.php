@@ -2,15 +2,15 @@
 require_once __DIR__ . '/AuthTestCase.php';
 
 /**
- * How AUTH's pages and printouts look: the default bib in the colour of the invitation, the links of
- * the programme, the dark look, the seasonal decor.
+ * How AUTH's pages and printouts look: the logos, the default bib in the colour of the invitation, the
+ * links of the programme, the dark look, the seasonal decor.
  */
 final class AppearanceTest extends AuthTestCase
 {
     public static function setUpBeforeClass(): void
     {
         self::loadModule('AUTH', array_merge(self::LIBS, array('booking/lib/mandate.php', 'booking/lib/bib-colour.php',
-            'theme-lib.php', 'season-lib.php')));
+            'theme-lib.php', 'season-lib.php', 'logos-lib.php')));
     }
 
     /** Colours spread over the whole cube, the ones an organiser may choose. */
@@ -19,6 +19,38 @@ final class AppearanceTest extends AuthTestCase
         $out = array();
         for ($r = 0; $r < 256; $r += 51) for ($g = 0; $g < 256; $g += 51) for ($b = 0; $b < 256; $b += 51) $out[] = sprintf('#%02x%02x%02x', $r, $g, $b);
         return $out;
+    }
+
+    /* ---------- Logos ---------- */
+
+    public function testALogoTooLargeToOpenIsLeftAside(): void
+    {
+        $im = imagecreatetruecolor(40, 40);
+        imagefill($im, 0, 0, imagecolorallocate($im, 26, 138, 63));
+        ob_start();
+        imagepng($im);
+        $small = ob_get_clean();
+        $this->assertSame('#1a8a3f', bk_ct_dominant($small));
+
+        // The same file saying 9000 x 9000: ianseo keeps any logo of less than 256 KB, whatever its dimensions.
+        $head = pack('NNCCCCC', 9000, 9000, 8, 6, 0, 0, 0);
+        // bytes: the parts of a PNG file
+        $large = substr($small, 0, 12) . 'IHDR' . $head . pack('N', crc32('IHDR' . $head)) . substr($small, 33);
+        $this->assertSame(9000, getimagesizefromstring($large)[0]);
+        $before = ini_set('memory_limit', '512M');
+        try {
+            $this->assertFalse(bk_img_open($large));
+            $this->assertSame('', bk_ct_dominant($large));
+            $this->assertSame('', bk_ct_render($large));
+            $this->assertNotFalse(bk_img_open($small));
+            // The logos of the clubs, fetched at night: that one is skipped, the next ones are not.
+            $this->assertNull(aut_logos_to_jpeg($large));
+            $this->assertSame(array(40, 40), array_slice(getimagesizefromstring(aut_logos_to_jpeg($small)), 0, 2));
+        } finally {
+            ini_set('memory_limit', $before);
+        }
+        $this->assertFalse(bk_img_open('not a picture'));
+        $this->assertFalse(bk_img_open(''));
     }
 
     /* ---------- Default bib ---------- */

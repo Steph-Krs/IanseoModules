@@ -589,6 +589,20 @@ function bk_ledger_existing($set = null)
     return $existing;
 }
 
+/**
+ * The idempotency key of a write sent by a form of the organiser: $form is the random mark of the page
+ * shown (bk_csrf_token would be the same for the whole session), $what everything typed. The same form
+ * sent twice, by a double click or a reload, gives the same key; anything changed gives another one.
+ * '' without a mark (a page opened before an update): the write is then not protected, as before.
+ */
+function bk_idem_of($form, ...$what)
+{
+    if (!preg_match('/^[0-9a-f]{16,64}$/', (string) $form)) return '';
+    $h = md5($form . '|' . implode('|', $what));
+    // bytes: hexadecimal digits
+    return substr($h, 0, 8) . '-' . substr($h, 8, 4) . '-' . substr($h, 12, 4) . '-' . substr($h, 16, 4) . '-' . substr($h, 20);
+}
+
 /** Journal line id of an idempotency key on a competition, 0 if none (write connection: fresh). */
 function bk_ledger_by_idem($tourId, $idem)
 {
@@ -792,9 +806,22 @@ function bk_account_left_parts($a)
  * account of that club getting a line of its amount (the whole remaining, the registrations
  * only, or anything the organiser typed), all tied by one group number. Accounts of another
  * club and amounts that are not positive are left out. $ref: the cheque number, on every line
- * of the group (one cheque: the deposit slip counts the group once). Returns ['count', 'total'].
+ * of the group (one cheque: the deposit slip counts the group once). $form: mark of the form
+ * (bk_idem_of): sent twice, the group is written once. Returns ['count', 'total', 'existing' =>
+ * everything was already there].
  */
-function bk_ledger_pay_club($tourId, $clubCode, $amounts, $method, $date, $note, $by, $ref = '')
+function bk_ledger_pay_club($tourId, $clubCode, $amounts, $method, $date, $note, $by, $ref = '', $form = '')
+{
+    // One group at a time: its number, and a second click waiting for the first one to end.
+    safe_r_sql("SELECT GET_LOCK(CONCAT('bkledger:', DATABASE()), 15)");
+    try {
+        return bk_ledger_pay_club_run($tourId, $clubCode, $amounts, $method, $date, $note, $by, $ref, $form);
+    } finally {
+        safe_r_sql("SELECT RELEASE_LOCK(CONCAT('bkledger:', DATABASE()))");
+    }
+}
+
+function bk_ledger_pay_club_run($tourId, $clubCode, $amounts, $method, $date, $note, $by, $ref, $form)
 {
     $tourId = intval($tourId);
     $accounts = bk_accounts($tourId);
@@ -803,17 +830,19 @@ function bk_ledger_pay_club($tourId, $clubCode, $amounts, $method, $date, $note,
         $v = round((float) $v, 2);
         if ($v > 0 && isset($accounts[$k]) && $accounts[$k]['club_code'] === (string) $clubCode) $todo[$k] = $v;
     }
-    if (!$todo) return array('count' => 0, 'total' => 0.0);
+    if (!$todo) return array('count' => 0, 'total' => 0.0, 'existing' => false);
     $g = safe_fetch(safe_r_sql("SELECT COALESCE(MAX(BlgGroup), 0) + 1 AS g FROM BookingLedger"));
     $group = $g ? intval($g->g) : 1;
     $label = bk_t('LedgerClub', $clubCode) . (trim((string) $note) !== '' ? ' — ' . trim((string) $note) : '');
-    $total = 0.0; $count = 0;
+    $total = 0.0; $count = 0; $again = 0;
     foreach ($todo as $k => $v) {
         if (!bk_ledger_add($tourId, $k, 'payment', $v, $method, $date, $label, $by, $group,
-            array('club' => (string) $clubCode, 'ref' => bk_cheque_ref($method, $ref)))) continue;
+            array('club' => (string) $clubCode, 'ref' => bk_cheque_ref($method, $ref),
+                  'idem' => bk_idem_of($form, 'club', $clubCode, $k, $v, $method, $date, $ref, $note)))) continue;
+        if (bk_ledger_existing()) $again++;
         $total += $v; $count++;
     }
-    return array('count' => $count, 'total' => round($total, 2));
+    return array('count' => $count, 'total' => round($total, 2), 'existing' => $count > 0 && $again === $count);
 }
 
 /**

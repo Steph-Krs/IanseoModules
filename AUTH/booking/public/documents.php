@@ -25,7 +25,7 @@ $archer = bk_require_archer();
 
 $tourId = intval($_GET['t'] ?? 0);
 $cfg    = $tourId ? bk_comp_config($tourId) : null;
-$tour   = $tourId ? safe_fetch(safe_r_sql("SELECT ToName, ToWhere, ToWhenFrom, ToWhenTo
+$tour   = $tourId ? safe_fetch(safe_r_sql("SELECT ToName, ToWhere, ToWhenFrom, ToWhenTo, ToType
     FROM Tournament WHERE ToId = " . intval($tourId))) : null;
 $docs   = $cfg ? bk_docs_list($cfg, $tourId) : array();
 // Bibs THIS archer may print (their own and those of the licensees they registered), when the
@@ -35,7 +35,7 @@ $bibs   = ($cfg && bk_dossard_available($cfg, $tourId)) ? bk_dossard_entries($to
 $sheets = array();
 if ($cfg && $tour) {
     foreach (bk_dossard_entries($tourId, $archer) as $b) {
-        if (bk_sheet_mode($tourId, $b->QuSession, !empty($cfg->BcAllowScoresheet), !empty($b->BkHasScore),
+        if (!bk_sheet_no_target($tour->ToType, $b->QuTarget) && bk_sheet_mode($tourId, $b->QuSession, !empty($cfg->BcAllowScoresheet), !empty($b->BkHasScore),
                 $tour->ToWhenFrom, $tour->ToWhenTo) !== '') $sheets[] = $b;
     }
 }
@@ -44,7 +44,8 @@ $stats  = $tour ? bk_cs_mine($tourId, $archer->BaLicence) : array();
 
 bk_head(bk_t('Documents'));
 echo '<h1>' . bk_e(bk_t('DocsTitle')) . '</h1>';
-if ($tour) {
+// Nothing for this archer on a competition the organiser has not published: not even its name.
+if ($tour && ($docs || $bibs || $sheets || $stats)) {
     echo '<div' . bk_ct_attrs($tourId, 'bk-block', true, 'margin-bottom:16px') . '><h2>' . bk_e($tour->ToName) . '</h2><p class="bk-meta">'
         . '<span>' . bk_e(bk_date_range($tour->ToWhenFrom, $tour->ToWhenTo)) . '</span>'
         . ($tour->ToWhere ? '<span>' . bk_e($tour->ToWhere) . '</span>' : '') . '</p></div>';

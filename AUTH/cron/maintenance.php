@@ -165,19 +165,29 @@ function mt_job($code, $ok, $since = null) {
     aut_job_log($code, $ok ? 'ok' : 'fail', $ok ? 'JbStepOk' : 'JbStepFail', $ok ? null : (string) ($GLOBALS['MT_LAST'] ?? ''));
 }
 
+/**
+ * Opens the site again. A command that fails is tried once more, a few seconds later; while it fails,
+ * the maintenance is still counted as on: the end of the script tries again, and the night ends as a
+ * failure (a site left closed must never pass for a good night). Returns whether the site is open.
+ */
 function mt_maintenance_off() {
-    if (empty($GLOBALS['MT_ON'])) return;
-    $GLOBALS['MT_ON'] = false;
+    if (empty($GLOBALS['MT_ON'])) return true;
     $cfg = aut_local_config()['maintenance'] ?? array();
     mt_log('Leaving maintenance mode.');
-    mt_exec($cfg['off'] ?? '', 'maintenance OFF');
+    $ok = mt_exec($cfg['off'] ?? '', 'maintenance OFF');
+    if (!$ok) {
+        sleep(5);
+        $ok = mt_exec($cfg['off'] ?? '', 'maintenance OFF, second try');
+    }
+    $GLOBALS['MT_ON'] = !$ok;
+    return $ok;
 }
 
 // Set BEFORE any action: covers the fatal error, the die() and the normal end.
 register_shutdown_function(function () {
     if (!empty($GLOBALS['MT_ON'])) {
-        mt_log('!! Unexpected end of the script — safety exit from maintenance.');
-        mt_maintenance_off();
+        mt_log('!! The site is still closed — safety exit from maintenance.');
+        if (!mt_maintenance_off()) mt_log('!! THE SITE IS STILL CLOSED: open it by hand (config.local.json, maintenance.off).');
     }
     // Files of a module downloaded in advance and not put in place: nothing to keep.
     foreach ($GLOBALS['MT_STAGED'] ?? array() as $st) {
@@ -381,9 +391,10 @@ if ($close) {
     $tClose = microtime(true);
     if (trim((string) ($cfg['on'] ?? '')) !== '' && !$dryRun) $GLOBALS['MT_ON'] = true;
     if (!mt_exec($cfg['on'] ?? '', 'maintenance ON')) {
-        // When turning it on fails, do not run updates on a server open to the public.
-        $GLOBALS['MT_ON'] = false;
+        // When turning it on fails, do not run updates on a server open to the public. It may have
+        // half worked: the site is opened again, which changes nothing when it never closed.
         mt_log('STOP: maintenance mode could not be turned on — no update started.');
+        mt_maintenance_off();
         aut_log('MAINT_FAIL', 'cron: maintenance ON', 'cli');
         if (!$dryRun) aut_job_log('maintenance', 'fail', 'JbMaintOnFail', (string) ($GLOBALS['MT_LAST'] ?? ''));
         if (!$dryRun) aut_backup_ping(true);
@@ -479,7 +490,9 @@ if ($close) {
     }
 
     mt_step('Leaving maintenance');
-    mt_maintenance_off();
+    $ok = mt_maintenance_off();
+    if (!$ok) $failed[] = 'reopen';
+    mt_job('reopen', $ok);
     $closedS = (int) round(microtime(true) - $tClose);
     mt_log("  site closed for $closedS s");
 } else {
@@ -507,6 +520,12 @@ if ($doLogos) {
     $ok = mt_php(__DIR__ . '/sync-logos.php');
     if (!$ok) { $failed[] = 'logos'; mt_log('  logos: FAILED'); }
     else mt_log('  logos: ok');
+    // Same folder, site open: pictures only (health-lib.php). Never a failure of the night: the
+    // state of the server says what is left to do.
+    if (!$dryRun) {
+        require_once dirname(__DIR__) . '/health-lib.php';
+        mt_log('  pictures only in TV/Photos: ' . aut_media_protect());
+    }
     mt_job('logos', $ok);
 }
 

@@ -134,6 +134,7 @@ function aut_adm_sections($can, $tour, $admin, $logged)
         $p[] = array('admin/distinctions.php', aut_t('MenuDistinctions'));
         $p[] = array('admin/rankings.php', aut_t('MenuRankings'));
         $p[] = array('admin/stats.php', aut_t('MenuStats'));
+        $p[] = array('admin/feedback.php', aut_t('MenuFeedback'));
         $p[] = array('admin/update.php', aut_t('MenuUpdate'));
     }
     $out['auth'] = array('title' => aut_t('MenuTitle'), 'pages' => $p);

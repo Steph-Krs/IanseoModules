@@ -88,10 +88,10 @@ $q = safe_r_sql("SELECT ToId, ToCode, ToName, ToWhere,
         DATE_FORMAT(ToWhenFrom,'%d/%m/%Y') AS DtFrom, DATE_FORMAT(ToWhenTo,'%d/%m/%Y') AS DtTo,
         AsOwnerRole, AsOwnerScope, AsShareCD, AsShareCR, AsShareFED, sc.Clubs
     FROM Tournament
-    LEFT JOIN AuthShare ON AsToCode COLLATE utf8mb4_unicode_ci = ToCode
+    LEFT JOIN AuthShare ON AsToCode = ToCode COLLATE utf8mb4_unicode_ci
     LEFT JOIN (SELECT AscToCode, GROUP_CONCAT(AscScope ORDER BY AscScope SEPARATOR ', ') AS Clubs
                FROM AuthShareClub GROUP BY AscToCode) sc
-           ON sc.AscToCode COLLATE utf8mb4_unicode_ci = ToCode
+           ON sc.AscToCode = ToCode COLLATE utf8mb4_unicode_ci
     WHERE $where
     ORDER BY ToWhenFrom DESC, ToCode ASC");
 while ($r = safe_fetch($q)) $rows[] = $r;

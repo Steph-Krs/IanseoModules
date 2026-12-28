@@ -422,3 +422,13 @@ function shp_idem_new()
     // bytes: hexadecimal digits
     return substr($h, 0, 8) . '-' . substr($h, 8, 4) . '-' . substr($h, 12, 4) . '-' . substr($h, 16, 4) . '-' . substr($h, 20);
 }
+
+/**
+ * Is it a licence number, as the module keeps one? Letters and digits for the French federation; an
+ * archer of another one is "COUNTRY-number", where the number may hold dashes, dots and slashes
+ * (booking/lib/other.php).
+ */
+function shp_licence_ok($licence)
+{
+    return preg_match('/^[A-Za-z0-9][A-Za-z0-9.\/-]{0,24}$/', (string) $licence) === 1;
+}

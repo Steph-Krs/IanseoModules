@@ -39,7 +39,12 @@ Quand le placement automatique a lieu : à chaque inscription en ligne (par l'ar
 de club, un gestionnaire), modification ou annulation, validation par l'organisateur, place donnée
 depuis la liste d'attente, suspension ou retour d'une licence, changement de club du fichier
 fédéral, et sur les boutons « Réattribuer » et « Composition finale ». **Jamais depuis les écrans
-d'ianseo** : un archer saisi ou déplacé dans ianseo ne déclenche rien.
+d'ianseo** : un archer saisi ou déplacé dans ianseo ne déclenche rien. Seul le départ concerné est replacé.
+
+**Les cibles sont figées une heure avant le départ** (la veille à 23 h 59 pour un départ sans heure), et dès le
+premier score saisi : les feuilles sont imprimées, les téléphones connaissent leur cible. Plus personne ne
+bouge alors après une inscription ou une annulation : un nouvel inscrit prend une place libre, telle qu'elle
+est. Seuls les boutons de l'organisateur déplacent encore.
 
 Qui est replacé — case **« Bloquer »** de la colonne « Placements de l'organisateur », une par
 départ dans le tableau des départs de la page Attribution des cibles (décochée par défaut) :
@@ -66,9 +71,10 @@ archers échangés, ou les archers d'un même blason d'une cible échangés d'un
 celle qui, dans l'ordre :
 
 1. laisse le moins d'archers sans cible ;
-2. n'a aucune cible impossible (dispositions, contraintes du terrain) ;
+2. n'a aucune cible impossible (dispositions, contraintes du terrain, place voisine d'un fauteuil
+   occupée) ;
 3. enfreint le moins de règles du règlement (quota de club, archer seul, 2 archers d'un même club
-   seuls, place voisine d'un fauteuil occupée) ;
+   seuls) ;
 4. occupe le moins de cibles ;
 5. a le moins de 40 avec un trispot, puis de cibles qui mélangent des blasons ;
 6. tient le plus de vœux ;
@@ -129,6 +135,7 @@ seulement prévenu). Au-delà de 4, ancienne règle : jamais 4 archers sur sa ci
   accepter les deux, on coche les deux. Une cible réservée qui accepte un groupe d'archers lui est
   donnée en priorité ;
 - la capacité de la butte et le rythme ;
+- la place voisine d'un archer en fauteuil ou avec potance reste vide ;
 - sur un départ dont la case « Bloquer » est cochée, un archer ajouté ou déplacé à
   la main par l'organisateur ne bouge pas, boutons compris ;
 - une inscription en attente de validation n'est pas placée.
@@ -145,7 +152,7 @@ seulement prévenu). Au-delà de 4, ancienne règle : jamais 4 archers sur sa ci
    compétition (6 par défaut, modifiable seulement en DROM-TOM, comme le quota de clubs).
 3. **Quota de clubs** par cible.
 4. **Règlement B.1.2** : pas 2 archers d'un même club seuls sur une cible (ils se marqueraient) ;
-   pas d'archer seul ; la place voisine d'un archer en fauteuil ou avec potance reste vide.
+   pas d'archer seul.
 5. **Pas de 40 avec un trispot** sur une même cible.
 6. **L'ordre** ci-dessus, en panachant le moins possible : quand une règle oblige à déplacer un
    archer, il est échangé avec le plus proche dans l'ordre, celui qui ne change que le critère le

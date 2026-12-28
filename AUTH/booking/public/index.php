@@ -80,7 +80,7 @@ foreach (bk_waitlist_for_archer($archer->BaId, $archer->BaLicence) as $w) {
     $txt = intval($w->BwStatus) === 1
         ? bk_t('HomeWaitGot', array('name' => bk_e($w->ToName), 'session' => intval($w->BwSession),
             'who' => $self ? bk_t('WaitYouIn') : bk_t('WaitOtherIn', bk_e(trim($w->LueFamilyName . ' ' . $w->LueName)))))
-        : bk_t('HomeWaitRemoved', array('name' => bk_e($w->ToName), 'note' => bk_e($w->BwNote)));
+        : bk_t('HomeWaitRemoved', array('name' => bk_e($w->ToName), 'note' => bk_e(bk_waitlist_note($w))));
     echo '<div class="bk-sv-banner"><span class="bk-sv-banner-txt">' . $txt . '</span>'
        . '<a class="bk-btn bk-btn-primary" style="width:auto" href="' . bk_e(bk_public_url('registrations.php')) . '">'
        . bk_e(bk_t('NavMyRegs')) . '</a></div>';

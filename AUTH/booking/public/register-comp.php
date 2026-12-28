@@ -156,12 +156,16 @@ $request = trim((string) ($_POST['request'] ?? ''));
 // face chosen), on top of the overall gauge. 0 ⇒ the departure is full for this profile and the
 // registration is refused there (admission check, face sharing). Both in ONE opening of the
 // competition: CreateTourSession costs and writes (options of the competition, flags) each time.
+// Two places on the target for a wheelchair or a bow stand: the gauge counts them, or the archer
+// would read "2 places", be refused when sending, and never be offered the waiting list.
+$wheel = $isPost ? !empty($_POST['wheelchair']) : bk_wheelchair_get($subjectLicence) > 0;
 $facesDispo = array();
 $faceSizes  = array();
 $curFace = 0;
 $profileLeft = array();
+$faceNever = array();   // departures none of whose targets takes this face: no use waiting for one
 if ($division !== '' && $class !== '') {
-    $fi = bk_with_tournament($tourId, function () use ($tourId, $division, $class, $sessions, $editId) {
+    $fi = bk_with_tournament($tourId, function () use ($tourId, $division, $class, $sessions, $editId, $wheel) {
         $raw = bk_caps_faces_for($tourId, $division, $class);
         $sizes = array();
         foreach ($raw as $f) if (intval($f['cm']) > 0) $sizes[intval($f['cm'])] = true;
@@ -172,19 +176,22 @@ if ($division !== '' && $class !== '') {
             $want = intval($_POST['face'] ?? 0);
             $cur = ($want && isset($choices[$want])) ? $want : intval(array_key_first($choices));
         }
-        $left = array();
-        if ($cur > 0 && function_exists('bk_profile_remaining')) {
+        $left = $never = array();
+        if ($cur > 0) {
             foreach ($sessions as $s) {
-                $r = bk_profile_remaining($tourId, intval($s->SesOrder), $division, $class, $cur, false, $editId);
-                $left[intval($s->SesOrder)] = ($r === null) ? null : intval($r);
+                $o = intval($s->SesOrder);
+                $ctx = bk_profile_ctx($tourId, $o, $editId);
+                $left[$o] = $ctx === null ? null : bk_profile_left($ctx, $division, $class, $cur, $wheel);
+                if ($left[$o] === 0 && bk_profile_never($ctx, $division, $class, $cur)) $never[$o] = true;
             }
         }
-        return array('choices' => $choices, 'sizes' => array_keys($sizes), 'cur' => $cur, 'left' => $left);
+        return array('choices' => $choices, 'sizes' => array_keys($sizes), 'cur' => $cur, 'left' => $left, 'never' => $never);
     });
     $facesDispo  = $fi['choices'];
     $faceSizes   = $fi['sizes'];
     $curFace     = $fi['cur'];
     $profileLeft = $fi['left'];
+    $faceNever   = $fi['never'];
 }
 
 // Distances of the category (lets the archer check outdoor I / outdoor N). Only DISTINCT
@@ -270,7 +277,7 @@ $rs = safe_r_sql("SELECT EnCode, EnFirstName, EnName, QuSession, CoName,
     FROM Entries
     INNER JOIN Qualifications ON QuId = EnId
     INNER JOIN Countries ON CoId = EnCountry
-    LEFT JOIN BookingArchers ON BaLicence" . bk_coll() . "= EnCode
+    LEFT JOIN BookingArchers ON BaLicence = EnCode" . bk_coll() . "
     WHERE EnTournament = " . intval($tourId) . " AND EnAthlete = 1
       AND EnCode <> '' AND EnCode <> " . StrSafe_DB($subjectLicence) . "
       AND (" . ($club !== '' ? "CoCode = " . StrSafe_DB($club) . " OR " : "") . "BaWishOpen = 1)
@@ -350,6 +357,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['go'] ?? '') === '1
         // The category posted is not in the allowed list: it is not replaced silently, the
         // archer is told (forged POST or stale form).
         $err = bk_t('CatNotForAge');
+    } elseif ((string) ($_POST['division'] ?? '') !== $division) {
+        // The bow as well: closed by the organiser while the form was open.
+        $err = bk_t('RgBadBow');
+    } elseif ($clubErr !== '') {
+        // The clubmate asked for cannot be registered (any more): never the author in their place.
+        $err = $clubErr;
+        $clubErr = '';
     } elseif ($groupMode && !$canGroup && !$editRow) {
         // Guard on the write side: a forged POST must not get round the age rule.
         $err = bk_t('OnlyAdultGroup');
@@ -384,6 +398,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['go'] ?? '') === '1
                 $err = $res['msg'] ?? bk_t('RegFailed');
             }
         }
+    } elseif (!empty($faceNever[$sessionOrder])) {
+        $err = bk_t('RgFaceNever');
     } elseif ($waitOn && (!empty($sessionFull[$sessionOrder]) || $mnQueue)) {
         // Full departure, or minimum not reached in "wait" mode: the SERVER decides to queue,
         // from the state seen after the list was served above — never the label of the button,
@@ -470,7 +486,7 @@ echo '<div class="bk-block"><h2>' . bk_e(bk_t($groupMode ? 'RegClubMate' : 'Your
     // on the account so it is ticked already next time.
     . (!$singleDone && $geo === ''
         ? '<label class="bk-chk" style="display:flex;gap:8px;align-items:center;margin:10px 0 0;font-weight:600"><input type="checkbox" name="wheelchair" value="1" form="bkreg"'
-          . (($isPost ? !empty($_POST['wheelchair']) : bk_wheelchair_get($subjectLicence)) ? ' checked' : '')
+          . ($wheel ? ' checked' : '')
           . '> ' . bk_e(bk_t('RegWheelchair')) . '</label><p class="bk-hint">' . bk_e(bk_t('RegWheelchairHint')) . '</p>'
         : '');
 if ($editRow) {
@@ -616,7 +632,8 @@ foreach ($sessions as $s) {
     if ($mnWaitDep) $avail = false;
     // Full departure: selectable when the waiting list is on and this weapon is not already
     // waited for — the form then joins the list (data-wait, script below).
-    $wait = !$avail && !$taken && !$shut && !$catShut && $waitOn && !isset($myWait[$division]);
+    $never = !empty($faceNever[$o]) && !$taken;
+    $wait = !$avail && !$taken && !$shut && !$catShut && !$never && $waitOn && !isset($myWait[$division]);
     if ($avail) $free++;
     if ($wait) $waitable++;
     if ($wait && $sessionOrder === $o) $selWait = true;
@@ -638,6 +655,8 @@ foreach ($sessions as $s) {
         $state = bk_session_state_text($sesStates[$o]);
     } elseif ($catShut) {
         $state = bk_t('StCatClosed');
+    } elseif ($never) {
+        $state = bk_t('StFaceNever');
     } elseif ($waitAll) {
         $state = bk_t('StWaitAll') . ($wait ? '' : ' · ' . bk_t('StWaitAlready'));
     } elseif ($mnWaitDep) {

@@ -43,7 +43,7 @@ if (!$t || (string) $t->ToCode === '') { http_response_code(404); exit; }
 
 $mode = bk_sheet_mode($tourId, $row->QuSession, !empty($cfg->BcAllowScoresheet), !empty($row->BkHasScore),
     $t->ToWhenFrom, $t->ToWhenTo);
-if ($mode === '') { http_response_code(404); exit; }
+if ($mode === '' || bk_sheet_no_target($t->ToType, $row->QuTarget)) { http_response_code(404); exit; }
 $filled = $mode === 'results' ? array('ScoreFilled' => '1') : array();
 
 $session = intval($row->QuSession);
@@ -58,7 +58,7 @@ $field3D = intval($t->ToCategory) & 12;         // same signal as Qualification/
 if ($toType == 50) {
     // BEURSAULT: French discipline → dedicated generator of the FR set. ⚠️ This core generator
     // has NO per-archer filter (it prints by target range), so it is limited to the archer's
-    // target (noEmpty = occupied positions only).
+    // target (noEmpty = occupied positions only), which they have: bk_sheet_no_target above.
     $spec = array(
         'script' => 'Modules/Sets/FR/pdf/PDFScore.php',
         'params' => array(

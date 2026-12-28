@@ -399,8 +399,8 @@ function shp_pay_account($tourId, $account, $amount, $method, $staffId, $idem, $
     $account = (string) $account;
     $staffId = intval($staffId);
     $standId = intval($standId);
-    // Licence (other federations: a dash), '#<EnId>' (participant without one), guest.
-    if (!preg_match('/^(G\d+|#\d{1,10}|[A-Za-z0-9][A-Za-z0-9-]{0,24})$/', $account) || $account === 'C' || $account === 'ANON') {
+    // Licence, or '#<EnId>' (participant without one), or guest ('G<id>', written like a licence).
+    if ((!shp_licence_ok($account) && !preg_match('/^#\d{1,10}$/', $account)) || $account === 'C' || $account === 'ANON') {
         return shp_err('account', 'ShPayErrAccount');
     }
     $idem = shp_pay_idem($idem);

@@ -502,7 +502,9 @@ function bk_rk_plan($comps = null)
 
 /**
  * Reads and stores the catalogue of a season and a discipline: new rankings added, those the
- * federation removed deleted with their archers. Returns ['ok', 'err', 'lists' => n].
+ * federation removed deleted with their archers once missing for three days — a bad day of the
+ * federation's page must not empty the copy the minima are checked against. Returns ['ok', 'err',
+ * 'lists' => n].
  */
 function bk_rk_store_catalog($season, $disc, $res)
 {
@@ -526,7 +528,7 @@ function bk_rk_store_catalog($season, $disc, $res)
                 RlBowLabel = VALUES(RlBowLabel), RlSex = VALUES(RlSex), RlClasses = VALUES(RlClasses), RlScratch = VALUES(RlScratch),
                 RlPara = VALUES(RlPara), RlDistance = VALUES(RlDistance), RlName = VALUES(RlName), RlListedAt = VALUES(RlListedAt)");
     }
-    $gone = "RlSeason = $season AND RlDisc = $sd" . ($ids ? " AND RlId NOT IN (" . implode(',', $ids) . ")" : '');
+    $gone = "RlSeason = $season AND RlDisc = $sd AND RlListedAt < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 3 DAY)" . ($ids ? " AND RlId NOT IN (" . implode(',', $ids) . ")" : '');
     $rs = safe_r_sql("SELECT RlId FROM BookingRankLists WHERE $gone");
     $del = array();
     while ($rs && ($r = safe_fetch($rs))) $del[] = (int) $r->RlId;

@@ -39,7 +39,12 @@ When the automatic placement runs: at each online registration (by the archer, a
 manager), change or cancellation, validation by the organiser, place given from the waiting list,
 licence suspended or back, change of club in the federal file, and on the "Reassign" and "Final
 layout" buttons. **Never from the ianseo screens**: an archer entered or moved in ianseo triggers
-nothing.
+nothing. Only the session concerned is placed again.
+
+**The targets are frozen one hour before the session** (the eve at 23:59 for a session without a time), and as
+soon as a first score is entered: the score sheets are printed, the phones know their target. Nobody moves any
+more after a registration or a cancellation: a new archer takes a free place as it is. Only the organiser's
+buttons still move archers.
 
 Who is placed again — box **"Lock"** of the "Organiser's placements" column, one per session in
 the sessions table of the Target assignment page (unticked by default):
@@ -64,9 +69,9 @@ faces are fixed by moving as few archers as possible (one archer, two archers sw
 archers of one face on a target swapped as a block). The one kept, in order:
 
 1. leaves the fewest archers without a target;
-2. has no impossible target (layouts, field constraints);
+2. has no impossible target (layouts, field constraints, place beside a wheelchair taken);
 3. breaks the fewest rules of the regulations (club quota, archer alone, 2 archers of one club
-   alone, place beside a wheelchair taken);
+   alone);
 4. uses the fewest targets;
 5. has the fewest 40 with a triple face, then targets mixing faces;
 6. keeps the most wishes;
@@ -124,6 +129,7 @@ organiser is only told). Beyond 4, the former rule: never 4 archers on their tar
   reserved to compound triple faces never takes recurve triple faces; to accept both, tick both. A
   reserved target that accepts a group of archers is given to it first;
 - the capacity of the buttress and the rhythm;
+- the place beside an archer in a wheelchair or with a bow stand stays empty;
 - on a session whose "Lock" box is ticked, an archer added or moved by hand by the
   organiser does not move, buttons included;
 - a registration waiting for validation is not placed.
@@ -140,8 +146,7 @@ organiser is only told). Beyond 4, the former rule: never 4 archers on their tar
    (6 by default, editable only overseas, like the club quota).
 3. **Club quota** per target.
 4. **Regulations B.1.2**: not 2 archers of one club alone on a target (they would mark each
-   other); no archer alone; the place beside an archer in a wheelchair or with a bow stand stays
-   empty.
+   other); no archer alone.
 5. **No 40 with a triple face** on one target.
 6. **The order** above, mixing as little as possible: when a rule forces an archer to move, they
    swap with the nearest archer in the order, the one changing only the least important criterion

@@ -237,22 +237,24 @@ journaux ne trouve rien.
         Require all denied
     </FilesMatch>
 
-    # AUCUNE exécution PHP dans les dossiers de fichiers uploadés
-    <Directory /var/www/ianseo/TourData>
-        php_admin_flag engine off
-        <FilesMatch "\.ph(p[0-9]?|tml|ar)$"> Require all denied </FilesMatch>
-    </Directory>
-    <Directory /var/www/ianseo/Images>
-        php_admin_flag engine off
-    </Directory>
+    # AUCUNE exécution PHP dans les dossiers où le site écrit (TourData, TV/Photos) : § 5.2, sur tous les vhosts
 
     # installation & outils serveur : localhost uniquement après mise en service
-    <Location "/Install"> Require ip 127.0.0.1 ::1 </Location>
-    <Location "/Update">  Require ip 127.0.0.1 ::1 </Location>
+    # (Apache veut chaque ligne d'une section à part)
+    <Location "/Install">
+        Require ip 127.0.0.1 ::1
+    </Location>
+    <Location "/Update">
+        Require ip 127.0.0.1 ::1
+    </Location>
     # scripts de réparation/maintenance à l'échelle du serveur — le module AUTH
     # les bloque déjà pour les non-admins, mais on double au niveau Apache :
-    <Files "RepairXAMPP.php"> Require ip 127.0.0.1 ::1 </Files>
-    <Location "/Modules/Help/RepairTables.php"> Require ip 127.0.0.1 ::1 </Location>
+    <Files "RepairXAMPP.php">
+        Require ip 127.0.0.1 ::1
+    </Files>
+    <Location "/Modules/Help/RepairTables.php">
+        Require ip 127.0.0.1 ::1
+    </Location>
     # (idéalement, SUPPRIMER RepairXAMPP.php du serveur : script XAMPP/Windows
     #  qui redémarre MySQL, sans objet en production Linux.)
     # si phpMyAdmin est présent sur la machine : NE PAS l'exposer
@@ -262,12 +264,10 @@ journaux ne trouve rien.
     Header always set X-Content-Type-Options "nosniff"
     Header always set X-Frame-Options "SAMEORIGIN"
     Header always set Referrer-Policy "same-origin"
-    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=()"
 </VirtualHost>
 ```
 Certificat : `certbot --apache -d YOUR-DOMAIN` (renouvellement auto).
-Si PHP-FPM : remplacer `php_admin_flag engine off` par un
-`<FilesMatch \.php$> SetHandler none </FilesMatch>` équivalent.
 
 **htdigest** : le garder pendant TOUTE la mise en place, puis au choix le
 retirer (confort clubs) — les couches module+WAF prennent le relais — ou le
@@ -326,6 +326,14 @@ Contrôle : `curl -sI http://<adresse IP>/Modules/Custom/AUTH/config.local.json`
 ou `301` depuis l'extérieur. La page *Multi-comptes › Configuration du serveur* le vérifie aussi
 (« Fichiers de configuration »). Si le fichier a pu être lu, changer les mots de passe et les clés
 qu'il contient.
+
+**3. Des images seulement dans `TV/Photos`.** C'est le dossier où ianseo écrit les logos, les
+drapeaux, les photos et les fonds des écrans TV, et que le site sert ensuite : tout autre fichier y
+est refusé, et un dessin `.svg` ouvert seul n'exécute rien. La règle est dans
+`ianseo-files.conf` ci-dessus ; la maintenance de nuit pose aussi la même dans un `.htaccess` du
+dossier, après avoir vérifié que les images passent toujours. Ne jamais viser le dossier `TV`
+entier : ses pages sont les écrans TV. La page *Configuration du serveur* le contrôle (« Dossier des
+images »).
 
 ## 6. PHP & MySQL durcis
 
