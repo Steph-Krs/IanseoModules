@@ -865,6 +865,7 @@ function lmo_end_detail($tour, $ses, $dist, $target, $end, $now) {
     global $LetterPoint;
 
     $dist = max(1, min(8, $dist));
+    $end = max(1, min(99, $end));
     $rs = safe_r_sql("SELECT EnId, EnFirstName, EnName, EnDivision, EnClass, QuLetter, QuIrmType, QuConfirm,
             QuD{$dist}Arrowstring AS Arr, DiEnds, DiArrows, TarDescr
         FROM Entries
@@ -953,7 +954,7 @@ function lmo_record_edit($tour, $entry, $dist, $end, $now) {
         INNER JOIN Qualifications ON QuId=EnId
         INNER JOIN DistanceInformation ON DiTournament=EnTournament AND DiSession=QuSession AND DiDistance=$dist AND DiType='Q'
         WHERE EnId=$entry AND EnTournament=$tour");
-    if (!($r = safe_fetch($rs)) || $end < 1) return false;
+    if (!($r = safe_fetch($rs)) || $end < 1 || $end > 99) return false;
     $arrows = rtrim(lmo_chunk($r->Arr, $end, (int)$r->DiArrows));
     safe_w_sql("REPLACE INTO LmEdit (LdTournament, LdEntry, LdDistance, LdEnd, LdArrows, LdAt)
         VALUES ($tour, $entry, $dist, $end, " . StrSafe_DB($arrows) . ", '" . date('Y-m-d H:i:s', $now) . "')");
@@ -984,7 +985,7 @@ function lmo_validate($tour, array $ids, $dist, $on) {
     // Qualifications has no competition column: the join on Entries keeps the
     // update inside the open competition.
     safe_w_sql("UPDATE Qualifications INNER JOIN Entries ON EnId=QuId
-        SET QuConfirm = " . ($on ? "QuConfirm | $bit" : "QuConfirm & " . (255 - $bit)) . "
+        SET QuConfirm = " . ($on ? "QuConfirm | $bit" : "QuConfirm & ~$bit") . "
         WHERE EnTournament=$tour AND QuId IN ($list)");
     $out = [];
     $rs = safe_r_sql("SELECT QuId, QuConfirm FROM Qualifications INNER JOIN Entries ON EnId=QuId

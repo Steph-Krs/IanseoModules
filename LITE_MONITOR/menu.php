@@ -15,6 +15,9 @@
  * update page.
  */
 
+// Switched off on this server (AUTH, Active modules): no entry.
+if (in_array(basename(__DIR__), $GLOBALS['_custom_off'] ?? [], true)) return;
+
 // Guarded: an update that brought this menu but not yet its library must not stop ianseo.
 if (is_file(__DIR__ . '/lib/lang.php')) require_once __DIR__ . '/lib/lang.php';
 

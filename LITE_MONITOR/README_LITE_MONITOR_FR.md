@@ -84,14 +84,14 @@ Deux tables, créées à la première ouverture d'une page du module :
 
 | Statement | Table | Location | Notes |
 |---|---|---|---|
-| `UPDATE` | `Qualifications` | `lib/data.php:986` | review scope by hand |
+| `UPDATE` | `Qualifications` | `lib/data.php:987` | review scope by hand |
 
 ### Tables owned by this module
 
 | Statement | Table | Location | Notes |
 |---|---|---|---|
 | `INSERT INTO` | `LmEndLog` | `lib/data.php:128` | — |
-| `REPLACE INTO` | `LmEdit` | `lib/data.php:958` | — |
+| `REPLACE INTO` | `LmEdit` | `lib/data.php:959` | — |
 
 <!-- END DATABASE WRITES -->
 
