@@ -25,16 +25,21 @@
 
     var UNDERLINES = 6.25;    // mm between the name's and the club's underlines
     var DIP = 4;              // grey levels a row of underline is darker than its neighbours
+    var PLACES = 5;           // places of the header tried on a frame
     var LEANS = [0.013, -0.013, 0.026, -0.026, 0.044, -0.044]; // slopes a header frame is tried at, none found level
     // Acceptance, in log-likelihood: how far below the free reading of its band a string
-    // may score, and how far ahead of the next one it must be (bench: test/header.js).
-    // Name gaps are per character; the name alone (target unreadable) must read better.
-    var GAP_TARGET = 30, MARGIN_TARGET = 8, GAP_NAME = 3, GAP_NAME_ALONE = 1.5, MARGIN_NAME = 0.7;
+    // may score, and how far ahead of the next one it must be (490 real headers, 2026-12-28).
+    // Name gaps are per character: 0.3 at most for 95 names out of 100, the nearest other
+    // archer's hardly ever under 1.2. The name alone (target unreadable) must read well; so must
+    // the name of the target's archer, or no other archer's read better.
+    var GAP_TARGET = 30, MARGIN_TARGET = 8, GAP_NAME = 3, GAP_NAME_WELL = 0.5, GAP_NAME_ALONE = 1, MARGIN_NAME = 0.7;
+    var CUT_MIN = 7;          // letters of a name cut short that tell, on a target read for sure
     var SPECIAL = {'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'ø': 'o', 'đ': 'd', 'ł': 'l', 'ı': 'i', 'þ': 'th', 'ð': 'd'};
 
     // ------------------------------------------------------------------ model
 
     function floats(b64) {
+        if (typeof b64 !== 'string') return b64;   // numbers already (models.js)
         var bin = typeof atob === 'function' ? atob(b64) : Buffer.from(b64, 'base64').toString('binary');
         var bytes = new Uint8Array(bin.length);
         for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -227,11 +232,16 @@
     }
 
     /**
-     * Where the header is, from the two underlines above the table of a frame.
-     * -> {s (frame units per mm), club, name (v of the underlines), left, right (u of
-     * their ends), cw (column width)} or null.
+     * Where the header is, from the two underlines above the table of a frame: the places it
+     * may be, the likeliest first.
+     * -> [{s (frame units per mm), club, name (v of the underlines), left, right (u of
+     * their ends), cw (column width)}…], empty when no such lines are found.
+     *
+     * f.cols: how many columns wide the competition's tables are, when known (one count or
+     * several): the name's cell and the target's box are then placed by them, not by where the
+     * name's underline seems to end (a dotted grey line, lost here and there: names cut short).
      */
-    function locate(V, full, f) {
+    function places(V, full, f) {
         // Down into the table too: the top of the frame found may be a line of the header.
         var W = f.W, v0 = -0.45 * W, v1 = 0.15 * W, x, y, b;
         var ow = Math.round(Math.min(1400, Math.max(500, V.fullLength(f.Hfull, 0, 0, W, 0))));
@@ -284,14 +294,13 @@
         // 200 mm wide, and its top line lies 1.25 mm under the club's (unless a row of
         // earlier distances' totals is printed between). Of the pairs that fit, the one
         // with that top line, then the lowest.
-        var found = null;
+        var found = [];
         for (var i = 0; i + 1 < lines.length; i++) {
             for (var j = i + 1; j < Math.min(lines.length, i + 3); j++) {
                 var club = lines[i], name = lines[j], s = (club.v - name.v) / UNDERLINES;
                 if (W / s < 55 || W / s > 200) continue;
                 var top = lines.some(function (l) { return Math.abs(l.v - club.v - 1.25 * s) <= 0.35 * s; });
                 var rank = (top ? 2 : 0) + (j === i + 1 ? 1 : 0);
-                if (found && rank <= found.rank) continue;
                 // Ends of the name's underline: blocks along its row that still dip.
                 var left = b0, right = b1 - 1, miss = 0;
                 for (b = b0 - 1; b >= 0; b--) {
@@ -302,42 +311,105 @@
                     if (dipAt(b, name.y) >= DIP) { right = b; miss = 0; } else if (++miss > 2) break;
                 }
                 var uL = left * bw / ow * W, uR = (right + 1) * bw / ow * W;
-                // The name's cell stops 1.6 columns short of the edge, or 2.7 when the grand
-                // total box stands between it and the target's: the table is a whole number
-                // of columns wide (6 to 11), which tells.
-                var best = null;
-                [1.6, 2.7].forEach(function (back) {
-                    var cw = (W - uR) / back, cols = W / cw, off = Math.abs(cols - Math.round(cols));
-                    if (Math.round(cols) < 6 || Math.round(cols) > 11 || cw * 1.4 < 6 * s || cw > 30 * s) return;
-                    if (!best || off < best.off) best = {cw: cw, off: off, totalBox: back > 2};
+                across(W, s, uR, f.cols).forEach(function (o, n) {
+                    found.push({rank: rank - n / 4, s: s, club: club.v, name: name.v, left: uL, right: o.right, cw: o.cw, totalBox: o.totalBox});
                 });
-                if (!best) continue;
-                found = {rank: rank, s: s, club: club.v, name: name.v, left: uL, right: uR, cw: best.cw, totalBox: best.totalBox};
             }
         }
-        return found;
+        // The highest rank first, then the lowest on the sheet (as they were found).
+        found = found.map(function (g, n) { return {g: g, n: n}; }).sort(function (p, q) { return q.g.rank - p.g.rank || p.n - q.n; })
+            .map(function (o) { return o.g; });
+        // The underlines taken a row too low (the club's and a line of the table for the name's and
+        // the club's): the same place, a row higher.
+        if (found.length) {
+            var up = Object.assign({}, found[0], {club: found[0].name, name: found[0].name - UNDERLINES * found[0].s});
+            if (!found.some(function (g) { return Math.abs(g.name - up.name) < 1.5 * up.s; })) found.splice(1, 0, up);
+        }
+        return found.slice(0, PLACES);
+    }
+
+    /**
+     * The columns' width and the name's cell's right end: it stops 1.6 columns short of the
+     * table's edge, or 2.7 when the grand total box stands between it and the target's. By the
+     * underline's end and, first, by the tables' widths when they are known (a frame that lost
+     * its table's last column is not as wide as told: the underline then tells).
+     * -> [{cw, right, totalBox}…], one or two that differ.
+     */
+    function across(W, s, uR, cols) {
+        var best = null, known = null;
+        if (cols && cols.length) {
+            cols.forEach(function (n) {
+                var cw = W / n;
+                if (cw * 1.4 < 6 * s || cw > 30 * s) return;
+                [1.6, 2.7].forEach(function (back) {
+                    // The underline read may stop short of its end, or run on over the target
+                    // printed beside it (its big figures are as dark a row as a line).
+                    var gap = (W - back * cw - uR) / cw;
+                    if (gap < -1.7 || gap > 3) return;
+                    if (!known || Math.abs(gap) < known.off) known = {off: Math.abs(gap), cw: cw, right: W - back * cw, totalBox: back > 2};
+                });
+            });
+        }
+        // The table is a whole number of columns wide (6 to 11), which tells.
+        [1.6, 2.7].forEach(function (back) {
+            var cw = (W - uR) / back, n = W / cw, off = Math.abs(n - Math.round(n));
+            if (Math.round(n) < 6 || Math.round(n) > 11 || cw * 1.4 < 6 * s || cw > 30 * s) return;
+            if (!best || off < best.off) best = {off: off, cw: cw, right: uR, totalBox: back > 2};
+        });
+        if (!known) return best ? [best] : [];
+        return best && Math.abs(best.right - known.right) > 0.25 * known.cw ? [known, best] : [known];
+    }
+
+    /** The likeliest place of a frame's header, or null. */
+    function locate(V, full, f) {
+        return places(V, full, f)[0] || null;
     }
 
     /**
      * The three bands of a header, read by the network.
-     * -> {geometry, name, target, cat: {T, C, lp}} or null when the header is not found.
+     * -> {geometry, name, target, cat: {T, C, lp}, next: what the next likeliest place reads
+     * (a function; null after the last), asked for when this one tells nobody} or null when the
+     * header is not found.
      */
     function readHeader(V, net, full, f) {
-        var g = locate(V, full, f);
+        var list = places(V, full, f);
         // Not found level: the frame given may lean a little (a video's following, a
         // degree or two off, and the underlines no longer run along a row): tried again
         // leaning, the frame kept for the bands then.
-        for (var i = 0; !g && i < LEANS.length; i++) {
+        for (var i = 0; !list.length && i < LEANS.length; i++) {
             var a = LEANS[i], c = f.W / 2, Hs = [f.Hfull[0] + f.Hfull[1] * a, f.Hfull[1], f.Hfull[2] - f.Hfull[1] * a * c,
                 f.Hfull[3] + f.Hfull[4] * a, f.Hfull[4], f.Hfull[5] - f.Hfull[4] * a * c,
                 f.Hfull[6] + f.Hfull[7] * a, f.Hfull[7], f.Hfull[8] - f.Hfull[7] * a * c];
             var fl = Object.assign({}, f, {Hfull: Hs});
-            g = locate(V, full, fl);
-            if (g) f = fl;
+            list = places(V, full, fl);
+            if (list.length) f = fl;
         }
-        if (!g) return null;
+        // Where the name's band holds no letters (the grid, the barcode: the card another way up), the
+        // rest is not read, but at the first place should they all be so.
+        var name = function (n) {
+            return run(net, band(V, full, f.Hfull, list[n].left - 0.5 * list[n].s, list[n].name - 7.5 * list[n].s, list[n].right + 0.5 * list[n].s,
+                list[n].name + 0.5 * list[n].s, net.height));
+        };
+        var at = function (n) {
+            for (; n < list.length; n++) {
+                var out = name(n), after;
+                if (greedy(out, net).replace(/[^a-z]/g, '').length < 3) {
+                    if (!first) first = {n: n, name: out};
+                    continue;
+                }
+                var read = readPlace(V, net, full, f, list[n], out), k = n + 1;
+                read.next = function () { return after === undefined ? (after = at(k)) : after; };
+                return read;
+            }
+            return null;
+        }, first = null;
+        return at(0) || first && readPlace(V, net, full, f, list[first.n], first.name);
+    }
+
+    /** The bands of a header at a place of places() (its name's band read already). */
+    function readPlace(V, net, full, f, g, name) {
         var s = g.s, W = f.W, box = 1.4 * g.cw, h = net.height, out = {geometry: g};
-        out.name = run(net, band(V, full, f.Hfull, g.left - 0.5 * s, g.name - 7.5 * s, g.right + 0.5 * s, g.name + 0.5 * s, h));
+        out.name = name;
         // Left of the target's box, the grand total box (when printed) has a border
         // and a number: the crop starts just inside the target's box then.
         var tx = g.totalBox ? W - box + 0.3 * s : W - box - 1.0 * s, cx = g.totalBox ? W - box + 0.3 * s : W - box - 0.8 * s;
@@ -396,6 +468,7 @@
         if (!read.free) read.free = {target: free(read.target), name: free(read.name), cat: free(read.cat)};
         var top = null, bv = Infinity;
         roster.forEach(function (a) {
+            if (!a.target) return;
             var txt = fold(a.name, net.chars), tg = fold(a.target, net.chars);
             var v = (read.free.name - nameScore(net, read, txt)) / (txt.length + 2)
                 + (read.free.target - score(read.target, net, tg, false)) / (tg.length + 2);
@@ -408,15 +481,33 @@
     }
 
     function identify(net, read, roster, session) {
+        var out = whose(net, read, roster, session), after = out.status === 'unsure' && read.next ? read.next() : null;
+        if (!after) return out;
+        // Nobody there: the header may lie at the next place its lines allow.
+        var other = identify(net, after, roster, session);
+        return other.status === 'unsure' ? out : other;
+    }
+
+    /** Whether a name's band reads the beginning of a name (CUT_MIN letters or more), and nothing after it. */
+    function begins(net, read, txt) {
+        for (var n = txt.length - 1; n >= CUT_MIN; n--) {
+            if ((read.free.name - nameScore(net, read, txt.slice(0, n))) / (n + 2) <= GAP_NAME_WELL) return true;
+        }
+        return false;
+    }
+
+    function whose(net, read, roster, session) {
         var out = {status: 'unsure', archer: null, alternatives: [],
             read: {target: greedy(read.target, net), name: greedy(read.name, net), cat: greedy(read.cat, net)}};
         if (!read.free) read.free = {target: free(read.target), name: free(read.name), cat: free(read.cat)};
         var byTarget = {};
-        roster.forEach(function (a) { (byTarget[a.target] = byTarget[a.target] || []).push(a); });
+        // An archer without a target is told by the name alone: a target that does not read at all would
+        // be taken for theirs.
+        roster.forEach(function (a) { if (a.target) (byTarget[a.target] = byTarget[a.target] || []).push(a); });
         var targets = Object.keys(byTarget).map(function (t) {
             return {target: t, s: score(read.target, net, fold(t, net.chars), false)};
         }).sort(function (p, q) { return q.s - p.s; });
-        if (!targets.length) return out;
+        if (!roster.length) return out;
         // A name's gap, per character: a short name fits a poor reading too easily.
         var name = function (a) {
             if (a._n === undefined) {
@@ -426,13 +517,23 @@
             return a._n;
         };
         var inSession = function (a) { return !session || a.session === session; };
-        var t1 = targets[0], sure = read.free.target - t1.s <= GAP_TARGET
+        var t1 = targets[0] || {target: '', s: -Infinity}, sure = read.free.target - t1.s <= GAP_TARGET
             && (targets.length < 2 || t1.s - targets[1].s >= MARGIN_TARGET);
         out.target = t1.target;
         out.gaps = {target: read.free.target - t1.s, margin: targets.length > 1 ? t1.s - targets[1].s : Infinity};
         if (sure) {
             var on = byTarget[t1.target].filter(function (a) { return name(a) <= GAP_NAME; })
                 .sort(function (p, q) { return name(p) - name(q); });
+            // The end of the name out of the picture, or under something: the target's archer whose name starts
+            // so, no other of that target doing.
+            if (!on.length || name(on[0]) > GAP_NAME_WELL) {
+                var starts = byTarget[t1.target].filter(function (a) { return begins(net, read, fold(a.name, net.chars)); });
+                if (starts.length === 1) {
+                    on = starts;
+                    on[0]._n = GAP_NAME_WELL;
+                }
+            }
+            if (on.length && name(on[0]) > GAP_NAME_WELL && roster.some(function (a) { return name(a) <= name(on[0]) - MARGIN_NAME; })) on = [];
             var here = on.filter(inSession);
             if (here.length) {
                 out.status = 'ok';
@@ -463,7 +564,7 @@
         return out;
     }
 
-    return {load: load, run: run, fold: fold, score: score, free: free, greedy: greedy, guess: guess, locate: locate,
+    return {load: load, run: run, fold: fold, score: score, free: free, greedy: greedy, guess: guess, locate: locate, places: places,
         readHeader: readHeader, scoreArcher: scoreArcher, gaps: gaps, identify: identify,
         _internal: {band: band, inkBand: inkBand}};
 });

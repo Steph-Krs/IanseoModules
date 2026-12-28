@@ -5,6 +5,8 @@
  * capture and result sections. Each page adds what it reads and how it is set up.
  */
 
+require_once __DIR__ . '/collect.php';
+
 /**
  * The scripts of a reading page, its own (an adaptation of the reading: duel.js) before the
  * reading's.
@@ -13,7 +15,7 @@
  * @return array For $JS_SCRIPT.
  */
 function ocr_page_scripts($own = []) {
-    $list = ['vision', 'barcode', 'layout', 'nn', 'recognizer', 'solver', 'pool', 'text', 'vendor/jsQR', 'qr', 'orb', 'follow', 'live', 'secure'];
+    $list = ['vision', 'barcode', 'layout', 'models', 'kept', 'nn', 'recognizer', 'solver', 'pool', 'text', 'orb', 'follow', 'live', 'secure'];
     $out = [
         // A phone or a tablet lays the page out at its own width (else as a desktop page shrunk:
         // tiny buttons, a sheet hard to frame).
@@ -37,11 +39,13 @@ function ocr_page_scripts($own = []) {
 function ocr_page_root($attrs) {
     $attrs += [
         'data-tour-code'    => (string)($_SESSION['TourCode'] ?? ''),
-        'data-arrow-model'  => ocr_asset('assets/model/arrow.json'),
-        'data-digit-model'  => ocr_asset('assets/model/digit.json'),
-        'data-text-model'   => ocr_asset('assets/model/text.json'),
+        'data-arrow-model'  => ocr_model('arrow'),
+        'data-digit-model'  => ocr_model('digit'),
+        'data-text-model'   => ocr_model('text'),
         'data-live-worker'  => ocr_worker('assets/js/live-worker.js'),
         'data-read-worker'  => ocr_worker('assets/js/read-worker.js'),
+        'data-jsqr'         => ocr_asset('assets/js/vendor/jsQR.js'),
+        'data-qr'           => ocr_asset('assets/js/qr.js'),
         'data-csrf'         => ocr_token(),
     ];
     // The trial's recording and the cells in doubt sent: development tools, when shown.
@@ -49,7 +53,14 @@ function ocr_page_root($attrs) {
         $attrs['data-trace-api'] = ocr_url() . 'api/trace.php';
         $attrs['data-labels-api'] = ocr_url() . 'api/labels.php';
     }
-    if (is_file(dirname(__DIR__) . '/assets/model/number.json')) $attrs['data-number-model'] = ocr_asset('assets/model/number.json');
+    if (ocr_model('number') !== '') $attrs['data-number-model'] = ocr_model('number');
+    // Cells of the cards written, kept to improve the reading (lib/collect.php).
+    if (ocr_collect_on() && ocr_can_write()) {
+        $attrs['data-collect-api'] = ocr_url() . 'api/collect.php';
+        if (ocr_collect_refused()) $attrs['data-refused'] = '1';
+        // What this server's PHP can read of the pictures made by the browsers.
+        if (function_exists('imagetypes') && (imagetypes() & IMG_WEBP)) $attrs['data-webp'] = '1';
+    }
     $html = '<div id="ocr" class="ocr-page"';
     foreach ($attrs as $k => $v) $html .= ' ' . $k . '="' . ocr_esc($v) . '"';
     return $html . '>';
@@ -74,7 +85,9 @@ function ocr_page_options() {
  * @return string HTML, the page's main part (hidden until the page is set up).
  */
 function ocr_page_body($modes = ['auto', 'manual', 'video']) {
-    $html = '<div class="ocr-main" id="ocr-main" hidden>';
+    // How far the reading networks have come down, on a slow line (once for this browser).
+    $html = '<p id="ocr-net" class="ocr-msg ocr-msg-info" role="status" hidden></p>';
+    $html .= '<div class="ocr-main" id="ocr-main" hidden>';
     $html .= '<section class="ocr-card ocr-capture" id="ocr-capture">';
     // The bar: the modes and a picture to import (left), the window folded or not (a triangle in
     // the middle), the camera's own buttons (right: they stay on view when the window is folded).

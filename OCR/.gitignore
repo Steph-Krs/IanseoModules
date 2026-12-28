@@ -15,6 +15,9 @@
 *.log
 *.cache
 
+# Cells kept to improve the reading (lib/collect.php).
+data/cells/
+
 # Editor and operating-system leftovers.
 *.bak
 *.orig

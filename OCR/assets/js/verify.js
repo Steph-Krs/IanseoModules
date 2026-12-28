@@ -100,7 +100,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 g.strokeRect(it.box[0] * k, it.box[1] * k, (it.box[2] - it.box[0]) * k, (it.box[3] - it.box[1]) * k);
             }
         };
-        img.src = 'data:image/png;base64,' + it.png;
+        img.src = it.picture;
         // Where it comes from (to find the sheet again), then what it is on the card.
         // A training set's cell says where it is, and why its label is not sure.
         var from = it.target ? t('VerifyWhere', {target: it.target, dist: it.dist || '-'})

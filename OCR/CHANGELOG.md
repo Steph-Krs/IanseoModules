@@ -1,5 +1,46 @@
 # Changelog — Scorecard reader (OCR)
 
+## 0.4.0 — 2026-12-28
+
+- **On a server several organisers share, as on a computer of its own.** The reading pages allow the camera themselves, on
+  a server that refuses it to its pages; the reading networks are no longer `.json` files, which AUTH's recommended
+  settings refuse (the page could not read anything there).
+- **On a slow line, the scores come first.** The networks weigh 1.4 MB instead of 3.7, for the same readings; they come down
+  once for the page and all its workers (each worker asked for them: up to ten downloads at once in some browsers), and
+  stay in the browser until their weights change, through the module's updates. The live view no longer starts afresh
+  every ten seconds while they come down; the page tells how far they are. First photo of a first visit read 9.6 s after it
+  is given instead of 23.1 at 1.6 Mbit/s, 3.4 instead of 7.4 at 8 Mbit/s; from the second visit on, nothing to wait for.
+- **Cells kept to improve the reading**: each card written into ianseo leaves the few cells its reading got wrong or was
+  unsure of, with the value written, and nothing that tells whose card it was (picture cut to the table; no archer,
+  target, competition nor date). On by default on a server with user accounts, off elsewhere; turned on or off,
+  downloaded or deleted by the administrator on the page of the cells to check. An organiser may refuse it for their
+  competition (a box on the reading pages, unticked at first). The reading pages tell the organisers, and AUTH's privacy
+  page everyone (`privacy.php`). About 10 KB a card, several cards in one sending, when no sheet is being read or
+  written; none at all on a slow line.
+- **How the reading does, in numbers**: sheets read, grids missed, arrows corrected, time taken, by month and kind of
+  device, for the whole installation, with no picture nor competition; shown to the administrator with the cells.
+- **Menus**: the reading pages are in ianseo's score entry menus (qualification, individual and team finals, round
+  robin); from a finals menu, the page lists that kind of match only. The Modules tab keeps what is for the
+  administrator.
+- **Written numbers** (sums, running totals, counts) read better: the network trained again on the sheets of nine
+  competitions instead of four. Read exactly on a competition it never saw: 78 to 86 %; on 3D sheets: 44 to 79 %.
+- **Whose card it is**, read from the printed header: the name was cut short, or not looked for at all, when its line
+  seemed to run on under the target's figures; long names, printed squeezed, are read. Told on competitions it never saw:
+  90 to 99.6 % of the cards on one, 92 to 97 % on another, none taken for another archer's.
+- **An end shot on two lines and summed up on the last one only** (its total, its 10s and Xs), as many archers write a
+  whole card, is understood: such cards were shown as uncertain, every arrow to be checked.
+- In all, on the cards of nine past competitions, photographed or scanned (the networks learnt from some of them): cards
+  named 3 702 (two of them wrongly) to 3 868 (none), read without one arrow to correct 3 184 to 3 421, arrows wrong among
+  those shown as sure 128 to 100, though more are shown so.
+- A first running total struck out ("/"), as many archers do, is no longer taken for a number read in doubt.
+- The series capture, the cells to check and the trial options are for the administrator only, with or without user
+  accounts. The cells to check open without a competition.
+- The organiser's lock on the qualification (Competition menu, Security) is respected, as it already was for the matches:
+  while it is on, a card is read and compared, but nothing is written, and the page says so.
+- On a server with user accounts, the development tools (series capture, cells to check, trial recordings) are for the
+  administrator only, whatever their setting: they show the cells of every competition.
+- Switched off in the "Active modules" page of the AUTH module, it takes its entries out of the menu.
+
 ## 0.3.1 — 2026-12-10
 
 The "Update" entry of the Modules menu shows only when that page can work: it gives way when an

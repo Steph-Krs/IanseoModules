@@ -41,19 +41,30 @@ function ocr_label_root() {
     return rtrim(sys_get_temp_dir(), '/\\') . '/ianseo-' . basename(dirname(__DIR__)) . '/labels';
 }
 
-/** The folders of cells to check: a competition's (its number) or the training set's ("train"). */
+/**
+ * The folders of cells to check: a competition's (its number), the training set's ("train"), and the
+ * months of cells left by the cards written (lib/collect.php).
+ */
 function ocr_label_folders() {
     $out = [];
     foreach (glob(ocr_label_root() . '/*', GLOB_ONLYDIR) ?: [] as $dir) {
         if (preg_match('/^(\d+|train)$/', basename($dir))) $out[] = $dir;
     }
-    return $out;
+    return function_exists('ocr_collect_folders') ? array_merge($out, ocr_collect_folders()) : $out;
+}
+
+/** A cell's picture in a folder: PNG, or WebP or JPEG for those the cards written left. '' when not kept there. */
+function ocr_label_picture($dir, $uid) {
+    foreach (['.png', '.webp', '.jpg'] as $ext) {
+        if (is_file($dir . '/' . $uid . $ext)) return $dir . '/' . $uid . $ext;
+    }
+    return '';
 }
 
 /** The folder a cell is kept in, or ''. */
 function ocr_label_find($uid) {
     foreach (ocr_label_folders() as $dir) {
-        if (is_file($dir . '/' . $uid . '.png')) return $dir;
+        if (ocr_label_picture($dir, $uid) !== '') return $dir;
     }
     return '';
 }
@@ -96,6 +107,28 @@ function ocr_label_lines($file) {
     return $out;
 }
 
+/** A cell as it is listed (items.jsonl): known keys only, each held to its form. */
+function ocr_label_item($uid, array $it) {
+    $reading = [];
+    foreach (array_slice((array)($it['reading'] ?? []), 0, 6) as $r) {
+        if (is_array($r) && count($r) >= 2) $reading[] = [(string)$r[0], round((float)$r[1], 4)];
+    }
+    return [
+        'uid'     => $uid,
+        'kind'    => preg_replace('/[^a-z]/', '', (string)($it['kind'] ?? '')),
+        'key'     => preg_replace('/[^a-z0-9]/', '', (string)($it['key'] ?? '')),
+        'line'    => preg_replace('/[^a-z0-9]/', '', (string)($it['line'] ?? '')),
+        'src'     => preg_replace('/[^a-z0-9_-]/', '', (string)($it['src'] ?? '')),
+        'enId'    => (int)($it['enId'] ?? 0),
+        'dist'    => (int)($it['dist'] ?? 0),
+        'allowed' => ocr_label_allowed($it['allowed'] ?? null),
+        'label'   => mb_substr(preg_replace('/[^0-9A-Za-z+*]/', '', (string)($it['label'] ?? '')), 0, 8),
+        'reading' => $reading,
+        'box'     => array_map('floatval', array_slice((array)($it['box'] ?? []), 0, 4)),
+        'time'    => time(),
+    ];
+}
+
 /**
  * Cells sent by the reading page. Each: {uid, kind, key, line, src, enId, dist, allowed
  * (the numbers the cell can hold with the archer's face, [[from, to]…], null: any), reading:
@@ -129,24 +162,7 @@ function ocr_label_add(array $items, $tour = 0) {
             continue;
         }
         if ($value !== null) $checked[] = ['uid' => $uid, 'value' => $value];
-        $reading = [];
-        foreach (array_slice((array)($it['reading'] ?? []), 0, 6) as $r) {
-            if (is_array($r) && count($r) >= 2) $reading[] = [(string)$r[0], round((float)$r[1], 4)];
-        }
-        $lines .= json_encode([
-            'uid'     => $uid,
-            'kind'    => preg_replace('/[^a-z]/', '', (string)($it['kind'] ?? '')),
-            'key'     => preg_replace('/[^a-z0-9]/', '', (string)($it['key'] ?? '')),
-            'line'    => preg_replace('/[^a-z0-9]/', '', (string)($it['line'] ?? '')),
-            'src'     => preg_replace('/[^a-z0-9_-]/', '', (string)($it['src'] ?? '')),
-            'enId'    => (int)($it['enId'] ?? 0),
-            'dist'    => (int)($it['dist'] ?? 0),
-            'allowed' => ocr_label_allowed($it['allowed'] ?? null),
-            'label'   => mb_substr(preg_replace('/[^0-9A-Za-z+*]/', '', (string)($it['label'] ?? '')), 0, 8),
-            'reading' => $reading,
-            'box'     => array_map('floatval', array_slice((array)($it['box'] ?? []), 0, 4)),
-            'time'    => time(),
-        ]) . "\n";
+        $lines .= json_encode(ocr_label_item($uid, $it)) . "\n";
         $added++;
     }
     if ($lines !== '') @file_put_contents($dir . '/items.jsonl', $lines, FILE_APPEND | LOCK_EX);
@@ -175,7 +191,7 @@ function ocr_label_next($order = 'doubt') {
         $typed = ocr_label_done($dir);
         $done += count($typed);
         foreach (ocr_label_lines($dir . '/items.jsonl') as $it) {
-            if (isset($typed[$it['uid']]) || isset($todo[$it['uid']]) || !is_file($dir . '/' . $it['uid'] . '.png')) continue;
+            if (isset($typed[$it['uid']]) || isset($todo[$it['uid']]) || ocr_label_picture($dir, $it['uid']) === '') continue;
             $it['dir'] = $dir;
             $todo[$it['uid']] = $it;
         }
@@ -195,7 +211,8 @@ function ocr_label_next($order = 'doubt') {
     }
     $items = $byTour = [];
     foreach (array_slice($todo, 0, $order === 'sure' ? OCR_LABEL_BATCH_SURE : OCR_LABEL_BATCH) as $it) {
-        $it['png'] = base64_encode((string)@file_get_contents($it['dir'] . '/' . $it['uid'] . '.png'));
+        $file = ocr_label_picture($it['dir'], $it['uid']);
+        $it['picture'] = 'data:image/' . ['jpg' => 'jpeg', 'webp' => 'webp', 'png' => 'png'][pathinfo($file, PATHINFO_EXTENSION)] . ';base64,' . base64_encode((string)@file_get_contents($file));
         $it['tour'] = ctype_digit(basename($it['dir'])) ? (int)basename($it['dir']) : 0;
         unset($it['dir']);
         if ($it['tour']) $byTour[$it['tour']][] = (int)($it['enId'] ?? 0);

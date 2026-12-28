@@ -2,7 +2,7 @@
 /**
  * JSON endpoint of the duel page (lib/duel.php).
  *
- *   action=tours     today unfinished   -> the rounds scheduled (brackets, round robin)
+ *   action=tours     today unfinished type -> the rounds scheduled (brackets, round robin)
  *   action=matches   tour               -> a round's matches, as their sheets print them
  *   action=match     id                 -> one match as ianseo holds it now
  *   POST action=import    id sides csrf
@@ -33,7 +33,7 @@ if (!ocr_duel_access(AclReadOnly)) {
 $action = (string)($_REQUEST['action'] ?? '');
 
 if ($action === 'tours') {
-    $JSON['tours'] = ocr_duel_tours(!empty($_REQUEST['today']), !empty($_REQUEST['unfinished']));
+    $JSON['tours'] = ocr_duel_tours(!empty($_REQUEST['today']), !empty($_REQUEST['unfinished']), ocr_duel_type($_REQUEST['type'] ?? ''));
     $JSON['error'] = 0;
     JsonOut($JSON);
 }

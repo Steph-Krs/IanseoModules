@@ -80,6 +80,41 @@ function ocr_has_access($level = AclReadOnly) {
 }
 
 /**
+ * Whether the visitor may write scores of some kind into the open competition: the
+ * qualification, or matches (individual, team, round robin).
+ *
+ * @return bool
+ */
+function ocr_can_write() {
+    if (!CheckTourSession()) return false;
+    foreach ([AclQualification, AclIndividuals, AclTeams, AclRobin] as $acl) {
+        if (hasFullACL($acl, '', AclReadWrite)) return true;
+    }
+    return false;
+}
+
+/**
+ * Allow the camera on this page. Many servers refuse it to all of theirs with the same header
+ * (camera=()): of two, the browser goes by the last, which is the page's own.
+ */
+function ocr_allow_camera() {
+    if (!headers_sent()) header('Permissions-Policy: camera=(self)');
+}
+
+/**
+ * URL of a reading network, for the pages and their workers (api/model.php).
+ *
+ * @param string $name arrow, digit, number or text.
+ * @return string '' when the module comes without it.
+ */
+function ocr_model($name) {
+    // The network's own print, first in its file (assets/js/models.js): the browsers keep it until
+    // its weights change, through the module's updates.
+    $head = (string)@file_get_contents(dirname(__DIR__) . '/assets/model/' . $name . '.bin', false, null, 8, 40);
+    return preg_match('/^\{"id":"([0-9a-f]+)"/', $head, $m) ? ocr_url() . 'api/model.php?name=' . $name . '&v=' . $m[1] : '';
+}
+
+/**
  * Anti-CSRF token of the endpoints that write.
  *
  * @return string

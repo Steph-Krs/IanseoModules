@@ -32,6 +32,7 @@ safe_free_result($rs);
 $sheetCounts = $perSheet ? array_values(array_unique($perSheet)) : [1, 2, 3, 4];
 sort($sheetCounts);
 
+ocr_allow_camera();
 $PAGE_TITLE = ocr_text('PageTitle');
 $JS_SCRIPT  = ocr_page_scripts();
 include $CFG->DOCUMENT_PATH . 'Common/Templates/head.php';
@@ -41,7 +42,7 @@ $root = ['data-api' => ocr_url() . 'api/qualif.php'];
 if (ocr_has_access(AclReadWrite)) $root['data-score-api'] = ocr_url() . 'api/score.php';
 $html  = ocr_page_root($root);
 $html .= '<h1>' . ocr_t('PageTitle') . '</h1>';
-$html .= '<p class="ocr-lead">' . ocr_t('Lead') . '</p>';
+$html .= '<p class="ocr-lead">' . ocr_t('Lead') . '</p>' . ocr_collect_notice();
 
 // --- What the scorecards are: asked first, in this order (the session, its distance, the
 // archers on each printed sheet, as the session's targets call for). The rest of the page shows

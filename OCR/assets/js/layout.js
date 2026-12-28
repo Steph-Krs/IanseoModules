@@ -38,6 +38,16 @@
         return {ends: ends, arrows: arrows, perLine: perLine, lines: lines};
     }
 
+    /** How many cells wide the tables of these layouts are (perLine + 5, always): each count once. */
+    function widths(layouts) {
+        var out = [];
+        (layouts || []).forEach(function (l) {
+            var n = printed(l.ends, l.arrows, l.tourType || 0).perLine + 5;
+            if (out.indexOf(n) < 0) out.push(n);
+        });
+        return out;
+    }
+
     /** Does printed line i (1-based) close an end, i.e. carry the end and running totals? */
     function closesEnd(p, i) {
         return (p.perLine * i) % p.arrows === 0;
@@ -726,6 +736,6 @@
         });
     }
 
-    return {printed: printed, closesEnd: closesEnd, columns: columns, fit: fit, cellAllowed: cellAllowed, canHold: canHold, shotEnds: shotEnds,
+    return {widths: widths, printed: printed, closesEnd: closesEnd, columns: columns, fit: fit, cellAllowed: cellAllowed, canHold: canHold, shotEnds: shotEnds,
         upOf: upOf, turnFacing: turnFacing, oneWay: oneWay, _evaluate: evaluate, _fit1D: fit1D, _sums: sums, _grow: grow};
 });

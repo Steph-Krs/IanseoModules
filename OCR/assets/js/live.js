@@ -235,7 +235,7 @@
             gc.checkedAt = now;
             gc.recheckAt = 0;
             var tc = task(lv, 'header', {cards: [{id: gc.id, width: toCheck.width,
-                turns: [{turn: gc.head.turn, W: gc.head.W, Hb: null, rowH: null, Hfull: toCheck.Hfull}]}],
+                turns: [{turn: gc.head.turn, W: gc.head.W, Hb: null, rowH: null, Hfull: toCheck.Hfull, cols: lv.env.Lay.widths(lv.env.layouts)}]}],
                 session: lv.env.session || 0, few: lv.env.few ? lv.env.few() : []}, full);
             lv.frameInfo[tc.id].partial = !toCheck.whole;
             return tc;
@@ -265,7 +265,7 @@
             var width = Math.max.apply(null, shown.map(function (f) { return f.width; }));
             var wait = Math.min(HEADER_CHECK, HEADER_WAIT * Math.pow(2, Math.max(0, (g.headTries || 0) - 2)));
             if (g.tried && width < g.tried * HEADER_AGAIN && now - g.triedAt < wait) return;
-            heads.push({id: g.id, turns: shown.map(function (f) { return {turn: f.turn, W: f.W, Hb: f.Hb, rowH: f.rowH, Hfull: f.Hfull}; }),
+            heads.push({id: g.id, turns: shown.map(function (f) { return {turn: f.turn, W: f.W, Hb: f.Hb, rowH: f.rowH, Hfull: f.Hfull, cols: lv.env.Lay.widths(lv.env.layouts)}; }),
                 width: width});
         });
         if (heads.length) {

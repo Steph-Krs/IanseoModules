@@ -17,20 +17,23 @@ require_once __DIR__ . '/lib/duel.php';
 CheckTourSession(true);
 if (!ocr_duel_access(AclReadOnly)) checkFullACL([AclIndividuals, AclTeams, AclRobin], '', AclReadOnly);
 
+// The kind of match the menu was opened from (I individual, T team, R round robin); all otherwise.
+$type = ocr_duel_type($_GET['type'] ?? '');
 // The rounds, as the core's scorecard printouts list them: today's and those not over first
 // (the two boxes, as there; the list follows them).
-$tours = ocr_duel_tours(true, true);
+$tours = ocr_duel_tours(true, true, $type);
 
+ocr_allow_camera();
 $PAGE_TITLE = ocr_text('DuelTitle');
 $JS_SCRIPT  = ocr_page_scripts(['assets/js/duel-layout.js', 'assets/js/duel.js']);
 include $CFG->DOCUMENT_PATH . 'Common/Templates/head.php';
 
-$root = ['data-api' => ocr_url() . 'api/duel.php', 'data-kind' => 'duel'];
+$root = ['data-api' => ocr_url() . 'api/duel.php', 'data-kind' => 'duel', 'data-type' => $type];
 // Writing and confirming matches: for those who may enter one kind of them at least.
 if (ocr_duel_access(AclReadWrite)) $root['data-duel-write'] = '1';
 $html  = ocr_page_root($root);
 $html .= '<h1>' . ocr_t('DuelTitle') . '</h1>';
-$html .= '<p class="ocr-lead">' . ocr_t('DuelLead') . '</p>';
+$html .= '<p class="ocr-lead">' . ocr_t('DuelLead') . '</p>' . ocr_collect_notice();
 
 // --- The round being shot: asked first (every reading depends on its matches).
 $html .= '<form id="ocr-find" class="ocr-bar" autocomplete="off">';

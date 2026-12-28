@@ -13,8 +13,8 @@
         "fr": "Photographier une feuille de marque imprimée par ianseo pour la comparer à ianseo, ou la saisir."
     },
     "description": {
-        "en": "Photograph a scorecard printed by ianseo, with the computer's camera or a phone, to compare it with what ianseo holds, or to enter it when no scoring devices were used. Qualification and match scorecards.\n\nThe reading runs in the browser only: no picture leaves the computer.",
-        "fr": "Photographier une feuille de marque imprimée par ianseo, avec la caméra de l'ordinateur ou un téléphone, pour la comparer à ce que contient ianseo, ou la saisir quand il n'y avait pas de tablettes. Feuilles de qualification et de duels.\n\nLa lecture se fait dans le navigateur seulement : aucune photo ne quitte l'ordinateur."
+        "en": "Photograph a scorecard printed by ianseo, with the computer's camera or a phone, to compare it with what ianseo holds, or to enter it when no scoring devices were used. Qualification and match scorecards.\n\nThe reading runs in the browser: the photo never leaves the computer. On a server with user accounts, a few cells of handwritten figures are kept to improve the reading, with nothing that tells whose they are; the administrator can turn this off.",
+        "fr": "Photographier une feuille de marque imprimée par ianseo, avec la caméra de l'ordinateur ou un téléphone, pour la comparer à ce que contient ianseo, ou la saisir quand il n'y avait pas de tablettes. Feuilles de qualification et de duels.\n\nLa lecture se fait dans le navigateur : la photo ne quitte jamais l'ordinateur. Sur un serveur avec comptes utilisateurs, quelques cases de chiffres manuscrits sont gardées pour améliorer la lecture, sans rien qui indique de qui elles viennent ; l'administrateur peut le désactiver."
     },
     "category": "field",
     "tags": [

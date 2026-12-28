@@ -2,16 +2,16 @@
  * The live view's worker: the slow tasks (OcrLiveTasks) away from the page, which goes
  * on following the sheet in the video meanwhile.
  *
- * Message in: {init: {models: {arrow, digit, text, number}: URLs, roster, layouts, helpers (at
- * most, a small device: fewer)}} once,
+ * Message in: {init: {nets: {arrow, digit, text, number}: the networks' files (models.js), roster,
+ * lens, helpers (at most, a small device: fewer)}} once,
  * then the tasks ({id, type, img?, …}). Message out: each task's result; {ready: true}
- * once the networks are loaded, {error} when they cannot be.
+ * once the networks are built, {error} when they cannot be.
  *
  * A frame's grids are looked for by helpers of this worker side by side (OcrPool.analyse, on
  * read-worker.js without networks) when the computer has the cores: the same grids, sooner.
  */
 // With this worker's version (the newest of the module's scripts): never an older copy.
-importScripts.apply(self, ['vision.js', 'layout.js', 'duel-layout.js', 'nn.js', 'recognizer.js', 'text.js', 'solver.js', 'orb.js', 'live-tasks.js', 'pool.js']
+importScripts.apply(self, ['models.js', 'vision.js', 'layout.js', 'duel-layout.js', 'nn.js', 'recognizer.js', 'text.js', 'solver.js', 'orb.js', 'live-tasks.js', 'pool.js']
     .map(function (f) { return f + self.location.search; }));
 
 var HELPERS_MAX = 3;      // helpers at most; the page's thread and this one keep a core each
@@ -20,19 +20,15 @@ var HELPERS_WAIT = 20000; // ms a frame's analysis waits for them at most: later
 var ctx = null, queue = [], helpers = null;
 
 /** The helpers that share a frame's analysis, when the computer has cores to spare (else none). */
-function startHelpers(most, textModel) {
+function startHelpers(most, textNet) {
     var cores = self.navigator && self.navigator.hardwareConcurrency || 2, n = Math.min(most || HELPERS_MAX, HELPERS_MAX, cores - 2);
     if (n < 1 || typeof Worker === 'undefined' || !self.OcrPool) return null;
     try {
-        var pool = self.OcrPool.create({url: 'read-worker.js' + self.location.search, models: {text: textModel}, size: n});
+        var pool = self.OcrPool.create({url: 'read-worker.js' + self.location.search, nets: {text: textNet}, size: n});
         return pool.broken ? null : pool;
     } catch (e) {
         return null;
     }
-}
-
-function get(url) {
-    return fetch(url, {credentials: 'same-origin'}).then(function (r) { return r.json(); });
 }
 
 function post(msg) {
@@ -94,21 +90,22 @@ function run(msg) {
 self.onmessage = function (e) {
     var msg = e.data;
     if (msg.init) {
-        var m = msg.init.models;
-        // Whatever fails in starting (a network not loaded, nor built): told, for the page to start afresh.
-        Promise.all([get(m.arrow), get(m.digit), get(m.text), m.number ? get(m.number) : null]).then(function (d) {
-            var R = self.OcrRecognizer, X = self.OcrText;
+        // Whatever fails in starting (a network that does not build): told, for the page to start afresh.
+        try {
+            var f = msg.init.nets, M = self.OcrModels, R = self.OcrRecognizer, X = self.OcrText;
             ctx = self.OcrLiveTasks.create({V: self.OcrVision, Lay: self.OcrLayout, DL: self.OcrDuelLayout, R: R, X: X, S: self.OcrSolver, O: self.OcrOrb,
-                nets: {arrow: R.load(d[0]), digit: R.load(d[1]), text: X.load(d[2]), number: d[3] ? X.load(d[3]) : null}});
+                nets: {arrow: R.load(M.decode(f.arrow)), digit: R.load(M.decode(f.digit)), text: X.load(M.decode(f.text)),
+                    number: f.number ? X.load(M.decode(f.number)) : null}});
             self.OcrLiveTasks.run(ctx, {id: 0, type: 'roster', roster: msg.init.roster || []});
             if (msg.init.lens !== undefined) self.OcrLiveTasks.run(ctx, {id: 0, type: 'setLens', lens: msg.init.lens});
-            helpers = startHelpers(msg.init.helpers, m.text);
-            self.postMessage({ready: true});
-            queue.splice(0).forEach(run);
-        }).catch(function (err) {
+            helpers = startHelpers(msg.init.helpers, f.text);
+        } catch (err) {
             ctx = null;
             self.postMessage({error: String(err && err.message || err)});
-        });
+            return;
+        }
+        self.postMessage({ready: true});
+        queue.splice(0).forEach(run);
         return;
     }
     // Tasks sent before the networks are in wait for them.

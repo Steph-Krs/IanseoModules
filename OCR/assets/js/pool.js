@@ -3,7 +3,7 @@
  * the work asked is cut into lots, each lot given to the next worker free. A worker reads as
  * the page does, with the same networks and the same analysis: the results are the page's.
  *
- *   var pool = OcrPool.create({url, models: {arrow, digit, number, text}, size});
+ *   var pool = OcrPool.create({url, nets: a promise of the networks' files (models.js), size});
  *   OcrPool.analyse(pool, img, opts).then(function (a) { … });               // as OcrVision.analyse
  *   OcrPool.header(pool, img, frame).then(function (read) { … });           // a card's header
  *   OcrPool.qr(pool, rgba, w, h).then(function (code) { … });               // the sheet's ISK code
@@ -11,9 +11,9 @@
  *
  * The photo is sent to every worker once (a copy each: no memory shared without the server's
  * isolation headers), so that fewer of them take a large one. A pool whose workers cannot
- * start or load their networks says so (its promises reject): the page then works on its own.
- * Without models, the workers only analyse (a pool of the live view's worker). cfg.onReady(i):
- * told when worker i is up.
+ * start or build their networks says so (its promises reject): the page then works on its own.
+ * Each worker is handed the files, none fetches them. Until they are in, the workers analyse;
+ * without nets, they do nothing else. cfg.onReady(i): told when worker i is up.
  */
 (function (root) {
     'use strict';
@@ -42,10 +42,17 @@
             var slot = {w: w, busy: null, ready: false, img: 0};
             w.onmessage = message(pool, slot);
             w.onerror = fail(pool, slot);
-            w.postMessage({init: {models: cfg.models || null}});
+            w.postMessage({init: {wait: !!cfg.nets}});
             pool.workers.push(slot);
         }
         if (!pool.workers.length) pool.broken = true;
+        if (cfg.nets) {
+            Promise.resolve(cfg.nets).then(function (files) {
+                pool.workers.forEach(function (s) { if (!s.dead) s.w.postMessage({nets: files}); });
+            }, function () {
+                pool.workers.forEach(function (s) { fail(pool, s)(); });
+            });
+        }
         return pool;
     }
 

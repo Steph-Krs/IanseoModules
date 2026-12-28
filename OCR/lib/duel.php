@@ -42,19 +42,26 @@ function ocr_duel_rights($m) {
     return $m['team'] ? [AclTeams, BIT_BLOCK_TEAM] : [AclIndividuals, BIT_BLOCK_IND];
 }
 
+/** A kind of match as the menu names it: I (individual), T (team), R (round robin), '' for all. */
+function ocr_duel_type($type) {
+    return in_array($type, ['I', 'T', 'R'], true) ? $type : '';
+}
+
 /**
  * The rounds scheduled, as the core lists them for its scorecard printouts: brackets
  * (individual, team) and round robin, never both at once in a competition.
  *
  * @param bool $today Only those of today.
  * @param bool $unfinished Only those not over.
+ * @param string $type Only one kind of match (ocr_duel_type()); '' for all.
  * @return array [{key, label}]
  */
-function ocr_duel_tours($today, $unfinished) {
+function ocr_duel_tours($today, $unfinished, $type = '') {
     $types = [];
     if (hasFullACL(AclIndividuals, '', AclReadOnly)) $types[] = 'I';
     if (hasFullACL(AclTeams, '', AclReadOnly)) $types[] = 'T';
     if (hasFullACL(AclRobin, '', AclReadOnly)) $types[] = 'R';
+    if ($type !== '') $types = array_values(array_intersect($types, [$type]));
     if (!$types) return [];
     $out = [];
     foreach (getApiScheduledSessions(['Type' => $types, 'OnlyToday' => $today, 'Unfinished' => $unfinished]) as $key => $s) {

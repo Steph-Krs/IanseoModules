@@ -30,14 +30,16 @@
 
     var MISS = Math.log(0.01);    // a written number none of the readings gives
     var KEEP_ARROW = 6;           // readings kept per arrow cell
-    // Softening of the arrow probabilities (p to the power 1/T). On synthetic cards 2 was
-    // best; on real ones, with the numbers read better (margin, sequence reader), 1.25:
-    // as many arrows right, fewer wrong among those shown sure.
-    var TEMPERATURE = 1.25;
-    // Softening of the written numbers' readings, as for the arrows: a reader sure of a
-    // wrong number would make the checks bend the arrows to it. 2 measured as 1 on real
-    // and synthetic cards: kept at 1, the hook left for another reader.
-    var NUMBER_TEMPERATURE = 1;
+    // Softening of the arrow probabilities (p to the power 1/T), and of the written numbers' readings:
+    // a reader sure of a wrong value would make the checks bend the rest to it. Measured on 3 870 real
+    // cards, tuned on one half and checked on the other: more cards right and fewer arrows wrong among
+    // those shown sure than at 1.25 and 1, the same on each competition; at 2, more arrows to check.
+    var TEMPERATURE = 1.5;
+    var NUMBER_TEMPERATURE = 1.5;
+    // A match card has few numbers to tell a doubt apart: there, 1.5 only left more arrows to check, and
+    // as many wrong (225 cards read by the page).
+    var TEMPERATURE_DUEL = 1.25, NUMBER_TEMPERATURE_DUEL = 1;
+    var soft = {arrow: TEMPERATURE, number: NUMBER_TEMPERATURE};   // the card being solved (solve())
     var KEEP_LINE = 60;           // combinations kept per printed line
     var KEEP_END = 80;            // combinations kept per end
     var SLIP = Math.log(0.005);   // the archer adds wrong at one running total
@@ -54,6 +56,9 @@
     // An end shot on two lines or more: the first line's sum cell left blank and the end's
     // total written in a line's sum cell instead (what the archer is told otherwise).
     var END_IN_LINE = 0.05;
+    // ...and its counts of tens and Xs, on its last line, those above left blank. Many archers write
+    // the whole sheet so (byEnd): each number then nearly always the end's.
+    var BY_END = 0.95, BY_END_MIN = 2;
     // An end where the checks have the archer's running total go wrong: as likely a value
     // misread with assurance, that adds up with a misread sum. Its arrows' confidence is
     // held below anything shown sure.
@@ -86,7 +91,7 @@
         if (!readings) return 0;
         var p = 0, total = 0;
         readings.forEach(function (r) {
-            var q = Math.pow(Math.max(1e-9, r.p), 1 / NUMBER_TEMPERATURE);
+            var q = Math.pow(Math.max(1e-9, r.p), 1 / soft.number);
             total += q;
             if (r.value === -1 && isCount) p += value === 0 ? q : FORGOT * q;
             else if (r.value === value) p += q;
@@ -102,7 +107,7 @@
      */
     function arrowOptions(reading, values) {
         var opts = reading.filter(function (r) { return r.label === '' || values[r.label]; }).map(function (r) {
-            return {label: r.label, p: Math.pow(Math.max(1e-6, r.p), 1 / TEMPERATURE)};
+            return {label: r.label, p: Math.pow(Math.max(1e-6, r.p), 1 / soft.arrow)};
         });
         var s = opts.reduce(function (a, r) { return a + r.p; }, 0) || 1;
         return opts.slice(0, KEEP_ARROW).map(function (r) {
@@ -219,6 +224,17 @@
     }
 
     /**
+     * The first end's running total, struck out by many archers ("/": the end's total stands
+     * beside it, the same number): the stroke reads as a 1, a 7 or a 0, where the end's total
+     * reads as a number of two digits. Nothing written there, then. -> its line's index, or -1.
+     */
+    function struck(p, lines) {
+        var n = Math.max(1, Math.round(p.arrows / p.perLine)) - 1, ln = lines[n], cum = ln && ln.cum, sum = ln && (ln.end || ln.line);
+        if (!cum || !cum.length || !sum || cum[0].value < 0 || cum[0].value > 9) return -1;
+        return sum.some(function (o) { return o.value > 9 && o.p >= 0.3; }) ? n : -1;
+    }
+
+    /**
      * Solve a scorecard; when its numbers agree little, read again with the running totals
      * written across two cells (splitSheet()), kept if they then agree better. The result
      * says so (split: printed line -> the running total's readings, its end's total cell
@@ -232,6 +248,9 @@
      * @param {boolean} golds Whether the 10s column exists.
      */
     function solve(p, lines, total, values, golds) {
+        soft = p.duel ? {arrow: TEMPERATURE_DUEL, number: NUMBER_TEMPERATURE_DUEL} : {arrow: TEMPERATURE, number: NUMBER_TEMPERATURE};
+        var out = struck(p, lines);
+        if (out >= 0) lines = lines.map(function (ln, i) { return i === out ? Object.assign({}, ln, {cum: [{value: -1, p: 1}]}) : ln; });
         var sol = solveLines(p, lines, total, values, golds);
         if (sol.agreement.share >= SPLIT_TRY && !sol.agreement.low) return sol;
         // (Requiring the ends that look so to give, read together, the running total chosen
@@ -245,10 +264,36 @@
         return other;
     }
 
+    /** Nothing written in a cell, as read. */
+    function blankCell(r) {
+        return !!r && !!r.length && r[0].value === -1 && r[0].p > 0.5;
+    }
+
+    /**
+     * Whether the archer writes by the end, not by the line: the sums on the ends' last lines
+     * only (one person writes a sheet, one way).
+     */
+    function byEnd(ends) {
+        var yes = 0, no = 0;
+        ends.forEach(function (list) {
+            var last = list[list.length - 1];
+            if (list.length < 2 || ![last.line, last.end].some(function (r) { return r && r.length && r[0].value > 0; })) return;
+            if (list.slice(0, -1).every(function (ln) { return !ln.line || blankCell(ln.line); })) yes++;
+            else no++;
+        });
+        return yes >= BY_END_MIN && yes > 2 * no;
+    }
+
+    /** Whether an end's count (gold or xnine) may stand on its last line: those above left blank. */
+    function countAlone(endLines, kind) {
+        return endLines.length > 1 && endLines.slice(0, -1).every(function (ln) { return !ln[kind] || blankCell(ln[kind]); });
+    }
+
     function solveLines(p, lines, total, values, golds) {
         var perEnd = Math.max(1, Math.round(p.arrows / p.perLine)), ends = [];
         for (var i = 0; i < lines.length; i += perEnd) ends.push(lines.slice(i, i + perEnd));
 
+        var style = byEnd(ends);
         // Candidates of each end: the combinations of its lines, scored by what the
         // archer wrote on each line, then on the end's last line.
         var cands = ends.map(function (endLines) {
@@ -275,7 +320,18 @@
                     endLines.forEach(function (ln, li) {
                         if (!ln.line) return;
                         var asLine = numberScore(ln.line, c.parts[li].sum, false), asEnd = numberScore(ln.line, c.sum, false);
-                        c.lp += lse(Math.log(1 - END_IN_LINE) + asLine, Math.log(END_IN_LINE) + asEnd) - asLine;
+                        var q = style && ln === last ? BY_END : END_IN_LINE;
+                        c.lp += lse(Math.log(1 - q) + asLine, Math.log(q) + asEnd) - asLine;
+                    });
+                });
+                // So may its last line's counts, the blank ones above then saying nothing.
+                [['gold', 'g'], ['xnine', 'x']].forEach(function (kv) {
+                    var r = last[kv[0]], q = style ? BY_END : END_IN_LINE;
+                    if (!r || kv[0] === 'gold' && !golds || !countAlone(endLines, kv[0])) return;
+                    list.forEach(function (c) {
+                        var asLines = 0;
+                        endLines.forEach(function (ln, li) { asLines += numberScore(ln[kv[0]], c.parts[li][kv[1]], true); });
+                        c.lp += lse(Math.log(1 - q) + asLines, Math.log(q) + numberScore(r, c[kv[1]], true)) - asLines;
                     });
                 });
             }
@@ -443,8 +499,10 @@
                 var part = ends2[ei].lines[li];
                 // A line's sum cell holding the end's total agrees too.
                 check(ln.line, part.sum, false, endLines.length > 1 ? ends2[ei].sum : undefined);
-                if (golds) check(ln.gold, part.g, true);
-                check(ln.xnine, part.x, true);
+                // ...and its last line's counts holding the end's.
+                var last = ln === closing(endLines), sum = function (k) { return ends2[ei].lines.reduce(function (t, q) { return t + q[k]; }, 0); };
+                if (golds) check(ln.gold, part.g, true, last && countAlone(endLines, 'gold') ? sum('g') : undefined);
+                check(ln.xnine, part.x, true, last && countAlone(endLines, 'xnine') ? sum('x') : undefined);
             });
             check(closing(endLines).end, ends2[ei].sum, false);
             check(closing(endLines).cum, ends2[ei].cum, false);
@@ -469,5 +527,5 @@
         return {n: n, share: share, empty: empty, disorder: disorder, low: n >= AGREE_COUNT && share < AGREE_MIN || empty || disorder};
     }
 
-    return {solve: solve, _internal: {numberScore: numberScore, lineCombos: lineCombos, arrowOptions: arrowOptions}};
+    return {struck: struck, solve: solve, _internal: {numberScore: numberScore, lineCombos: lineCombos, arrowOptions: arrowOptions}};
 });

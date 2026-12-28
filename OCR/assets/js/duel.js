@@ -68,7 +68,8 @@
     /** The rounds listed again, as the boxes say (today's, those not over); the one chosen kept if still there. */
     function toursReload() {
         var sel = env.el('ocr-tour'), keep = sel.value;
-        post('action=tours&today=' + (env.el('ocr-today').checked ? 1 : 0) + '&unfinished=' + (env.el('ocr-unfinished').checked ? 1 : 0)).then(function (j) {
+        post('action=tours&today=' + (env.el('ocr-today').checked ? 1 : 0) + '&unfinished=' + (env.el('ocr-unfinished').checked ? 1 : 0)
+            + '&type=' + (env.root.getAttribute('data-type') || '')).then(function (j) {
             if (!j || j.error) return;
             sel.innerHTML = '<option value="">' + env.esc(env.t('Choose')) + '</option>' + j.tours.map(function (o) {
                 return '<option value="' + env.esc(o.key) + '">' + env.esc(o.label) + '</option>';
@@ -184,6 +185,7 @@
         }).then(function () {
             if (gen !== st.gen) return;
             st.working = false;
+            env.tallySheet();
             env.renderSheet();
             env.drawPhoto();
         });
@@ -959,6 +961,8 @@
         if (!w || w.done || w.blocked || !other) return Promise.resolve(false);
         var pair = ctx.side === 0 ? [ctx, other] : [other, ctx];
         var body = new URLSearchParams({action: w.kind, id: ctx.match.id, sides: JSON.stringify(pair.map(sideOf)), csrf: env.root.getAttribute('data-csrf') || ''});
+        var kept = pair.map(env.keepable);
+        env.hold();
         pair.forEach(function (c) {
             c.writing = true;
             c.writeError = null;
@@ -966,8 +970,9 @@
         });
         env.renderSheet();
         var end = function (j) {
-            pair.forEach(function (c) {
+            pair.forEach(function (c, i) {
                 c.writing = false;
+                if (j && !j.error) env.sendKept(c, kept[i]);
                 if (j && j.match) {
                     c.match = j.match;
                     c.card = cardOf(j.match, c.side);
@@ -975,6 +980,7 @@
                 if (!j || j.error) {
                     c.writeError = j && j.msg ? j.msg : env.t('ErrRequest');
                     c.writeFailed = true;
+                    env.tally('refused');
                 } else {
                     c.written = w.kind === 'import' ? 'imported' : 'validated';
                 }

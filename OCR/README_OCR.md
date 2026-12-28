@@ -232,14 +232,43 @@ formats (all but a rare one match).
 - A 3D face's 11 is read from the sums for now: the reading networks learn it at their next
   training.
 
+## On a computer of its own, or on a server several organisers share
+
+The module is the same in both: the reading runs in the browser, whatever the server.
+
+- On a **local ianseo**, nothing is kept and nothing leaves the installation.
+- On a **server with user accounts**, each organiser reads the scorecards of their own competitions, and
+  the cells the reading struggled with are kept to improve it (below). The reading pages allow the camera
+  themselves: a server that refuses it to its pages needs no change.
+- **On a slow line**, the scores come first. What reads the sheets (1.4 MB) comes down once for a device,
+  as soon as the page opens, and stays in the browser until a new version changes it; the photo is read
+  there and never sent. The cells kept weigh about 2 KB each and go together, several cards at once, when
+  no sheet is being read or written; a sending under way is given up when a sheet comes, and a line found
+  slow, or a device set to spare its data, sends no picture at all.
+
 ## Privacy
 
 On the reading page, the photo is analysed **in the browser** and never sent to the server: the
 barcode, or the printed target and name, are read there, against the list of the competition's
 archers that the page gets from the server.
 
+**Cells kept to improve the reading.** Where this is on, each card written into ianseo leaves a few
+cells (ten or so, those read wrong or without certainty, plus one taken at random): a small picture of
+handwritten figures, what was read and what was written into ianseo. Nothing tells whose card it was:
+the picture is cut to the table (the printed names, the barcode and the signatures are painted over
+before it is sent), the archer, the target and the competition are not sent, the cells are named at
+random, and only the month is noted. With them go counts, added up by month for the whole installation
+(sheets read, grids not found, arrows corrected, time taken, computer or phone): no picture, no
+competition, no user. Both are kept in the module's `data/` folder, refused over the web, for 24 months
+at most, up to some 150 MB. On by default on a server with user accounts, off elsewhere; the
+administrator turns it on or off, downloads the cells (ZIP) or deletes them on the page **Cells to
+check**, which shows the counts too. An organiser may refuse it for their competition: a box under the
+reading page's first lines, unticked at first, that holds for every device reading that competition's
+sheets. The reading pages say so to the organisers, and the privacy page of the AUTH module to everyone
+(file `privacy.php`, read by AUTH when both are installed).
+
 The photos of the series capture are sent to the server: they are kept in its temporary directory
-(never under the web site's root), per competition, for the users who may enter scores, and are
+(never under the web site's root), per competition, for the administrator only, and are
 **deleted on their own after 7 days**.
 
 Two options for the module's development also send something to the server, kept the same way.
@@ -263,19 +292,22 @@ what the reading networks learn from next.
 - Matches: any user with access to a kind of match (individual or team brackets, round robins);
   writing and confirming, the right to enter that kind of match, as the core's barcode check asks,
   and not while ianseo locks it.
-- Reading: any user with access to the qualification round of the open competition. Series
-  capture, cells to check: the right to enter qualification scores. The menu entries appear in the **Modules** tab
-  while a competition is open.
+- Reading: any user with access to the qualification round of the open competition.
+- The reading pages are in ianseo's own **score entry menus**: Qualification, Individual finals, Team
+  finals, Round robin (the matches' page then lists that kind of match only). Who may only look finds
+  them in the same menus, to compare.
+- The **Modules** tab keeps what is for the administrator: the series capture, the cells to check, the
+  module's update.
 - The live camera needs a secure page: https, or the server's own computer. A local ianseo is used
   over http, and the firewall rule its installer makes opens the http ports only. From another
   computer or a phone, with Chrome: a setting made once on the device ("Insecure origins treated as
   secure", in `chrome://flags`), which the module's pages explain with the exact address to paste —
   nothing to change on the server. Without it, the phone's camera and gallery remain usable on both
   pages.
-- **Development tools** (series capture, cells to check, the reading page's trial options):
-  hidden at first. The administrator shows them, for the whole installation, on the module's update
-  page ("Become a developer"); hidden, no menu, no options, and their pages and endpoints refuse to
-  serve. On a shared server, everyone who may enter the qualification scores sees them once shown.
+- **Development tools** (series capture, the reading page's trial options): hidden at first. The
+  administrator shows them on the module's update page ("Become a developer"), and is the only one to
+  have them. The cells to check are in the administrator's menu with them, and on any server with user
+  accounts.
 - Update and uninstall: administrator.
 
 ## Reading the handwriting
@@ -311,14 +343,18 @@ When the numbers the archer wrote agree too little with the arrows read (a blurr
 photo), or when the ends' totals mostly read blank (a grid set a line off), the reading is shown as
 uncertain and every value is to be checked: it is never shown as sure; nor are the arrows of an end
 where the checks have the archer add wrong. Before that, two ways of writing that archers use are
-tried: the end's total in a line's sum cell, and a running total written across the end's total cell
-and its own ("1 | 12" for 112), as one person writes a whole sheet. **With a webcam** (2 Mpx, 1920 × 1080), lay the scorecard **sideways**, so that its length
-runs along the width of the picture and it fills it, in good light: held upright, it only gets the
-picture's 1080 pixels of height and its cells come out too small. The barcode needs a phone photo;
+tried: an end shot on two lines summed up on its last one only (its total in the line's sum cell, its
+counts of 10s and Xs beside it), and a running total written across the end's total cell and its own
+("1 | 12" for 112), as one person writes a whole sheet. **With a webcam** (2 Mpx, 1920 × 1080), lay
+the scorecard **sideways**, so that its length runs along the width of the picture and it fills it,
+in good light: held upright, it only gets the picture's 1080 pixels of height and its cells come out
+too small. The barcode needs a phone photo;
 with a webcam, the printed target and name are what identify the archer.
 
-A third small network reads the printed header (target, name, category), trained on text drawn in
-the Helvetica the core prints with (and Arial, which printers may use in its place).
+A fourth small network reads the printed header (target, name, category), trained on text drawn in
+the Helvetica the core prints with (and Arial, which printers may use in its place), squeezed as the
+core squeezes a long name, then on the headers of photographed and scanned cards. As for the other
+networks, none of those pictures is shipped.
 
 ## Database
 
@@ -344,8 +380,10 @@ match worked out again by the core), into `Finals`, `TeamFinals` or `RoundRobinM
 read only; validating confirms it as the core's barcode check does (`…Confirmed`, `…Status`, then the
 winner moved on to the next round, or the round robin's group ranked again).
 
-One setting, for the whole installation, in the core's `Parameters` table: the row `OcrDevTools`
-(value `1`) when the administrator has shown the development tools; removed when they hide them.
+Two settings, for the whole installation, in the core's `Parameters` table: the row `OcrDevTools`
+(value `1`) when the administrator has shown the development tools, removed when they hide them; the
+row `OcrCollect` (`1` or `0`) once the administrator has turned the cells kept on or off. One by
+competition, in the core's `ModulesParameters` table: `OCR` / `NoKeep`, when its organiser refused them.
 
 ## Installation, update, uninstall
 
@@ -360,9 +398,9 @@ See the [main README](../README.md). In short: copy the `OCR/` and `_shared/` fo
 
 | Statement | Table | Location | Notes |
 |---|---|---|---|
-| `UPDATE` | `RoundRobinMatches` | `lib/duel.php:379` | review scope by hand |
-| `UPDATE` | `TeamFinals` | `lib/duel.php:407` | review scope by hand |
-| `UPDATE` | `Finals` | `lib/duel.php:409` | review scope by hand |
+| `UPDATE` | `RoundRobinMatches` | `lib/duel.php:386` | review scope by hand |
+| `UPDATE` | `TeamFinals` | `lib/duel.php:414` | review scope by hand |
+| `UPDATE` | `Finals` | `lib/duel.php:416` | review scope by hand |
 | `UPDATE` | `Qualifications` | `lib/score.php:143` | review scope by hand |
 | `UPDATE` | `Qualifications` | `lib/score.php:149` | review scope by hand |
 | `UPDATE` | `Qualifications` | `lib/score.php:160` | review scope by hand |

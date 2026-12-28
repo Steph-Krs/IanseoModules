@@ -46,6 +46,8 @@ $refuse = function ($msg) use ($JSON, $row, $dist) {
     $JSON['card'] = ocr_card((int)$row->EnId, $dist);
     JsonOut($JSON);
 };
+// The organiser's lock on the qualification, as the core's own entry screens respect it.
+if (IsBlocked(BIT_BLOCK_QUAL)) $refuse(ocr_text('ScoreBlocked'));
 $letters = ocr_score_letters($row, $dist, (string)($_POST['arrows'] ?? ''));
 if ($letters === null) $refuse(ocr_text('ErrRequest'));
 $zero = array_values(array_intersect(['score', 'gold', 'xnine'], explode(',', (string)($_POST['zero'] ?? ''))));

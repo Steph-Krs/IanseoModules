@@ -255,15 +255,47 @@ pour toute une grille de formats (toutes conformes sauf un format rare).
 - Le 11 d'un blason 3D se lit pour l'instant par les sommes : les réseaux de lecture l'apprendront à
   leur prochain entraînement.
 
+## Sur un ordinateur seul, ou sur un serveur partagé entre organisateurs
+
+Le module est le même dans les deux cas : la lecture se fait dans le navigateur, quel que soit le serveur.
+
+- Sur un **ianseo local**, rien n'est gardé et rien ne sort de l'installation.
+- Sur un **serveur avec comptes utilisateurs**, chaque organisateur lit les feuilles de ses compétitions, et
+  les cases que la lecture a mal lues sont gardées pour l'améliorer (ci-dessous). Les pages de lecture
+  autorisent elles-mêmes la caméra : un serveur qui la refuse à ses pages n'a rien à changer.
+- **Sur une connexion lente**, les saisies passent d'abord. Ce qui lit les feuilles (1,4 Mo) se télécharge
+  une fois par appareil, dès l'ouverture de la page, et reste dans le navigateur tant qu'une nouvelle
+  version ne le change pas ; la photo y est lue et n'est jamais envoyée. Les cases gardées pèsent environ
+  2 Ko chacune et partent ensemble, plusieurs feuilles à la fois, quand aucune n'est en cours de lecture ou
+  d'écriture ; un envoi commencé s'arrête si une feuille arrive, et une connexion trop lente, ou un appareil
+  réglé pour économiser ses données, n'envoie aucune image.
+
 ## Confidentialité
 
 Sur la page de lecture, la photo est analysée **dans le navigateur** et n'est jamais envoyée au
 serveur : le code-barres, ou la cible et le nom imprimés, y sont lus, face à la liste des archers de
 la compétition que la page reçoit du serveur.
 
+**Cases gardées pour améliorer la lecture.** Là où c'est activé, chaque feuille écrite dans ianseo
+laisse quelques cases (une dizaine : celles mal lues ou lues sans certitude, plus une prise au
+hasard) : une petite image de chiffres manuscrits, ce qui a été lu et ce qui a été écrit dans ianseo.
+Rien n'indique de qui était la feuille : l'image est coupée au tableau (les noms imprimés, le
+code-barres et les signatures sont recouverts avant l'envoi), ni l'archer, ni la cible, ni la
+compétition ne sont envoyés, les cases portent un nom tiré au hasard et seul le mois est noté. Des
+compteurs les accompagnent, additionnés par mois pour toute l'installation (feuilles lues, grilles non
+trouvées, flèches corrigées, durée, ordinateur ou téléphone) : ni image, ni compétition, ni utilisateur.
+Le tout est rangé dans le dossier `data/` du module, fermé au web, pendant 24 mois au plus, jusqu'à
+150 Mo environ. C'est activé d'office sur un serveur avec comptes utilisateurs, désactivé ailleurs ;
+l'administrateur l'active ou le désactive, télécharge les cases (ZIP) ou les supprime sur la page
+**Cases à vérifier**, qui montre aussi les compteurs. Un organisateur peut le refuser pour sa
+compétition : une case sous les premières lignes de la page de lecture, décochée au départ, qui vaut
+pour tous les appareils lisant les feuilles de cette compétition. Les pages de lecture le disent aux
+organisateurs, et la page de confidentialité du module AUTH à tout le monde (fichier `privacy.php`, lu
+par AUTH quand les deux sont installés).
+
 Les photos de la capture en série, elles, sont envoyées au serveur : elles sont rangées dans son
-dossier temporaire (jamais sous la racine du site web), par compétition, réservées aux utilisateurs
-qui peuvent saisir les scores, et **effacées d'elles-mêmes au bout de 7 jours**.
+dossier temporaire (jamais sous la racine du site web), par compétition, réservées à
+l'administrateur, et **effacées d'elles-mêmes au bout de 7 jours**.
 
 Deux options de développement du module, affichées seulement quand l'administrateur a choisi
 « Devenir développeur » (voir Accès), envoient aussi quelque chose au serveur, rangé de la même façon. **L'enregistrement de l'essai** (la vidéo de la caméra et ce que la page en a fait,
@@ -288,20 +320,22 @@ l'apprentissage de la lecture.
 - Duels : tout utilisateur qui a accès à une sorte de match (tableaux individuels, par équipes,
   poules) ; écrire et confirmer, le droit de saisir cette sorte de match, comme la vérification par
   code-barres du cœur, et pas quand ianseo la verrouille.
-- Lecture : tout utilisateur qui a accès aux qualifications de la compétition ouverte. Capture en
-  série, cases à vérifier : le droit de saisir les qualifications. Les entrées de menu apparaissent dans l'onglet
-  **Modules** quand une compétition est ouverte.
+- Lecture : tout utilisateur qui a accès aux qualifications de la compétition ouverte.
+- Les pages de lecture sont dans les menus de **saisie des feuilles de marque** de ianseo : Qualification,
+  Finales individuelles, Finales par équipes, Round robin (la page des duels ne liste alors que cette
+  sorte de match). Qui peut seulement consulter les trouve dans les mêmes menus, pour comparer.
+- L'onglet **Modules** garde ce qui est réservé à l'administrateur : la capture en série, les cases à
+  vérifier, la mise à jour du module.
 - La caméra en direct demande une page sécurisée : https, ou l'ordinateur du serveur lui-même. Un
   ianseo local s'utilise en http, et le pare-feu que règle son installateur n'ouvre que les ports
   http. Depuis un autre ordinateur ou un téléphone, avec Chrome : un réglage à faire une fois sur
   l'appareil (« Insecure origins treated as secure », dans `chrome://flags`), que les pages du
   module expliquent avec l'adresse exacte à coller — rien à changer sur le serveur. Sans ce réglage,
   l'appareil photo du téléphone et sa galerie restent utilisables sur les deux pages.
-- **Outils de développement** (capture en série, cases à vérifier, options d'essai de la page de
-  lecture) : masqués d'origine. L'administrateur les affiche, pour toute l'installation, sur la page
-  de mise à jour du module (« Devenir développeur ») ; masqués, ni menu, ni options, et leurs pages
-  et points d'accès refusent de servir. Sur un serveur partagé, tous ceux qui peuvent saisir les
-  qualifications les voient une fois affichés.
+- **Outils de développement** (capture en série, options d'essai de la page de lecture) : masqués
+  d'origine. L'administrateur les affiche sur la page de mise à jour du module (« Devenir
+  développeur »), et lui seul les a. Les cases à vérifier sont dans son menu avec eux, et sur tout
+  serveur avec comptes utilisateurs.
 - Mise à jour et désinstallation : administrateur.
 
 ## Lecture de l'écriture
@@ -339,17 +373,19 @@ Quand les nombres écrits par l'archer s'accordent trop peu avec les flèches lu
 petite), ou quand les totaux des volées sont presque tous lus vides (grille décalée d'une ligne), la
 lecture est signalée comme peu sûre et toutes les valeurs sont à vérifier : elle n'est jamais
 présentée comme sûre ; pas plus que les flèches d'une volée où les contrôles supposent une erreur
-d'addition de l'archer. Avant d'en arriver là, deux façons d'écrire des archers sont essayées : le
-total de la volée dans la case de somme d'une ligne, et un cumul écrit à cheval sur la case du total
-de volée et la sienne (« 1 | 12 » pour 112), une même personne remplissant toute la feuille.
+d'addition de l'archer. Avant d'en arriver là, deux façons d'écrire des archers sont essayées : une
+volée tirée sur deux lignes et comptée sur la dernière seulement (son total dans la case de somme de
+la ligne, ses nombres de 10 et de X à côté), et un cumul écrit à cheval sur la case du total de volée
+et la sienne (« 1 | 12 » pour 112), une même personne remplissant toute la feuille.
 **Avec une webcam** (2 Mpx, 1920 × 1080), posez la feuille **de côté**,
 sa longueur dans la largeur de l'image, qu'elle remplisse, bien éclairée : tenue droite, elle n'a
 que les 1080 pixels de hauteur de l'image et ses cases sont trop petites. Le code-barres demande une
 photo de téléphone ; avec une webcam, ce sont la cible et le nom imprimés qui identifient l'archer.
 
-Un troisième petit réseau lit l'en-tête imprimé (cible, nom, catégorie) ; il a été entraîné sur du
+Un quatrième petit réseau lit l'en-tête imprimé (cible, nom, catégorie) ; il a été entraîné sur du
 texte tracé dans l'Helvetica qu'utilise le cœur pour imprimer (et en Arial, que les imprimantes
-emploient parfois à sa place).
+emploient parfois à sa place), resserré comme le cœur resserre un nom long, puis sur les en-têtes de
+feuilles photographiées et scannées. Comme pour les autres réseaux, rien de ces images n'est livré.
 
 ## Base de données
 
@@ -378,9 +414,10 @@ recalculé par le cœur), dans `Finals`, `TeamFinals` ou `RoundRobinMatches`, po
 seulement ; la validation le confirme comme la vérification par code-barres du cœur (`…Confirmed`,
 `…Status`, puis le vainqueur passé au tour suivant, ou le groupe de poule reclassé).
 
-Un seul réglage, pour toute l'installation, dans la table `Parameters` du cœur : la ligne
-`OcrDevTools` (valeur `1`) quand l'administrateur a affiché les outils de développement ; supprimée
-quand il les masque.
+Deux réglages, pour toute l'installation, dans la table `Parameters` du cœur : la ligne `OcrDevTools`
+(valeur `1`) quand l'administrateur a affiché les outils de développement, retirée quand il les masque ;
+la ligne `OcrCollect` (`1` ou `0`) une fois qu'il a activé ou désactivé les cases gardées. Un par
+compétition, dans la table `ModulesParameters` du cœur : `OCR` / `NoKeep`, quand son organisateur les refuse.
 
 ## Installation, mise à jour, désinstallation
 
@@ -396,9 +433,9 @@ compétition ouverte.
 
 | Statement | Table | Location | Notes |
 |---|---|---|---|
-| `UPDATE` | `RoundRobinMatches` | `lib/duel.php:379` | review scope by hand |
-| `UPDATE` | `TeamFinals` | `lib/duel.php:407` | review scope by hand |
-| `UPDATE` | `Finals` | `lib/duel.php:409` | review scope by hand |
+| `UPDATE` | `RoundRobinMatches` | `lib/duel.php:386` | review scope by hand |
+| `UPDATE` | `TeamFinals` | `lib/duel.php:414` | review scope by hand |
+| `UPDATE` | `Finals` | `lib/duel.php:416` | review scope by hand |
 | `UPDATE` | `Qualifications` | `lib/score.php:143` | review scope by hand |
 | `UPDATE` | `Qualifications` | `lib/score.php:149` | review scope by hand |
 | `UPDATE` | `Qualifications` | `lib/score.php:160` | review scope by hand |

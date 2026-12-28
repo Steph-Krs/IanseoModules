@@ -9,13 +9,14 @@
 require_once __DIR__ . '/lib/boot.php';
 require_once __DIR__ . '/lib/capture.php';
 
+// The administrator's (ocr_require_dev), and kept by competition.
 ocr_require_access();
-checkFullACL(AclQualification, '', AclReadWrite);
 ocr_require_dev(ocr_text('CaptureTitle'));
 ocr_capture_purge();
 
 $count = count(ocr_capture_list());
 
+ocr_allow_camera();
 $PAGE_TITLE = ocr_text('CaptureTitle');
 $JS_SCRIPT  = [
     '<link rel="stylesheet" href="' . ocr_esc(ocr_asset('assets/ocr.css')) . '">',

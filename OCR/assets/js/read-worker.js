@@ -3,9 +3,10 @@
  * the same analysis as the page (OcrRecognizer, OcrVision), on the photo the page sent it, for
  * the work asked.
  *
- * Messages in, in order: {init: {models: {arrow, digit, number, text}: URLs}} once (null: the
- * analysis only), {image: {id, w, h, d}} for each photo, then as often as needed {cells: {id,
- * image, Hf, items, opts}}, {header: {id, image, frame}} (a card's printed header, one way up),
+ * Messages in, in order: {init: {wait}} once (wait: networks to come, else analyses only), {nets:
+ * {arrow, digit, number, text}} (their files, models.js), {image: {id, w, h, d}} for each photo,
+ * then as often as needed {cells: {id, image, Hf, items, opts}}, {header: {id, image, frame}} (a card's
+ * printed header, one way up),
  * {roster: [archers]} (the competition's, for the headers: once, or again when it changes),
  * {barcode: {id, image, frames}} (a card's barcode, each way up), {lheader: {id, image, lens, card,
  * few, session}} (a live view's card, OcrLiveTasks.headerCard, among the archers of roster), {plan: {id, image, key, opts, pass}} (the photo worked out: its blots that may be tables, and
@@ -22,14 +23,10 @@
  * what comes after them, in order); the rest is done at once.
  */
 // With this worker's version (the newest of the module's scripts): never an older copy.
-importScripts.apply(self, ['vision.js', 'layout.js', 'duel-layout.js', 'nn.js', 'recognizer.js', 'text.js', 'barcode.js', 'live-tasks.js']
+importScripts.apply(self, ['models.js', 'vision.js', 'layout.js', 'duel-layout.js', 'nn.js', 'recognizer.js', 'text.js', 'barcode.js', 'live-tasks.js']
     .map(function (f) { return f + self.location.search; }));
 
 var nets = null, waiting = [], image = {id: null, img: null}, plan = {key: null, P: null}, roster = [];
-
-function get(url) {
-    return fetch(url, {credentials: 'same-origin'}).then(function (r) { return r.json(); });
-}
 
 /** The photo's analysis worked out (kept for its jobs, one photo at a time), its pass ready. */
 function planOf(q) {
@@ -101,6 +98,7 @@ function handle(msg) {
                 who = few.length ? X.identify(nets.text, read, few, q.whose.fewSession) : null;
                 if (!who || who.status !== 'ok') who = X.identify(nets.text, read, roster, q.whose.session);
             }
+            if (read) delete read.next;   // a function: no message takes it
             self.postMessage({id: q.id, read: read, who: who});
         } else {
             if (q.image !== image.id) throw new Error('photo not received');
@@ -122,20 +120,24 @@ function handle(msg) {
 self.onmessage = function (e) {
     var msg = e.data;
     if (msg.init) {
-        var m = msg.init.models, R = self.OcrRecognizer, X = self.OcrText;
-        if (!m) {
+        // No network to come: up at once, for the analyses.
+        if (!msg.init.wait) {
             nets = {};
             self.postMessage({ready: true});
-            waiting.splice(0).forEach(handle);
+        }
+        return;
+    }
+    if (msg.nets) {
+        var f = msg.nets, M = self.OcrModels, R = self.OcrRecognizer, X = self.OcrText;
+        try {
+            nets = {arrow: f.arrow ? R.load(M.decode(f.arrow)) : null, digit: f.digit ? R.load(M.decode(f.digit)) : null,
+                number: f.number ? X.load(M.decode(f.number)) : null, text: f.text ? X.load(M.decode(f.text)) : null};
+        } catch (err) {
+            self.postMessage({error: String(err && err.message || err)});
             return;
         }
-        Promise.all([m.arrow ? get(m.arrow) : null, m.digit ? get(m.digit) : null, m.number ? get(m.number) : null, m.text ? get(m.text) : null]).then(function (d) {
-            nets = {arrow: d[0] ? R.load(d[0]) : null, digit: d[1] ? R.load(d[1]) : null, number: d[2] ? X.load(d[2]) : null, text: d[3] ? X.load(d[3]) : null};
-            self.postMessage({ready: true});
-            waiting.splice(0).forEach(handle);
-        }, function (err) {
-            self.postMessage({error: String(err && err.message || err)});
-        });
+        self.postMessage({ready: true});
+        waiting.splice(0).forEach(handle);
         return;
     }
     // The analysis needs no network: done at once, unless cells or headers already wait.

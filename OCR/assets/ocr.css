@@ -7,6 +7,15 @@
 #ocr h3 { margin: 12px 0 6px; font-size: 1.05em; }
 #ocr .ocr-lead { margin: 0 0 10px; opacity: .85; max-width: none; }
 #ocr .ocr-hint { color: #7d8183; font-size: .92em; margin: 6px 0; }
+#ocr .ocr-inline { display: inline; margin: 0; }
+#ocr .ocr-kept label { white-space: nowrap; margin-left: 6px; }
+#ocr .ocr-kept input { vertical-align: middle; margin: 0 2px 0 0; }
+#ocr .ocr-tally { margin-top: 12px; }
+#ocr .ocr-tally summary { cursor: pointer; font-weight: bold; }
+#ocr .ocr-tally-table { border-collapse: collapse; }
+#ocr .ocr-tally-table th, #ocr .ocr-tally-table td { border: 1px solid #c9d4df; padding: 3px 8px; text-align: center; }
+#ocr #ocr-collect { margin-top: 14px; }
+#ocr #ocr-collect h2 { font-size: 1.1em; margin: 0 0 6px; }
 
 #ocr .ocr-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 8px 10px;
     background: #f0f4ff; color: #20263d; border: 1px solid #d2d4d6; border-radius: 6px; margin-bottom: 10px; }

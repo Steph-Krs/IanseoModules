@@ -22,7 +22,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var root = document.getElementById('ocr');
     if (!root) return;
     var V = window.OcrVision, B = window.OcrBarcode, Lay = window.OcrLayout, T = window.OCR_T || {};
-    var R = window.OcrRecognizer, S = window.OcrSolver, X = window.OcrText, Q = window.OcrQR;
+    var R = window.OcrRecognizer, S = window.OcrSolver, X = window.OcrText, M = window.OcrModels;
     var tourCode = root.getAttribute('data-tour-code') || '';
     var api = root.getAttribute('data-api');
     var models = null, roster = null;
@@ -57,7 +57,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // so that the work left over from the previous one stops.
     // qr: what the sheet's ISK code tells (session, distance, target), when there is one.
     var state = {full: null, source: null, sheet: [], view: null, stream: null, gen: 0, qr: null};
-    // A bench driving the page (work/ocr) sees what it reads; nothing set on a page otherwise.
+    // A bench driving the page sees what it reads; nothing set on a page otherwise.
     if (window.OCR_BENCH) window.OCR_BENCH.state = state;
 
     // ----------------------------------------------------------------- options
@@ -160,6 +160,7 @@ document.addEventListener('DOMContentLoaded', function () {
         state.gen++;
         state.working = true;
         state.times = {at: performance.now()};
+        if (keeper) keeper.hold();
         state.source = c;
         state.full = V.fromRGBA(ctx.getImageData(0, 0, cw, ch).data, cw, ch);
         state.sheet = [];
@@ -597,7 +598,7 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
         live = {worker: worker, key: key, small: document.createElement('canvas'), full: document.createElement('canvas'), names: {},
-            bornAt: performance.now(), up: false};
+            initAt: 0, up: false};
         // The camera fixed above the table in the automatic mode: only the sheets move.
         live.lv = window.OcrLive.create({V: V, O: window.OcrOrb, F: window.OcrFollow, Lay: Lay, expected: expectedGrids(), opts: workerOpts(),
             lens: lens, layouts: [], session: currentSession(), sure: SURE, fixed: state.mode === 'auto',
@@ -605,15 +606,17 @@ document.addEventListener('DOMContentLoaded', function () {
             roster: function () { return roster || []; }});
         worker.onmessage = function (e) { liveResult(e.data); };
         recStart();
-        Promise.all([loadRoster().catch(function () { return []; }), loadLayouts().catch(function () { return []; })]).then(function (r) {
+        Promise.all([loadRoster().catch(function () { return []; }), loadLayouts().catch(function () { return []; }), networks()]).then(function (r) {
             if (!live || live.worker !== worker) return;
             live.lv.env.layouts = r[1];
-            liveInit(worker, r[0], lens);
+            liveInit(worker, r[0], lens, r[2]);
+        }, function () {
+            if (live && live.worker === worker) status([{kind: 'err', html: esc(t('ModelError'))}]);
         });
         liveNext();
     }
 
-    function liveInit(worker, list, lens) {
+    function liveInit(worker, list, lens, files) {
         // The lens plain: the one the view keeps carries a table built for it (a function), which
         // no message takes (a restart threw, and the view stopped).
         var plain = lens ? {k: lens.k, cx: lens.cx, cy: lens.cy, R: lens.R} : lens;
@@ -621,9 +624,9 @@ document.addEventListener('DOMContentLoaded', function () {
             if (rec) recLog({f: 'worker', why: 'error', msg: String(e && e.message || e)});
             if (live && live.worker === worker) liveWorkerAgain('error');
         };
-        worker.postMessage({init: {models: {arrow: root.getAttribute('data-arrow-model'), digit: root.getAttribute('data-digit-model'),
-            text: root.getAttribute('data-text-model'), number: root.getAttribute('data-number-model')}, roster: list, lens: plain,
-            helpers: smallDevice() ? 1 : HELPERS_MAX}});
+        // The networks are here already: the time a worker takes from now on is its own, not the line's.
+        live.initAt = performance.now();
+        worker.postMessage({init: {nets: files, roster: list, lens: plain, helpers: smallDevice() ? 1 : HELPERS_MAX}});
     }
 
     var HELPERS_MAX = 3;   // helpers of the live view's worker at most (the cores allowing)
@@ -639,11 +642,11 @@ document.addEventListener('DOMContentLoaded', function () {
         return (navigator.maxTouchPoints || 0) > 1 && (navigator.hardwareConcurrency || 2) <= 4;
     }
 
-    // The live view's worker started afresh when it cannot load its networks, or gives no
+    // The live view's worker started afresh when it cannot build its networks, or gives no
     // answer to a task for too long (seen once on a computer busy with other workers): the
     // view goes on from nothing rather than waiting for ever.
     var LIVE_STUCK = 40000;   // ms a task may take, at most (a first search for grids on a slow computer: 15 s and more)
-    var LIVE_READY = 10000;   // ms the worker may take to load its networks, at most (2 s on a slow computer)
+    var LIVE_READY = 10000;   // ms the worker may take to build its networks, at most (2 s on a slow computer)
     var LIVE_AGAIN = 3;       // workers started afresh at most, per camera started
 
     function liveWorkerAgain(why) {
@@ -659,12 +662,14 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         live.worker = worker;
         live.taskAt = 0;
-        live.bornAt = performance.now();
+        live.initAt = 0;
         live.up = false;
         worker.onmessage = function (e) { liveResult(e.data); };
         live.lv.busy = null;
         window.OcrLive.anew(live.lv);
-        liveInit(worker, roster || [], live.lv.lens);
+        networks().then(function (files) {
+            if (live && live.worker === worker) liveInit(worker, roster || [], live.lv.lens, files);
+        }, function () { return null; });
     }
 
     function liveStop() {
@@ -722,7 +727,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 live.taskAt = performance.now();
             } else if (live.taskAt && performance.now() - live.taskAt > LIVE_STUCK) {
                 liveWorkerAgain('stuck');
-            } else if (!live.up && performance.now() - live.bornAt > LIVE_READY) {
+            } else if (!live.up && live.initAt && performance.now() - live.initAt > LIVE_READY) {
                 liveWorkerAgain('not up');
             }
             drawLive(r);
@@ -735,7 +740,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!live) return;
         if (res.ready) {
             live.up = true;
-            if (rec) recLog({f: 'up', who: 'live', ms: Math.round(performance.now() - live.bornAt)});
+            if (rec) recLog({f: 'up', who: 'live', ms: Math.round(performance.now() - live.initAt)});
             return;
         }
         if (res.error && res.id === undefined) {
@@ -1580,7 +1585,7 @@ document.addEventListener('DOMContentLoaded', function () {
         tm.lens = Math.round(t2 - t1);
         // The sheet's codes read here meanwhile (the workers analyse it).
         var P = poolUp(), far = P && window.OcrPool.qr ? function (d, w, h) { return window.OcrPool.qr(P, d, w, h); } : null;
-        var codes = Promise.all([nativeBarcodes(), Q ? Q.read(state.source, far).catch(function () { return null; }) : null]);
+        var codes = Promise.all([nativeBarcodes(), qrReader().then(function (Q) { return Q.read(state.source, far); }).then(null, function () { return null; })]);
         Promise.all([found, loadLayouts().then(null, function () { return []; })]).then(function (r) {
             if (gen !== state.gen) return;
             var a = r[0], grids = a.ok ? order(sheetGrids(a.grids, r[1], expectedGrids())) : [];
@@ -1593,6 +1598,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 state.working = false;
                 drawPhoto();
                 status([{kind: 'err', html: esc(t('GridNotFound')) + ' ' + researchButton()}]);
+                tallySheet();
                 return;
             }
             status([]);
@@ -1756,6 +1762,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (gen !== state.gen) return;
             state.working = false;
             offerArchers();
+            tallySheet();
             if (rec) {
                 var tm = state.times;
                 recLog({f: 'read', cards: state.sheet.map(function (ctx) {
@@ -1905,6 +1912,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function headerRead(a, turn, net, list, few) {
         var f = V.frame(a, turn), P = readPool(), full = state.full;
         if (!f) return Promise.resolve({read: null, who: null});
+        f.cols = Lay.widths(layouts);
         var here = function () {
             return new Promise(function (done) {
                 setTimeout(function () { done({read: X.readHeader(V, net, full, f), who: null}); }, 20);
@@ -1914,7 +1922,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // Whose card, found by the worker too (the competition's archers sent it once).
         window.OcrPool.roster(P, list);
         var whose = {few: few.map(function (r) { return r.enId; }), fewSession: state.qr ? state.qr.session : 0, session: currentSession()};
-        return window.OcrPool.header(P, full, {W: f.W, Hb: f.Hb, rowH: f.rowH, Hfull: f.Hfull}, whose).catch(here);
+        return window.OcrPool.header(P, full, {W: f.W, Hb: f.Hb, rowH: f.rowH, Hfull: f.Hfull, cols: f.cols}, whose).catch(here);
     }
 
     /**
@@ -2129,23 +2137,65 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // ---------------------------------------------------------------- reading
 
-    /** The reading networks, fetched once. */
+    // The networks' files, come down once for the page and all its workers (models.js), from the
+    // page's opening on: the first photo then waits for as little as the line allows.
+    var netFiles = null, netStart = 0;
+    var NET_TELL = 1500;    // ms a download lasts before the page tells how far it is
+
+    /** The networks' files. -> a promise of {arrow, digit, number, text}, ArrayBuffers. */
+    function networks() {
+        if (netFiles) return netFiles;
+        var urls = {}, line = el('ocr-net');
+        ['arrow', 'digit', 'number', 'text'].forEach(function (n) { urls[n] = root.getAttribute('data-' + n + '-model'); });
+        netStart = performance.now();
+        netFiles = M.download(urls, function (share) {
+            if (!line || share >= 1 || performance.now() - netStart < NET_TELL) return;
+            line.hidden = false;
+            line.textContent = t('NetLoading', Math.floor(100 * share));
+        });
+        netFiles.then(function () {
+            var s = (performance.now() - netStart) / 1000;
+            if (line) line.hidden = true;
+            // Told only when they had to come: a second visit has them.
+            if (s > 1) tally(lasting(['net5', 'net15', 'net60', 'netmore'], [5, 15, 60], s));
+        }, function () {
+            tally('netfail');
+            // Given up for now: asked again by the next reading, with workers of its own.
+            netFiles = null;
+            pool = null;
+            if (line) line.hidden = true;
+        });
+        return netFiles;
+    }
+
+    /** The networks ready to read on the page itself. */
     function loadModels() {
-        var get = function (attr) {
-            return fetch(root.getAttribute(attr), {credentials: 'same-origin'}).then(function (r) { return r.json(); });
-        };
-        var ready = models ? Promise.resolve(models) : Promise.all([get('data-arrow-model'), get('data-digit-model'), get('data-text-model')]).then(function (d) {
-            models = {arrow: R.load(d[0]), digit: R.load(d[1]), text: X.load(d[2])};
+        if (models) return Promise.resolve(models);
+        return networks().then(function (f) {
+            models = models || {arrow: R.load(M.decode(f.arrow)), digit: R.load(M.decode(f.digit)), text: X.load(M.decode(f.text)),
+                number: f.number ? X.load(M.decode(f.number)) : null};
             return models;
         });
-        // The sequence network, when there is one.
-        return ready.then(function (m) {
-            if (m.number || !root.getAttribute('data-number-model')) return m;
-            return get('data-number-model').then(function (d) {
-                m.number = X.load(d);
-                return m;
-            }, function () { return m; });
-        });
+    }
+
+    // The ISK code's reader where the browser has none (qr.js, and jsQR, a quarter of the page's
+    // scripts): fetched when a photo is first read, or once the networks are in.
+    var qrScripts = null;
+
+    function qrReader() {
+        if (qrScripts) return qrScripts;
+        var add = function (src) {
+            return new Promise(function (ok, no) {
+                var e = document.createElement('script');
+                e.src = src;
+                e.onload = ok;
+                e.onerror = no;
+                document.head.appendChild(e);
+            });
+        };
+        qrScripts = add(root.getAttribute('data-jsqr')).then(function () { return add(root.getAttribute('data-qr')); }).then(function () { return window.OcrQR; });
+        qrScripts.then(null, function () { qrScripts = null; });
+        return qrScripts;
     }
 
     // Workers reading the photo's cells side by side (pool.js): the computer's cores but the
@@ -2159,8 +2209,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var cores = navigator.hardwareConcurrency || 2, most = smallDevice() ? POOL_SMALL : POOL_MAX, born = performance.now();
         pool = window.OcrPool.create({url: root.getAttribute('data-read-worker'), size: Math.max(1, Math.min(most, cores - (cores > 4 ? 2 : 1))),
             onReady: function (i) { if (rec) recLog({f: 'up', who: 'pool ' + i, ms: Math.round(performance.now() - born)}); },
-            models: {arrow: root.getAttribute('data-arrow-model'), digit: root.getAttribute('data-digit-model'),
-                number: root.getAttribute('data-number-model') || null, text: root.getAttribute('data-text-model')}});
+            nets: networks()});
         if (rec) recLog({f: 'pool', cores: cores, size: pool.workers.length});
         return pool;
     }
@@ -2246,7 +2295,9 @@ document.addEventListener('DOMContentLoaded', function () {
                         });
                     }
                     lockLive(ctx, reads);
-                    var a = assemble(p, reads);
+                    var a = assemble(p, reads), out = S.struck(p, a.lines);
+                    // The first running total struck out: nothing written there, no doubt to show.
+                    if (out >= 0) a.lines[out].cum = reads[(out + 1) + '.cum'] = [{value: -1, p: 1}];
                     ctx.reading = {reads: reads, lines: a.lines, total: a.total, values: values, forced: {}, msgs: msgs, time: busy / 1000,
                         photo: photo, fusedWith: fusedWith, locked: Object.keys(ctx.liveLocked || {}).length};
                     resolveReading(ctx);
@@ -2341,24 +2392,68 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     /**
-     * A cell and its surroundings, cut out of the photo, as PNG (base64) and where the cell
-     * lies in it (where it was read: on its own lines, cells reframed).
+     * A cell and its surroundings, cut out of the photo, and where the cell lies in it (where it
+     * was read: on its own lines, cells reframed). -> {canvas, box}
+     *
+     * With kept, a picture to be kept (keepable): a third as large, no more around it than its
+     * line's neighbours and the strokes that run over, and nothing on it but the table's cells
+     * (onlyCells).
      */
-    function doubtPicture(fit, c) {
-        if (readFlags().reframe) c = R.reframe(V, state.full, fit.frame.Hfull, c);
-        var h = c.v1 - c.v0, w = c.u1 - c.u0, mx = DOUBT_AROUND * w, my = DOUBT_AROUND * h;
-        var k = DOUBT_H / (h + 2 * my), W = Math.max(8, Math.round((w + 2 * mx) * k));
-        var g = V.crop(state.full, fit.frame.Hfull, c.u0 - mx, c.v0 - my, c.u1 + mx, c.v1 + my, W, DOUBT_H);
+    function doubtPicture(full, fit, c, reframe, kept) {
+        if (reframe) c = R.reframe(V, full, fit.frame.Hfull, c);
+        var h = c.v1 - c.v0, w = c.u1 - c.u0, mx = DOUBT_AROUND * w, my = (kept ? KEPT_OVER : DOUBT_AROUND) * h;
+        var H = kept ? KEPT_H : DOUBT_H, k = H / (h + 2 * my), W = Math.max(8, Math.round((w + 2 * mx) * k));
+        var g = V.crop(full, fit.frame.Hfull, c.u0 - mx, c.v0 - my, c.u1 + mx, c.v1 + my, W, H);
+        if (kept) onlyCells(g, fit, c.u0 - mx, c.v0 - my, k, h);
         var cv = document.createElement('canvas');
         cv.width = W;
-        cv.height = DOUBT_H;
-        var gc = cv.getContext('2d'), img = gc.createImageData(W, DOUBT_H);
+        cv.height = H;
+        var gc = cv.getContext('2d', {alpha: false}), img = gc.createImageData(W, H);
         for (var i = 0; i < g.d.length; i++) {
             img.data[4 * i] = img.data[4 * i + 1] = img.data[4 * i + 2] = g.d[i];
             img.data[4 * i + 3] = 255;
         }
         gc.putImageData(img, 0, 0);
-        return {png: cv.toDataURL('image/png').split(',')[1], box: [mx * k, my * k, (mx + w) * k, (my + h) * k]};
+        return {canvas: cv, box: [mx * k, my * k, (mx + w) * k, (my + h) * k].map(function (x) { return Math.round(10 * x) / 10; })};
+    }
+
+    // A picture kept: 56 pixels for the cell, half of one above and below. Read again by the
+    // networks as the photo was (480 cells read again), for 2 KB.
+    var KEPT_H = 112, KEPT_OVER = 0.5;
+    var CELL_RIM = 0.3;    // over and beside the table's cells, in cell heights: their borders, the strokes that run over
+    var CELL_EDGE = 0.05;  // under them, and beside the Total row's: the border alone
+    var CELL_CUT = 0.35;   // off the bottom of those the barcode is printed right under (aboveBarcode): on a blurred
+                           // picture, the grid may lie that much too low
+
+    /** A qualification card's cell printed right above its barcode: the last line's arrows and their sum. */
+    function aboveBarcode(fit, c) {
+        return !K && c.line === fit.printed.lines && (c.kind === 'arrow' || c.key === 'line');
+    }
+
+    /**
+     * What lies outside the table's cells painted over with the paper's own grey (g: cut from
+     * (u0, v0) of the grid's frame, k pixels a unit; h: a cell's height): the names printed above
+     * the table, the barcode (a sliver of it can be read: the archer's licence) and the signatures
+     * under it, the boxes beside the names. White would pass for the paper, and the paper then for
+     * ink.
+     */
+    function onlyCells(g, fit, u0, v0, k, h) {
+        var keep = new Uint8Array(g.w * g.h), hist = new Uint32Array(256), n = 0, i, paper = 255;
+        fit.cells.forEach(function (c) {
+            if (c.kind === 'box') return;
+            var side = (c.line === 'total' ? CELL_EDGE : CELL_RIM) * h, over = side, under = (aboveBarcode(fit, c) ? -CELL_CUT : CELL_EDGE) * h;
+            var x0 = Math.max(0, Math.floor((c.u0 - side - u0) * k)), x1 = Math.min(g.w, Math.ceil((c.u1 + side - u0) * k));
+            var y0 = Math.max(0, Math.floor((c.v0 - over - v0) * k)), y1 = Math.min(g.h, Math.ceil((c.v1 + under - v0) * k));
+            for (var y = y0; y < y1 && x0 < x1; y++) keep.fill(1, y * g.w + x0, y * g.w + x1);
+        });
+        for (i = 0; i < keep.length; i++) {
+            if (!keep[i]) continue;
+            hist[Math.round(g.d[i])]++;
+            n++;
+        }
+        if (n === keep.length) return;
+        for (var sum = 0; paper > 0 && (sum += hist[paper]) < 0.15 * n;) paper--;
+        for (i = 0; i < keep.length; i++) if (!keep[i]) g.d[i] = paper;
     }
 
     var DOUBTS_LATER = 1000;   // ms after a card is read: its cells' pictures cut out once the sheet is shown
@@ -2381,17 +2476,31 @@ document.addEventListener('DOMContentLoaded', function () {
         return rd.chosen[c.line + '.' + index] || null;
     }
 
+    /** A written number in doubt (r: its readings, want: what the arrows make). */
+    function doubtNumber(r, c, want, sol, p) {
+        // Nothing written, clearly: no doubt of the reading (a count or a sum the
+        // archer left blank). Checked by hand: 247 such cells out of 247 were blank.
+        var blank = r[0].value === -1 && (!r[1] || r[0].p >= DOUBT_BLANK * r[1].p);
+        // The total row is what the archer signs: it may differ from the arrows
+        // (ianseo keeps both), in doubt only when read unsurely.
+        return !blank && (r[0].p < DOUBT_P || c.line !== 'total' && (want === null || r[0].value !== want && r[0].value !== endWanted(sol, p, c.line, c.key)));
+    }
+
     /** A cell as the page of the cells to check keeps it: its picture and what was read. */
     function doubtItem(ctx, c, r) {
-        var p = ctx.fit.printed, card = ctx.card, pic = doubtPicture(ctx.fit, c), arrow = c.kind === 'arrow';
+        var p = ctx.fit.printed, card = ctx.card, pic = doubtPicture(state.full, ctx.fit, c, readFlags().reframe), arrow = c.kind === 'arrow';
         return {uid: cellUid(ctx, c.line + '.' + c.key), kind: arrow ? 'arrow' : 'number',
             key: c.key, line: String(c.line), src: ctx.live ? 'live' : 'photo', enId: K ? 0 : card.archer.enId, dist: K ? 0 : card.dist,
             allowed: arrow ? null : Lay.cellAllowed(c, p, card.values),
             label: c.key === 'gold' ? card.structure.goldsLabel : c.key === 'xnine' ? card.structure.xnineLabel : '',
-            reading: (r || []).slice(0, 4).map(function (o) {
-                var v = arrow ? o.label : o.value === -1 ? '' : String(o.value);
-                return [v, o.p];
-            }), box: pic.box, png: pic.png};
+            reading: plainReading(r, arrow), box: pic.box, png: pic.canvas.toDataURL('image/png').split(',')[1]};
+    }
+
+    /** A cell's readings as the server lists them: [[value, p]…], the likeliest first. */
+    function plainReading(r, arrow) {
+        return (r || []).slice(0, 4).map(function (o) {
+            return [arrow ? o.label : o.value === -1 ? '' : String(o.value), +o.p.toFixed(4)];
+        });
     }
 
     function postCells(items, then) {
@@ -2427,13 +2536,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 var a = doubtArrow(rd, c);
                 doubt = !a || !a.forced && (a.conf < SURE || rd.sol.agreement.low);
             } else {
-                // Nothing written, clearly: no doubt of the reading (a count or a sum the
-                // archer left blank). Checked by hand: 247 such cells out of 247 were blank.
-                var blank = r[0].value === -1 && (!r[1] || r[0].p >= DOUBT_BLANK * r[1].p);
-                var want = expected(rd.sol, p, c.line, c.key);
-                // The total row is what the archer signs: it may differ from the arrows
-                // (ianseo keeps both), in doubt only when read unsurely.
-                doubt = !blank && (r[0].p < DOUBT_P || c.line !== 'total' && (want === null || r[0].value !== want));
+                doubt = doubtNumber(r, c, expected(rd.sol, p, c.line, c.key), rd.sol, p);
             }
             if (doubt) items.push(doubtItem(ctx, c, r));
         });
@@ -2458,6 +2561,180 @@ document.addEventListener('DOMContentLoaded', function () {
         var item = doubtItem(ctx, c, ctx.reading && ctx.reading.reads[c.line + '.' + c.key]);
         item.value = value;
         postCells([item]);
+    }
+
+    // Cells left by a card written into ianseo, on an installation that keeps some to improve the
+    // reading (data-collect-api, lib/collect.php): those read wrong or in doubt, with what was
+    // written, and nothing that tells whose card it was.
+    var KEPT_MAX = 10;      // of a card, the most telling first
+    var KEPT_NUMBERS = 4;   // ...written numbers (sums, counts) among them: the arrows are what matters
+    // Drawn anew on each page and never sent: a cell's name leads back to no card.
+    var keptSalt = window.crypto && window.crypto.getRandomValues
+        ? Array.prototype.join.call(window.crypto.getRandomValues(new Uint32Array(4)), '-') : String(Math.random()) + Math.random();
+
+    // ...and how the reading does, in numbers (kept.js: sent when nothing else goes on).
+    var keeper = null, refuseBox = el('ocr-refuse');
+    if (root.getAttribute('data-collect-api') && window.OcrKept) {
+        keeper = window.OcrKept.create({url: root.getAttribute('data-collect-api'), csrf: root.getAttribute('data-csrf') || '',
+            webp: root.hasAttribute('data-webp'), kind: K ? 'D' : 'Q', phone: smallScreen() || smallDevice(),
+            busy: function () { return !!state.working || state.sheet.some(function (c) { return c.writing || c.step === 'busy'; }); }});
+        if (root.hasAttribute('data-refused')) keeper.refuse(true);
+    }
+    // Refused by the organiser, for the competition: nothing more from here, nor from the others' pages.
+    if (refuseBox) refuseBox.addEventListener('change', function () {
+        if (keeper) keeper.refuse(refuseBox.checked);
+        fetch(root.getAttribute('data-collect-api'), {method: 'POST', credentials: 'same-origin',
+            body: new URLSearchParams({action: 'refuse', on: refuseBox.checked ? '1' : '', csrf: root.getAttribute('data-csrf') || ''})})
+            .then(function (r) { return r.json(); }).then(function (j) { if (j.error) throw new Error(j.msg); })
+            .then(null, function () {
+                // Not saved: the box as it was.
+                refuseBox.checked = !refuseBox.checked;
+                if (keeper) keeper.refuse(refuseBox.checked);
+            });
+    });
+
+    function tally(name, n) {
+        if (keeper) keeper.count(name, n === undefined ? 1 : n);
+    }
+
+    /** The name of a length of time, in the counts. */
+    function lasting(names, limits, s) {
+        for (var i = 0; i < limits.length; i++) if (s < limits[i]) return names[i];
+        return names[limits.length];
+    }
+
+    /** A sheet read (or no grid found on it): how it went, counted. */
+    function tallySheet() {
+        if (!keeper) return;
+        tally('sheets');
+        tally({auto: 'auto', manual: 'manual', video: 'video'}[state.mode] || 'file');
+        tally(lasting(['t1', 't2', 't5', 't10', 't20', 'tmore'], [1, 2, 5, 10, 20], (performance.now() - state.times.at) / 1000));
+        var want = expectedGrids();
+        tally('want', want);
+        tally('found', Math.min(want, state.sheet.length));
+        if (!state.sheet.length) tally('none');
+        state.sheet.forEach(function (ctx) {
+            if (!ctx.card) return;
+            tally('known');
+            tally(ctx.barcode ? 'code' : ctx.header && ctx.header.position ? 'place' : 'header');
+            var rd = ctx.reading;
+            if (!rd || !rd.sol) return;
+            if (rd.sol.agreement.low) tally('unsure');
+            tally('arrows', rd.sol.arrows.length);
+            tally('sure', rd.sol.arrows.filter(function (a) { return isSure(rd, a); }).length);
+            if (K) return;
+            ctx.fit.cells.forEach(function (c) {
+                var r = c.kind === 'arrow' ? null : rd.reads[c.line + '.' + c.key];
+                if (!r || !r.length) return;
+                tally('numbers');
+                if (doubtNumber(r, c, expected(rd.sol, ctx.fit.printed, c.line, c.key), rd.sol, ctx.fit.printed)) tally('numbersunsure');
+            });
+        });
+    }
+
+    /** A card written: the arrows the operator had to correct, those shown as sure among them. */
+    function tallyWritten(ctx) {
+        var rd = ctx.reading, was = rd && rd.was || {};
+        tally('written');
+        tally('taken', Object.keys(rd && rd.taken || {}).length);
+        Object.keys(was).forEach(function (k) {
+            var now = rd.forced[k];
+            if (now === undefined || now === was[k].value) return;
+            tally('fixed');
+            if (was[k].sure) tally('fixedsure');
+            if ((now === 'X' || now === '10') && (was[k].value === 'X' || was[k].value === '10')) tally('fixedx');
+        });
+    }
+
+    /**
+     * The cells of a card about to be written that are worth keeping: [{c, r, rank, value, by, got,
+     * want}], chosen before the writing (what ianseo held on its own then tells for sure what an
+     * arrow is). null when the installation keeps none.
+     */
+    function keepable(ctx) {
+        var rd = ctx.reading;
+        if (!keeper || !ctx.fit || !rd || !rd.sol || rd.sol.agreement.low) return null;
+        // A developer's page sends its cells in doubt already.
+        if (readOpts.doubts && root.getAttribute('data-labels-api')) return null;
+        var out = [], sure = [], ours = readHere(ctx);
+        ctx.fit.cells.forEach(function (c) {
+            var r = rd.reads[c.line + '.' + c.key];
+            // Nothing of the barcode may be kept: the cells it touches never are.
+            if (!r || !r.length || aboveBarcode(ctx.fit, c)) return;
+            if (c.kind !== 'arrow') {
+                // A match sheet: its arrows only, as for the cells to check.
+                if (K) return;
+                var want = expected(rd.sol, ctx.fit.printed, c.line, c.key);
+                if (doubtNumber(r, c, want, rd.sol, ctx.fit.printed)) out.push({c: c, r: r, rank: 1 - r[0].p, want: want});
+                return;
+            }
+            var a = doubtArrow(rd, c);
+            if (!a || K && r[0].label === '' && r[0].p >= 0.99 && a.value === '') return;
+            var o = {c: c, r: r, got: a.value, rank: 0}, held = heldArrow(ctx, c);
+            // What it is, for sure: chosen by the operator (not taken as read with all the others in
+            // one click), or entered in ianseo by other means.
+            if (a.forced && !(rd.taken || {})[c.line + '.' + +c.key.slice(1)]) o.by = 'op';
+            else if (!ours && held !== '' && held === a.value) o.by = 'db';
+            if (o.by) o.value = a.value;
+            if (r[0].label !== a.value) o.rank = o.by ? 3 : 2;
+            else if (a.forced || a.conf < SURE) o.rank = 1 + (1 - Math.min(1, a.conf || 0));
+            if (o.rank) out.push(o);
+            else if (a.value !== '') sure.push(o);
+        });
+        out.sort(function (x, y) { return y.rank - x.rank; });
+        var numbers = 0;
+        out = out.filter(function (o) { return o.c.kind === 'arrow' || ++numbers <= KEPT_NUMBERS; }).slice(0, KEPT_MAX);
+        // One read for sure, taken at random: what the reading gets wrong without a doubt is only
+        // seen among those.
+        if (sure.length) out.push(sure[Math.floor(Math.random() * sure.length)]);
+        return out;
+    }
+
+    // Cards this browser wrote from their reading: what ianseo holds of them proves nothing of the
+    // next one (kept from one page to the next, by the cards' own hashed names).
+    var READ_KEY = 'ocrWritten', READ_MAX = 1000;
+
+    /** Whether ianseo holds a card as this browser read it; with add, the card just written noted. */
+    function readHere(ctx, add) {
+        var id = cellUid(ctx, 'card').slice(0, 12), list = [];
+        try {
+            list = JSON.parse(window.localStorage.getItem(READ_KEY)) || [];
+            if (add && list.indexOf(id) < 0) window.localStorage.setItem(READ_KEY, JSON.stringify(list.concat(id).slice(-READ_MAX)));
+        } catch (e) { /* storage refused: not known */ }
+        return list.indexOf(id) >= 0;
+    }
+
+    /** An arrow as ianseo holds it, as printed on the face; '' for none. */
+    function heldArrow(ctx, c) {
+        var i = ctx.card.ianseo, line = String(c.line);
+        if (K) {
+            var index = +c.key.slice(1), spec = ctx.fit.spec;
+            return (line.indexOf('so') === 0 ? (i.tbShown || [])[+line.slice(2) * spec.so + index] : (i.arrows || [])[(c.line - 1) * spec.arrows + index]) || '';
+        }
+        return arrowOf(ctx, c.line, +c.key.slice(1)).held;
+    }
+
+    /** A card just written: counted, its cells chosen by keepable() handed to the keeper. */
+    function sendKept(ctx, list) {
+        if (!keeper) return;
+        tallyWritten(ctx);
+        if (!list) return;
+        readHere(ctx, true);
+        if (!state.full) return;
+        var full = state.full, fit = ctx.fit, card = ctx.card, reframe = readFlags().reframe, src = ctx.live ? 'live' : 'photo';
+        var face = card.values.map(function (v) { return v.p; });
+        keeper.card(list.map(function (o) {
+            var c = o.c, arrow = c.kind === 'arrow', name = uid(keptSalt + '|' + cellUid(ctx, c.line + '.' + c.key));
+            return function () {
+                var pic = doubtPicture(full, fit, c, reframe, true);
+                var it = {uid: name, kind: arrow ? 'arrow' : 'number', key: arrow ? 'a' : c.key, line: c.line === 'total' ? 'total' : '', src: src,
+                    allowed: arrow ? null : Lay.cellAllowed(c, fit.printed, card.values), face: arrow ? face : [],
+                    label: c.key === 'gold' ? card.structure.goldsLabel : c.key === 'xnine' ? card.structure.xnineLabel : '',
+                    reading: plainReading(o.r, arrow), box: pic.box};
+                ['got', 'want', 'value', 'by'].forEach(function (k) { if (o[k] !== undefined && o[k] !== null) it[k] = o[k]; });
+                return {item: it, canvas: pic.canvas};
+            };
+        }));
     }
 
     /**
@@ -2550,7 +2827,11 @@ document.addEventListener('DOMContentLoaded', function () {
             if (v === '') b.title = t('BlankHint');
             b.addEventListener('click', function (e) {
                 e.stopPropagation();
-                ctx.reading.forced[line + '.' + index] = v;
+                var key = line + '.' + index, a0 = String(line).indexOf('so') === 0 ? null : ctx.reading.chosen[key];
+                ctx.reading.was = ctx.reading.was || {};
+                if (a0 && !a0.forced && !ctx.reading.was[key]) ctx.reading.was[key] = {value: a0.value, sure: isSure(ctx.reading, a0)};
+                ctx.reading.forced[key] = v;
+                if (ctx.reading.taken) delete ctx.reading.taken[key];
                 box.parentNode.removeChild(box);
                 labelChosen(ctx, line, index, v);
                 resolveReading(ctx);
@@ -2579,6 +2860,17 @@ document.addEventListener('DOMContentLoaded', function () {
         if (key === 'gold') return en.lines[li].g;
         if (key === 'xnine') return en.lines[li].x;
         return null;
+    }
+
+    /**
+     * What a line's sum or count makes for its whole end, on the end's last line: many archers write
+     * the end's there (the checks take it so, solver.js). null elsewhere.
+     */
+    function endWanted(sol, p, line, key) {
+        var perEnd = Math.max(1, Math.round(p.arrows / p.perLine)), en = typeof line === 'number' && perEnd > 1 && line % perEnd === 0 ? sol.ends[line / perEnd - 1] : null;
+        if (!en) return null;
+        var k = {line: 'sum', gold: 'g', xnine: 'x'}[key];
+        return k ? en.lines.reduce(function (t, ln) { return t + ln[k]; }, 0) : null;
     }
 
     /**
@@ -2758,14 +3050,14 @@ document.addEventListener('DOMContentLoaded', function () {
         var r = split && key === 'cum' ? split : rd.reads[k];
         if (!r || !r.length) return {read: null, calc: calc, held: held, partial: partial, sure: false, bad: null};
         var bad = rd.sol.agreement.low ? null : rd.sol.sheet[k] || null, shown = r[0].value, isCount = key === 'gold' || key === 'xnine';
-        // A line's sum cell holding its end's total (what archers are often told), as the
-        // checks take it: calculated and held as the end's.
-        var endSum = key === 'line' && p.arrows > p.perLine ? expected(rd.sol, p, line, 'end') : null;
+        // A line's sum cell holding its end's total (what archers are often told), or its counts
+        // the end's, as the checks take them: calculated and held as the end's.
+        var endSum = endWanted(rd.sol, p, line, key);
         if (!bad && endSum !== null && endSum !== calc && r.some(function (o) { return o.p >= 0.01 && o.value === endSum; })
             && !r.some(function (o) { return o.p >= 0.01 && o.value === calc; })) {
             calc = endSum;
             if (held !== null) {
-                held = hl.end;
+                held = {line: hl.end, gold: hl.endGold, xnine: hl.endXnine}[key];
                 partial = !!hl.partial.end;
             }
         }
@@ -3046,6 +3338,8 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         var body = new URLSearchParams({action: w.kind, enId: String(ctx.card.archer.enId), dist: String(ctx.card.dist), arrows: lettersOf(ctx),
             zero: zero.join(','), edited: edited.join(','), signed: signed.join(','), csrf: root.getAttribute('data-csrf') || ''});
+        var kept = keepable(ctx);
+        if (keeper) keeper.hold();
         ctx.writing = true;
         ctx.writeError = null;
         ctx.writeFailed = false;
@@ -3058,8 +3352,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 ctx.writeError = j && j.msg ? j.msg : t('ErrRequest');
                 // Not tried again by itself: only the operator's click does.
                 ctx.writeFailed = true;
+                tally('refused');
             } else {
                 ctx.written = w.kind === 'import' ? 'imported' : 'validated';
+                sendKept(ctx, kept);
             }
             if (rec) recLog({f: 'write', kind: w.kind, enId: ctx.card.archer.enId, dist: ctx.card.dist, ok: !!(j && !j.error), msg: ctx.writeError || ''});
             renderSheet();
@@ -3223,6 +3519,7 @@ document.addEventListener('DOMContentLoaded', function () {
     /** A card read again (see AROUND): its grid set a line down, a line up, else looked for again. */
     function reread(ctx) {
         if (!rereadAble(ctx)) return;
+        tally('reread');
         if (rereadNext(ctx) === 'search') {
             research(ctx);
             return;
@@ -3419,7 +3716,12 @@ document.addEventListener('DOMContentLoaded', function () {
             var bc = state.sheet[+bk.getAttribute('data-of')];
             if (!bc || !bc.reading) return;
             if (bk.getAttribute('data-bulk') === 'arrows') {
-                doubtArrows(bc).forEach(function (a) { bc.reading.forced[a.line + '.' + a.index] = a.value; });
+                // Taken as read, all at once: enough to write the card, no proof of what each one is (keepable).
+                bc.reading.taken = bc.reading.taken || {};
+                doubtArrows(bc).forEach(function (a) {
+                    bc.reading.forced[a.line + '.' + a.index] = a.value;
+                    bc.reading.taken[a.line + '.' + a.index] = true;
+                });
                 resolveReading(bc);
             } else {
                 bc.reading.forcedNum = bc.reading.forcedNum || {};
@@ -3630,7 +3932,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (d.x) out.xnine++;
             }
         }
-        var cum = 0, endSum = 0, perEnd = Math.max(1, p.arrows / p.perLine), gapCum = false, gapEnd = false;
+        var cum = 0, endSum = 0, endG = 0, endX = 0, perEnd = Math.max(1, p.arrows / p.perLine), gapCum = false, gapEnd = false;
         for (var k = 0; k < line * p.perLine && k < arrows.length; k++) {
             var e = byPrint[(arrows[k] || '').replace('*', '')];
             if (e) cum += e.n;
@@ -3641,9 +3943,13 @@ document.addEventListener('DOMContentLoaded', function () {
             var e2 = byPrint[(arrows[k] || '').replace('*', '')];
             if (e2) endSum += e2.n;
             else gapEnd = true;
+            if (e2 && e2.g) endG++;
+            if (e2 && e2.x) endX++;
         }
         out.cum = cum;
         out.end = endSum;
+        out.endGold = endG;
+        out.endXnine = endX;
         // Some arrows the number counts not entered: what ianseo holds of it is partial.
         out.partial = {line: out.arrows.indexOf('') >= 0, end: gapEnd, cum: gapCum};
         out.partial.gold = out.partial.xnine = out.partial.line;
@@ -3830,8 +4136,13 @@ document.addEventListener('DOMContentLoaded', function () {
             show: show, status: status, busyLine: busyLine, renderSheet: renderSheet, drawPhoto: drawPhoto, setupReady: setupReady,
             readCells: readCells, loadModels: loadModels, arrowCell: arrowCell, numberCell: numberCell, arrowOf: arrowOf,
             cropOf: cropOf, cropH: function () { return cropH; }, palette: palette, cardActions: cardActions, cardStateOf: cardState,
-            sheetWritten: sheetWritten, recLog: function (o) { if (rec) recLog(o); }});
+            sheetWritten: sheetWritten, keepable: keepable, sendKept: sendKept, tallySheet: tallySheet,
+            hold: function () { if (keeper) keeper.hold(); }, tally: tally, recLog: function (o) { if (rec) recLog(o); }});
     }
+
+    // The networks at once, then what a photo may need: a slow line is waited for before the first
+    // sheet, not on it.
+    networks().then(qrReader).then(null, function () { return null; });
 
     // The reading workers start once the live view's are in (liveResult), or a while after the
     // page without a camera: their networks are in before the first photo. Not while the live

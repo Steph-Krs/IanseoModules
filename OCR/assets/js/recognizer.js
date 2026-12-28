@@ -22,6 +22,8 @@
     // ------------------------------------------------------------- networks
 
     function floats(b64) {
+        if (typeof b64 !== 'string') return b64;   // numbers already (models.js)
+        if (typeof b64 !== 'string') return b64;   // numbers already (models.js)
         var bin = typeof atob === 'function' ? atob(b64) : Buffer.from(b64, 'base64').toString('binary');
         var bytes = new Uint8Array(bin.length);
         for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
