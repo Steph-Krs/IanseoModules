@@ -1384,3 +1384,6 @@ $lang['IcErrNewer'] = 'Questo file proviene da una versione di ianseo più recen
 $lang['IcErrOlder'] = 'Questo file proviene da una versione di ianseo troppo vecchia ({$a}): lo apra prima in un ianseo recente, poi lo esporti di nuovo.';
 $lang['IcErrShape'] = 'File rifiutato: contenuto inatteso ({$a}).';
 $lang['IcErrColumns'] = 'File rifiutato: contiene dati che questo ianseo non conosce ({$a}).';
+$lang['MenuAssistants'] = 'Assistenti collegati';
+$lang['MenuAssistantsAdmin'] = 'Assistenti';
+$lang['BuStepAssistants'] = 'controllo degli assistenti';

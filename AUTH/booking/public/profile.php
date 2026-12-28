@@ -77,6 +77,7 @@ if (!$readonly && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             // The other signed-in devices are closed: the old password no longer opens anything.
             safe_w_sql("DELETE FROM BookingSessions WHERE BkArcher = " . intval($archer->BaId)
                 . " AND BkTokenHash <> " . StrSafe_DB(bk_current_token_hash()));
+            bk_assistants_cut($archer->BaId);
             bk_log('PWD_CHANGE', $archer->BaLicence);
             $ok = bk_t('OtPwdChanged');
         }

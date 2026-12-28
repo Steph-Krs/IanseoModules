@@ -151,3 +151,14 @@ $lang['A_DLG_DEL'] = 'Un archer a retiré l\'autorisation de l\'inscrire donnée
 $lang['A_WAIT_VALIDATE'] = 'Un organisateur a validé une demande de la liste d\'attente : l\'archer est inscrit.';
 $lang['A_WAIT_REFUSE'] = 'Un organisateur a refusé une demande de la liste d\'attente ; l\'archer peut en refaire une.';
 $lang['A_ORG_UNREGISTER'] = 'Un organisateur a désinscrit un archer inscrit en ligne ; l\'archer peut se réinscrire, la place va à la liste d\'attente.';
+
+// Connected assistants (1.33.0, mcp/)
+$lang['O_MCP_ON'] = 'Un administrateur a ouvert le service des assistants. Détail : compte.';
+$lang['O_MCP_OFF'] = 'Un administrateur a fermé le service des assistants : toutes les connexions ont été coupées. Détail : compte.';
+$lang['O_MCP_PREPARE'] = 'Une personne a préparé la connexion d\'un assistant (adresse valable un quart d\'heure). Détail : espace et numéro du compte.';
+$lang['O_MCP_GRANT'] = 'Une personne a autorisé un assistant à lire ses données. Détail : espace, numéro du compte, assistant.';
+$lang['O_MCP_DENY'] = 'Une personne a refusé la demande d\'un assistant.';
+$lang['O_MCP_REVOKE'] = 'Un assistant a été déconnecté, par la personne ou par un administrateur.';
+$lang['O_MCP_REUSE'] = 'Une clé d\'assistant déjà remplacée est revenue : une copie existe peut-être. La connexion a été coupée et la personne prévenue sur le site.';
+$lang['O_MCP_LIMIT'] = 'Une connexion a atteint son nombre de demandes de la journée.';
+$lang['O_MCP_KEY'] = 'Un administrateur a créé la clé du widget de téléphone (santé du serveur). La précédente ne marche plus.';

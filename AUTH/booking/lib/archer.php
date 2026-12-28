@@ -227,7 +227,8 @@ function bk_provision_archer($lue)
 /* Token sessions                                                      */
 /* ------------------------------------------------------------------ */
 
-function bk_session_open($archer)
+/** $signedIn: the person has just proved who they are here (password, federation); otherwise the session is not a recent sign-in. */
+function bk_session_open($archer, $signedIn = false)
 {
     $token = bin2hex(random_bytes(32));
     safe_w_sql("INSERT INTO BookingSessions (BkArcher, BkTokenHash, BkIP, BkUA) VALUES ("
@@ -239,6 +240,8 @@ function bk_session_open($archer)
     safe_w_sql("UPDATE BookingArchers SET BaLastLogin = UTC_TIMESTAMP() WHERE BaId = " . intval($archer->BaId));
 
     $_SESSION['BK_Token'] = $token;
+    require_once dirname(__DIR__, 2) . '/mcp/lib/hooks.php';
+    if ($signedIn) mcp_signed_in('arch', hash('sha256', $token));
     require_once dirname(__DIR__, 2) . '/theme-lib.php';
     aut_theme_adopt($archer);
 }
@@ -257,6 +260,14 @@ function bk_sessions_revoke($archerId, $exceptTokenHash = null)
         $sql .= " AND BkTokenHash != '$exceptTokenHash'";
     }
     safe_w_sql($sql);
+    bk_assistants_cut($archerId);
+}
+
+/** The assistants connected to an account go with its sessions (mcp/): password or second factor changed, sign-out everywhere. */
+function bk_assistants_cut($archerId)
+{
+    require_once dirname(__DIR__, 2) . '/mcp/lib/hooks.php';
+    mcp_revoke_account(array('arch'), $archerId);
 }
 
 /**
@@ -338,7 +349,8 @@ function bk_logout()
  * Archer page to open once signed in, relative to the public folder: the one asked for before
  * signing in (bk_require_archer, within the last 30 minutes), else the archer's home. Read once.
  *
- * Four pages of the points of sale may also be asked for: for a licensee who volunteers, the
+ * The agreement asked by an assistant (mcp/authorize.php) may be asked for, under the number the session
+ * gave it. Four pages of the points of sale may also be: for a licensee who volunteers, the
  * joining page reached from the organiser's QR code, the volunteers' sign-in page (till or
  * check-in desk) and the way in from the archer space (staff/enter.php); for a customer, the shop
  * of a competition. Only these exact pages and the exact form of their
@@ -353,6 +365,7 @@ function bk_next_after_login()
     if (preg_match('#^shop/(staff/(join\.php(\?t=[0-9a-f]{64})?|login\.php\?k=[a-z0-9]{10}(&to=desk)?|enter\.php(\?t=[0-9]+)?)|public/index\.php\?k=[a-z0-9]{10}(&s=[0-9]+)?)$#', $page)) {
         return '../../' . $page;
     }
+    if (preg_match('#^mcp/authorize\.php\?r=[a-f0-9]{16}$#D', $page)) return '../../' . $page;
     return preg_match('/^[a-z0-9_-]+\.php(\?[^\r\n\\\\]*)?$/i', $page) ? $page : 'index.php';
 }
 

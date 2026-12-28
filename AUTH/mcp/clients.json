@@ -1,0 +1,14 @@
+{
+    "claude": {
+        "name": "Claude",
+        "ids": [],
+        "hosts": ["claude.ai", "claude.com"],
+        "redirects": ["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"]
+    },
+    "chatgpt": {
+        "name": "ChatGPT",
+        "ids": ["https://chatgpt.com/oauth/client.json"],
+        "hosts": ["chatgpt.com"],
+        "redirects": ["https://chatgpt.com/connector_platform_oauth_redirect"]
+    }
+}

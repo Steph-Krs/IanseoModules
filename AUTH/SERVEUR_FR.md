@@ -1402,3 +1402,46 @@ Tirée des week-ends de saisie en ligne de l'autre serveur. Commandes à lancer 
 - Secondes les plus chargées :
   `sudo zcat -f /var/log/apache2/access.log* | awk '{print $4}' | sort | uniq -c | sort -rn | head` ;
 - Journal du module : Multi-comptes › Utilisateurs (pics de `LOGIN_FAIL`).
+
+## 17. Assistants connectés (facultatif)
+
+Permet aux personnes du serveur de relier l'assistant qu'elles utilisent pour lire une partie de leurs données
+(README_AUTH_FR.md). Fermé tant que l'administrateur ne l'ouvre pas. Le service utilise le Model Context Protocol ; les
+assistants appellent le serveur depuis le réseau de leur société, en https, sur le port 443 seulement. **MariaDB est
+nécessaire**, sauf pour le bulletin de santé.
+
+1. **Adresses** — dans le site https d'Apache, après le bloc de maintenance (`serveur/apache/ianseo-ssl.conf` les contient, avec
+   ce qui garde les clés hors du journal de ModSecurity ; avec certbot, les recopier dans le fichier `-le-ssl.conf`) :
+
+   ```apache
+   RewriteRule ^/mcp/([A-Za-z0-9_-]{22})$ /Modules/Custom/AUTH/mcp/index.php?c=$1 [END]
+   RewriteRule ^/\.well-known/oauth-protected-resource/mcp/([A-Za-z0-9_-]{22})$ /Modules/Custom/AUTH/mcp/meta.php?doc=resource&c=$1 [END]
+   RewriteRule ^/\.well-known/oauth-authorization-server$ /Modules/Custom/AUTH/mcp/meta.php?doc=server [END]
+   ```
+   puis `sudo apachectl configtest && sudo systemctl reload apache2`.
+2. **Ouverture** — *Multi-comptes › Assistants* : cocher « Service ouvert », vérifier l'adresse du site, enregistrer.
+3. **Comptes de base de données** — deux comptes qui peuvent seulement lire, et rien qui nomme une personne ou ouvre le serveur :
+
+   ```bash
+   sudo install -m 0750 -o root -g root /var/www/ianseo/Modules/Custom/AUTH/serveur/bin/ianseo-mcp-db /usr/local/bin/
+   sudo ianseo-mcp-db
+   ```
+   La commande finit par un contrôle : chaque outil doit répondre la même chose sous son compte et sous le compte habituel.
+   La maintenance de nuit le refait, et après une mise à jour du module les outils restent fermés jusque-là (ou jusqu'à
+   `sudo -u www-data php …/AUTH/cron/assistants.php --check`) ; un outil qui diffère se ferme, la page et l'« État du serveur » le disent. Un outil
+   qui n'a encore rien à comparer (aucun questionnaire rempli, aucun paiement…) reste fermé jusque-là. Le plus souvent,
+   une nouvelle version lit une table de plus : réinstaller le script et le relancer.
+4. Cocher ensuite « Ouvert aux archers », et plus tard « Ouvert aux organisateurs ».
+
+Le bulletin pour un widget de téléphone ne demande que l'étape 2 ; les archers et les organisateurs peuvent rester fermés. La page donne
+une fois l'adresse et sa clé :
+`GET …/mcp/bulletin.php` répond `{"overall": "green", "themes": [{"id", "name", "colour", "checked_at"}…], "as_of"}`. La clé dure un an,
+n'ouvre que ces couleurs, et se coupe depuis la même page. La lire toutes les cinq minutes au plus : au-delà de 500 lectures par
+jour, elle répond 429 jusqu'au lendemain. Thèmes : nuits, sauvegardes, fichier des licences, espace
+disque, et un seul pour les contrôles du serveur (mises à jour, protections, réglages), vert ou orange, qui ne dit pas lequel : le détail
+est dans la page *Configuration*. La lire ne calcule rien : ces contrôles se font la nuit et à l'ouverture de ces pages. Donner la clé dans
+un en-tête `Authorization: Bearer` quand le widget le permet ; dans l'adresse, elle s'écrit dans les journaux d'Apache.
+
+- Rien ici n'alimente fail2ban, exprès : tous les utilisateurs d'un assistant viennent des mêmes adresses.
+- `ianseo-restore` coupe toutes les connexions : une copie ferait revenir celles coupées depuis.
+- Pour tout fermer d'un coup : décocher « Service ouvert », ou supprimer `Modules/Custom/AUTH/mcp.local.json`.

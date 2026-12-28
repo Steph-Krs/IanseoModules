@@ -240,7 +240,13 @@ echo '<tr><td colspan="2" class="hint">' . aut_t('CfIntro') . '</td></tr>';
 echo '<tr><th class="Title" colspan="2">' . acf_h(aut_t('CfHealth')) . '</th></tr>';
 echo '<tr><td colspan="2" class="hint">' . aut_t('CfHealthIntro') . '</td></tr>';
 $acfIcon = array('ok' => '<span class="ok">✔</span>', 'warn' => '<span class="ko">⚠</span>', 'info' => '<span class="warn">ℹ</span>');
-foreach (aut_health_checks() as $h) {
+$acfChecks = aut_health_checks();
+require_once dirname(__DIR__) . '/mcp/lib/conf.php';
+if (mcp_on()) {   // the colour of this list on the administrator's widget
+    require_once dirname(__DIR__) . '/mcp/lib/bulletin.php';
+    mcp_bulletin_keep(array('settings' => mcp_bulletin_settings($acfChecks)));
+}
+foreach ($acfChecks as $h) {
     echo '<tr><td class="lbl">' . $acfIcon[$h['level']] . ' ' . acf_h($h['title']) . '</td><td>' . acf_h($h['text']);
     if ($h['list']) {
         echo '<ul style="margin:4px 0 0 18px">';

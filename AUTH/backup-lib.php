@@ -598,7 +598,7 @@ function aut_backup_step_label($code)
         'reopen' => 'BuStepReopen', 'unlock' => 'BuStepUnlock', 'lock' => 'BuStepLock', 'deploy' => 'BuStepDeploy',
         'licences' => 'BuStepLicences', 'logos' => 'BuStepLogos', 'online-backup' => 'BuStepOnline',
         'shop-purge' => 'BuStepShopPurge', 'other-purge' => 'BuStepOtherPurge', 'fed-sync' => 'BuStepFedSync',
-        'maintenance' => 'BuStepMaint', 'modules' => 'BuStepModules', 'rankings' => 'BuStepRankings');
+        'assistants' => 'BuStepAssistants', 'maintenance' => 'BuStepMaint', 'modules' => 'BuStepModules', 'rankings' => 'BuStepRankings');
     return isset($keys[$code]) ? aut_t($keys[$code]) : $code;
 }
 

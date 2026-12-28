@@ -544,6 +544,8 @@ function aut_log_purge() {
         safe_w_sql("DELETE BookingCheckEntries FROM BookingCheckEntries LEFT JOIN Tournament ON ToId = CeTournament
             WHERE ToId IS NULL OR ToWhenTo < DATE_SUB(UTC_DATE(), INTERVAL 1 DAY)");
     }
+    require_once __DIR__ . '/mcp/lib/hooks.php';
+    mcp_purge();
     // Audience measurement: UsageSeen follows the log retention, aggregates 25 months.
     require_once __DIR__ . '/stats-usage.php';
     if (function_exists('aut_stats_purge')) aut_stats_purge();
@@ -986,6 +988,8 @@ function aut_session_open($u, $role = '', $scope = '') {
     safe_w_sql("DELETE FROM AuthSessions WHERE AsnLastSeen < DATE_SUB(NOW(), INTERVAL 30 DAY)");
     $_SESSION['AUTH_User'] = $u->AuUsername;
     $_SESSION['AUTH_Pwd']  = $token;
+    require_once __DIR__ . '/mcp/lib/hooks.php';
+    mcp_signed_in('org', hash('sha256', $token));
     aut_extranet_bind();    // the extranet cookie opened at sign-in takes its final path
     aut_dirigeant_bind();   // same for the officers' space cookie captured from the SSO sign-in
     aut_session_apply($u, $role, $scope);
@@ -1027,6 +1031,10 @@ function aut_sessions_revoke($userId, $exceptTokenHash = null) {
         $sql .= " AND AsnTokenHash != '$exceptTokenHash'";
     }
     safe_w_sql($sql);
+    // The assistants connected to the account go with its sessions: a password that was stolen, then
+    // changed, must leave nothing open.
+    require_once __DIR__ . '/mcp/lib/hooks.php';
+    mcp_revoke_account(array('org', 'key'), $userId);
 }
 
 function aut_current_token_hash() {
@@ -1809,9 +1817,10 @@ function aut_finish_login($u, $event = 'LOGIN_OK') {
     safe_w_sql("UPDATE AuthUsers SET AuLastLogin=UTC_TIMESTAMP(), AuLastRole=" . StrSafe_DB($role)
         . ", AuLastScope=" . StrSafe_DB($scope) . " WHERE AuId={$u->AuId}");
     aut_log($event, $u->AuUsername);
+    $next = mcp_next_after_login();   // hooks.php: loaded by aut_session_open
     CD_redirect($u->AuMustChangePwd
         ? $CFG->ROOT_DIR . 'Modules/Authentication/ChangePassword.php'
-        : $CFG->ROOT_DIR);
+        : $CFG->ROOT_DIR . ($next !== '' ? 'Modules/Custom/AUTH/' . $next : ''));
     die();
 }
 
@@ -1939,6 +1948,7 @@ function aut_handle_org_totp(&$err, &$stage) {
     $code = $_POST['code'] ?? '';
     if ($u && $u->AuActive && aut_totp_verify($u->AuTotpSecret, $code, intval($u->AuTotpLastSlot), $usedSlot)) {
         safe_w_sql("UPDATE AuthUsers SET AuTotpLastSlot=$usedSlot WHERE AuId={$u->AuId}");
+        $GLOBALS['AUT_MFA_DONE'] = true;
         aut_finish_login($u);
     }
     // Failure: a wrong code, or a wrong server clock? When the code matches a very distant
@@ -2552,6 +2562,7 @@ function aut_ffta_curl_login($username, $password, $otp, &$landing, &$error, &$c
         }
         $landing = aut_ffta_mfa_second_step($ch, $landing, $otp);
         $signedIn = (strpos($landing, '/auth/select-structure/') !== false);
+        if ($signedIn) $GLOBALS['AUT_MFA_DONE'] = true;   // read by mcp_signed_in()
         if (!$signedIn && ($out = aut_ffta_outage($ch, $landing)) !== '') {
             aut_ffta_debug('=> unavailability detected after the 2nd MFA step');
             $error = $out;

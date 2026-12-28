@@ -214,6 +214,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         }
 
         // ---- Actions on the ARCHER accounts (BookingArchers) ----
+        require_once dirname(__DIR__) . '/mcp/lib/hooks.php';   // the assistants go with the sessions
         if ($hasArchers && strpos($action, 'archer_') === 0 && $id) {
             $r = safe_fetch(safe_r_sql("SELECT BaId, BaLicence, BaKind, BaCountry FROM BookingArchers WHERE BaId=$id"));
             if (!$r) {
@@ -224,10 +225,12 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     $active = !empty($_POST['active']) ? 1 : 0;
                     safe_w_sql("UPDATE BookingArchers SET BaActive=$active WHERE BaId=$id");
                     if (!$active) safe_w_sql("DELETE FROM BookingSessions WHERE BkArcher=$id");   // deactivation → sign-out
+                    if (!$active) mcp_revoke_account(array('arch'), $id);
                     aut_log('ARCHER_SAVE', $r->BaLicence);
                     $msgOk = aut_t($active ? 'UsArcSaved' : 'UsArcSavedOff', $lic);
                 } elseif ($action == 'archer_killsessions') {
                     safe_w_sql("DELETE FROM BookingSessions WHERE BkArcher=$id");
+                    mcp_revoke_account(array('arch'), $id);
                     aut_log('ARCHER_SESSIONS', $r->BaLicence);
                     $msgOk = aut_t('UsArcSessionsKilled', $lic);
                 } elseif ($action == 'archer_resetcgu') {
@@ -239,6 +242,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     // a code, then turn it on again if they wish).
                     safe_w_sql("UPDATE BookingArchers SET BaTotpSecret='', BaTotpEnabled=0, BaTotpLastSlot=0 WHERE BaId=$id");
                     safe_w_sql("DELETE FROM BookingSessions WHERE BkArcher=$id");
+                    mcp_revoke_account(array('arch'), $id);
                     aut_log('ARCHER_TOTP_RESET', $r->BaLicence);
                     $msgOk = aut_t('UsArc2faReset', $lic);
                 } elseif ($action == 'archer_newpwd' && ($r->BaKind ?? '') === 'OTHER') {
@@ -247,10 +251,12 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     $pwd = substr(strtr(base64_encode(random_bytes(9)), '+/', 'xy'), 0, 12);   // bytes: ASCII
                     safe_w_sql("UPDATE BookingArchers SET BaPassword=" . StrSafe_DB(password_hash($pwd, PASSWORD_DEFAULT)) . " WHERE BaId=$id");
                     safe_w_sql("DELETE FROM BookingSessions WHERE BkArcher=$id");
+                    mcp_revoke_account(array('arch'), $id);
                     aut_log('ARCHER_NEWPWD', $r->BaLicence);
                     $msgOk = aut_t('UsArcNewPwd', array('lic' => $lic, 'pwd' => $pwd));
                 } elseif ($action == 'archer_delete') {
                     safe_w_sql("DELETE FROM BookingSessions WHERE BkArcher=$id");
+                    mcp_forget_account('arch', $id);
                     // The federation record the archer imported (booking/lib/palmares.php); 1146
                     // tolerated: the table comes with the archer space's schema.
                     safe_w_sql("DELETE FROM BookingPalmares WHERE BpLicence=" . StrSafe_DB($r->BaLicence), false, array(1146));

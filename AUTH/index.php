@@ -107,6 +107,12 @@ $PAGE_TITLE = aut_t('ShTitle');
 $JS_SCRIPT = aut_adm_assets(array(), false);
 include('Common/Templates/head.php');
 echo aut_adm_open_plain('index.php');
+// An assistant joined to the account, or cut because one of its keys came back (one query, service on).
+require_once __DIR__ . '/mcp/lib/hooks.php';
+if (mcp_on('org') && !empty($_SESSION['AUTH_User']) && empty($_SESSION['AUTH_IMPERSONATE'])) {
+    require_once __DIR__ . '/mcp/lib/page.php';
+    if (($orgS = aut_space_org_session()) && ($note = mcp_notice('org', $orgS->AuId, false)) !== '') echo mcp_css() . '<a class="mcp" href="assistants.php" style="display:block;color:inherit;text-decoration:none">' . $note . '</a>';
+}
 
 $e = function ($s) { return htmlspecialchars((string) $s); };
 if ($hasEditable) {

@@ -35,7 +35,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 safe_w_sql("UPDATE BookingArchers SET BaTotpLastSlot = $slot WHERE BaId = " . intval($a->BaId));
                 unset($_SESSION['BK_OTHER_2FA']);
                 session_regenerate_id(true);
-                bk_session_open($a);
+                bk_session_open($a, true);
                 bk_log('LOGIN_OK', $a->BaLicence);
                 bk_redirect(bk_next_after_login());
             }
@@ -65,7 +65,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 $stage = 'totp';
             } else {
                 session_regenerate_id(true);
-                bk_session_open($a);
+                bk_session_open($a, true);
                 bk_log('LOGIN_OK', $licence);
                 bk_redirect(bk_next_after_login());
             }

@@ -151,3 +151,14 @@ $lang['A_DLG_DEL'] = 'Ein Schütze hat die einer Person aus einem anderen Verein
 $lang['A_WAIT_VALIDATE'] = 'Ein Veranstalter hat eine Anfrage der Warteliste bestätigt: Der Schütze ist angemeldet.';
 $lang['A_WAIT_REFUSE'] = 'Ein Veranstalter hat eine Anfrage der Warteliste abgelehnt; der Schütze kann erneut anfragen.';
 $lang['A_ORG_UNREGISTER'] = 'Ein Veranstalter hat einen online angemeldeten Schützen abgemeldet; der Schütze kann sich erneut anmelden, der Platz geht an die Warteliste.';
+
+// Connected assistants (1.33.0, mcp/)
+$lang['O_MCP_ON'] = 'Ein Administrator hat den Assistentendienst geöffnet. Detail: Konto.';
+$lang['O_MCP_OFF'] = 'Ein Administrator hat den Assistentendienst geschlossen: Alle Verbindungen wurden getrennt. Detail: Konto.';
+$lang['O_MCP_PREPARE'] = 'Jemand hat die Verbindung eines Assistenten vorbereitet (Adresse eine Viertelstunde gültig). Detail: Bereich und Nummer des Kontos.';
+$lang['O_MCP_GRANT'] = 'Jemand hat einem Assistenten erlaubt, seine Daten zu lesen. Detail: Bereich, Nummer des Kontos, Assistent.';
+$lang['O_MCP_DENY'] = 'Jemand hat die Anfrage eines Assistenten abgelehnt.';
+$lang['O_MCP_REVOKE'] = 'Ein Assistent wurde getrennt, von der Person oder von einem Administrator.';
+$lang['O_MCP_REUSE'] = 'Ein bereits ersetzter Schlüssel eines Assistenten kam zurück: Es gibt womöglich eine Kopie. Die Verbindung wurde getrennt, die Person auf der Website informiert.';
+$lang['O_MCP_LIMIT'] = 'Eine Verbindung hat ihre Tageszahl an Anfragen erreicht.';
+$lang['O_MCP_KEY'] = 'Ein Administrator hat den Schlüssel für das Telefon-Widget (Serverzustand) erstellt. Der vorherige gilt nicht mehr.';

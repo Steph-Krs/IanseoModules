@@ -1384,3 +1384,6 @@ $lang['IcErrNewer'] = 'Diese Datei stammt aus einer neueren ianseo-Version als d
 $lang['IcErrOlder'] = 'Diese Datei stammt aus einer zu alten ianseo-Version ({$a}): Öffnen Sie sie zuerst in einem aktuellen ianseo und exportieren Sie sie erneut.';
 $lang['IcErrShape'] = 'Datei abgelehnt: unerwarteter Inhalt ({$a}).';
 $lang['IcErrColumns'] = 'Datei abgelehnt: Sie enthält Daten, die dieses ianseo nicht kennt ({$a}).';
+$lang['MenuAssistants'] = 'Verbundene Assistenten';
+$lang['MenuAssistantsAdmin'] = 'Assistenten';
+$lang['BuStepAssistants'] = 'Prüfung der Assistenten';

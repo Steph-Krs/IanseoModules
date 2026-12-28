@@ -44,7 +44,7 @@ $finish = function ($d) {
     if (!$a) return bk_t('OtCreateFail');
     unset($_SESSION['BK_OTHER']);
     session_regenerate_id(true);
-    bk_session_open($a);
+    bk_session_open($a, true);
     bk_log('LOGIN_OK', $a->BaLicence);
     bk_redirect('');
     return '';

@@ -99,7 +99,7 @@ if ($method === 'POST' && ($_POST['role'] ?? '') === 'comp' && $hasCompetitor
             safe_w_sql("UPDATE BookingArchers SET BaTotpLastSlot=$usedSlot WHERE BaId={$a->BaId}");
             unset($_SESSION['BK_2FA']);
             session_regenerate_id(true);
-            bk_session_open($a);
+            bk_session_open($a, true);
             bk_ffta_espace_store((string) $pend['cookies'], (string) $pend['exalto'], $a->BaId);
             bk_log('LOGIN_OK', $a->BaLicence);
             CD_redirect($root . 'Modules/Custom/AUTH/booking/public/' . bk_next_after_login());
@@ -166,7 +166,7 @@ if ($method === 'POST' && ($_POST['role'] ?? '') === 'comp' && $hasCompetitor
                     $stageC = 'totp';
                 } elseif ($a && $a->BaActive) {
                     session_regenerate_id(true);
-                    bk_session_open($a);
+                    bk_session_open($a, true);
                     // Keeps the monespace session cookie + the Exalto id (licence certificate).
                     bk_ffta_espace_store($res['cookies'] ?? '', $res['exaltoId'] ?? '', $a->BaId);
                     bk_log('LOGIN_OK', $licence);

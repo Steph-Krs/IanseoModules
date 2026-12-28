@@ -151,3 +151,14 @@ $lang['A_DLG_DEL'] = 'Un arquero retiró la autorización de inscribirlo dada a 
 $lang['A_WAIT_VALIDATE'] = 'Un organizador ha validado una solicitud de la lista de espera: el arquero está inscrito.';
 $lang['A_WAIT_REFUSE'] = 'Un organizador ha rechazado una solicitud de la lista de espera; el arquero puede volver a pedirlo.';
 $lang['A_ORG_UNREGISTER'] = 'Un organizador ha dado de baja a un arquero inscrito en línea; el arquero puede volver a inscribirse, la plaza va a la lista de espera.';
+
+// Connected assistants (1.33.0, mcp/)
+$lang['O_MCP_ON'] = 'Un administrador abrió el servicio de asistentes. Detalle: cuenta.';
+$lang['O_MCP_OFF'] = 'Un administrador cerró el servicio de asistentes: se cortaron todas las conexiones. Detalle: cuenta.';
+$lang['O_MCP_PREPARE'] = 'Una persona preparó la conexión de un asistente (dirección válida un cuarto de hora). Detalle: espacio y número de la cuenta.';
+$lang['O_MCP_GRANT'] = 'Una persona autorizó a un asistente a leer sus datos. Detalle: espacio, número de la cuenta, asistente.';
+$lang['O_MCP_DENY'] = 'Una persona rechazó la solicitud de un asistente.';
+$lang['O_MCP_REVOKE'] = 'Un asistente fue desconectado, por la persona o por un administrador.';
+$lang['O_MCP_REUSE'] = 'Una clave de asistente ya sustituida volvió: puede existir una copia. Se cortó la conexión y se avisó a la persona en el sitio.';
+$lang['O_MCP_LIMIT'] = 'Una conexión alcanzó su número de solicitudes del día.';
+$lang['O_MCP_KEY'] = 'Un administrador creó la clave del widget del teléfono (estado del servidor). La anterior dejó de funcionar.';

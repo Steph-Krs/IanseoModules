@@ -34,6 +34,7 @@ if (!$readonly && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             safe_w_sql("UPDATE BookingArchers SET BaTotpSecret='', BaTotpEnabled=0, BaTotpLastSlot=0 WHERE BaId=" . intval($archer->BaId));
             safe_w_sql("DELETE FROM BookingSessions WHERE BkArcher=" . intval($archer->BaId)
                 . " AND BkTokenHash <> '" . bk_current_token_hash() . "'");   // revokes the other sessions
+            bk_assistants_cut($archer->BaId);
             bk_log('TOTP_DISABLE', $archer->BaLicence);
             $archer->BaTotpEnabled = 0;
             $off = true;
@@ -55,6 +56,7 @@ if (!$readonly && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 . ", BaTotpEnabled=1, BaTotpLastSlot=$usedSlot WHERE BaId=" . intval($archer->BaId));
             safe_w_sql("DELETE FROM BookingSessions WHERE BkArcher=" . intval($archer->BaId)
                 . " AND BkTokenHash <> '" . bk_current_token_hash() . "'");   // revokes the other sessions
+            bk_assistants_cut($archer->BaId);
             bk_log('TOTP_ENABLE', $archer->BaLicence);
             unset($_SESSION['BK_2FA_NewSecret']);
             $archer->BaTotpEnabled = 1;

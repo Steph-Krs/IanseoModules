@@ -1,0 +1,90 @@
+#!/bin/bash
+# ianseo-mcp-db — creates the two read-only database accounts of the assistants' service (AUTH, mcp/).
+#
+# To install as /usr/local/bin/ianseo-mcp-db (root:root, chmod 750). Run it once before opening the
+# service, and again when the "Server state" page asks for it (a new version may read one more table).
+#
+#   sudo ianseo-mcp-db            creates or renews the accounts, then checks them
+#   sudo ianseo-mcp-db --remove   deletes them: the service closes
+#
+# What an assistant asks for is read under these accounts. They can only read, and nothing that names a
+# person: the archer's account has no right on the tables of people (their own rows are put in temporary
+# tables, mcp/lib/people.php), the organiser's one reads the entries without names, licences nor birth
+# dates. Passwords, sessions, licence file, settings and logs are out of reach of both.
+#
+# The lists below are part of this file on purpose: it is run by root, so it takes nothing but the name
+# of the database from files the web server can write. The passwords are random, never shown, and
+# written by www-data in config.local.json.
+set -euo pipefail
+
+ROOT="${IANSEO_ROOT:-/var/www/ianseo}"
+WEB="${IANSEO_WEB_USER:-www-data}"
+MYSQL="${IANSEO_MYSQL:-mysql}"
+
+ARCHER_USER=ianseo_mcp_archer
+ARCHER_TABLES="Tournament BookingCompetitions Session DistanceInformation Divisions Classes Events EventClass TournamentDistances
+    TargetFaces FftaEvents BookingSessionRules BookingRankCatalogs BookingRankLists Qualifications Finals"
+# One neutral column makes a table exist for information_schema, which some functions ask first.
+ARCHER_COLUMNS="ModulesParameters(MpTournament,MpModule,MpParameter) BookingWaAthletes(BxNoc) BookingWaitlist(BwId)"
+
+ORG_USER=ianseo_mcp_org
+ORG_TABLES="Tournament BookingCompetitions Session DistanceInformation Divisions Classes Events EventClass TournamentDistances
+    TargetFaces FftaEvents BookingSessionRules Qualifications Countries SubClass Individuals IrmTypes RecAreas TourRecords
+    RoundRobinParticipants OdfTranslations DocumentVersions Flags Eliminations Finals Grids Phases BookingTargetCaps BookingAutoPlaces"
+ORG_COLUMNS="Entries(EnId,EnTournament,EnDivision,EnClass,EnSex,EnCountry,EnAthlete)
+    BookingRegistrations(BrId,BrEnId,BrTournament,BrValidated,BrLicHold)
+    BookingWaitlist(BwId,BwTournament,BwStatus)
+    BookingSurveys(BqTournament,BqWelcome,BqAccess,BqBar,BqBarValue,BqVenue,BqFacilities,BqDuration,BqSchedule,BqResults,BqAnimation)
+    ModulesParameters(MpTournament,MpModule,MpParameter)"
+
+die() { echo "$*" >&2; exit 1; }
+
+rights() { # user tables columns: the GRANT lines, on standard output
+    local h t
+    for h in localhost 127.0.0.1; do
+        for t in $2; do echo "GRANT SELECT ON \`$DB\`.\`$t\` TO '$1'@'$h';"; done
+        for t in $3; do echo "GRANT SELECT (${t#*(} ON \`$DB\`.\`${t%%(*}\` TO '$1'@'$h';"; done
+        echo "GRANT CREATE TEMPORARY TABLES ON \`$DB\`.* TO '$1'@'$h';"
+    done
+}
+
+account() { # user password
+    local h
+    for h in localhost 127.0.0.1; do
+        echo "DROP USER IF EXISTS '$1'@'$h';"
+        [ -z "$2" ] || echo "CREATE USER '$1'@'$h' IDENTIFIED BY '$2';"
+    done
+}
+
+MODE="${1:-}"
+case "$MODE" in ''|--remove|--sql) ;; *) echo "usage: ianseo-mcp-db [--remove]" >&2; exit 2 ;; esac
+
+if [ "$MODE" = --sql ]; then # for the tests: the statements alone, database and passwords given
+    DB="${IANSEO_DB:?}"
+    account "$ARCHER_USER" "${IANSEO_P1:?}"; rights "$ARCHER_USER" "$ARCHER_TABLES" "$ARCHER_COLUMNS"
+    account "$ORG_USER" "${IANSEO_P2:?}"; rights "$ORG_USER" "$ORG_TABLES" "$ORG_COLUMNS"
+    exit 0
+fi
+
+[ "$(id -u)" -eq 0 ] || die "To run as root (sudo)."
+CONF="$ROOT/Common/config.inc.php"
+[ -r "$CONF" ] || die "Not found: $CONF (set IANSEO_ROOT)."
+DB="$(sed -nE "s/^[[:space:]]*\\\$CFG->DB_NAME[[:space:]]*=[[:space:]]*['\"]([A-Za-z0-9_]+)['\"].*/\1/p" "$CONF" | tail -n 1)"
+[ -n "$DB" ] || die "Name of the database not found in $CONF."
+CRON="$ROOT/Modules/Custom/AUTH/cron/assistants.php"
+
+if [ "$MODE" = --remove ]; then
+    { account "$ARCHER_USER" ''; account "$ORG_USER" ''; } | $MYSQL
+    sudo -u "$WEB" php "$CRON" --forget-accounts
+    echo "Accounts deleted."
+    exit 0
+fi
+
+$MYSQL -N -e "SELECT VERSION()" | grep -qi mariadb || die "MariaDB is needed: MySQL cannot read a temporary table twice in one query."
+P1="$(openssl rand -hex 24)"
+P2="$(openssl rand -hex 24)"
+{ account "$ARCHER_USER" "$P1"; rights "$ARCHER_USER" "$ARCHER_TABLES" "$ARCHER_COLUMNS"
+  account "$ORG_USER" "$P2"; rights "$ORG_USER" "$ORG_TABLES" "$ORG_COLUMNS"; } | $MYSQL
+printf '%s\n%s\n%s\n%s\n' "$ARCHER_USER" "$P1" "$ORG_USER" "$P2" | sudo -u "$WEB" php "$CRON" --save-accounts
+echo "Accounts created. Checking what the tools answer with them (about a minute):"
+sudo -u "$WEB" php "$CRON" --check

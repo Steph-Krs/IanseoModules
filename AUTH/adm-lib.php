@@ -119,6 +119,8 @@ function aut_adm_sections($can, $tour, $admin, $logged)
         $p[] = array('index.php', aut_t('MenuShare'));
         $p[] = array('tickets.php', aut_t('MenuReport'));
         if ($logged) $p[] = array('whatsnew.php', aut_t('NewsPageTitle'));
+        require_once __DIR__ . '/mcp/lib/hooks.php';   // a file read, no query: this runs in menu.php
+        if ($logged && mcp_on('org')) $p[] = array('assistants.php', aut_t('MenuAssistants'));
     }
     if ($admin) {
         $p[] = array('admin/index.php', aut_t('MenuUsers'));
@@ -126,6 +128,7 @@ function aut_adm_sections($can, $tour, $admin, $logged)
         $p[] = array('admin/deploy.php', aut_t('MenuDeploy'));
         $p[] = array('admin/legal.php', aut_t('MenuLegal'));
         $p[] = array('admin/modules.php', aut_t('MenuModules'));
+        $p[] = array('admin/assistants.php', aut_t('MenuAssistantsAdmin'));
         $p[] = array('admin/trust.php', aut_t('MenuTrust'));
         $p[] = array('admin/tickets.php', aut_t('MenuTickets'));
         $p[] = array('admin/anonymise.php', aut_t('MenuAnonymise'));

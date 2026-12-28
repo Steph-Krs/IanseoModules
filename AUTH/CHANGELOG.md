@@ -2,6 +2,15 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.33.0 — 2026-12-28
+- **Assistants connectés**, fermé par défaut : un archer ou un organisateur peut relier l'assistant qu'il utilise (Claude, ChatGPT) et lui poser des questions sur ses données. Lecture seule : pour agir, l'assistant donne le lien de la page. Ouverture par l'administrateur (Multi-comptes › Assistants), séparément pour les archers et les organisateurs.
+- **Archer** : calendrier, une compétition en détail, ses inscriptions et listes d'attente, ses tirs, ses records, distinctions et objectifs, son minimum pour une compétition. Jamais les données d'un autre archer.
+- **Organisateur, comité, fédération** : ses compétitions, leur remplissage, les points à vérifier, les paiements par club, le bilan de la saison, les moyennes du questionnaire (à partir de 5 réponses). Ni nom, ni licence, ni date de naissance. Résultats seulement si la compétition est terminée et publiée, avec des initiales pour les mineurs et les archers dont l'âge n'est pas connu.
+- **Administrateur** : la santé du serveur sur son téléphone, une couleur par thème, par une clé de widget (JSON) qui n'ouvre rien d'autre. Ni nombre, ni version, ni faille, ni chemin ; aucun assistant ne la lit.
+- **Sécurité** : liste fermée d'assistants ; chaque connexion se prépare d'abord sur le site, dans le quart d'heure qui suit la connexion, avec une adresse qui lui est propre ; accord sur une page du site ; jetons d'une heure, gardés par leur empreinte ; droits relus à chaque appel ; limites par minute et par jour ; journal de 90 jours sans la question ni la réponse. Un mot de passe changé coupe les assistants.
+- **Base de données** : trois tables `AuthMcp*`, trois colonnes pour l'heure de connexion et le second facteur. Les outils lisent sous deux comptes à part, en lecture seule, sans droit sur les personnes ni les secrets, créés par `ianseo-mcp-db`. Chaque nuit, leurs réponses sont comparées à celles du compte habituel ; un outil qui diffère, ou qui n'a rien à comparer, reste fermé. MariaDB nécessaire.
+- **Installation** : trois lignes dans le site https d'Apache (gabarit `serveur/apache/ianseo-ssl.conf`), données aussi par la page et par l'état du serveur. Rien à faire tant que le service reste fermé.
+
 ## 1.32.0 — 2026-12-28
 - **Importer une compétition : une seule page.** Le menu Compétition mène à une page unique où se déposent les fichiers `.ianseo` et, avec le module [IMPORT_FFTA](../IMPORT_FFTA/README_IMPORT_FFTA_FR.md) 0.2.0, les fichiers de résultats FFTA (TXT) et les sauvegardes Result'Arc. Plusieurs fichiers à la fois ; ce que contient chacun est affiché, et rien n'est écrit sans accord.
 - **Fichiers contrôlés avant d'entrer sur le serveur** : vrai type du fichier, version d'ianseo, contenu, colonnes connues, taille. Un fichier refusé l'est avec sa raison.

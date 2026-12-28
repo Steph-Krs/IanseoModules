@@ -119,6 +119,7 @@ function bk_nav_icon($name)
         'stat' => '<path d="M4 20V4M4 20h16"/><path d="M8 20v-5M13 20v-9M18 20v-3"/>',
         'user' => '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/>',
         'map'  => '<path d="M12 21s-6-5.3-6-10a6 6 0 1112 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/>',
+        'link' => '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
         'card' => '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.5-1.6 1.6-2.4 3-2.4s2.5.8 3 2.4M14 10h4M14 13.5h4"/>',
         'lock' => '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 018 0v3"/>',
         'vol'  => '<path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/>',
@@ -175,6 +176,8 @@ function bk_account_items($archer)
             'phone' => aut_t('BkOrgSpacePhone'));
     }
     $items[] = array('url' => bk_public_url('security.php'), 'icon' => 'lock', 'label' => bk_t('NavSecurity'));
+    require_once dirname(__DIR__, 2) . '/mcp/lib/hooks.php';
+    if (mcp_on('arch')) $items[] = array('url' => bk_public_url('assistants.php'), 'icon' => 'link', 'label' => bk_t('NavAssistants'));
     $items[] = array('html' => aut_theme_menu_item() . aut_season_menu_item());
     $items[] = array('url' => bk_public_url('logout.php'), 'icon' => 'out', 'label' => bk_t('NavLogout'));
     return $items;

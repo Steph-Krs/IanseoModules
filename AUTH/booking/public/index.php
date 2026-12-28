@@ -28,6 +28,13 @@ echo bk_greeting(bk_name_title($archer->BaName))
     . '<link rel="stylesheet" href="' . bk_e(bk_public_url('assets/stats.css')) . '?v=' . bk_e(bk_version()) . '">'
     . aut_season_banner();
 
+// An assistant joined to the account, or cut because one of its keys came back (one query, service on).
+require_once dirname(__DIR__, 2) . '/mcp/lib/hooks.php';
+if (mcp_on('arch') && empty($archer->BK_IMP)) {
+    require_once dirname(__DIR__, 2) . '/mcp/lib/page.php';
+    if (($note = mcp_notice('arch', $archer->BaId, false)) !== '') echo mcp_css() . '<a class="mcp" href="assistants.php" style="display:block;color:inherit;text-decoration:none">' . $note . '</a>';
+}
+
 // Also signed in as an organiser in this browser (AUTH space-lib.php): link the two accounts, so
 // that the organiser space opens this one without a sign-in. Silent when the officers' space
 // identifier is this very licence; offered otherwise.

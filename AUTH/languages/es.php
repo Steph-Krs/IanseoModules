@@ -1384,3 +1384,6 @@ $lang['IcErrNewer'] = 'Este archivo procede de una versión de ianseo más recie
 $lang['IcErrOlder'] = 'Este archivo procede de una versión de ianseo demasiado antigua ({$a}): ábralo primero en un ianseo reciente y expórtelo de nuevo.';
 $lang['IcErrShape'] = 'Archivo rechazado: contenido inesperado ({$a}).';
 $lang['IcErrColumns'] = 'Archivo rechazado: contiene datos que este ianseo no conoce ({$a}).';
+$lang['MenuAssistants'] = 'Asistentes conectados';
+$lang['MenuAssistantsAdmin'] = 'Asistentes';
+$lang['BuStepAssistants'] = 'comprobación de los asistentes';

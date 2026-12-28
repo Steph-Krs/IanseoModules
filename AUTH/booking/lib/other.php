@@ -401,6 +401,8 @@ function bk_other_self_delete($archer)
     safe_w_sql("DELETE BookingWaitlist FROM BookingWaitlist INNER JOIN Tournament ON ToId = BwTournament
         WHERE BwLicence = " . StrSafe_DB($lic) . " AND ToWhenFrom > " . bk_local_today_sql('ToTimeZone'));
     safe_w_sql("DELETE FROM BookingSessions WHERE BkArcher = $id");
+    require_once dirname(__DIR__, 2) . '/mcp/lib/hooks.php';
+    mcp_forget_account('arch', $id);
     safe_w_sql("DELETE FROM BookingClubManagers WHERE BmArcher = $id");
     if (($archer->BaKind ?? '') === 'OTHER') {
         safe_w_sql("DELETE FROM LookUpEntries WHERE LueCode = " . StrSafe_DB($archer->BaLicence)
@@ -443,6 +445,8 @@ function bk_other_purge()
     while ($a = safe_fetch($rs)) {
         $id = intval($a->BaId);
         safe_w_sql("DELETE FROM BookingSessions WHERE BkArcher = $id");
+        require_once dirname(__DIR__, 2) . '/mcp/lib/hooks.php';
+        mcp_forget_account('arch', $id);
         safe_w_sql("DELETE FROM BookingWaitlist WHERE BwLicence = " . StrSafe_DB($a->BaLicence) . " AND BwStatus = 0");
         safe_w_sql("DELETE FROM BookingPalmares WHERE BpLicence = " . StrSafe_DB($a->BaLicence), false, array(1146));
         safe_w_sql("DELETE FROM BookingWaAthletes WHERE BxLicence = " . StrSafe_DB($a->BaLicence), false, array(1146));

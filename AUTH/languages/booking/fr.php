@@ -2434,3 +2434,4 @@ $lang['PrResSee'] = 'Voir les résultats sur ianseo.net';
 $lang['PrResSignHint'] = 'Archers : connectez-vous pour lire les résultats en PDF.';
 $lang['PrResSign'] = 'Se connecter';
 $lang['PrFileName'] = 'annonce-competition';
+$lang['NavAssistants'] = 'Assistants connectés';

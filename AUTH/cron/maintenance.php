@@ -529,6 +529,18 @@ if ($doLogos) {
     mt_job('logos', $ok);
 }
 
+/* ---- 7b bis. Assistants: their answers compared under their own database account ---- */
+require_once dirname(__DIR__) . '/mcp/lib/hooks.php';
+if (mcp_on()) mt_php(__DIR__ . '/assistants.php', '--health');   // colours of the administrator's widget
+if (mcp_on() && (mcp_on('arch') || mcp_on('org'))) {
+    // A new version may read one more table: a tool whose answer differs closes, and says so.
+    mt_step('7b bis. Check of the assistants');
+    $ok = mt_php(__DIR__ . '/assistants.php', '--check');
+    if (!$ok) { $failed[] = 'assistants'; mt_log('  assistants: FAILED'); }
+    else mt_log('  assistants: ok');
+    mt_job('assistants', $ok);
+}
+
 /* ---- 7c. Points of sale: erasing the day after a competition ---- */
 // Volunteers without a licence, nicknames of settled visitors, sessions and QR codes (see
 // shop/lib/purge.php). Also run by the pages of the points of sale, at most once an hour: this

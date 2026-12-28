@@ -151,3 +151,14 @@ $lang['A_DLG_DEL'] = 'An archer took back the permission to register them given 
 $lang['A_WAIT_VALIDATE'] = 'An organiser validated a request of the waiting list: the archer is registered.';
 $lang['A_WAIT_REFUSE'] = 'An organiser refused a request of the waiting list; the archer may ask again.';
 $lang['A_ORG_UNREGISTER'] = 'An organiser unregistered an archer registered online; the archer may register again, the place goes to the waiting list.';
+
+// Connected assistants (1.33.0, mcp/)
+$lang['O_MCP_ON'] = 'An administrator opened the assistants\' service. Detail: account.';
+$lang['O_MCP_OFF'] = 'An administrator closed the assistants\' service: every connection was cut. Detail: account.';
+$lang['O_MCP_PREPARE'] = 'Somebody prepared the connection of an assistant (address good for a quarter of an hour). Detail: space and number of the account.';
+$lang['O_MCP_GRANT'] = 'Somebody allowed an assistant to read their data. Detail: space, number of the account, assistant.';
+$lang['O_MCP_DENY'] = 'Somebody refused the request of an assistant.';
+$lang['O_MCP_REVOKE'] = 'An assistant was disconnected, by its owner or by an administrator.';
+$lang['O_MCP_REUSE'] = 'A key of an assistant came back after being replaced: a copy may exist. The connection was cut and its owner told on the site.';
+$lang['O_MCP_LIMIT'] = 'A connection reached its number of requests for the day.';
+$lang['O_MCP_KEY'] = 'An administrator made the key of the phone widget (health of the server). The previous one stopped working.';

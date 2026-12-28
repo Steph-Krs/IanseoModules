@@ -2435,3 +2435,4 @@ $lang['PrResSee'] = 'Vedere i risultati su ianseo.net';
 $lang['PrResSignHint'] = 'Arcieri: accedete per leggere i risultati in PDF.';
 $lang['PrResSign'] = 'Accedere';
 $lang['PrFileName'] = 'annuncio-gara';
+$lang['NavAssistants'] = 'Assistenti collegati';

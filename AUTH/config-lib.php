@@ -74,6 +74,8 @@ function aut_cfg_is_locked($path, $value = null)
     if (preg_match('/^maintenance\.(on|off|lock|unlock)$/', $path)) return true;
     // Pages opened without an account, or to the volunteers: a door left open must not outlive a stolen session.
     if (preg_match('/^(public_paths|admin_only_paths|vol_paths)(\.|$)/', $path)) return true;
+    // Database accounts of the assistants' service: written by serveur/bin/ianseo-mcp-db.
+    if (preg_match('/^mcp(\.|$)/', $path)) return true;
     // bytes: configuration keys are ASCII
     $leaf = strtolower((string) substr(strrchr('.' . $path, '.'), 1));
     if (preg_match('/(^|_)(file|dir|path|bin|cmd|command|exec|base|url|host)$/', $leaf)) return true;
@@ -170,7 +172,12 @@ function aut_cfg_save($new, &$err, &$changed = array())
         if (($old[$k] ?? null) !== ($new[$k] ?? null)) $changed[] = $k;
     }
     if (!$changed) return true;
+    return aut_cfg_write($new, $err);
+}
 
+/** Writes the whole configuration as it is given: no rule checked here (web page: aut_cfg_save). */
+function aut_cfg_write($new, &$err)
+{
     $f = aut_cfg_file();
     if (is_file($f) && !is_writable($f)) {
         $err = aut_t('ClNotWritable', 'sudo chown www-data:www-data ' . $f . ' && sudo chmod 600 ' . $f);

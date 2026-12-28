@@ -423,6 +423,8 @@ function aut_anon_apply($lic)
         if ($acc) {
             $in = implode(',', $acc);
             if (aut_anon_table('BookingSessions')) safe_w_sql("DELETE FROM BookingSessions WHERE BkArcher IN ($in)");
+            require_once __DIR__ . '/mcp/lib/hooks.php';
+            foreach ($acc as $id) mcp_forget_account('arch', $id);
             if (aut_anon_table('BookingClubManagers')) safe_w_sql("DELETE FROM BookingClubManagers WHERE BmArcher IN ($in)");
             safe_w_sql("DELETE FROM BookingArchers WHERE BaId IN ($in)");
             $res['account'] = count($acc);

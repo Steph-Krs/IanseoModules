@@ -309,7 +309,7 @@ function aut_health_template_list()
     };
     return array(
         $bin('ianseo-lock'), $bin('ianseo-unlock'), $bin('ianseo-maintenance-on'), $bin('ianseo-maintenance-off'),
-        $bin('ianseo-restart-services'), $bin('ianseo-restore', false),
+        $bin('ianseo-restart-services'), $bin('ianseo-restore', false), $bin('ianseo-mcp-db', false),
         $file('apache/maintenance.html', '/var/www/maintenance/index.html', true),
         $file('apache/ianseo-files.conf', '/etc/apache2/conf-available/ianseo-files.conf', true),
         $file('cron/ianseo-nightly', '/etc/cron.d/ianseo-nightly', true),
@@ -625,6 +625,15 @@ function aut_health_checks()
     require_once __DIR__ . '/modules-lib.php';
     if (aut_isk_pro_open() && !aut_gate_ready()) {
         $out[] = aut_health_item('warn', aut_t('HlIskProT'), aut_t('HlIskPro', aut_gate_file()), aut_gate_block());
+    }
+
+    // Assistants' service (mcp/), only while it is on. The site calling itself is left to its own page.
+    require_once __DIR__ . '/mcp/lib/conf.php';
+    if (mcp_on()) {
+        require_once __DIR__ . '/mcp/lib/state.php';
+        $bad = mcp_state_problems(false);
+        $out[] = $bad ? aut_health_item('warn', mcp_t('StTitle'), $bad[0]['text'], $bad[0]['fix'])
+            : aut_health_item('ok', mcp_t('StTitle'), mcp_t('StOk'));
     }
 
     // Database engine — MySQL 8.0.22+ pushes the outer filter into each branch of the core's

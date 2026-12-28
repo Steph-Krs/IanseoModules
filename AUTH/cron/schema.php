@@ -38,5 +38,9 @@ aut_logos_schema();
 aut_stats_ensure_schema();
 bk_schema();
 if (function_exists('shp_schema')) shp_schema();
+require_once(dirname(__DIR__) . '/mcp/lib/grants.php');
+mcp_schema();
+// A copy of the database brings back connections cut since: every assistant has to be joined again.
+mcp_revoke_all();
 echo '[' . aut_log_time() . "] Tables of the module up to date.\n";
 exit(0);

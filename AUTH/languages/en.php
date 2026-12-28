@@ -1386,3 +1386,6 @@ $lang['IcErrNewer'] = 'This file comes from a version of ianseo more recent than
 $lang['IcErrOlder'] = 'This file comes from too old a version of ianseo ({$a}): open it in a recent ianseo first, then export it again.';
 $lang['IcErrShape'] = 'File refused: unexpected content ({$a}).';
 $lang['IcErrColumns'] = 'File refused: it holds data this ianseo does not know ({$a}).';
+$lang['MenuAssistants'] = 'Connected assistants';
+$lang['MenuAssistantsAdmin'] = 'Assistants';
+$lang['BuStepAssistants'] = 'assistants\' check';

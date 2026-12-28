@@ -48,6 +48,7 @@ if (!$archer || !$archer->BaActive || !empty($archer->BaTotpEnabled)) { CD_redir
 
 session_regenerate_id(true);
 bk_session_open($archer);
+mcp_signed_from(bk_current_token_hash(), $s->AsnId);   // hooks.php: loaded by bk_session_open
 aut_space_remember_now();
 bk_log('LOGIN_LINKED', $archer->BaLicence);
 CD_redirect($pub);

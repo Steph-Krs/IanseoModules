@@ -1386,3 +1386,44 @@ Drawn from the online-entry weekends of the other server. Commands to run on the
 - Busiest seconds:
   `sudo zcat -f /var/log/apache2/access.log* | awk '{print $4}' | sort | uniq -c | sort -rn | head`;
 - Module log: Multi-account › Users (`LOGIN_FAIL` peaks).
+
+## 17. Connected assistants (optional)
+
+Lets the people of the server connect the assistant they use to read some of their data (README_AUTH.md). Closed
+until the administrator opens it. It uses the Model Context Protocol; the assistants call the server from their
+company's network, over https, on port 443 only. **MariaDB is needed**, except for the health bulletin.
+
+1. **Addresses** — in the https site of Apache, after the maintenance block (`serveur/apache/ianseo-ssl.conf` has them, with
+   what keeps the keys out of ModSecurity's log; with certbot, copy them into the `-le-ssl.conf` file):
+
+   ```apache
+   RewriteRule ^/mcp/([A-Za-z0-9_-]{22})$ /Modules/Custom/AUTH/mcp/index.php?c=$1 [END]
+   RewriteRule ^/\.well-known/oauth-protected-resource/mcp/([A-Za-z0-9_-]{22})$ /Modules/Custom/AUTH/mcp/meta.php?doc=resource&c=$1 [END]
+   RewriteRule ^/\.well-known/oauth-authorization-server$ /Modules/Custom/AUTH/mcp/meta.php?doc=server [END]
+   ```
+   then `sudo apachectl configtest && sudo systemctl reload apache2`.
+2. **Opening** — *Multi-account › Assistants*: tick "Service open", check the address of the site, save.
+3. **Database accounts** — two accounts that can only read, and nothing that names a person or opens the server:
+
+   ```bash
+   sudo install -m 0750 -o root -g root /var/www/ianseo/Modules/Custom/AUTH/serveur/bin/ianseo-mcp-db /usr/local/bin/
+   sudo ianseo-mcp-db
+   ```
+   The command ends with a check: every tool must answer the same under its own account and under the usual one.
+   The nightly maintenance does it again, and after an update of the module the tools stay closed until then (or until
+   `sudo -u www-data php …/AUTH/cron/assistants.php --check`); a tool that differs closes, the page and the "Server state" say so. A tool with
+   nothing to compare yet (no survey answered, no payment…) stays closed until there is. It usually
+   means that a new version reads one more table: install the script again and run it.
+4. Then tick "Open to the archers", and later "Open to the organisers".
+
+The bulletin for a phone widget needs step 2 only; the archers and the organisers may stay closed. The page gives the address and its key, once:
+`GET …/mcp/bulletin.php` answers `{"overall": "green", "themes": [{"id", "name", "colour", "checked_at"}…], "as_of"}`. The key lasts
+a year, opens these colours and nothing else, and is cut from the same page. Read it every five minutes at most: beyond 500 readings a
+day it answers 429 until the next day. Themes: nights, backups, licence file, disk space, and
+one for the checks of the server (updates, protections, settings), green or orange, which does not say which: the detail is on the
+*Configuration* page. Reading it computes nothing: those checks are run at night and when these pages are opened. Give the key in an
+`Authorization: Bearer` header when the widget can; in the address, it is written in Apache's logs.
+
+- Nothing here feeds fail2ban, on purpose: every user of an assistant comes from the same few addresses.
+- `ianseo-restore` cuts every connection: a copy would bring back those cut since.
+- To close everything at once: untick "Service open", or delete `Modules/Custom/AUTH/mcp.local.json`.

@@ -2435,3 +2435,4 @@ $lang['PrResSee'] = 'Ergebnisse auf ianseo.net ansehen';
 $lang['PrResSignHint'] = 'Schützen: Melden Sie sich an, um die Ergebnisse als PDF zu lesen.';
 $lang['PrResSign'] = 'Anmelden';
 $lang['PrFileName'] = 'turnier-ankuendigung';
+$lang['NavAssistants'] = 'Verbundene Assistenten';

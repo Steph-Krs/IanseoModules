@@ -20,6 +20,7 @@ once, by hand.
 | `bin/ianseo-maintenance-off` | `/usr/local/bin/ianseo-maintenance-off` | `root:root 0750` |
 | `bin/ianseo-restore` | `/usr/local/bin/ianseo-restore` | `root:root 0750` |
 | `bin/ianseo-restart-services` | `/usr/local/bin/ianseo-restart-services` | `root:root 0750` |
+| `bin/ianseo-mcp-db` | `/usr/local/bin/ianseo-mcp-db` | `root:root 0750` |
 | `apache/ianseo.conf` | `/etc/apache2/sites-available/ianseo.conf` | `root:root 0644` |
 | `apache/ianseo-ssl.conf` | `/etc/apache2/sites-available/ianseo-ssl.conf` | `root:root 0644` |
 | `apache/ianseo-files.conf` | `/etc/apache2/conf-available/ianseo-files.conf`, `a2enconf ianseo-files` | `root:root 0644` |
