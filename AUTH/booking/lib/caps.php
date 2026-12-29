@@ -166,16 +166,21 @@ function bk_caps_face_profile($tourId, $disc, $faceId, $n)
 }
 
 /**
- * Order of the placement of a competition. BookingCompetitions.BcPlaceOrder holds JSON
- * {"c": [[criterion, 1|-1]…], "bows": [division…]}; BcPlaceReverse the departures placed from
- * the last target ("2,3"). Defaults: distance, face, bow, age, sex, each in its first direction;
- * bows barebow, recurve, compound, then the other divisions in the order of ianseo. A division
- * added later takes its place at the end, one removed is dropped.
- * Returns ['crit' => [[criterion, 1|-1]…], 'bows' => [DivId => label] in order, 'reverse' => [SesOrder…]].
+ * Order of the placement of a departure. BookingCompetitions.BcPlaceOrder holds JSON
+ * {"s": {SesOrder: {"c": [[criterion, 1|-1]…], "bows": [division…]}}}; "c" and "bows" at the top, the
+ * former setting of the whole competition, still hold for a departure without one of its own ({}: the
+ * defaults, chosen since). BcPlaceReverse: the departures placed from the last target ("2,3").
+ * Defaults: distance, face, bow, age, sex, each in its first direction; bows barebow, recurve,
+ * compound, then the other divisions in the order of ianseo. A division added later takes its place
+ * at the end, one removed is dropped.
+ * Returns ['crit' => [[criterion, 1|-1]…], 'bows' => [DivId => label] in order, 'reverse' => bool,
+ * 'custom' => is the order other than left at its defaults].
  */
-function bk_place_order($tourId, $cfg = null)
+function bk_place_order($tourId, $cfg, $session)
 {
-    $j = $cfg && !empty($cfg->BcPlaceOrder) ? json_decode((string) $cfg->BcPlaceOrder, true) : null;
+    $session = intval($session);
+    $j = !empty($cfg->BcPlaceOrder) ? json_decode((string) $cfg->BcPlaceOrder, true) : null;
+    if (is_array($j['s'][$session] ?? null)) $j = $j['s'][$session];
     $all = array();
     $rs = safe_r_sql("SELECT DivId, DivDescription FROM Divisions
         WHERE DivTournament = " . intval($tourId) . " AND DivAthlete = '1' ORDER BY DivViewOrder, DivId");
@@ -185,25 +190,37 @@ function bk_place_order($tourId, $cfg = null)
     foreach ($first as $d) if (isset($all[$d])) $bows[$d] = $all[$d];
     foreach (BK_PLACE_BOWS as $d) if (isset($all[$d]) && !isset($bows[$d])) $bows[$d] = $all[$d];
     $bows += $all;
-    $reverse = array();
-    foreach (explode(',', (string) ($cfg->BcPlaceReverse ?? '')) as $s) if (intval($s) > 0) $reverse[] = intval($s);
-    return array('crit' => bk_plan_criteria(is_array($j['c'] ?? null) ? $j['c'] : array()), 'bows' => $bows, 'reverse' => $reverse);
+    return array('crit' => bk_plan_criteria(is_array($j['c'] ?? null) ? $j['c'] : array()), 'bows' => $bows,
+        'reverse' => in_array($session, bk_session_list($cfg->BcPlaceReverse ?? ''), true), 'custom' => is_array($j['c'] ?? null));
 }
 
-/** Saves the order of the criteria and of the bows (null: back to the defaults). */
-function bk_place_order_save($tourId, $crit, $bows)
+/** Changes the orders of the departures: $edit gets [SesOrder => ['c', 'bows'] or []] and whether a former order of the whole competition is there, and returns the new list. */
+function bk_place_order_edit($tourId, $edit)
 {
     $tourId = intval($tourId);
     safe_w_sql("INSERT IGNORE INTO BookingCompetitions (BcTournament) VALUES ($tourId)");
-    $v = 'NULL';
+    $r = safe_fetch(safe_r_sql("SELECT BcPlaceOrder FROM BookingCompetitions WHERE BcTournament = $tourId"));
+    $j = json_decode((string) ($r->BcPlaceOrder ?? ''), true) ?: array();
+    $list = $edit((array) ($j['s'] ?? array()), isset($j['c']));
+    unset($j['s']);
+    // Objects, whatever the numbers and even when empty: a list would lose the departures.
+    if ($list) $j['s'] = (object) array_map(function ($o) { return (object) $o; }, $list);
+    safe_w_sql("UPDATE BookingCompetitions SET BcPlaceOrder = " . ($j ? StrSafe_DB(json_encode($j)) : 'NULL') . " WHERE BcTournament = $tourId");
+}
+
+/** Saves the order of the criteria and of the bows of a departure (null: back to the defaults). */
+function bk_place_order_save($tourId, $session, $crit, $bows)
+{
+    $o = array();
     if ($crit !== null) {
-        $c = array();
-        foreach (bk_plan_criteria($crit) as $x) $c[] = array($x[0], $x[1]);
         $b = array();
         foreach ((array) $bows as $d) if (preg_match('/^[A-Za-z0-9_-]{1,4}$/', (string) $d)) $b[] = (string) $d;
-        $v = StrSafe_DB(json_encode(array('c' => $c, 'bows' => array_values(array_unique($b)))));
+        $o = array('c' => bk_plan_criteria($crit), 'bows' => array_values(array_unique($b)));
     }
-    safe_w_sql("UPDATE BookingCompetitions SET BcPlaceOrder = $v WHERE BcTournament = $tourId");
+    bk_place_order_edit($tourId, function ($list, $former) use ($session, $o) {
+        if ($o || $former) $list[intval($session)] = $o; else unset($list[intval($session)]);
+        return $list;
+    });
 }
 
 /** Places a departure from its last target ($on) or from target 1. */
@@ -219,9 +236,7 @@ function bk_place_reverse_save($tourId, $session, $on)
  */
 function bk_place_locked($cfg)
 {
-    $out = array();
-    foreach (explode(',', (string) ($cfg->BcLockManual ?? '')) as $s) if (intval($s) > 0) $out[] = intval($s);
-    return $out;
+    return bk_session_list($cfg->BcLockManual ?? '');
 }
 
 function bk_place_lock_save($tourId, $session, $on)
@@ -229,16 +244,39 @@ function bk_place_lock_save($tourId, $session, $on)
     bk_session_list_save($tourId, 'BcLockManual', $session, $on);
 }
 
+/**
+ * Wishes the placement of a departure takes into account, ['letter' => bool, 'with' => bool]: the
+ * position on the target, "on the same target as". Both unless the organiser unticked them (BcSkipLetter
+ * and BcSkipWith: the departures without). The archers are offered them all the same.
+ */
+function bk_place_wishes($cfg, $session)
+{
+    return array('letter' => !in_array(intval($session), bk_session_list($cfg->BcSkipLetter ?? ''), true),
+                 'with' => !in_array(intval($session), bk_session_list($cfg->BcSkipWith ?? ''), true));
+}
+
+/** Takes a wish ('letter' or 'with') into account in a departure ($on), or not. */
+function bk_place_wish_save($tourId, $session, $wish, $on)
+{
+    bk_session_list_save($tourId, $wish === 'letter' ? 'BcSkipLetter' : 'BcSkipWith', $session, !$on);
+}
+
+/** Departures of a list of BookingCompetitions ("2,3"). */
+function bk_session_list($v)
+{
+    return array_values(array_filter(array_map('intval', explode(',', (string) $v)), function ($s) { return $s > 0; }));
+}
+
 /** Adds ($on) or removes a departure in a list of departures of BookingCompetitions ("2,3"). */
 function bk_session_list_save($tourId, $col, $session, $on)
 {
-    if (!in_array($col, array('BcPlaceReverse', 'BcLockManual'), true)) return;
+    if (!in_array($col, array('BcPlaceReverse', 'BcLockManual', 'BcSkipLetter', 'BcSkipWith'), true)) return;
     $tourId = intval($tourId);
     $session = intval($session);
     safe_w_sql("INSERT IGNORE INTO BookingCompetitions (BcTournament) VALUES ($tourId)");
     $r = safe_fetch(safe_r_sql("SELECT $col AS v FROM BookingCompetitions WHERE BcTournament = $tourId"));
     $list = array();
-    foreach (explode(',', (string) ($r->v ?? '')) as $s) if (intval($s) > 0) $list[intval($s)] = true;
+    foreach (bk_session_list($r->v ?? '') as $s) $list[$s] = true;
     if ($on) $list[$session] = true; else unset($list[$session]);
     ksort($list);
     safe_w_sql("UPDATE BookingCompetitions SET $col = " . StrSafe_DB(implode(',', array_keys($list))) . "
@@ -298,18 +336,17 @@ function bk_face_svg($tarDescr, $diameter)
 
 /**
  * Saved capabilities of a departure.
- * Returns [target => ['def'=>m, 'min'=>m, 'max'=>m, 'f'=>[TfId,…]]]
+ * Returns [target => ['min'=>m, 'max'=>m, 'f'=>[TfId,…]]]
  * 0 = not set (so no constraint on that axis).
  */
 function bk_caps_get($tourId, $session)
 {
     bk_schema();
-    $rs = safe_r_sql("SELECT BtTarget, BtDistDef, BtDistMin, BtDistMax, BtFaces FROM BookingTargetCaps
+    $rs = safe_r_sql("SELECT BtTarget, BtDistMin, BtDistMax, BtFaces FROM BookingTargetCaps
         WHERE BtTournament = " . intval($tourId) . " AND BtSession = " . intval($session));
     $out = array();
     while ($r = safe_fetch($rs)) {
         $out[intval($r->BtTarget)] = array(
-            'def' => intval($r->BtDistDef),
             'min' => intval($r->BtDistMin),
             'max' => intval($r->BtDistMax),
             'f'   => array_values(array_filter(array_map('intval', explode(',', $r->BtFaces)))),
@@ -322,34 +359,31 @@ function bk_caps_get($tourId, $session)
  * Saves the capabilities of a target.
  *
  * All zero/empty deletes the row: "no constraint" is the same as "no setting", and an empty row
- * must not block assignments. Bounds are reordered when inverted, and the default value is
- * brought back into the range — an inconsistent setting must never produce a target nothing
- * can occupy.
+ * must not block assignments. Bounds are reordered when inverted — an inconsistent setting must
+ * never produce a target nothing can occupy. BtDistDef, a default distance no placement ever read,
+ * is no longer written.
  */
-function bk_caps_set($tourId, $session, $target, $def, $min, $max, $faces)
+function bk_caps_set($tourId, $session, $target, $min, $max, $faces)
 {
     bk_schema();
     $tourId  = intval($tourId);
     $session = intval($session);
     $target  = intval($target);
 
-    $def = max(0, intval($def));
     $min = max(0, intval($min));
     $max = max(0, intval($max));
     if ($min && $max && $min > $max) { $t = $min; $min = $max; $max = $t; }
-    if ($def && $min && $def < $min) $def = $min;
-    if ($def && $max && $def > $max) $def = $max;
 
     $f = array_values(array_unique(array_filter(array_map('intval', (array) $faces))));
     sort($f);
     $f = implode(',', array_slice($f, 0, 20));
 
-    if (!$def && !$min && !$max && $f === '') {
+    if (!$min && !$max && $f === '') {
         safe_w_sql("DELETE FROM BookingTargetCaps
             WHERE BtTournament = $tourId AND BtSession = $session AND BtTarget = $target");
         return;
     }
-    $set = "BtDistDef = $def, BtDistMin = $min, BtDistMax = $max, BtFaces = " . StrSafe_DB($f);
+    $set = "BtDistMin = $min, BtDistMax = $max, BtFaces = " . StrSafe_DB($f);
     safe_w_sql("INSERT INTO BookingTargetCaps SET BtTournament = $tourId, BtSession = $session,
         BtTarget = $target, $set ON DUPLICATE KEY UPDATE $set");
 }
@@ -367,8 +401,35 @@ function bk_caps_copy($tourId, $from, $to)
 {
     bk_caps_clear($tourId, $to);
     foreach (bk_caps_get($tourId, $from) as $t => $c) {
-        bk_caps_set($tourId, $to, $t, $c['def'], $c['min'], $c['max'], $c['f']);
+        bk_caps_set($tourId, $to, $t, $c['min'], $c['max'], $c['f']);
     }
+}
+
+/**
+ * Copies every setting of the field page from one departure to another: order and direction of the
+ * placement, wishes, distances and faces of the targets.
+ */
+function bk_field_copy($tourId, $from, $to)
+{
+    $from = intval($from);
+    $to = intval($to);
+    bk_caps_copy($tourId, $from, $to);
+    bk_place_order_edit($tourId, function ($list) use ($from, $to) {
+        if (isset($list[$from])) $list[$to] = $list[$from]; else unset($list[$to]);
+        return $list;
+    });
+    $r = safe_fetch(safe_r_sql("SELECT BcPlaceReverse, BcSkipLetter, BcSkipWith FROM BookingCompetitions WHERE BcTournament = " . intval($tourId)));
+    foreach (array('BcPlaceReverse', 'BcSkipLetter', 'BcSkipWith') as $col) {
+        bk_session_list_save($tourId, $col, $to, in_array($from, bk_session_list($r->$col ?? ''), true));
+    }
+}
+
+/** Puts every setting of the field page of a departure back to its default. */
+function bk_field_clear($tourId, $session)
+{
+    bk_caps_clear($tourId, $session);
+    bk_place_order_save($tourId, $session, null, null);
+    foreach (array('BcPlaceReverse', 'BcSkipLetter', 'BcSkipWith') as $col) bk_session_list_save($tourId, $col, $session, false);
 }
 
 /**
@@ -422,11 +483,9 @@ function bk_caps_label($c, $faces)
 {
     if (!$c) return '';
     $p = array();
+    // A target of one distance (what the composition writes) reads "18 m", not a range.
     if (!empty($c['min']) || !empty($c['max'])) {
-        $p[] = ($c['min'] ?: '?') . '–' . ($c['max'] ?: '?') . ' m'
-             . (!empty($c['def']) ? ' (' . bk_t('CapsDefault', $c['def']) . ')' : '');
-    } elseif (!empty($c['def'])) {
-        $p[] = $c['def'] . ' m';
+        $p[] = ($c['min'] === $c['max'] ? $c['min'] : ($c['min'] ?: '?') . '–' . ($c['max'] ?: '?')) . ' m';
     }
     if (!empty($c['f'])) {
         $l = array();

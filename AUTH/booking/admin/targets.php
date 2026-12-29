@@ -161,10 +161,7 @@ function bk_compose_section($tourId, $cfg, $ses)
         list($caps, $who) = $part;
         $w = array();
         foreach ($who as $lab => $n) $w[] = $n . ' ' . $lab;
-        // A target of one distance (what the composition writes) reads "18 m", not a range.
-        $label = $caps ? ($caps['min'] && $caps['min'] === $caps['max']
-            ? bk_caps_label(array('def' => $caps['min'], 'min' => 0, 'max' => 0, 'f' => $caps['f']), $faces)
-            : bk_caps_label($caps, $faces)) : '';
+        $label = bk_caps_label($caps, $faces);
         return '<td>' . ($label !== '' ? bk_e($label) : '<span class="bk-empty-cell">—</span>') . '</td>'
             . '<td>' . ($w ? bk_e(implode(' · ', $w)) : '<span class="bk-empty-cell">—</span>') . '</td>';
     };
@@ -203,13 +200,16 @@ function bk_tp_data($tourId, $cfg)
     foreach (bk_rules_check($tourId, $cfg) as $rc) $d['rules'][intval($rc['depart'])] = $rc;
     $d['waitSes'] = bk_attention_wait_sessions($tourId);
     $d['pending'] = bk_pending_registrations($tourId);
+    $d['verif'] = bk_tp_verification($tourId);
     $wl = bk_waitlist_of_tournament($tourId);
     $d['waiting'] = $wl['waiting'];
 
-    // Online registrations; a suspended one (licence or club) is shown by its waiting row.
-    $d['regs'] = array();
+    // Online registrations; a suspended one (licence or club) is shown by its waiting row. An entry
+    // of the organiser taken over from a new import has a row too ('IMPORT'): shown with those below.
+    $d['regs'] = $d['org'] = array();
     $mates = array();   // licence => [session => entry], to check the "same target as" wishes
-    $rs = safe_r_sql("SELECT BrEnId, BrCreated, BrValidated, BrRequest, BrWantLetter, BrWantWith,
+    $rs = safe_r_sql("SELECT BrEnId, BrByRole, BrCreated, BrValidated, BrRequest, BrWantLetter, BrWantWith, BrEvOpts,
+            DivAthlete, ClAthlete, EnIndFEvent, EnTeamFEvent, EnTeamMixEvent,
             EnId, EnFirstName, EnName, EnCode, EnDivision, EnClass, DivDescription, ClDescription, CoCode, CoName,
             QuSession, QuTarget, QuLetter
         FROM BookingRegistrations
@@ -222,7 +222,30 @@ function bk_tp_data($tourId, $cfg)
         WHERE BrTournament = $tourId AND COALESCE(BrLicHold, 0) = 0
         ORDER BY QuSession, BrCreated, BrId");
     while ($r = safe_fetch($rs)) {
-        $d['regs'][] = $r;
+        if ($r->BrByRole !== 'IMPORT') $d['regs'][] = $r;
+        elseif (intval($r->DivAthlete) && intval($r->ClAthlete)) $d['org'][] = $r;
+    }
+    // The archers the organiser entered in ianseo (division and class of athletes, as in ianseo's own
+    // page of divisions and classes), with the wishes noted for them (lib/orgwishes.php).
+    $rs = safe_r_sql("SELECT 0 AS BrEnId, 'IMPORT' AS BrByRole, '' AS BrCreated, 1 AS BrValidated, '' AS BrRequest, NULL AS BrEvOpts,
+            EnIndFEvent, EnTeamFEvent, EnTeamMixEvent,
+            EnId, EnFirstName, EnName, EnCode, EnDivision, EnClass, DivDescription, ClDescription, CoCode, CoName,
+            QuSession, QuTarget, QuLetter
+        FROM Entries
+        INNER JOIN Qualifications ON QuId = EnId
+        INNER JOIN Divisions ON DivTournament = EnTournament AND DivId = EnDivision AND DivAthlete = 1
+        INNER JOIN Classes ON ClTournament = EnTournament AND ClId = EnClass AND ClAthlete = 1
+        LEFT JOIN Countries ON CoId = EnCountry
+        LEFT JOIN BookingRegistrations ON BrEnId = EnId
+        WHERE EnTournament = $tourId AND BrId IS NULL");
+    $wishes = null;
+    while ($r = safe_fetch($rs)) {
+        if ($wishes === null) $wishes = bk_org_wishes($tourId);
+        $r->BrWantLetter = $wishes[intval($r->EnId)]['letter'] ?? '';
+        $r->BrWantWith = $wishes[intval($r->EnId)]['with'] ?? '';
+        $d['org'][] = $r;
+    }
+    foreach (array_merge($d['regs'], $d['org']) as $r) {
         $w = bk_clean_licence($r->BrWantWith ?? '');
         if ($w !== '') $mates[$w] = array();
     }
@@ -239,6 +262,10 @@ function bk_tp_data($tourId, $cfg)
         while ($r = safe_fetch($rs)) $mates[bk_clean_licence($r->EnCode)][intval($r->QuSession)] = $r;
     }
     $d['mates'] = $mates;
+    // Events with a choice at the registration, by category; the switches are read only if there are any.
+    $d['duels'] = bk_ev_duel_cats($tourId);
+    $d['teams'] = bk_ev_team_kinds($tourId);
+    $d['switches'] = $d['duels'] || $d['teams'] ? bk_ev_switches($tourId) : array();
     $d['flags'] = bk_comp_finished($tourId) ? 0 : bk_attention_flags($d['rules'], $d['waitSes'], count($d['pending']));
     return $d;
 }
@@ -325,12 +352,52 @@ function bk_tp_block_assign($tourId, $cfg, $d)
         . '<div class="bk-tp-pane" data-tp-pane="sum">' . $sum . '</div>' . $panes . $foot . '</div>';
 }
 
+/** Page of ianseo's own check of the participants (French set of rules), under the root of the site. */
+const BK_TP_VERIF = 'Modules/Sets/FR/Modules/Verification/Verification';
+
+/**
+ * What that page finds wrong, read through its own class, so that both always say the same:
+ * [departure => [text key => rows]]. null when ianseo does not offer it for this competition (same
+ * condition as its menu, Modules/Sets/FR/menu.php) or no longer has it.
+ */
+function bk_tp_verification($tourId)
+{
+    global $CFG;
+    $file = $CFG->DOCUMENT_PATH . BK_TP_VERIF . '.class.php';
+    if (($_SESSION['TourLocRule'] ?? '') !== 'FR' || intval($_SESSION['TourId'] ?? 0) !== intval($tourId) || !is_file($file)) return null;
+    require_once $file;
+    if (!class_exists('Verification')) return null;
+    $check = new Verification();
+    $out = array();
+    foreach (array('getAnomalies' => '', 'getDoublons' => 'TgVerifTwice', 'getObligatoires' => 'TgVerifCat',
+                   'getCibles' => 'TgVerifTarget', 'getCiblesDupliquees' => 'TgVerifShared') as $read => $key) {
+        $rs = method_exists($check, $read) ? $check->$read() : false;
+        while ($rs && ($r = safe_fetch($rs))) {
+            // The event switch: off on the first shoot may be the archer's choice, on again on a next one is not.
+            $k = $key !== '' ? $key : (intval($r->FinaleInd ?? 0) ? 'TgVerifYes' : 'TgVerifNo');
+            $ses = intval($r->Depart ?? 0);
+            $out[$ses][$k] = ($out[$ses][$k] ?? 0) + 1;
+        }
+    }
+    return $out;
+}
+
+/** The warning of a departure, a link to that page; what it found is in the tooltip. */
+function bk_tp_verif_link($found)
+{
+    global $CFG;
+    if (!$found) return '';
+    $lines = array(bk_t('TgVerif'));
+    foreach ($found as $k => $n) $lines[] = '• ' . bk_t($k, $n);
+    return ' <a class="bk-tp-verif" href="' . bk_e($CFG->ROOT_DIR . BK_TP_VERIF . '.php') . '" title="' . bk_e(implode("\n", $lines)) . '">⚠️ ' . array_sum($found) . '</a>';
+}
+
 /** Block 2, "Check of the rules": occupancy, clubs, targets, places per target, verdict. */
 function bk_tp_block_rules($tourId, $cfg, $d)
 {
     $out = '<div class="bk-sec" id="bk-tp-rules">' . bk_tp_title('h2', bk_t('TgRulesTitle'), 'rules', bk_t('TgRulesHint', array(
         'max' => intval($cfg->BcMaxPerClubPerTarget), 'clubs' => intval($cfg->BcMinClubsPerSession),
-        'targets' => intval($cfg->BcMinTargetsPerSession ?? 6))));
+        'targets' => intval($cfg->BcMinTargetsPerSession ?? 6))) . ($d['verif'] === null ? '' : ' ' . bk_e(bk_t('TgVerifHint'))));
     if (!$d['sessions']) return $out . '<p class="bk-hint">' . bk_e(bk_t('TgNoSession')) . '</p></div>';
     $pill = function ($ok, $text) {
         return '<span class="bk-pill ' . ($ok ? 'bk-pill-ok' : 'bk-pill-ko') . '">' . bk_e($text) . '</span>';
@@ -341,16 +408,18 @@ function bk_tp_block_rules($tourId, $cfg, $d)
     foreach ($d['sessions'] as $s) {
         $o = intval($s->SesOrder);
         $c = $d['rules'][$o] ?? null;
+        $verif = bk_tp_verif_link($d['verif'][$o] ?? array());
+        unset($d['verif'][$o]);
         $out .= '<tr><td>' . bk_e($o . ($s->SesName ? ' — ' . $s->SesName : '')) . '</td>'
             . '<td>' . bk_tp_gauge(intval($s->Pris), intval($s->Places)) . '</td>';
         if (!$c) {   // nobody on the departure yet
             $out .= '<td>—</td><td>— / ' . intval($s->SesTar4Session) . '</td><td>' . intval($s->SesAth4Target) . '</td><td><span class="bk-hint">'
-                . bk_e(bk_t('TgNobody')) . '</span></td></tr>';
+                . bk_e(bk_t('TgNobody')) . '</span>' . $verif . '</td></tr>';
             continue;
         }
         $out .= '<td>' . intval($c['clubs']) . ' ' . $pill($c['clubsOk'], bk_t('TgMinClubs', intval($c['minClubs']))) . '</td>'
             . '<td>' . intval($c['remplies']) . ' / ' . intval($s->SesTar4Session) . ' ' . $pill($c['targetsOk'], bk_t('TgMinClubs', intval($c['minTargets']))) . '</td>'
-            . '<td>' . intval($s->SesAth4Target) . '</td><td>' . $pill($c['ok'], bk_t($c['ok'] ? 'TgCompliant' : 'TgToFix'));
+            . '<td>' . intval($s->SesAth4Target) . '</td><td>' . $pill($c['ok'], bk_t($c['ok'] ? 'TgCompliant' : 'TgToFix')) . $verif;
         $li = '';
         if (!$c['clubsOk']) $li .= '<li>' . bk_e(bk_t('AcLessClubs', intval($c['minClubs']))) . '</li>';
         if (!$c['targetsOk']) $li .= '<li>' . bk_e(bk_t('TgMinTargets', array('n' => intval($c['remplies']), 'min' => intval($c['minTargets'])))) . '</li>';
@@ -368,14 +437,99 @@ function bk_tp_block_rules($tourId, $cfg, $d)
         foreach ($c['moities'] as $t) $out .= '<div class="bk-hint">' . bk_e(bk_t('TgHalfMixed', intval($t))) . '</div>';
         $out .= '</td></tr>';
     }
-    return $out . '</table></div>';
+    $out .= '</table>';
+    // What is left: participants on no departure of the table.
+    $rest = array();
+    foreach ($d['verif'] ?? array() as $found) foreach ($found as $k => $n) $rest[$k] = ($rest[$k] ?? 0) + $n;
+    if ($rest) $out .= '<p class="bk-hint">' . bk_e(bk_t('TgVerifNoSes')) . bk_tp_verif_link($rest) . '</p>';
+    return $out . '</div>';
 }
 
 /**
- * Block 3, "Registrations": the online registrations and the waiting rows (yellow), filtered by
+ * Who takes part in the duels and the team events, for the table of the registrations. Returns
+ * null when the competition offers none of them, else a function (category 'DIV|CLS', choices of
+ * the archer or null, switches of their entry or null while they wait) => cell, on two lines at
+ * most: the individual duels, then the team events. With an entry number ($enId, an organiser's entry),
+ * yes / no lists instead, one per line. What differs from the default (duels: yes,
+ * team: no) stands out; a "no" nobody asked for (outside the championship's area) does not.
+ */
+function bk_tp_duels_cell($d)
+{
+    $kinds = $d['duels'] ? array('ind' => true) : array();
+    foreach ($d['teams'] as $k) $kinds += $k;
+    if (!$kinds) return null;
+    return function ($cat, $opts, $sw, $enId = 0) use ($d, $kinds) {
+        $say = function ($label, $yes, $strong, $kind) use ($kinds, $enId) {
+            if ($enId) {
+                $h = '<label class="bk-tp-ev">' . (count($kinds) > 1 ? bk_e($label) . ' ' : '') . '<select data-tp-org="' . $kind . '" data-enid="' . intval($enId) . '"'
+                    . (count($kinds) > 1 ? '' : ' aria-label="' . bk_e(bk_t('TgDuels')) . '"') . '>';
+                foreach (array(1 => 'TgDuelYes', 0 => 'TgDuelNo') as $v => $k) $h .= '<option value="' . $v . '"' . ($yes === (bool) $v ? ' selected' : '') . '>' . bk_e(bk_t($k)) . '</option>';
+                return $h . '</select></label>';
+            }
+            return (count($kinds) > 1 ? bk_e($label) . ' : ' : '')
+                . '<span class="' . ($strong ? ($yes ? 'bk-ev-in' : 'bk-ev-out') : 'bk-tp-sub') . '">' . bk_e(bk_t($yes ? 'TgDuelYes' : 'TgDuelNo')) . '</span>';
+        };
+        $o = intval($opts);
+        $lines = array();
+        if (!empty($d['duels'][$cat])) {
+            $yes = $sw ? intval($sw->EnIndFEvent) === 1 : !($o & BK_EV_NOFINALS);
+            $lines[] = $say(bk_t('TgDuelInd'), $yes, !$yes && ($opts === null || ($o & BK_EV_NOFINALS)), 'ind');
+        }
+        $team = array();
+        foreach (array('team' => array('EvTagTeam', 'EnTeamFEvent', BK_EV_TEAM), 'mix' => array('MnMixed', 'EnTeamMixEvent', BK_EV_MIX)) as $k => $x) {
+            if (empty($d['teams'][$cat][$k])) continue;
+            $yes = $sw ? intval($sw->{$x[1]}) === 1 : ($o & $x[2]) !== 0;
+            $team[] = $say(bk_t($x[0]), $yes, $yes, $k);
+        }
+        if ($team) $lines[] = implode($enId ? '' : ' · ', $team);
+        return implode($enId ? '' : '<br>', $lines);
+    };
+}
+
+/**
+ * The two wishes of an organiser's entry, as lists to choose from: [position, "same target as"].
+ * The second one comes with its present choice only; the script fills it when it is opened, from the
+ * archers of the departure (bk_tp_mates): written in every row, they would weigh far more than the table.
+ */
+function bk_tp_wish_edit($enId, $ses, $rhythm, $club, $letter, $with, $withName, $use)
+{
+    $open = function ($field, $title, $more = '') use ($enId, $ses, $use) {
+        return '<select data-tp-org="' . $field . '" data-enid="' . intval($enId) . '" data-ses="' . intval($ses) . '"' . $more . ' aria-label="' . bk_e(bk_t($title)) . '"'
+            . ($use[$field] ? '' : ' class="bk-tp-sub" title="' . bk_e(bk_t('TgWishOff')) . '"') . '><option value="">—</option>';
+    };
+    $letters = bk_org_letters($rhythm);
+    if ($letter !== '' && !in_array($letter, $letters, true)) $letters[] = $letter;
+    $pos = $open('letter', 'TgWishPos');
+    foreach ($letters as $l) $pos .= '<option' . ($l === $letter ? ' selected' : '') . '>' . bk_e($l) . '</option>';
+    $mate = $open('with', 'TgWishWith', ' data-club="' . bk_e($club) . '"');
+    if ($with !== '') $mate .= '<option value="' . bk_e($with) . '" selected>' . bk_e($withName) . '</option>';
+    return array($pos . '</select>', $mate . '</select>');
+}
+
+/** Archers of each departure for the "same target as" lists: {departure: [[licence, name, club, EnId]…]}, by name. */
+function bk_tp_mates($tourId)
+{
+    $out = array();
+    $rs = safe_r_sql("SELECT EnId, EnCode, EnFirstName, EnName, CoCode, CoName, QuSession
+        FROM Entries
+        INNER JOIN Qualifications ON QuId = EnId
+        LEFT JOIN Countries ON CoId = EnCountry
+        WHERE EnTournament = " . intval($tourId) . " AND EnAthlete = 1 AND EnCode <> '' AND QuSession > 0
+        ORDER BY EnFirstName, EnName, EnId");
+    while ($r = safe_fetch($rs)) {
+        $out[intval($r->QuSession)][] = array(bk_clean_licence($r->EnCode), trim($r->EnFirstName . ' ' . $r->EnName), (string) ($r->CoName ?: $r->CoCode), intval($r->EnId));
+    }
+    return $out;
+}
+
+/**
+ * Block 3, "Registrations": the online registrations, the organiser's own entries (after them in
+ * each departure, their wishes and events open to change) and the waiting rows (yellow), filtered by
  * the boxes above the table (assets/targets.js), with the organiser's actions: remove a
  * registration (the archer may register again), validate or refuse a waiting one when a place is
  * free — "waiting for a place" otherwise, nothing to do.
+ * Every row is written on two lines (date / time, name / first name, bow / class, departure /
+ * target): the columns stay narrow enough for one screen.
  */
 function bk_tp_block_regs($tourId, $cfg, $d, $canRegs)
 {
@@ -387,6 +541,13 @@ function bk_tp_block_regs($tourId, $cfg, $d, $canRegs)
     foreach ($d['waiting'] as $w) {
         $items[] = array('ses' => intval($w->BwSession) ?: 999, 'at' => (string) $w->BwCreated, 'kind' => 'wait', 'r' => $w);
     }
+    // The organiser's entries have no date: after the others of their departure, by name.
+    usort($d['org'], function ($a, $b) {
+        return strcasecmp($a->EnFirstName . ' ' . $a->EnName, $b->EnFirstName . ' ' . $b->EnName) ?: intval($a->EnId) <=> intval($b->EnId);
+    });
+    foreach ($d['org'] as $i => $r) {
+        $items[] = array('ses' => intval($r->QuSession) ?: 999, 'at' => sprintf('z%06d', $i), 'kind' => 'org', 'r' => $r);
+    }
     usort($items, function ($a, $b) {
         return $a['ses'] <=> $b['ses'] ?: strcmp($a['at'], $b['at']);
     });
@@ -394,7 +555,7 @@ function bk_tp_block_regs($tourId, $cfg, $d, $canRegs)
 
     $out = '<div class="bk-sec" id="bk-tp-regs"><div class="bk-sec-head">' . bk_tp_title('h2', bk_t('TgRequestsTitle'), 'regs', bk_e(bk_t('TgRequestsHint')))
         . '<span class="bk-tp-filters">'
-        . '<label><input type="checkbox" data-tp-filter="ok" checked> ' . bk_e(bk_t('TpShowValid')) . ' (' . (count($d['regs']) - count($d['pending'])) . ')</label>'
+        . '<label><input type="checkbox" data-tp-filter="ok" checked> ' . bk_e(bk_t('TpShowValid')) . ' (' . (count($d['regs']) - count($d['pending']) + count($d['org'])) . ')</label>'
         . '<label><input type="checkbox" data-tp-filter="wait" checked> ' . bk_e(bk_t('TpShowWait')) . ' (' . $nWait . ')</label>'
         . '<label><input type="checkbox" data-tp-filter="free"> ' . bk_e(bk_t('TgOnlyFree')) . '</label></span></div>';
     if (!$items) return $out . '<p class="bk-hint">' . bk_e(bk_t('TgNobody')) . '</p></div>';
@@ -407,55 +568,86 @@ function bk_tp_block_regs($tourId, $cfg, $d, $canRegs)
     };
     $dash = '<span class="bk-empty-cell">—</span>';
     $mates = $d['mates'];
+    $two = function ($a, $b) {
+        return implode('<br>', array_map('bk_e', array_filter(array(trim((string) $a), trim((string) $b)), 'strlen')));   // bytes: empty or not
+    };
+    // A wish the organiser does not take into account: neither met nor unmet, greyed.
+    $off = '<span class="bk-tp-sub" title="' . bk_e(bk_t('TgWishOff')) . '">';
+    $duels = bk_tp_duels_cell($d);
+    // A bow registered online too: its duels and team events are the archer's choice.
+    $online = array();
+    foreach ($d['regs'] as $r) $online[$r->EnCode . '|' . $r->EnDivision] = true;
+    $rhythm = array();
+    foreach ($d['sessions'] as $s) $rhythm[intval($s->SesOrder)] = intval($s->SesAth4Target);
+    $whenFmt = explode(' ', bk_t('CpWhenFmt'));   // the date first, the time last
+    $cols = array('TgRegAt', 'ColArcher', 'Licence', 'Club', 'SsCategory', 'TgPlace', 'TgWishPos', 'TgWishWith', 'TgDuels', 'TgRequest', 'TgActions');
+    if (!$duels) $cols = array_diff($cols, array('TgDuels'));
     $out .= '<table class="bk-t bk-tp-regt"><tr>';
-    foreach (array('TgRegAt', 'ColArcher', 'Licence', 'Club', 'SsCategory', 'SsDeparture', 'SsTarget', 'TgWishPos', 'TgWishWith', 'TgRequest', 'TgActions') as $k) {
-        $out .= '<th>' . bk_e(bk_t($k)) . '</th>';
-    }
+    foreach ($cols as $k) $out .= '<th>' . bk_e(bk_t($k)) . '</th>';
     $out .= '</tr>';
     foreach ($items as $it) {
         $r = $it['r'];
         $wait = $it['kind'] === 'wait';
         if ($wait) {
             $name = trim($r->LueFamilyName . ' ' . $r->LueName);
+            $name2 = $two($r->LueFamilyName, $r->LueName);
             $lic = $r->BwLicence;
             $club = (string) $r->LueCoDescr;
-            $cat = ($r->DivDescription ?: $r->BwDivision) . ' / ' . ($r->ClDescription ?: $r->BwClass);
+            $cat = $two($r->DivDescription ?: $r->BwDivision, $r->ClDescription ?: $r->BwClass);
+            $ev = $duels ? $duels($r->BwDivision . '|' . $r->BwClass, $r->BwEvOpts ?? 0, null) : '';
             $ses = intval($r->BwSession);
             $tgt = 0; $tl = '';
             $letterW = $r->BwWantLetter; $withW = $r->BwWantWith; $req = (string) $r->BwRequest;
             $selfId = 0;
         } else {
             $name = trim($r->EnFirstName . ' ' . $r->EnName);
+            $name2 = $two($r->EnFirstName, $r->EnName);
             $lic = $r->EnCode;
             $club = $r->CoName ?: $r->CoCode;
-            $cat = ($r->DivDescription ?: $r->EnDivision) . ' / ' . ($r->ClDescription ?: $r->EnClass);
+            $cat = $two($r->DivDescription ?: $r->EnDivision, $r->ClDescription ?: $r->EnClass);
+            $bow = $r->EnCode . '|' . $r->EnDivision;
+            $ev = $duels ? $duels($r->EnDivision . '|' . $r->EnClass, $r->BrEvOpts, $d['switches'][$bow] ?? $r,
+                $it['kind'] === 'org' && $canRegs && empty($online[$bow]) ? intval($r->EnId) : 0) : '';
             $ses = intval($r->QuSession);
             $tgt = intval($r->QuTarget); $tl = (string) $r->QuLetter;
             $letterW = $r->BrWantLetter; $withW = $r->BrWantWith; $req = (string) $r->BrRequest;
             $selfId = intval($r->EnId);
         }
+        $use = bk_place_wishes($cfg, $ses);
         // bytes: target letters are ASCII
         $letter = strtoupper(trim((string) $letterW));
-        $pos = $letter === '' ? '' : bk_e($letter) . ($wait ? '' : $mark($tgt > 0 && strtoupper($tl) === $letter));
+        $pos = $letter === '' ? '' : (!$use['letter'] ? $off . bk_e($letter) . '</span>'
+            : bk_e($letter) . ($wait ? '' : $mark($tgt > 0 && strtoupper($tl) === $letter)));
         $with = '';
         $wl = bk_clean_licence($withW ?? '');
         if ($wl !== '') {
             $m = $mates[$wl][$ses] ?? (!empty($mates[$wl]) ? reset($mates[$wl]) : null);
-            $with = $m ? bk_e(trim($m->EnFirstName . ' ' . $m->EnName)) : bk_e($wl);
-            if (!$wait) {
-                $with .= $mark($m && intval($m->EnId) !== $selfId && intval($m->QuSession) === $ses && $tgt > 0 && intval($m->QuTarget) === $tgt);
+            $with = $m ? $two($m->EnFirstName, $m->EnName) : bk_e($wl);
+            $withName = $m ? trim($m->EnFirstName . ' ' . $m->EnName) : $wl;
+            $withOk = '';
+            if (!$use['with']) {
+                $with = $off . $with . '</span>';
+            } elseif (!$wait) {
+                $withOk = $mark($m && intval($m->EnId) !== $selfId && intval($m->QuSession) === $ses && $tgt > 0 && intval($m->QuTarget) === $tgt);
+                $with .= $withOk;
             }
+        }
+        if ($it['kind'] === 'org' && $canRegs && isset($rhythm[$ses])) {
+            $edit = bk_tp_wish_edit($selfId, $ses, $rhythm[$ses], (string) $club, $letter, $wl, $wl === '' ? '' : $withName, $use);
+            $pos = $edit[0] . ($letter === '' || !$use['letter'] ? '' : $mark($tgt > 0 && strtoupper($tl) === $letter));   // bytes: ASCII letter
+            $with = $edit[1] . ($wl === '' ? '' : $withOk);
         }
         $when = DateTime::createFromFormat('Y-m-d H:i:s', $it['at']);
 
         $act = '';
         if ($canRegs) {
-            if ($it['kind'] === 'reg') {
-                $act = bk_tp_form(array('action' => 'unreg', 'enid' => intval($r->EnId)), bk_t('TpUnreg'), 'bk-btn', bk_t('TpUnregConfirm', $name));
+            if ($it['kind'] === 'reg' || $it['kind'] === 'org') {
+                $act = bk_tp_form(array('action' => 'unreg', 'enid' => intval($r->EnId)), bk_t('TpUnreg'), 'bk-btn',
+                    bk_t($it['kind'] === 'org' ? 'TpUnregConfirmOrg' : 'TpUnregConfirm', $name));
             } elseif ($it['kind'] === 'pend') {
                 $act = bk_tp_form(array('action' => 'validate', 'enid' => intval($r->EnId)), bk_t('TpValidate'), 'bk-btn bk-btn-ok')
                     . bk_tp_form(array('action' => 'pend_refuse', 'enid' => intval($r->EnId)), bk_t('TpRefuse'), 'bk-btn bk-btn-ko', bk_t('TpRefuseConfirm', $name));
-            } else {
+            } elseif ($wait) {
                 $to = intval($d['waitSes'][intval($r->BwId)] ?? 0);
                 if ($to > 0) {
                     $act = bk_tp_form(array('action' => 'wait_ok', 'w' => intval($r->BwId), 'session' => $to), bk_t('TpValidate'), 'bk-btn bk-btn-ok')
@@ -466,17 +658,24 @@ function bk_tp_block_regs($tourId, $cfg, $d, $canRegs)
             }
         }
         $below = $wait && bk_waitlist_below_minimum($tourId, $cfg, $r);
-        $out .= '<tr data-k="' . ($it['kind'] === 'reg' ? 'ok' : 'wait') . '"' . ($wait || $it['kind'] === 'pend' ? ' class="bk-tp-wait"' : '')
+        if ($it['kind'] === 'org') $date = '<span class="bk-tp-sub">' . bk_e(bk_t('TgByOrg')) . '</span>';
+        else $date = $when ? bk_e($when->format($whenFmt[0])) . '<div class="bk-tp-r">' . bk_e($when->format(end($whenFmt))) . '</div>' : bk_e($it['at']);
+        $out .= '<tr data-k="' . ($it['kind'] === 'reg' || $it['kind'] === 'org' ? 'ok' : 'wait') . '"' . ($wait || $it['kind'] === 'pend' ? ' class="bk-tp-wait"' : '')
             . (trim($req) === '' ? ' data-nofree="1"' : '') . '>'
-            . '<td style="white-space:nowrap">' . bk_e($when ? $when->format(bk_t('CpWhenFmt')) : $it['at']) . '</td>'
-            . '<td>' . bk_e($name) . '</td><td>' . bk_e($lic) . '</td><td>' . bk_e($club) . '</td>'
-            . '<td>' . bk_e($cat) . ($below ? ' <span class="bk-pill bk-pill-warn">' . bk_e(bk_t('AcWaitBelowMin')) . '</span>' : '') . '</td>'
-            . '<td>' . bk_e($ses ? bk_t('DepCap', $ses) : bk_t('AcAnyDep')) . '</td>'
-            . '<td>' . ($tgt > 0 ? bk_e($tgt . $tl) : $dash) . '</td>'
-            . '<td style="white-space:nowrap">' . $pos . '</td><td>' . $with . '</td>'
+            . '<td class="bk-nw">' . $date . '</td>'
+            . '<td class="bk-nw">' . $name2 . '</td><td>' . bk_e($lic) . '</td><td>' . bk_e($club) . '</td>'
+            . '<td class="bk-nw">' . $cat . ($below ? ' <span class="bk-pill bk-pill-warn">' . bk_e(bk_t('AcWaitBelowMin')) . '</span>' : '') . '</td>'
+            . '<td class="bk-nw">' . bk_e($ses ? bk_t('DepCap', $ses) : bk_t('AcAnyDep')) . '<div class="bk-tp-r">' . ($tgt > 0 ? '<b>' . bk_e($tgt . $tl) . '</b>' : $dash) . '</div></td>'
+            . '<td class="bk-nw">' . $pos . '</td><td class="bk-nw">' . $with . '</td>'
+            . ($duels ? '<td class="bk-nw">' . $ev . '</td>' : '')
             . '<td>' . nl2br(bk_e($req)) . '</td><td class="bk-tp-act">' . ($act !== '' ? $act : $dash) . '</td></tr>';
     }
     $out .= '</table>';
+    if ($canRegs && $d['org']) {
+        // What the script needs to fill the lists and send a choice.
+        $out .= '<form method="post" id="bk-tp-org" hidden data-mates="' . bk_e(json_encode(bk_tp_mates($tourId), JSON_UNESCAPED_UNICODE)) . '">'
+            . bk_csrf_field() . '<input type="hidden" name="action" value="org_set"></form>';
+    }
     if ($canRegs && count($d['pending']) > 1) {
         $out .= bk_tp_form(array('action' => 'validate_all'), bk_t('TgValidateAll', count($d['pending'])), 'bk-btn', bk_t('TgValidateAllConfirm'), 'display:block;margin:6px 0 0');
     }
@@ -567,7 +766,7 @@ function bk_tp_action($tourId, &$cfg, $post, $canRegs)
         return array(bk_t(!empty($post['on']) ? 'TgLockOn' : 'TgLockOff', $ses), '');
     }
     if (IsBlocked(BIT_BLOCK_PARTICIPANT)) return array('', bk_t('TgLocked'));
-    $regActs = array('validate', 'validate_all', 'pend_refuse', 'unreg', 'wait_ok', 'wait_no');
+    $regActs = array('validate', 'validate_all', 'pend_refuse', 'unreg', 'wait_ok', 'wait_no', 'org_set');
     if (in_array($act, $regActs, true) && !$canRegs) return array('', bk_t('TpNoRight'));
 
     switch ($act) {
@@ -594,8 +793,23 @@ function bk_tp_action($tourId, &$cfg, $post, $canRegs)
             return array(bk_t('TgValidatedN', bk_validate_all($tourId, $cfg)), '');
         case 'pend_refuse':
         case 'unreg':
+            $own = $act === 'unreg' && bk_org_entry($tourId, intval($post['enid'] ?? 0));
             $r = bk_reg_org_unregister($tourId, intval($post['enid'] ?? 0));
-            return !empty($r['ok']) ? array(bk_t($act === 'unreg' ? 'TpUnregDone' : 'TpRefused'), '') : array('', (string) $r['msg']);
+            return !empty($r['ok']) ? array(bk_t($own ? 'TpUnregDoneOrg' : ($act === 'unreg' ? 'TpUnregDone' : 'TpRefused')), '') : array('', (string) $r['msg']);
+        case 'org_set':
+            // A wish, or the duels and team events, of an organiser's entry.
+            // The adoption check first: after a new import, the wish belongs in the row it gives the entry.
+            require_once dirname(__DIR__) . '/lib/adopt.php';
+            bk_adopt_check($tourId);
+            $field = (string) ($post['field'] ?? '');
+            $enId = intval($post['enid'] ?? 0);
+            if (!in_array($field, array('letter', 'with'), true)) {
+                $bad = bk_org_event_save($tourId, $enId, $field, !empty($post['value']));
+                return $bad === '' ? array(bk_t('TpEvSaved'), '') : array('', $bad);
+            }
+            if (!bk_org_wish_save($tourId, $enId, $field, (string) ($post['value'] ?? ''))) return array('', bk_t('TpWishBad'));
+            $r = safe_fetch(safe_r_sql("SELECT QuSession FROM Qualifications WHERE QuId = $enId"));
+            return array(bk_t(bk_place_wishes($cfg, intval($r->QuSession ?? 0))[$field] ? 'TpWishSaved' : 'TpWishSavedOff'), '');
         case 'wait_ok':
             $r = bk_wait_validate($tourId, intval($post['w'] ?? 0), $ses);
             return !empty($r['ok']) ? array(bk_t('TpValidatedWait'), '') : array('', (string) $r['msg']);
@@ -659,6 +873,8 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 #bkadm .bk-pill { display:inline-block; padding:1px 8px; border-radius:5px; font-size:12px; }
 #bkadm .bk-pill-ok { background:#d2f4cd; border:1px solid #75ae77; color:#04ac0b; }
 #bkadm .bk-pill-ko { background:#ffd6db; border:1px solid #bb7575; color:#a80000; }
+#bkadm .bk-tp-verif { white-space:nowrap; text-decoration:none; font-weight:700; color:#cb8137; margin-left:4px; }
+#bkadm .bk-tp-verif:hover { text-decoration:underline; }
 #bkadm .bk-pill-warn { background:#fdf0e6; border:1px solid #cb8137; color:#cb8137; }
 #bkadm .bk-hint { font-size:12px; color:#7d8183; margin:6px 0 0; }
 #bkadm td .bk-hint { margin:0; }
@@ -688,6 +904,18 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 #bkadm .bk-tp-filters label { cursor:pointer; }
 #bkadm tr.bk-tp-wait td { background:#fff6cc; }
 #bkadm td.bk-tp-act { white-space:nowrap; }
+#bkadm table.bk-tp-regt { line-height:1.3; }
+#bkadm table.bk-tp-regt th, #bkadm table.bk-tp-regt td { padding:3px 6px; }
+#bkadm .bk-tp-regt td:nth-child(4) { min-width:130px; }
+#bkadm .bk-tp-regt td.bk-nw { white-space:nowrap; }
+#bkadm .bk-tp-r { text-align:right; }
+#bkadm .bk-tp-regt select { font:inherit; font-size:12px; max-width:150px; padding:1px 2px; }
+#bkadm .bk-tp-regt select[data-tp-org="letter"] { width:44px; }
+#bkadm .bk-tp-ev { display:flex; justify-content:space-between; align-items:center; gap:6px; }
+/* Validate above refuse: one waiting row must not widen the column of every other. */
+#bkadm .bk-tp-regt td.bk-tp-act .bk-btn { display:block; width:100%; padding:2px 8px; }
+#bkadm .bk-ev-out { color:#cb8137; font-weight:700; }
+#bkadm .bk-ev-in { font-weight:700; }
 #bkadm #bk-tp-regs.bk-hide-ok tr[data-k="ok"], #bkadm #bk-tp-regs.bk-hide-wait tr[data-k="wait"],
 #bkadm #bk-tp-regs.bk-only-free tr[data-nofree] { display:none; }
 /* Places left per category: folded, the grid of the Restrictions, read only. */

@@ -11,7 +11,7 @@
  * already" — otherwise the ALTER fails on a new installation and stops the whole function.
  */
 
-if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 62);
+if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 63);
 
 // Every library of the module loads this file: the right "now" and the texts come with it.
 require_once __DIR__ . '/clock.php';
@@ -1044,6 +1044,26 @@ function bk_schema()
             SET EnIocCode = ToIocCode, EnTimestamp = EnTimestamp
             WHERE EnIocCode = '' AND ToIocCode <> ''");
     }
+
+    // v63 — departures ("2,3") where the placement does not take a wish into account: the letter,
+    // the "same target as" (organiser's choice, bk_place_wishes). Default: none, both count everywhere.
+    // BcWishLetter / BcWishWith said whether the archers were offered them: no longer read since v55.
+    bk_colonne('BookingCompetitions', 'BcSkipLetter', "VARCHAR(255) NOT NULL DEFAULT ''");
+    bk_colonne('BookingCompetitions', 'BcSkipWith', "VARCHAR(255) NOT NULL DEFAULT ''");
+    // BookingOrgWishes: the same two wishes for an archer the organiser entered in ianseo, who has no
+    // online registration to hold them (lib/orgwishes.php). Licence, bow and departure: to find the
+    // archer again in a new import of the competition.
+    safe_w_sql("CREATE TABLE IF NOT EXISTS BookingOrgWishes (
+        OwEnId       INT UNSIGNED NOT NULL,
+        OwTournament INT UNSIGNED NOT NULL,
+        OwLicence    VARCHAR(25)  NOT NULL DEFAULT '',
+        OwDivision   VARCHAR(8)   NOT NULL DEFAULT '',
+        OwSession    SMALLINT     NOT NULL DEFAULT 0,
+        OwLetter     VARCHAR(2)   NOT NULL DEFAULT '',
+        OwWith       VARCHAR(25)  NOT NULL DEFAULT '',
+        PRIMARY KEY (OwEnId),
+        KEY OwTournamentIdx (OwTournament)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
     $_SESSION[$flag] = true;
 }

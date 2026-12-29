@@ -335,17 +335,17 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `DELETE FROM` | `LookUpEntries` | `admin/config.php:42` | review scope by hand |
 | `DELETE FROM` | `LookUpEntries` | `admin/index.php:270` | review scope by hand |
 | `DELETE FROM` | `TournamentInvolved` | `anonymise-lib.php:250` | — |
-| `UPDATE` | `Entries` | `anonymise-lib.php:403` | review scope by hand |
-| `DELETE FROM` | `Photos` | `anonymise-lib.php:408` | — |
-| `DELETE FROM` | `ExtraData` | `anonymise-lib.php:410` | — |
-| `UPDATE` | `ExtraData` | `anonymise-lib.php:412` | — |
-| `UPDATE` | `TournamentInvolved` | `anonymise-lib.php:417` | review scope by hand |
-| `UPDATE` | `Entries` | `booking/lib/adopt.php:244` | review scope by hand |
+| `UPDATE` | `Entries` | `anonymise-lib.php:408` | review scope by hand |
+| `DELETE FROM` | `Photos` | `anonymise-lib.php:413` | — |
+| `DELETE FROM` | `ExtraData` | `anonymise-lib.php:415` | — |
+| `UPDATE` | `ExtraData` | `anonymise-lib.php:417` | — |
+| `UPDATE` | `TournamentInvolved` | `anonymise-lib.php:422` | review scope by hand |
+| `UPDATE` | `Entries` | `booking/lib/adopt.php:245` | review scope by hand |
 | `UPDATE` | `IdCardElements` | `booking/lib/bib-colour.php:73` | review scope by hand |
 | `INSERT INTO` | `ModulesParameters` | `booking/lib/bib-colour.php:81` | — |
 | `UPDATE` | `Entries` | `booking/lib/clubmoves.php:94` | review scope by hand |
-| `UPDATE` | `Qualifications` | `booking/lib/compose.php:162` | — |
-| `UPDATE` | `Qualifications` | `booking/lib/compose.php:168` | — |
+| `UPDATE` | `Qualifications` | `booking/lib/compose.php:161` | — |
+| `UPDATE` | `Qualifications` | `booking/lib/compose.php:167` | — |
 | `DELETE FROM` | `LookUpEntries` | `booking/lib/fedlic.php:222` | review scope by hand |
 | `UPDATE` | `Entries` | `booking/lib/licences.php:76` | review scope by hand |
 | `UPDATE` | `Qualifications` | `booking/lib/licences.php:104` | — |
@@ -362,11 +362,11 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `INSERT INTO` | `Countries` | `booking/lib/registration.php:392` | — |
 | `UPDATE` | `Countries` | `booking/lib/registration.php:396` | review scope by hand |
 | `UPDATE` | `Entries` | `booking/lib/registration.php:455` | review scope by hand |
-| `INSERT INTO` | `Entries` | `booking/lib/registration.php:747` | — |
-| `INSERT INTO` | `Qualifications` | `booking/lib/registration.php:754` | — |
+| `INSERT INTO` | `Entries` | `booking/lib/registration.php:750` | — |
+| `INSERT INTO` | `Qualifications` | `booking/lib/registration.php:757` | — |
 | `UPDATE` | `Entries` | `booking/lib/schema.php:1041` | — |
-| `UPDATE` | `Qualifications` | `booking/lib/targets.php:247` | — |
-| `UPDATE` | `Qualifications` | `booking/lib/targets.php:891` | — |
+| `UPDATE` | `Qualifications` | `booking/lib/targets.php:256` | — |
+| `UPDATE` | `Qualifications` | `booking/lib/targets.php:900` | — |
 | `UPDATE` | `Tournament` | `isk-lib.php:91` | review scope by hand |
 | `DELETE FROM` | `IskDevices` | `isk-lib.php:158` | review scope by hand |
 | `UPDATE` | `IskDevices` | `isk-lib.php:317` | review scope by hand |
@@ -421,57 +421,59 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `UPDATE` | `BookingRegistrations` | `anonymise-lib.php:288` | — |
 | `UPDATE` | `BookingRegistrations` | `anonymise-lib.php:289` | — |
 | `UPDATE` | `BookingRegistrations` | `anonymise-lib.php:290` | — |
-| `UPDATE` | `BookingLedger` | `anonymise-lib.php:295` | — |
-| `UPDATE` | `BookingLedger` | `anonymise-lib.php:296` | — |
-| `DELETE FROM` | `BookingPalmares` | `anonymise-lib.php:299` | — |
-| `DELETE FROM` | `BookingWaAthletes` | `anonymise-lib.php:301` | — |
-| `DELETE FROM` | `BookingDelegates` | `anonymise-lib.php:302` | — |
-| `DELETE FROM` | `BookingSeasonGoals` | `anonymise-lib.php:304` | — |
-| `UPDATE IGNORE` | `BookingPayments` | `anonymise-lib.php:306` | — |
-| `DELETE FROM` | `BookingPayments` | `anonymise-lib.php:307` | — |
-| `UPDATE IGNORE` | `BookingShopOrders` | `anonymise-lib.php:310` | — |
-| `DELETE FROM` | `BookingShopOrders` | `anonymise-lib.php:311` | — |
-| `UPDATE` | `ShopOrders` | `anonymise-lib.php:314` | — |
-| `DELETE FROM` | `ShopStaffSessions` | `anonymise-lib.php:317` | — |
-| `UPDATE` | `ShopStaff` | `anonymise-lib.php:319` | — |
-| `UPDATE` | `BookingSurveys` | `anonymise-lib.php:325` | — |
-| `DELETE FROM` | `BookingSurveyVoters` | `anonymise-lib.php:327` | — |
-| `UPDATE` | `BookingSiteSurveys` | `anonymise-lib.php:329` | — |
-| `DELETE FROM` | `BookingSiteVoters` | `anonymise-lib.php:331` | — |
-| `UPDATE` | `BookingLog` | `anonymise-lib.php:333` | — |
-| `UPDATE` | `BookingLog` | `anonymise-lib.php:335` | — |
-| `UPDATE` | `AuthTickets` | `anonymise-lib.php:338` | — |
-| `UPDATE` | `AuthLog` | `anonymise-lib.php:339` | — |
-| `UPDATE` | `BookingClubMoves` | `anonymise-lib.php:341` | — |
-| `UPDATE` | `BookingRefunds` | `anonymise-lib.php:342` | — |
-| `UPDATE` | `BookingReimportConflicts` | `anonymise-lib.php:344` | — |
-| `DELETE FROM` | `BookingChecks` | `anonymise-lib.php:347` | — |
-| `DELETE FROM` | `BookingCheckLog` | `anonymise-lib.php:348` | — |
-| `DELETE FROM` | `BookingWaitlist` | `anonymise-lib.php:386` | — |
-| `DELETE FROM` | `BookingSessions` | `anonymise-lib.php:425` | — |
-| `DELETE FROM` | `BookingClubManagers` | `anonymise-lib.php:428` | — |
-| `DELETE FROM` | `BookingArchers` | `anonymise-lib.php:429` | — |
-| `UPDATE` | `BookingWaitlist` | `anonymise-lib.php:434` | — |
-| `UPDATE` | `BookingWaitlist` | `anonymise-lib.php:435` | — |
+| `DELETE FROM` | `BookingOrgWishes` | `anonymise-lib.php:294` | — |
+| `UPDATE` | `BookingOrgWishes` | `anonymise-lib.php:295` | — |
+| `UPDATE` | `BookingLedger` | `anonymise-lib.php:300` | — |
+| `UPDATE` | `BookingLedger` | `anonymise-lib.php:301` | — |
+| `DELETE FROM` | `BookingPalmares` | `anonymise-lib.php:304` | — |
+| `DELETE FROM` | `BookingWaAthletes` | `anonymise-lib.php:306` | — |
+| `DELETE FROM` | `BookingDelegates` | `anonymise-lib.php:307` | — |
+| `DELETE FROM` | `BookingSeasonGoals` | `anonymise-lib.php:309` | — |
+| `UPDATE IGNORE` | `BookingPayments` | `anonymise-lib.php:311` | — |
+| `DELETE FROM` | `BookingPayments` | `anonymise-lib.php:312` | — |
+| `UPDATE IGNORE` | `BookingShopOrders` | `anonymise-lib.php:315` | — |
+| `DELETE FROM` | `BookingShopOrders` | `anonymise-lib.php:316` | — |
+| `UPDATE` | `ShopOrders` | `anonymise-lib.php:319` | — |
+| `DELETE FROM` | `ShopStaffSessions` | `anonymise-lib.php:322` | — |
+| `UPDATE` | `ShopStaff` | `anonymise-lib.php:324` | — |
+| `UPDATE` | `BookingSurveys` | `anonymise-lib.php:330` | — |
+| `DELETE FROM` | `BookingSurveyVoters` | `anonymise-lib.php:332` | — |
+| `UPDATE` | `BookingSiteSurveys` | `anonymise-lib.php:334` | — |
+| `DELETE FROM` | `BookingSiteVoters` | `anonymise-lib.php:336` | — |
+| `UPDATE` | `BookingLog` | `anonymise-lib.php:338` | — |
+| `UPDATE` | `BookingLog` | `anonymise-lib.php:340` | — |
+| `UPDATE` | `AuthTickets` | `anonymise-lib.php:343` | — |
+| `UPDATE` | `AuthLog` | `anonymise-lib.php:344` | — |
+| `UPDATE` | `BookingClubMoves` | `anonymise-lib.php:346` | — |
+| `UPDATE` | `BookingRefunds` | `anonymise-lib.php:347` | — |
+| `UPDATE` | `BookingReimportConflicts` | `anonymise-lib.php:349` | — |
+| `DELETE FROM` | `BookingChecks` | `anonymise-lib.php:352` | — |
+| `DELETE FROM` | `BookingCheckLog` | `anonymise-lib.php:353` | — |
+| `DELETE FROM` | `BookingWaitlist` | `anonymise-lib.php:391` | — |
+| `DELETE FROM` | `BookingSessions` | `anonymise-lib.php:430` | — |
+| `DELETE FROM` | `BookingClubManagers` | `anonymise-lib.php:433` | — |
+| `DELETE FROM` | `BookingArchers` | `anonymise-lib.php:434` | — |
+| `UPDATE` | `BookingWaitlist` | `anonymise-lib.php:439` | — |
+| `UPDATE` | `BookingWaitlist` | `anonymise-lib.php:440` | — |
 | `INSERT INTO` | `BookingCompetitions` | `booking/admin/competition.php:97` | — |
 | `UPDATE` | `BookingCompetitions` | `booking/admin/competition.php:124` | — |
 | `UPDATE` | `BookingCompetitions` | `booking/admin/competition.php:140` | — |
 | `UPDATE` | `BookingCompetitions` | `booking/admin/competition.php:292` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/adopt.php:66` | — |
-| `INSERT INTO` | `BookingReimportConflicts` | `booking/lib/adopt.php:124` | — |
-| `UPDATE` | `BookingRegistrations` | `booking/lib/adopt.php:193` | — |
-| `DELETE FROM` | `BookingRegistrations` | `booking/lib/adopt.php:197` | — |
-| `UPDATE` | `BookingReimportConflicts` | `booking/lib/adopt.php:208` | — |
-| `UPDATE` | `BookingRegistrations` | `booking/lib/adopt.php:263` | — |
-| `DELETE FROM` | `BookingRegistrations` | `booking/lib/adopt.php:297` | — |
-| `DELETE FROM` | `BookingRegistrations` | `booking/lib/adopt.php:320` | — |
-| `DELETE FROM` | `BookingRegistrations` | `booking/lib/adopt.php:338` | — |
-| `UPDATE` | `BookingMoved` | `booking/lib/adopt.php:432` | — |
-| `REPLACE INTO` | `BookingMoved` | `booking/lib/adopt.php:433` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/adopt.php:480` | — |
-| `DELETE FROM` | `ShopSettings` | `booking/lib/adopt.php:483` | — |
-| `UPDATE` | `BookingRegistrations` | `booking/lib/adopt.php:561` | — |
-| `INSERT INTO` | `BookingRegistrations` | `booking/lib/adopt.php:613` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/adopt.php:67` | — |
+| `INSERT INTO` | `BookingReimportConflicts` | `booking/lib/adopt.php:125` | — |
+| `UPDATE` | `BookingRegistrations` | `booking/lib/adopt.php:194` | — |
+| `DELETE FROM` | `BookingRegistrations` | `booking/lib/adopt.php:198` | — |
+| `UPDATE` | `BookingReimportConflicts` | `booking/lib/adopt.php:209` | — |
+| `UPDATE` | `BookingRegistrations` | `booking/lib/adopt.php:264` | — |
+| `DELETE FROM` | `BookingRegistrations` | `booking/lib/adopt.php:298` | — |
+| `DELETE FROM` | `BookingRegistrations` | `booking/lib/adopt.php:321` | — |
+| `DELETE FROM` | `BookingRegistrations` | `booking/lib/adopt.php:339` | — |
+| `UPDATE` | `BookingMoved` | `booking/lib/adopt.php:433` | — |
+| `REPLACE INTO` | `BookingMoved` | `booking/lib/adopt.php:434` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/adopt.php:481` | — |
+| `DELETE FROM` | `ShopSettings` | `booking/lib/adopt.php:484` | — |
+| `UPDATE` | `BookingRegistrations` | `booking/lib/adopt.php:562` | — |
+| `INSERT INTO` | `BookingRegistrations` | `booking/lib/adopt.php:614` | — |
 | `INSERT INTO` | `BookingLog` | `booking/lib/archer.php:47` | — |
 | `UPDATE` | `BookingArchers` | `booking/lib/archer.php:216` | — |
 | `INSERT INTO` | `BookingArchers` | `booking/lib/archer.php:220` | — |
@@ -482,13 +484,13 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `DELETE FROM` | `BookingSessions` | `booking/lib/archer.php:326` | — |
 | `UPDATE` | `BookingSessions` | `booking/lib/archer.php:331` | — |
 | `DELETE FROM` | `BookingSessions` | `booking/lib/archer.php:343` | — |
-| `INSERT IGNORE INTO` | `BookingCompetitions` | `booking/lib/caps.php:197` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/caps.php:206` | — |
-| `INSERT IGNORE INTO` | `BookingCompetitions` | `booking/lib/caps.php:238` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/caps.php:244` | — |
-| `DELETE FROM` | `BookingTargetCaps` | `booking/lib/caps.php:348` | — |
-| `INSERT INTO` | `BookingTargetCaps` | `booking/lib/caps.php:353` | — |
-| `DELETE FROM` | `BookingTargetCaps` | `booking/lib/caps.php:361` | — |
+| `INSERT IGNORE INTO` | `BookingCompetitions` | `booking/lib/caps.php:201` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/caps.php:208` | — |
+| `INSERT IGNORE INTO` | `BookingCompetitions` | `booking/lib/caps.php:276` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/caps.php:282` | — |
+| `DELETE FROM` | `BookingTargetCaps` | `booking/lib/caps.php:382` | — |
+| `INSERT INTO` | `BookingTargetCaps` | `booking/lib/caps.php:387` | — |
+| `DELETE FROM` | `BookingTargetCaps` | `booking/lib/caps.php:395` | — |
 | `UPDATE` | `BookingRegistrations` | `booking/lib/clubmoves.php:100` | — |
 | `UPDATE` | `BookingWaitlist` | `booking/lib/clubmoves.php:106` | — |
 | `UPDATE` | `BookingWaitlist` | `booking/lib/clubmoves.php:125` | — |
@@ -497,32 +499,32 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `UPDATE` | `BookingClubMoves` | `booking/lib/clubmoves.php:286` | — |
 | `INSERT IGNORE INTO` | `BookingCompetitions` | `booking/lib/competition.php:529` | — |
 | `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:538` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:566` | — |
-| `DELETE FROM` | `BookingSessionRules` | `booking/lib/competition.php:575` | — |
-| `INSERT INTO` | `BookingSessionRules` | `booking/lib/competition.php:576` | — |
-| `DELETE FROM` | `BookingTargetCaps` | `booking/lib/competition.php:626` | — |
-| `INSERT INTO` | `BookingTargetCaps` | `booking/lib/competition.php:634` | — |
-| `INSERT INTO` | `BookingCompetitions` | `booking/lib/competition.php:759` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:922` | — |
-| `INSERT INTO` | `BookingCompetitions` | `booking/lib/competition.php:945` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:948` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:953` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:993` | — |
-| `INSERT INTO` | `BookingCompetitions` | `booking/lib/competition.php:1012` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:1021` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:1025` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:1029` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:1034` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:1036` | — |
-| `REPLACE INTO` | `BookingFieldUndo` | `booking/lib/compose.php:205` | — |
-| `DELETE FROM` | `BookingAutoPlaces` | `booking/lib/compose.php:242` | — |
-| `REPLACE INTO` | `BookingAutoPlaces` | `booking/lib/compose.php:247` | — |
-| `DELETE FROM` | `BookingFieldUndo` | `booking/lib/compose.php:248` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:567` | — |
+| `DELETE FROM` | `BookingSessionRules` | `booking/lib/competition.php:576` | — |
+| `INSERT INTO` | `BookingSessionRules` | `booking/lib/competition.php:577` | — |
+| `DELETE FROM` | `BookingTargetCaps` | `booking/lib/competition.php:627` | — |
+| `INSERT INTO` | `BookingTargetCaps` | `booking/lib/competition.php:635` | — |
+| `INSERT INTO` | `BookingCompetitions` | `booking/lib/competition.php:760` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:923` | — |
+| `INSERT INTO` | `BookingCompetitions` | `booking/lib/competition.php:946` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:949` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:954` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:994` | — |
+| `INSERT INTO` | `BookingCompetitions` | `booking/lib/competition.php:1013` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:1022` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:1026` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:1030` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:1035` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/competition.php:1037` | — |
+| `REPLACE INTO` | `BookingFieldUndo` | `booking/lib/compose.php:204` | — |
+| `DELETE FROM` | `BookingAutoPlaces` | `booking/lib/compose.php:241` | — |
+| `REPLACE INTO` | `BookingAutoPlaces` | `booking/lib/compose.php:246` | — |
+| `DELETE FROM` | `BookingFieldUndo` | `booking/lib/compose.php:247` | — |
 | `UPDATE` | `BookingArchers` | `booking/lib/delegates.php:84` | — |
 | `UPDATE` | `BookingArchers` | `booking/lib/delegates.php:97` | — |
 | `INSERT IGNORE INTO` | `BookingDelegates` | `booking/lib/delegates.php:156` | — |
 | `DELETE FROM` | `BookingDelegates` | `booking/lib/delegates.php:162` | — |
-| `UPDATE` | `BookingRegistrations` | `booking/lib/events.php:292` | — |
+| `UPDATE` | `BookingRegistrations` | `booking/lib/events.php:319` | — |
 | `DELETE FROM` | `BookingFedLicences` | `booking/lib/fedlic.php:188` | — |
 | `INSERT IGNORE INTO` | `BookingFedLicences` | `booking/lib/fedlic.php:189` | — |
 | `INSERT INTO` | `BookingFedSources` | `booking/lib/fedlic.php:241` | — |
@@ -544,6 +546,10 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `UPDATE` | `BookingClubMoves` | `booking/lib/licences.php:152` | — |
 | `INSERT INTO` | `BookingCompetitions` | `booking/lib/mandate.php:281` | — |
 | `UPDATE` | `BookingRegistrations` | `booking/lib/modify.php:196` | — |
+| `UPDATE` | `BookingRegistrations` | `booking/lib/orgwishes.php:76` | — |
+| `INSERT INTO` | `BookingOrgWishes` | `booking/lib/orgwishes.php:83` | — |
+| `UPDATE` | `BookingRegistrations` | `booking/lib/orgwishes.php:175` | — |
+| `DELETE FROM` | `BookingOrgWishes` | `booking/lib/orgwishes.php:182` | — |
 | `INSERT INTO` | `BookingArchers` | `booking/lib/other.php:267` | — |
 | `UPDATE` | `BookingArchers` | `booking/lib/other.php:307` | — |
 | `DELETE FROM` | `BookingSessions` | `booking/lib/other.php:403` | — |
@@ -581,9 +587,10 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `DELETE FROM` | `BookingRankLists` | `booking/lib/rankings.php:622` | — |
 | `DELETE FROM` | `BookingRankCatalogs` | `booking/lib/rankings.php:624` | — |
 | `UPDATE` | `BookingArchers` | `booking/lib/registration.php:510` | — |
-| `UPDATE` | `BookingWaitlist` | `booking/lib/registration.php:633` | — |
-| `INSERT INTO` | `BookingRegistrations` | `booking/lib/registration.php:757` | — |
-| `DELETE FROM` | `BookingRegistrations` | `booking/lib/registration.php:888` | — |
+| `UPDATE` | `BookingWaitlist` | `booking/lib/registration.php:636` | — |
+| `INSERT INTO` | `BookingRegistrations` | `booking/lib/registration.php:760` | — |
+| `DELETE FROM` | `BookingRegistrations` | `booking/lib/registration.php:891` | — |
+| `DELETE FROM` | `BookingOrgWishes` | `booking/lib/registration.php:892` | — |
 | `UPDATE` | `BookingCompetitions` | `booking/lib/schema.php:216` | — |
 | `UPDATE` | `BookingCompetitions` | `booking/lib/schema.php:227` | — |
 | `ALTER TABLE` | `BookingCompetitions` | `booking/lib/schema.php:231` | — |
@@ -597,9 +604,9 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `UPDATE` | `BookingLedger` | `booking/lib/schema.php:782` | — |
 | `UPDATE` | `BookingLedger` | `booking/lib/schema.php:786` | — |
 | `ALTER TABLE` | `BookingCompetitions` | `booking/lib/schema.php:991` | — |
-| `UPDATE` | `BookingSessionRules` | `booking/lib/schema.php:1067` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/schema.php:1085` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/schema.php:1155` | — |
+| `UPDATE` | `BookingSessionRules` | `booking/lib/schema.php:1087` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/schema.php:1105` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/schema.php:1175` | — |
 | `UPDATE` | `BookingCompetitions` | `booking/lib/sessionrules.php:167` | — |
 | `UPDATE` | `BookingSessionRules` | `booking/lib/sessionrules.php:197` | — |
 | `DELETE FROM` | `BookingSessionRules` | `booking/lib/sessionrules.php:458` | — |
@@ -614,15 +621,15 @@ nothing else changes. Later versions will no longer need it for the access rules
 | `INSERT INTO` | `BookingSurveys` | `booking/lib/survey.php:210` | — |
 | `INSERT IGNORE INTO` | `BookingSurveyVoters` | `booking/lib/survey.php:213` | — |
 | `UPDATE` | `BookingSurveys` | `booking/lib/survey.php:312` | — |
-| `REPLACE INTO` | `BookingAutoPlaces` | `booking/lib/targets.php:258` | — |
-| `INSERT IGNORE INTO` | `BookingAutoPlaces` | `booking/lib/targets.php:262` | — |
-| `DELETE FROM` | `BookingAutoPlaces` | `booking/lib/targets.php:268` | — |
-| `UPDATE` | `BookingRegistrations` | `booking/lib/targets.php:865` | — |
-| `UPDATE` | `BookingRegistrations` | `booking/lib/targets.php:881` | — |
-| `UPDATE` | `BookingCompetitions` | `booking/lib/targets.php:1094` | — |
-| `INSERT INTO` | `BookingArchers` | `booking/lib/transfer.php:514` | — |
-| `INSERT INTO` | `AuthShare` | `booking/lib/transfer.php:536` | — |
-| `INSERT IGNORE INTO` | `AuthShareClub` | `booking/lib/transfer.php:543` | — |
+| `REPLACE INTO` | `BookingAutoPlaces` | `booking/lib/targets.php:267` | — |
+| `INSERT IGNORE INTO` | `BookingAutoPlaces` | `booking/lib/targets.php:271` | — |
+| `DELETE FROM` | `BookingAutoPlaces` | `booking/lib/targets.php:277` | — |
+| `UPDATE` | `BookingRegistrations` | `booking/lib/targets.php:874` | — |
+| `UPDATE` | `BookingRegistrations` | `booking/lib/targets.php:890` | — |
+| `UPDATE` | `BookingCompetitions` | `booking/lib/targets.php:1103` | — |
+| `INSERT INTO` | `BookingArchers` | `booking/lib/transfer.php:515` | — |
+| `INSERT INTO` | `AuthShare` | `booking/lib/transfer.php:537` | — |
+| `INSERT IGNORE INTO` | `AuthShareClub` | `booking/lib/transfer.php:544` | — |
 | `REPLACE INTO` | `BookingWaAthletes` | `booking/lib/wahistory.php:276` | — |
 | `DELETE FROM` | `BookingWaAthletes` | `booking/lib/wahistory.php:285` | — |
 | `INSERT INTO` | `BookingWaitlist` | `booking/lib/waitlist.php:123` | — |

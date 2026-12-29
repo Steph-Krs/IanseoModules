@@ -199,7 +199,8 @@ function aut_ic_facts(array $read) {
 
 /**
  * What would happen to code $code: ['state' => 'new' | 'replace' | 'no', 'why' => text of a refusal,
- * 'now' => facts of the competition it replaces]. Nothing is claimed here.
+ * 'now' => facts of the competition it replaces, 'view' => on a refusal, the view of the same account
+ * that may replace it (aut_ic_other_view)]. Nothing is claimed here.
  */
 function aut_ic_code($code) {
     $code = trim((string) $code);
@@ -212,7 +213,12 @@ function aut_ic_code($code) {
         if (aut_sfa_create_only() && !aut_sfa_is_admin()) return array('state' => 'no', 'why' => aut_t('SfaImportNew'), 'now' => null);
         return array('state' => 'new', 'why' => '', 'now' => null);
     }
-    if (!aut_ic_may_replace($id->ToCode)) return array('state' => 'no', 'why' => aut_t('CodeOther', htmlspecialchars($code)), 'now' => null);
+    if (!aut_ic_may_replace($id->ToCode)) {
+        $view = aut_ic_other_view($id->ToCode);
+        if ($view) $why = aut_t('IcOtherView', htmlspecialchars($view['label']));
+        else $why = aut_t(aut_ic_accounts() && aut_code_status($id->ToCode, '', '') === 'unowned' ? 'IcNotYoursAdmin' : 'IcNotYours');
+        return array('state' => 'no', 'why' => $why, 'now' => null, 'view' => $view);
+    }
     if (!aut_code_core_safe($id->ToCode)) return array('state' => 'no', 'why' => aut_t('CodeChars', htmlspecialchars($code)), 'now' => null);
     $n = intval($id->ToId);
     $c = safe_fetch(safe_r_sql("SELECT COUNT(*) AS N, COALESCE(SUM(QuScore > 1), 0) AS S FROM Entries
@@ -236,6 +242,24 @@ function aut_ic_may_replace($code) {
     if (!empty($_SESSION['AUTH_ROOT'])) return true;
     if (!empty($_SESSION['AUTH_RO'])) return false;
     return aut_code_status($code, $_SESSION['AUTH_ROLE'] ?? '', $_SESSION['AUTH_SCOPE'] ?? '') === 'own';
+}
+
+/**
+ * Another view of the signed-in account that may replace this competition, ['i' => its number for
+ * switch-view.php, 'label' => its name], or null. The rights stay those of the view in use: the page
+ * only offers to switch. The owner's view comes before the administrator's (aut_user_views gives the
+ * highest first). Nothing while the administrator observes somebody else's account.
+ */
+function aut_ic_other_view($code) {
+    if (!aut_ic_accounts() || empty($_SESSION['AUTH_User']) || !empty($_SESSION['AUTH_IMPERSONATE']) || aut_vol_session()) return null;
+    $u = aut_get_user($_SESSION['AUTH_User']);
+    if (!$u) return null;
+    foreach (array_reverse(aut_user_views($u), true) as $i => $v) {
+        if ($v['role'] === AUT_ROLE_ADMIN || aut_code_status($code, $v['role'], $v['scope']) === 'own') {
+            return array('i' => $i, 'label' => $v['label']);
+        }
+    }
+    return null;
 }
 
 /** Are accounts in use for this request (no: the server console, or sign-in switched off)? */

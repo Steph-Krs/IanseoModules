@@ -902,6 +902,43 @@ test_case('a place freed: the plan without a mixed half is the better one', func
     same(0, bk_plan_result($ctx, bk_plan_improve($ctx, $cur, $cur))['mixedHalf']);
 });
 
+section('A "with someone" wish never costs a place (1.33.2)');
+
+$BB = array('div' => 'BB', 'phys' => array('T1W40', 'T1W40'), 'face' => 1);
+$CLF = $CL + array('face' => 11);
+test_case('a full departure, a barebow archer asking for a recurve one: everyone placed, the wish left aside', function () use ($BB, $CLF) {
+    $p = new Plan('salle', 3, 4, 4);
+    $bb = $p->add(4, '40', $BB); $cl = $p->add(8, 'tri', $CLF);
+    $p->wish($bb[1], $cl[2]);
+    $res = $p->run();
+    same(array(), $res['unplaced']);
+    same(0, $res['mixed40tri']);
+    same(0, $res['wishes']['kept']);
+});
+test_case('the same departure for the gauge (quick): nobody left out either', function () use ($BB, $CLF) {
+    $p = new Plan('salle', 3, 4, 4);
+    $bb = $p->add(4, '40', $BB); $cl = $p->add(8, 'tri', $CLF);
+    $p->wish($bb[1], $cl[2]);
+    same(array(), bk_plan_session($p->in, true)['unplaced']);
+});
+test_case('two recurve archers asking for each other on a full departure: the wish is kept', function () use ($BB, $CLF) {
+    $p = new Plan('salle', 3, 4, 4);
+    $p->add(4, '40', $BB); $cl = $p->add(8, 'tri', $CLF);
+    $p->wish($cl[7], $cl[0]);
+    $res = $p->run();
+    same(array(), $res['unplaced']);
+    same(Plan::at($res, $cl[0])['t'], Plan::at($res, $cl[7])['t']);
+});
+test_case('a departure of 96 places, 15 barebow, 58 recurve, 16 compound: the 7 places left all go to barebow archers', function () use ($BB, $CLF, $CO) {
+    $p = new Plan('salle', 24, 4, 2);
+    for ($t = 1; $t <= 24; $t++) $p->in['caps'][$t] = array('faces' => $t <= 3 ? array(1) : ($t <= 8 ? array(1, 11) : ($t <= 16 ? array(11) : ($t <= 21 ? array(3, 11) : array(3)))));
+    $bb = $p->add(22, '40', $BB); $cl = $p->add(58, 'tri', $CLF); $p->add(16, 'tri', $CO + array('face' => 3));
+    $p->wish($bb[14], $cl[57]); $p->wish($cl[57], $cl[56]);
+    $res = $p->run();
+    same(array(), $res['unplaced']);
+    same(0, $res['overQuota']);
+});
+
 section('A large departure');
 
 test_case('400 archers on a departure of 999 targets: placed in well under a second', function () {

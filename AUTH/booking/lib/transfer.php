@@ -47,6 +47,7 @@ function bk_xfer_plan()
         'BookingSessionRules' => array('tour' => 'BdTournament'),
         'BookingTargetCaps'   => array('tour' => 'BtTournament'),
         'BookingAutoPlaces'   => array('tour' => 'BoTournament', 'need' => array('BoEnId')),
+        'BookingOrgWishes'    => array('tour' => 'OwTournament', 'need' => array('OwEnId')),
         'ShopSettings'        => array('tour' => 'SgTournament', 'unique' => array('SgPublicKey' => 'key')),
         'ShopStands'          => array('tour' => 'SdTournament', 'pk' => 'SdId'),
         'ShopStaff'           => array('tour' => 'SfTournament', 'pk' => 'SfId'),

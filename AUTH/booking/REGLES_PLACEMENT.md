@@ -27,7 +27,7 @@ Page **Field assignment constraints**, section "Order of the placement":
 
 - the **direction** is set session by session: from target 1 (default) or from the last target,
   depending on the field;
-- the **advanced settings** (folded, optional) apply to the whole competition: order of the
+- the **advanced settings** (folded, optional), session by session too: order of the
   criteria, direction of each, order of the bows. Every division of the competition is listed,
   whatever the discipline (labels from ianseo: in 3D and Nature, the FR set calls the barebow
   "CL").
@@ -161,10 +161,13 @@ organiser is only told). Beyond 4, the former rule: never 4 archers on their tar
    (within one category first).
 7. **Balance**: 6 archers on 2 targets make 3 + 3, not 4 + 2.
 8. "**On the same target as**" wish, then **letter** wish, **the oldest registration first**: when
-   two archers ask for the same letter, the first registered gets it. To meet a wish, the placement
+   two archers ask for the same letter, the first registered gets it. The wishes of manual registrations,
+   chosen by the organiser, come before all the others. To meet a wish, the placement
    may swap two archers of one target, or an archer with another of **the same profile** (same
    distance, face, bow, age, sex) on another target — never breaking a rule above nor undoing an
-   older wish. A wish that could only be met at the cost of a rule is not taken into account.
+   older wish. A wish that could only be met at the cost of a rule, or of a place, is not taken into
+   account. The organiser may also choose, departure by departure, not to take the letters, or the "same
+   target" wishes, into account ("Field constraints" page).
 
 ## Rules check
 
@@ -218,10 +221,12 @@ is therefore best done once registrations are closed.
 3. The targets are laid on the field in the direction of the session, following the constraints.
 4. Swaps of one archer, then of two, for the club quota and the pairs of one club.
 5. The archers left go where they can; last moves for the B.1.2 rules.
-6. Letter wishes still unmet, from the oldest to the newest: swaps that make no rule worse.
+6. Letter wishes still unmet, in the same order: swaps that make no rule worse.
 7. When archers are still without a target: the same with a cut per face (see "Everyone gets a
    target"), kept if it leaves fewer of them; then the whole plan again with the last resort (a recurve
-   and a compound 40 triple face on one half), on the same condition.
+   and a compound 40 triple face on one half), on the same condition. If archers are still left out, or
+   a half is mixed, all of it once more without bringing together the archers of an "on the same target
+   as" wish: a place prevails over a wish.
 8. When archers who do not move hold part of a target: a second plan where their free places go
    first to archers of the same profile, kept when better.
 9. Local improvement (see "Who is placed again").

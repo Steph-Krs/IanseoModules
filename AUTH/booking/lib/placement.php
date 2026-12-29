@@ -388,13 +388,42 @@ function bk_plan_gap($ctx, $x, $y)
  * recurve and a compound 40 triple face may share a half of the buttress. An odd number of archers
  * on each side otherwise loses a place the regulations allow. Kept only when it leaves fewer
  * archers out; bk_plan_improve then clears every half that need not be mixed.
+ *
+ * A place prevails over a wish (2026-12-29): gathering the archers of a "with someone" wish can put
+ * two faces on one target and lose the places beside them (a barebow archer asking for a recurve
+ * one). When somebody is left out after all this, or a half is mixed, the same plans again without
+ * gathering anybody ('apart').
  */
 function bk_plan_session($in, $quick = false)
+{
+    $res = bk_plan_session_mix($in, $quick);
+    // The gauge only counts who is left out: a mixed half changes nothing to it.
+    if (!$res['unplaced'] && ($quick || !$res['mixedHalf'])) return $res;
+    if (!bk_plan_has_with($in)) return $res;
+    // Quick first: it tells who is left out, the local improvement never changes that.
+    if (!$quick && !$res['mixedHalf']
+        && count(bk_plan_session_mix(array('apart' => true) + $in, true)['unplaced']) >= count($res['unplaced'])) return $res;
+    $alt = bk_plan_session_mix(array('apart' => true) + $in, $quick);
+    $rank = function ($r) { return array(count($r['unplaced']), $r['mixedHalf']); };
+    return ($rank($alt) <=> $rank($res)) < 0 ? $alt : $res;
+}
+
+/** bk_plan_session, the archers gathered or not ('apart'): the strict plan, then the last resort. */
+function bk_plan_session_mix($in, $quick)
 {
     $res = bk_plan_session_rules($in, $quick);
     if (!$res['unplaced'] || !empty($in['loose']) || !bk_plan_two_triples($in)) return $res;
     $alt = bk_plan_session_rules(array('loose' => true) + $in, $quick);
     return count($alt['unplaced']) < count($res['unplaced']) ? $alt : $res;
+}
+
+/** Does an archer to place ask for the target of another one to place? */
+function bk_plan_has_with($in)
+{
+    $ids = array();
+    foreach ($in['archers'] as $a) $ids[intval($a['id'])] = true;
+    foreach ($in['archers'] as $a) if (isset($a['with'], $ids[intval($a['with'])])) return true;
+    return false;
 }
 
 /** Does the departure carry 40 triple faces of two drawings, the only ones a half may mix? */
@@ -684,7 +713,7 @@ function bk_plan_session_one($in, $split)
     $places = array();
     if ($ctx['archers']) {
         $seq = bk_plan_order($ctx);
-        $seq = bk_plan_clusters($ctx, $seq);
+        if (empty($in['apart'])) $seq = bk_plan_clusters($ctx, $seq);
         $plan = bk_plan_numbered($ctx, bk_plan_cut($ctx, $seq));
         $plan = bk_plan_swaps($ctx, $plan);
         foreach ($plan as $c) {

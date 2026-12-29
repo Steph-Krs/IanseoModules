@@ -94,8 +94,9 @@
 #bkfield button.bkf-chip { font-family: inherit; }
 
 /* Zoom */
-#bkfield .bkf-zoom { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12px; color: #4c4e50; }
-#bkfield .bkf-zoom input[type=range] { width: 190px; }
+#bkfield .bkf-zoom { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: #4c4e50; }
+#bkfield .bkf-zoom input[type=range] { width: 170px; }
+#bkfield .bkf-toolbar .sa-help { flex-basis: 100%; }
 #bkfield .bkf-hint-inline { color: #7d8183; font-size: 11.5px; }
 
 /* Chart: shared axis + columns */
@@ -119,8 +120,8 @@
 #bkfield .bkf-sel { border-color: #0254a8; box-shadow: 0 0 0 2px #a7d6ff; background: #f0f4ff; }
 #bkfield .bkf-over { border-color: #0254a8; border-style: dashed; background: #e7f0ff; }
 
-/* Vertical box: min–max range + mark of the default distance.
-   The three handles ALWAYS exist, even on a target not set (greyed) — otherwise there would be
+/* Vertical box: min–max range.
+   The two handles ALWAYS exist, even on a target not set (greyed) — otherwise there would be
    nothing to grab to set it. */
 #bkfield .bkf-box { position: relative; margin: 0 auto 3px; width: 16px;
     background: linear-gradient(#eef0f2, #eef0f2) center/2px 100% no-repeat; }
@@ -138,12 +139,6 @@
 #bkfield .bkf-box-off .bkf-h i { background: #b6bcc1; }
 #bkfield .bkf-box-off .bkf-h b { color: #9aa0a4; }
 
-/* Default: a solid dot, visually distinct from the bounds, and grabbable. */
-#bkfield .bkf-h-def i { width: 12px; height: 12px; border-radius: 50%;
-    background: #ff5043; box-shadow: 0 0 0 2px #fff; }
-#bkfield .bkf-h-def b { color: #c0392b; }
-#bkfield .bkf-box-off .bkf-h-def i { background: #cbd0d4; }
-
 #bkfield .bkf-h:hover i { filter: brightness(1.15); transform: scaleX(1.15); }
 #bkfield .bkf-h-drag i { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #a7d6ff; }
 #bkfield .bkf-h-drag b { background: #0254a8; color: #fff; }
@@ -159,6 +154,22 @@
 #bkfield .bkf-tag .bkf-face-ic { vertical-align: -3px; margin-right: 3px; }
 #bkfield .bkf-tag-f { max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; padding: 1px 4px; }
 #bkfield .bkf-tag:hover { filter: brightness(.92); text-decoration: line-through; }
+
+/* Narrow targets (size of the display): smaller texts, each face as a dot of its own colour, the one of
+   its chip in the palette; the distance of a handle shows when it is pointed at. */
+#bkfield .bkf-mini { gap: 2px; }
+#bkfield .bkf-mini .bkf-target { padding: 6px 0 3px; border-radius: 4px; }
+#bkfield .bkf-mini .bkf-target-no { font-size: 10px; line-height: 16px; letter-spacing: -.02em; }
+#bkfield .bkf-mini .bkf-faces { margin-top: 1px; }
+#bkfield .bkf-mini .bkf-tag-f { width: 10px; height: 10px; padding: 0; border: 0; border-radius: 50%;
+    background: var(--fc, #a8382c); font-size: 0; }
+#bkfield .bkf-mini .bkf-tag-f .bkf-face-ic { display: none; }
+#bkfield .bkf-mini .bkf-tag-f:hover { filter: none; box-shadow: 0 0 0 2px #ff5043; }
+#bkfield .bkf-mini .bkf-box { width: 12px; }
+#bkfield .bkf-mini .bkf-h i { width: 14px; }
+#bkfield .bkf-mini .bkf-h b { display: none; left: 17px; font-size: 11px; }
+#bkfield .bkf-mini .bkf-h:hover, #bkfield .bkf-mini .bkf-h-drag { z-index: 5; }
+#bkfield .bkf-mini .bkf-h:hover b, #bkfield .bkf-mini .bkf-h-drag b { display: block; }
 #bkfield .bkf-free { font-size: 11px; color: #c9ccce; font-style: italic; }
 
 #bkfield .bkf-legend { margin-top: 8px; font-size: 12px; color: #7d8183; }
@@ -167,12 +178,17 @@
     #bkfield .bkf-palette { position: static; flex-basis: 100%; }
 }
 
-/* Order of the placement: direction of the departure, folded criteria of the competition. */
-#bkfield .bkf-order { margin: 0 0 10px; background: #fff; border: 1px solid #d2d4d6; border-radius: 6px;
+/* Order of the placement (direction, folded criteria) and wishes
+   of the departure: side by side, of the same height; one under the other on a narrow window. */
+#bkfield .bkf-two { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 10px; }
+#bkfield .bkf-order { flex: 1 1 420px; min-width: 0; box-sizing: border-box; background: #fff; border: 1px solid #d2d4d6; border-radius: 6px;
     box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 8px 10px; }
 #bkfield .bkf-order h2 { font-size: 12px; color: #0254a8; margin: 0 0 6px; text-transform: uppercase; letter-spacing: .04em; }
 #bkfield .bkf-dir { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 #bkfield .bkf-dir label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+#bkfield .bkf-wishes { flex-wrap: nowrap; align-items: baseline; }
+#bkfield .bkf-wishes > span { white-space: nowrap; }
+#bkfield .bkf-wishes label { display: flex; margin-bottom: 4px; }
 #bkfield .bkf-adv { margin-top: 6px; }
 #bkfield .bkf-adv summary { cursor: pointer; color: #0254a8; }
 #bkfield .bkf-crit-table { border-collapse: collapse; margin: 6px 0; }

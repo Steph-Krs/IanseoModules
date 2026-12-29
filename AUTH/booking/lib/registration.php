@@ -512,18 +512,21 @@ function bk_wheelchair_set($licence, $on)
 }
 
 /**
- * Removal by the organiser of an online registration (registration state page): the participant
- * goes, its online trace too — the archer may register again — and the waiting list takes the
+ * Removal by the organiser of a registration, online or entered by them in ianseo (registration state
+ * page): the participant goes, its online trace too — the archer may register again — and the waiting list takes the
  * place. Not bound by the archer's limits. ['ok' => bool, 'msg' => …].
  */
 function bk_reg_org_unregister($tourId, $enId)
 {
     $tourId = intval($tourId);
     $enId = intval($enId);
-    $r = safe_fetch(safe_r_sql("SELECT BrLicence FROM BookingRegistrations
-        INNER JOIN Entries ON EnId = BrEnId AND EnTournament = $tourId
-        WHERE BrEnId = $enId AND BrTournament = $tourId"));
-    if (!$r) return array('ok' => false, 'msg' => bk_t('RgModMissing'));
+    $r = safe_fetch(safe_r_sql("SELECT EnCode AS BrLicence, BrId, DivAthlete, ClAthlete FROM Entries
+        LEFT JOIN BookingRegistrations ON BrEnId = EnId AND BrTournament = EnTournament
+        LEFT JOIN Divisions ON DivTournament = EnTournament AND DivId = EnDivision
+        LEFT JOIN Classes ON ClTournament = EnTournament AND ClId = EnClass
+        WHERE EnId = $enId AND EnTournament = $tourId"));
+    // Officials and staff are not on that page: they leave from ianseo's own list.
+    if (!$r || (!$r->BrId && !(intval($r->DivAthlete) && intval($r->ClAthlete)))) return array('ok' => false, 'msg' => bk_t('RgModMissing'));
     if (!bk_reg_lock($tourId)) return array('ok' => false, 'msg' => bk_t('RegBusy'));
     try {
         if (!bk_reg_remove($tourId, $enId)) return array('ok' => false, 'msg' => bk_t('RgLocked'));
@@ -886,6 +889,7 @@ function bk_reg_remove($tourId, $enId)
         safe_w_BeginTransaction();
         deleteArcher($enId);
         safe_w_sql("DELETE FROM BookingRegistrations WHERE BrEnId = $enId AND BrTournament = $tourId");
+        safe_w_sql("DELETE FROM BookingOrgWishes WHERE OwEnId = $enId AND OwTournament = $tourId");
         safe_w_Commit();
 
         // The first remaining shoot of the competition takes the events over.

@@ -101,13 +101,12 @@
     return call(it, 'read', { code: code }).then(function (r) {
       if (r.error) { problem(it.file.name, r.msg); return false; }
       it.r = r;
-      it.agreed = false;
       return true;
     });
   }
 
   function ready(it) {
-    return !it.done && it.r.state !== 'no' && (it.r.state === 'new' || it.agreed);
+    return !it.done && it.r.state !== 'no';
   }
 
   function day(iso) { return iso.split('-').reverse().join('/'); }
@@ -133,7 +132,8 @@
     notes.forEach(function (n) { left.push(el('div', { className: 'ic-sub' }, n)); });
 
     var right = [el('div', {}, [T.IcColCode + ' ', code])];
-    if (r.state === 'no') right.push(el('p', { className: 'ic-msg ic-bad' }, r.why));
+    if (r.state === 'no') right.push(el('p', { className: 'ic-msg ' + (r.view ? 'ic-mid' : 'ic-bad') }, r.why));
+    if (r.view) right.push(el('button', { type: 'button', onclick: function () { turn(r.view); } }, text('IcSwitch', r.view.label)));
     if (r.state === 'new') right.push(el('p', {}, T.IcNew));
     if (r.state === 'replace') {
       var n = r.now, same = n.name === f.name && n.from === f.from;
@@ -147,18 +147,42 @@
     } else if (r.now && (r.now.regs || r.now.pays)) {
       right.push(el('p', {}, text('IcAuthKept', r.now)));
     }
-    if (r.state === 'replace') {
-      var ok = el('input', { type: 'checkbox' });
-      ok.addEventListener('change', function () { it.agreed = ok.checked; it.button.disabled = busy > 0 || !ready(it); });
-      right.push(el('label', { className: 'ic-check' }, [ok, ' ' + T.IcReplaceOk]));
-    }
-    it.button = el('button', { type: 'button', disabled: busy > 0 || !ready(it) }, T.IcImport);
+    // Over a competition of the server, the button says so: pressing it is the agreement.
+    it.button = el('button', { type: 'button', disabled: busy > 0 || !ready(it) }, r.state === 'replace' ? T.IcReplaceOk : T.IcImport);
     it.button.addEventListener('click', function () { run(it); });
     it.cell = el('td', { className: 'ic-act' }, [it.button, ' ', el('button', { type: 'button', onclick: function () { if (!busy) drop(it); } }, T.IcRemove)]);
     body.appendChild(el('tr', {}, [el('td', {}, left), el('td', {}, right), it.cell]));
     var table = el('table', { className: 'Tabella' }, body);
     if (it.table) it.table.replaceWith(table); else $('ic-list').appendChild(table);
     it.table = table;
+  }
+
+  /** Switches to another view of the account, then asks again about every file still to import. */
+  function turn(view) {
+    if (busy) return;
+    lock(true);
+    var form = new FormData();
+    form.append('view', view.i);
+    form.append('aut_csrf', AUT_IC.csrf);
+    // The answer is a redirection to the home page: not followed, the files stay in this page.
+    fetch(AUT_IC.view, { method: 'POST', body: form, credentials: 'same-origin', redirect: 'manual' })
+      .catch(function () { return null; })
+      .then(function () {
+        return each(items.filter(function (it) { return !it.done; }), function (it) {
+          return look(it, it.r.code).then(function () { draw(it); });
+        });
+      })
+      .then(function () {
+        lock(false);
+        // Still offered the same view: the switch did not take place (sign-in ended, network).
+        if (items.some(function (it) { return !it.done && it.r.view && it.r.view.i === view.i; })) {
+          state(T.IcNetError, 'ic-bad');
+          return;
+        }
+        state(text('IcSwitched', view.label));
+        var bar = document.querySelector('#aut-bar select[name=view]');
+        if (bar) { bar.selectedIndex = view.i; bar.dataset.cur = view.i; }
+      });
   }
 
   function drop(it) {
@@ -170,7 +194,7 @@
     if (busy || !ready(it)) return;
     lock(true);
     state(text('IcImporting', it.r.facts.name));
-    call(it, 'import', { code: it.r.code, auth: it.auth && it.auth.checked ? 1 : 0, replace: it.agreed ? 1 : 0 }).then(function (r) {
+    call(it, 'import', { code: it.r.code, auth: it.auth && it.auth.checked ? 1 : 0, replace: it.r.state === 'replace' ? 1 : 0 }).then(function (r) {
       state('');
       if (r.error === 2) {
         problem(it.file.name, r.msg);

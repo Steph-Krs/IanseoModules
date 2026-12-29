@@ -50,7 +50,7 @@ function bk_compose_used($in, $places)
 
 /**
  * The composition, computed (nothing written):
- * ['res' => planner result, 'caps' => field settings after [target => ['def','min','max','f']],
+ * ['res' => planner result, 'caps' => field settings after [target => ['min','max','f']],
  *  'places' => [EnId => ['t','l']] after (archers who keep their target included),
  *  'unplaced' => [EnId…], 'first' => first target used by the free mode].
  */
@@ -86,8 +86,8 @@ function bk_compose_plan($read, $mode, $first)
 }
 
 /**
- * Field settings written from the archers on each target: the range of their distances (the
- * first distance as default) and their faces. A target nobody uses gets no setting.
+ * Field settings written from the archers on each target: the range of their distances
+ * and their faces. A target nobody uses gets no setting.
  */
 function bk_compose_caps($in, $places)
 {
@@ -96,15 +96,14 @@ function bk_compose_caps($in, $places)
     foreach ($in['fixed'] as $f) $who[intval($f['t'])][] = $f;
     $caps = array();
     foreach ($who as $t => $list) {
-        $d = array(); $f = array(); $def = 0;
+        $d = array(); $f = array();
         foreach ($list as $a) {
             foreach ((array) $a['dist'] as $m) if (intval($m) > 0) $d[] = intval($m);
-            if (!$def && !empty($a['dist'])) $def = intval(reset($a['dist']));
             if (intval($a['face']) > 0) $f[intval($a['face'])] = true;
         }
         $f = array_keys($f);
         sort($f);
-        $caps[$t] = array('def' => $def, 'min' => $d ? min($d) : 0, 'max' => $d ? max($d) : 0, 'f' => $f);
+        $caps[$t] = array('min' => $d ? min($d) : 0, 'max' => $d ? max($d) : 0, 'f' => $f);
     }
     ksort($caps);
     return $caps;
@@ -175,11 +174,11 @@ function bk_compose_write_places($tourId, $sessionOrder, $free, $places)
     }
 }
 
-/** Replaces the field settings of a departure by $caps [target => ['def','min','max','f']]. */
+/** Replaces the field settings of a departure by $caps [target => ['min','max','f']]. */
 function bk_compose_write_caps($tourId, $sessionOrder, $caps)
 {
     bk_caps_clear($tourId, $sessionOrder);
-    foreach ($caps as $t => $c) bk_caps_set($tourId, $sessionOrder, $t, $c['def'], $c['min'], $c['max'], $c['f']);
+    foreach ($caps as $t => $c) bk_caps_set($tourId, $sessionOrder, $t, $c['min'], $c['max'], $c['f']);
 }
 
 /**

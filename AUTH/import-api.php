@@ -3,7 +3,8 @@
  * import-api.php — endpoint of the import page (import.php) for the .ianseo files. The page keeps
  * the file and sends it again at each step: the server keeps nothing.
  *
- *   what=read     file, code (optional)          what the file holds, what would happen to its code
+ *   what=read     file, code (optional)          what the file holds, what would happen to its code,
+ *                                               the view of the account that may replace it
  *   what=import   file, code, auth, replace      import it
  */
 define('HTDOCS', dirname(__DIR__, 3));
@@ -30,7 +31,7 @@ $plain = function ($s) { return html_entity_decode(strip_tags($s), ENT_QUOTES, '
 
 if (($_POST['what'] ?? '') === 'read') {
     JsonOut(array('error' => 0, 'msg' => '', 'facts' => $facts, 'code' => $code, 'state' => $state['state'], 'why' => $plain($state['why']),
-        'now' => $state['now'], 'cleaned' => $read['cleaned']));
+        'now' => $state['now'], 'view' => $state['view'] ?? null, 'cleaned' => $read['cleaned']));
 }
 
 if (($_POST['what'] ?? '') === 'import') {

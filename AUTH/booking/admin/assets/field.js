@@ -13,7 +13,9 @@
 
     var grid  = document.getElementById('bkf-grid');
     var axis  = document.getElementById('bkf-axis');
-    var state = document.getElementById('bkf-state');
+    var tools = document.getElementById('bkf-tools');
+    // Two bars tell what was saved: the one of the whole departure, on top, and the one of the targets.
+    var state = tools.querySelector('.bkf-state');
     var count = document.getElementById('bkf-count');
     var size  = document.getElementById('bkf-size');
 
@@ -31,6 +33,10 @@
     // page says so explicitly.
     var SANS_DIST = !STEPS.length;
     if (SANS_DIST) { STEPS = [0]; H = 0; }
+    // One distance only: no range to choose, so no box — the axis is one line, level with the
+    // numbers of the targets.
+    var BOX = STEPS.length > 1;
+    if (!BOX && !SANS_DIST) H = 16;
 
     /* ---------- discrete scale ---------- */
 
@@ -61,11 +67,10 @@
     function capOf(t) {
         var c = caps[t] || caps[String(t)];
         return {
-            def: (c && +c.def) || 0, min: (c && +c.min) || 0,
-            max: (c && +c.max) || 0, f: (c && c.f) || []
+            min: (c && +c.min) || 0, max: (c && +c.max) || 0, f: (c && c.f) || []
         };
     }
-    function vide(c) { return !c.def && !c.min && !c.max && !c.f.length; }
+    function vide(c) { return !c.min && !c.max && !c.f.length; }
 
     /** Values shown: a target not set shows the full range, greyed. Without it there would be
         nothing to grab on a blank target — it could never be set by dragging. */
@@ -73,8 +78,7 @@
         return {
             min: c.min || STEPS[0],
             max: c.max || STEPS[STEPS.length - 1],
-            def: c.def || c.min || STEPS[0],
-            pose: !!(c.min || c.max || c.def)
+            pose: !!(c.min || c.max)
         };
     }
 
@@ -102,7 +106,7 @@
             card.className = 'bkf-target' + (libre ? ' bkf-target-free' : '') + (sel[t] ? ' bkf-sel' : '');
             card.setAttribute('data-t', t);
 
-            if (!SANS_DIST) {
+            if (BOX) {
                 var box = document.createElement('div');
                 box.className = 'bkf-box' + (v.pose ? '' : ' bkf-box-off');
                 box.style.height = H + 'px';
@@ -115,7 +119,6 @@
                 box.appendChild(range);
 
                 box.appendChild(handle('max', yOf(v.max), v.max));
-                box.appendChild(handle('def', yOf(v.def), v.def));
                 box.appendChild(handle('min', yOf(v.min), v.min));
 
                 card.appendChild(box);
@@ -164,7 +167,7 @@
         h.className = 'bkf-h bkf-h-' + kind;
         h.style.top = y + 'px';
         h.setAttribute('data-h', kind);
-        h.title = ({ min: T('FjMin'), def: T('FjDef'), max: T('FjMax') })[kind];
+        h.title = ({ min: T('FjMin'), max: T('FjMax') })[kind];
         h.innerHTML = '<i></i><b>' + val + '</b>';
         return h;
     }
@@ -176,10 +179,33 @@
     }
 
     function flash(msg, err) {
-        state.textContent = msg;
-        state.className = 'bkf-state ' + (err ? 'bkf-state-err' : 'bkf-state-ok');
-        if (!err) setTimeout(function () { state.textContent = ''; state.className = 'bkf-state'; }, 2500);
+        var bar = state;
+        bar.textContent = msg;
+        bar.className = 'bkf-state ' + (err ? 'bkf-state-err' : 'bkf-state-ok');
+        clearTimeout(bar.wipe);   // the message before must not take this one away
+        if (!err) bar.wipe = setTimeout(function () { bar.textContent = ''; bar.className = 'bkf-state'; }, 2500);
     }
+
+    /** The message shows in the bar nearest to what was used. */
+    ['mousedown', 'click', 'change'].forEach(function (n) {
+        document.getElementById('bkfield').addEventListener(n, function (e) {
+            var bar = document.querySelector((e.target.closest('.bkf-wrap') ? '.bkf-field' : '#bkf-tools') + ' .bkf-state');
+            if (bar === state) return;
+            state.textContent = '';
+            state = bar;
+        }, true);
+    });
+
+    /** Shows the page again with the settings just written, and the message with it. */
+    function again(msg) {
+        try { sessionStorage.setItem('bkf_msg', msg || ''); } catch (e) {}
+        location.reload();
+    }
+    try {
+        var told = sessionStorage.getItem('bkf_msg');
+        sessionStorage.removeItem('bkf_msg');
+        if (told) flash(told);
+    } catch (e) {}
 
     /* ---------- server ---------- */
 
@@ -221,24 +247,20 @@
             var p = typeof patch === 'function' ? patch(t) : patch;
             // A still blank target starts from the full range: setting one handle must give a
             // complete, consistent setting, not a half-defined range.
-            var base = v.pose ? { def: c.def, min: c.min, max: c.max }
-                              : { def: v.def, min: v.min, max: v.max };
+            var base = v.pose ? c : v;
             var o = {
-                def: p.def !== undefined ? p.def : base.def,
                 min: p.min !== undefined ? p.min : base.min,
                 max: p.max !== undefined ? p.max : base.max,
                 f:   p.f   !== undefined ? p.f   : c.f
             };
             if (o.min && o.max && o.min > o.max) { var x = o.min; o.min = o.max; o.max = x; }
-            if (o.def && o.min && o.def < o.min) o.def = o.min;
-            if (o.def && o.max && o.def > o.max) o.def = o.max;
 
-            var k = o.def + '|' + o.min + '|' + o.max + '|' + o.f.slice().sort().join(',');
+            var k = o.min + '|' + o.max + '|' + o.f.slice().sort().join(',');
             (groupes[k] = groupes[k] || { v: o, t: [] }).t.push(t);
         });
         var list = Object.keys(groupes).map(function (k) {
             var g = groupes[k];
-            return { t: g.t, def: g.v.def, min: g.v.min, max: g.v.max, f: g.v.f };
+            return { t: g.t, min: g.v.min, max: g.v.max, f: g.v.f };
         });
         post({ action: 'batch', groups: JSON.stringify(list) }, function () {
             flash(targets.length > 1 ? T('FjSavedN', targets.length) : T('FjSaved1'));
@@ -370,7 +392,7 @@
             var s = Object.keys(sel).map(Number);
             if (!s.length) { flash(T('FjSelectFirst'), true); return; }
             var m = +b.getAttribute('data-quick');
-            ecrire(s, { def: m, min: m, max: m });
+            ecrire(s, { min: m, max: m });
         });
     });
 
@@ -385,7 +407,7 @@
             if (a === 'applyd') {
                 if (!s.length) { flash(T('FjSelectFirst'), true); return; }
                 var p = {};
-                ['def', 'min', 'max'].forEach(function (k) {
+                ['min', 'max'].forEach(function (k) {
                     var v = document.getElementById('bkf-' + k).value;
                     if (v !== '') p[k] = parseInt(v, 10);
                 });
@@ -395,25 +417,24 @@
             if (a === 'clearsel') {
                 if (!s.length) { flash(T('FjSelectFirst'), true); return; }
                 // One request for the whole selection, as ecrire(): each answer recomputes the events.
-                post({ action: 'batch', groups: JSON.stringify([{ t: s, def: 0, min: 0, max: 0, f: [] }]) },
+                post({ action: 'batch', groups: JSON.stringify([{ t: s, min: 0, max: 0, f: [] }]) },
                     function () { flash(T('FjCleared', s.length)); });
             }
             if (a === 'clearall') {
                 if (!confirm(T('FjClearAllConfirm'))) return;
-                post({ action: 'clear' }, function () { sel = {}; flash(T('FjDepCleared')); });
+                post({ action: 'clear' }, function (j) { again(j.msg); });
             }
             if (a === 'copy') {
                 var to = b.getAttribute('data-other') || document.getElementById('bkf-copyto').value;
                 if (!to) { flash(T('FjPickDest'), true); return; }
                 if (!confirm(T('FjCopyConfirm', to))) return;
-                post({ action: 'copy', to: to }, function (j) { flash(j.msg || T('FjCopied')); });
+                post({ action: 'copy', to: to }, function (j) { flash(j.msg); });
             }
             if (a === 'copyfrom') {
                 var from = b.getAttribute('data-other') || document.getElementById('bkf-copyfrom').value;
                 if (!from) { flash(T('FjPickSrc'), true); return; }
                 if (!confirm(T('FjCopyFromConfirm', from))) return;
-                // the server sends back the capabilities of THIS departure → the grid refreshes
-                post({ action: 'copyfrom', from: from }, function (j) { sel = {}; flash(j.msg || T('FjCopiedFrom')); });
+                post({ action: 'copyfrom', from: from }, function (j) { again(j.msg); });
             }
         });
     });
@@ -426,7 +447,12 @@
             var saved = parseInt(localStorage.getItem(KEY), 10);
             if (saved >= +size.min && saved <= +size.max) size.value = saved;
         } catch (e) {}
-        var maj = function () { grid.style.setProperty('--bkf-w', size.value + 'px'); };
+        // Below MINI px a face no longer fits with its picture and size: field.css shows a dot of its colour.
+        var MINI = 48;
+        var maj = function () {
+            grid.style.setProperty('--bkf-w', size.value + 'px');
+            grid.classList.toggle('bkf-mini', +size.value < MINI);
+        };
         size.addEventListener('input', function () {
             maj();
             try { localStorage.setItem(KEY, size.value); } catch (e) {}
@@ -490,7 +516,7 @@
 
     /* ---------- order of the placement ---------- */
 
-    // Direction of this departure, order and direction of the criteria, order of the bows: each
+    // Direction and wishes of this departure, order and direction of the criteria, order of the bows: each
     // change is saved at once, like the rest of the page.
     var ord = document.getElementById('bkf-order');
     function saveOrder() {
@@ -505,13 +531,14 @@
     if (ord) {
         ord.addEventListener('change', function (e) {
             if (e.target.name === 'bkf-dir') post({ action: 'reverse', on: e.target.value }, function () { flash(T('FjOrderSaved')); });
+            else if (e.target.classList.contains('bkf-wish')) post({ action: 'wish', wish: e.target.value, on: e.target.checked ? 1 : 0 }, function () { flash(T('FjWishSaved')); });
             else if (e.target.classList.contains('bkf-crit-dir')) saveOrder();
         });
         ord.addEventListener('click', function (e) {
             var b = e.target.closest('[data-mv],[data-order]');
             if (!b) return;
             if (b.getAttribute('data-order') === 'reset') {
-                post({ action: 'order', reset: 1 }, function () { location.reload(); });
+                post({ action: 'order', reset: 1 }, function (j) { again(j.msg); });
                 return;
             }
             var mv = b.getAttribute('data-mv');

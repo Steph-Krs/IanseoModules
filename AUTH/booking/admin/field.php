@@ -62,7 +62,7 @@ $palF = $pal['f'] ? array_flip($pal['f']) : $faces;
 // so that a setting made before still shows. A setting to the metre makes no sense: a target
 // sits at one of the rules' distances, not between two.
 $used = array();
-foreach ($caps as $c) foreach (array('def', 'min', 'max') as $k) if (!empty($c[$k])) $used[intval($c[$k])] = true;
+foreach ($caps as $c) foreach (array('min', 'max') as $k) if (!empty($c[$k])) $used[intval($c[$k])] = true;
 $steps = array_values(array_unique(array_merge($palD, array_keys($used))));
 sort($steps);
 
@@ -83,11 +83,10 @@ $boot = array(
     'events'   => $ses ? bk_field_events($TOUR, $ses) : null,
 );
 
-$boot['t'] = bk_ts(array('FjClickRemove', 'FjMin', 'FjDef', 'FjMax', 'FjSel0', 'FjSel1', 'FjSelN', 'FjSaving',
+$boot['t'] = bk_ts(array('FjClickRemove', 'FjMin', 'FjMax', 'FjSel0', 'FjSel1', 'FjSelN', 'FjSaving',
     'FjSaveFail', 'FjServerDown', 'FjSaved1', 'FjSavedN', 'FjSelectFirst', 'FjPickValue', 'FjCleared',
-    'FjClearAllConfirm', 'FjDepCleared', 'FjPickDest', 'FjCopyConfirm', 'FjCopied', 'FjPickSrc',
-    'FjCopyFromConfirm', 'FjCopiedFrom', 'FjEvPlaces', 'FjEvNoneOk', 'FjEvNoneKo', 'FjEvWhyNone', 'FjEvWhyDist',
-    'FjEvWhyFace', 'FjEvEmpty', 'FjOrderSaved'));
+    'FjClearAllConfirm', 'FjPickDest', 'FjCopyConfirm', 'FjPickSrc', 'FjCopyFromConfirm', 'FjEvPlaces', 'FjEvNoneOk', 'FjEvNoneKo', 'FjEvWhyNone', 'FjEvWhyDist',
+    'FjEvWhyFace', 'FjEvEmpty', 'FjOrderSaved', 'FjWishSaved'));
 
 $base = $CFG->ROOT_DIR . 'Modules/Custom/AUTH/booking/admin/';
 $PAGE_TITLE = bk_t('MnuField');
@@ -111,11 +110,37 @@ if (!$sessions) {
     }
     $out .= '</div>';
 
-    // Order of the placement (REGLES_PLACEMENT.md): the direction of this departure, then,
-    // folded, the order and the direction of each criterion for the whole competition.
+    // The whole departure at once: order, direction, wishes, distances and faces of the targets.
+    $out .= '<div class="bkf-toolbar" id="bkf-tools">';
+    // With two departures there is nothing to choose: the buttons name the other one.
+    if (count($sessions) === 2) {
+        $other = 0;
+        foreach ($sessions as $s) if (intval($s->SesOrder) !== $ses) $other = intval($s->SesOrder);
+        $out .= '<button type="button" class="bkf-btn" data-act="copyfrom" data-other="' . $other . '" title="' . bk_e(bk_t('FldCopyFromTip')) . '">'
+            . bk_e(bk_t('FldCopyFromOne', $other)) . '</button><span class="bkf-sep"></span>'
+            . '<button type="button" class="bkf-btn" data-act="copy" data-other="' . $other . '" title="' . bk_e(bk_t('FldCopyToTip')) . '">'
+            . bk_e(bk_t('FldCopyToOne', $other)) . '</button>';
+    } elseif (count($sessions) > 2) {
+        $depOpts = '<option value="">' . bk_e(bk_t('FldDepPh')) . '</option>';
+        foreach ($sessions as $s) {
+            $o = intval($s->SesOrder);
+            if ($o !== $ses) $depOpts .= '<option value="' . $o . '">' . bk_e(bk_t('DepCap', $o)) . '</option>';
+        }
+        $out .= '<label class="bkf-copy">' . bk_e(bk_t('FldCopyFrom')) . ' <select id="bkf-copyfrom">' . $depOpts . '</select></label> '
+            . '<button type="button" class="bkf-btn" data-act="copyfrom" title="' . bk_e(bk_t('FldCopyFromTip')) . '">' . bk_e(bk_t('FldCopyFromBtn')) . '</button>'
+            . '<span class="bkf-sep"></span>'
+            . '<label class="bkf-copy">' . bk_e(bk_t('FldCopyTo')) . ' <select id="bkf-copyto">' . $depOpts . '</select></label> '
+            . '<button type="button" class="bkf-btn" data-act="copy" title="' . bk_e(bk_t('FldCopyToTip')) . '">' . bk_e(bk_t('FldCopyToBtn')) . '</button>';
+    }
+    if (count($sessions) > 1) $out .= '<span class="bkf-sep"></span>';
+    $out .= '<button type="button" class="bkf-btn bkf-btn-danger" data-act="clearall">' . bk_e(bk_t('FldClearAll')) . '</button>'
+        . '<span class="bkf-state"></span></div>';
+
+    // Order of the placement of this departure (REGLES_PLACEMENT.md): its direction, then, folded,
+    // the order and the direction of each criterion.
     $cfg = bk_comp_config($TOUR);
-    $po = bk_place_order($TOUR, $cfg);
-    $rev = in_array($ses, $po['reverse'], true);
+    $po = bk_place_order($TOUR, $cfg, $ses);
+    $rev = $po['reverse'];
     $dirKeys = array('dist' => array(1 => 'FldDistAsc', -1 => 'FldDistDesc'), 'face' => array(1 => 'FldFaceBig', -1 => 'FldFaceSmall'),
                      'age' => array(1 => 'FldAgeYoung', -1 => 'FldAgeOld'), 'sex' => array(1 => 'FldSexF', -1 => 'FldSexH'));
     $names = array('dist' => 'FldCritDist', 'face' => 'FldCritFace', 'div' => 'FldCritDiv', 'age' => 'FldCritAge', 'sex' => 'FldCritSex');
@@ -147,14 +172,23 @@ if (!$sessions) {
             . '</td><td class="bkf-crit-name">' . bk_e(bk_t($names[$k])) . '</td><td>' . $ctl . '</td></tr>';
     }
     list($qOrd, $hOrd) = aut_adm_help(bk_e(bk_t('FldOrderHint')));
-    $out .= '<section class="bkf-order" id="bkf-order"><h2>' . bk_e(bk_t('FldOrderTitle')) . $qOrd . '</h2>' . $hOrd
+    $out .= '<div class="bkf-two" id="bkf-order"><section class="bkf-order"><h2>' . bk_e(bk_t('FldOrderTitle')) . $qOrd . '</h2>' . $hOrd
         . '<div class="bkf-dir"><span>' . bk_e(bk_t('FldDirection')) . '</span>'
         . ' <label><input type="radio" name="bkf-dir" value="0"' . ($rev ? '' : ' checked') . '> ' . bk_e(bk_t('FldDirFirst', $targets ? $targets[0] : 1)) . '</label>'
         . ' <label><input type="radio" name="bkf-dir" value="1"' . ($rev ? ' checked' : '') . '> ' . bk_e(bk_t('FldDirLast', $targets ? end($targets) : 1)) . '</label></div>'
-        . '<details class="bkf-adv"' . (!empty($cfg->BcPlaceOrder) ? ' open' : '') . '><summary>' . bk_e(bk_t('FldAdvanced')) . '</summary>'
+        . '<details class="bkf-adv"' . ($po['custom'] ? ' open' : '') . '><summary>' . bk_e(bk_t('FldAdvanced')) . '</summary>'
         . '<table class="bkf-crit-table"><thead><tr><th>' . bk_e(bk_t('FldColOrder')) . '</th><th>' . bk_e(bk_t('FldColCrit'))
         . '</th><th>' . bk_e(bk_t('FldColDir')) . '</th></tr></thead><tbody class="bkf-crits">' . $rows . '</tbody></table>'
         . '<button type="button" class="bkf-btn" data-order="reset">' . bk_e(bk_t('FldOrderReset')) . '</button></details></section>';
+
+    // Wishes the placement of this departure takes into account: always offered to the archers.
+    $use = bk_place_wishes($cfg, $ses);
+    $box = function ($wish, $key) use ($use) {
+        return '<label><input type="checkbox" class="bkf-wish" value="' . $wish . '"' . ($use[$wish] ? ' checked' : '') . '> ' . bk_e(bk_t($key)) . '</label>';
+    };
+    list($qWish, $hWish) = aut_adm_help(bk_e(bk_t('FldWishesHint')));
+    $out .= '<section class="bkf-order"><h2>' . bk_e(bk_t('FldWishes')) . $qWish . '</h2>' . $hWish
+        . '<div class="bkf-dir bkf-wishes"><span>' . bk_e(bk_t('FldWishDep')) . '</span><div>' . $box('letter', 'FldUseLetter') . $box('with', 'FldUseWith') . '</div></div></section></div>';
 
     // Distances column.
     $out .= '<div class="bkf-wrap"><aside class="bkf-palette"><div class="bkf-pcol"><h2>' . bk_e(bk_t('FldDistances')) . '</h2>';
@@ -166,7 +200,7 @@ if (!$sessions) {
             foreach ($palD as $m) $o .= '<option value="' . $m . '">' . $m . ' m</option>';
             return '<label>' . bk_e(bk_t($key)) . ' <select id="' . $id . '">' . $o . '</select></label>';
         };
-        $out .= '<div class="bkf-dform">' . $sel('bkf-min', 'FldMin') . $sel('bkf-def', 'FldDef') . $sel('bkf-max', 'FldMax')
+        $out .= '<div class="bkf-dform">' . $sel('bkf-min', 'FldMin') . $sel('bkf-max', 'FldMax')
             . '<button type="button" class="bkf-btn bkf-btn-go" data-act="applyd">' . bk_e(bk_t('FldApply')) . '</button></div>'
             . '<div class="bkf-quicks"><span class="bkf-quick">' . bk_e(bk_t('FldSetTo')) . '</span>';
         foreach ($palD as $m) $out .= ' <button type="button" class="bkf-chip bkf-chip-d" data-quick="' . $m . '">' . $m . ' m</button>';
@@ -200,39 +234,17 @@ if (!$sessions) {
         . '<div class="bkf-pcol bkf-help"><p>' . bk_t('FldHelp1') . '</p><p>' . bk_t('FldHelp2') . '</p><p>' . bk_t('FldHelp3') . '</p></div>'
         . '</aside>';
 
-    // Field: toolbar, zoom, chart.
+    // Field: toolbar (selection, size of the display), chart.
     $out .= '<section class="bkf-field"><div class="bkf-toolbar">'
         . '<span id="bkf-count" class="bkf-count">' . bk_e(bk_t('FjSel0')) . '</span> '
         . '<button type="button" class="bkf-btn" data-act="all">' . bk_e(bk_t('FldSelAll')) . '</button> '
         . '<button type="button" class="bkf-btn" data-act="none">' . bk_e(bk_t('FldSelNone')) . '</button> '
         . '<button type="button" class="bkf-btn" data-act="clearsel">' . bk_e(bk_t('FldClearSel')) . '</button>'
         . '<span class="bkf-sep"></span>';
-    // With two departures there is nothing to choose: the buttons name the other one.
-    if (count($sessions) === 2) {
-        $other = 0;
-        foreach ($sessions as $s) if (intval($s->SesOrder) !== $ses) $other = intval($s->SesOrder);
-        $out .= '<button type="button" class="bkf-btn" data-act="copyfrom" data-other="' . $other . '" title="' . bk_e(bk_t('FldCopyFromTip')) . '">'
-            . bk_e(bk_t('FldCopyFromOne', $other)) . '</button><span class="bkf-sep"></span>'
-            . '<button type="button" class="bkf-btn" data-act="copy" data-other="' . $other . '" title="' . bk_e(bk_t('FldCopyToTip')) . '">'
-            . bk_e(bk_t('FldCopyToOne', $other)) . '</button>';
-    } elseif (count($sessions) > 2) {
-        $depOpts = '<option value="">' . bk_e(bk_t('FldDepPh')) . '</option>';
-        foreach ($sessions as $s) {
-            $o = intval($s->SesOrder);
-            if ($o !== $ses) $depOpts .= '<option value="' . $o . '">' . bk_e(bk_t('DepCap', $o)) . '</option>';
-        }
-        $out .= '<label class="bkf-copy">' . bk_e(bk_t('FldCopyFrom')) . ' <select id="bkf-copyfrom">' . $depOpts . '</select></label> '
-            . '<button type="button" class="bkf-btn" data-act="copyfrom" title="' . bk_e(bk_t('FldCopyFromTip')) . '">' . bk_e(bk_t('FldCopyFromBtn')) . '</button>'
-            . '<span class="bkf-sep"></span>'
-            . '<label class="bkf-copy">' . bk_e(bk_t('FldCopyTo')) . ' <select id="bkf-copyto">' . $depOpts . '</select></label> '
-            . '<button type="button" class="bkf-btn" data-act="copy" title="' . bk_e(bk_t('FldCopyToTip')) . '">' . bk_e(bk_t('FldCopyToBtn')) . '</button>';
-    }
     list($qSize, $hSize) = aut_adm_help(bk_e(bk_t('FldSizeHint')));
-    $out .= '<span class="bkf-sep"></span>'
-        . '<button type="button" class="bkf-btn bkf-btn-danger" data-act="clearall">' . bk_e(bk_t('FldClearAll')) . '</button>'
-        . '<span id="bkf-state" class="bkf-state"></span></div>'
-        . '<div class="bkf-zoom"><label>' . bk_e(bk_t('FldSize'))
-        . ' <input type="range" id="bkf-size" min="34" max="110" value="56" step="2"></label>' . $qSize . $hSize . '</div>'
+    $out .= '<label class="bkf-zoom">' . bk_e(bk_t('FldSize'))
+        . ' <input type="range" id="bkf-size" min="16" max="110" value="56" step="2"></label>' . $qSize
+        . '<span class="bkf-state"></span>' . $hSize . '</div>'
         . '<div class="bkf-plot"><div id="bkf-axis" class="bkf-axis"></div><div id="bkf-grid" class="bkf-grid"></div></div>'
         . '</section></div>';
 

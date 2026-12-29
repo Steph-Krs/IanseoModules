@@ -1214,8 +1214,7 @@ $see = '<div class="bk-sec">'
 // Invitation, programme, participants, results and the ianseo.net page are always offered (bk_doc_on): said only.
 $see .= bk_title('h3', bk_t('DocsTitle'), bk_e(bk_t('AcDocsHint')))
     . '<p class="bk-hint">' . bk_e(bk_t('AcDocsAuto')) . '</p>'
-    // Wishes (always offered to the archers: the "?" says it), after the competition.
-    . bk_title('h3', bk_t('AcWishes'), bk_e(bk_t('AcWishesHint')))
+    // After the competition.
     . bk_title('h3', bk_t('AcAfter')) . '<input type="hidden" name="survey_present" value="1">'
     . bk_chk('survey', !isset($cfg3->BcSurvey) || !empty($cfg3->BcSurvey), bk_t('AcSurveyBox', bk_e($ADMIN . 'survey.php')), '', bk_e(bk_t('AcSurveyHint')))
     . '</div>';

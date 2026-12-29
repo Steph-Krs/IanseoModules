@@ -44,8 +44,9 @@ foreach ($panels as $p) $kinds = array_merge($kinds, (array) $p['kinds']);
 
 $texts = array();
 foreach (array('IcReading', 'IcImporting', 'IcImport', 'IcImported', 'IcOpen', 'IcRemove', 'IcFailed', 'IcNetError', 'IcTooBig', 'IcNoReader', 'IcColCode', 'IcNew', 'IcReplace',
-    'IcReplaceOk', 'IcArchers', 'IcScored', 'IcPhotos', 'IcAuthHas', 'IcAuthNone', 'IcAuthTake', 'IcAuthKept', 'IcAuthNow', 'IcConvert', 'IcCleaned', 'IcSame') as $k) $texts[$k] = aut_t($k);
-$conf = array('api' => $url . 'import-api.php', 'csrf' => aut_csrf_token(), 'max' => aut_ic_upload_limit(), 't' => $texts,
+    'IcReplaceOk', 'IcArchers', 'IcScored', 'IcPhotos', 'IcAuthHas', 'IcAuthNone', 'IcAuthTake', 'IcAuthKept', 'IcAuthNow', 'IcConvert', 'IcCleaned', 'IcSame',
+    'IcSwitch', 'IcSwitched') as $k) $texts[$k] = aut_t($k);
+$conf = array('api' => $url . 'import-api.php', 'view' => $url . 'switch-view.php', 'csrf' => aut_csrf_token(), 'max' => aut_ic_upload_limit(), 't' => $texts,
     'panels' => array_map(function ($p) { return array('kinds' => array_values((array) $p['kinds']), 'feed' => $p['feed']); }, $panels));
 
 $PAGE_TITLE = aut_t('IcTitle');

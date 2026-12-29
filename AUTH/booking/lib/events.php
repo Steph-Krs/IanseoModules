@@ -211,6 +211,33 @@ function bk_ev_team_kinds($tourId)
     return $cache[$tourId] = $out;
 }
 
+/** Categories in an individual event with duels: ['DIV|CLS' => true]. */
+function bk_ev_duel_cats($tourId)
+{
+    $out = array();
+    $rs = safe_r_sql("SELECT DISTINCT EcDivision, EcClass FROM EventClass
+        INNER JOIN Events ON EvTournament = EcTournament AND EvCode = EcCode AND EvTeamEvent = 0
+        WHERE EcTournament = " . intval($tourId) . " AND EcTeamEvent = 0 AND EvFinalFirstPhase > 0");
+    while ($r = safe_fetch($rs)) $out[$r->EcDivision . '|' . $r->EcClass] = true;
+    return $out;
+}
+
+/**
+ * The event switches of each archer and bow of a competition, as the finals will read them:
+ * ['LICENCE|DIV' => row]. The switches are carried by one shoot only (bk_events_normalise), hence
+ * the highest over the shoots.
+ */
+function bk_ev_switches($tourId)
+{
+    $out = array();
+    $rs = safe_r_sql("SELECT EnCode, EnDivision, MAX(EnIndFEvent) AS EnIndFEvent, MAX(EnTeamFEvent) AS EnTeamFEvent,
+            MAX(EnTeamMixEvent) AS EnTeamMixEvent
+        FROM Entries WHERE EnTournament = " . intval($tourId) . " AND EnAthlete = 1 AND EnCode <> ''
+        GROUP BY EnCode, EnDivision");
+    while ($r = safe_fetch($rs)) $out[$r->EnCode . '|' . $r->EnDivision] = $r;
+    return $out;
+}
+
 /**
  * Short tags of the events of a registration ("My registrations"). The team switches are often
  * on by default for an entry made in ianseo: tagged only when the category is in such an event.

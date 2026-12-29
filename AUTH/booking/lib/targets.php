@@ -21,6 +21,7 @@ require_once __DIR__ . '/competition.php';
 require_once __DIR__ . '/registration.php';
 require_once __DIR__ . '/caps.php';
 require_once __DIR__ . '/placement.php';
+require_once __DIR__ . '/orgwishes.php';
 
 /** ianseo format of QuTargetNo: departure + target on 3 digits + letter → 1004A. */
 function bk_target_no($session, $target, $letter)
@@ -101,7 +102,7 @@ function bk_plan_read($tourId, $sessionOrder, $cfg = null, $replan = false)
     $type = $tr->ToType;
     $disc = bk_comp_discipline($type, $tr->ToTypeSubRule, $tr->ToTypeName)['key'];
     $nDist = max(1, intval($tr->ToNumDist));
-    $order = bk_place_order($tourId, $cfg);
+    $order = bk_place_order($tourId, $cfg, $sessionOrder);
 
     $caps = array();
     foreach (bk_caps_get($tourId, $sessionOrder) as $t => $c) $caps[$t] = array('min' => $c['min'], 'max' => $c['max'], 'faces' => $c['f']);
@@ -119,7 +120,7 @@ function bk_plan_read($tourId, $sessionOrder, $cfg = null, $replan = false)
     for ($t = intval($ses->SesFirstTarget); $t < intval($ses->SesFirstTarget) + intval($ses->SesTar4Session); $t++) $targets[] = $t;
 
     $in = array('disc' => $disc, 'rhythm' => max(1, intval($ses->SesAth4Target)), 'targets' => $targets,
-                'reverse' => in_array($sessionOrder, $order['reverse'], true),
+                'reverse' => $order['reverse'],
                 'maxPerClub' => max(1, intval($cfg->BcMaxPerClubPerTarget ?? 2)),
                 'minTargets' => max(0, intval($cfg->BcMinTargetsPerSession ?? 6)),
                 'caps' => $caps, 'order' => $order['crit'], 'bows' => array_flip(array_keys($order['bows'])),
@@ -128,6 +129,7 @@ function bk_plan_read($tourId, $sessionOrder, $cfg = null, $replan = false)
     $cur = array();
     $drop = array();
     $locked = in_array($sessionOrder, bk_place_locked($cfg), true);
+    $use = bk_place_wishes($cfg, $sessionOrder);   // a wish not taken into account is not read at all
     $byLicence = array();
     $archers = bk_session_archers_full($tourId, $sessionOrder);
     foreach ($archers as $a) $byLicence[bk_clean_licence($a->EnCode)] = intval($a->EnId);
@@ -140,6 +142,7 @@ function bk_plan_read($tourId, $sessionOrder, $cfg = null, $replan = false)
         if (!isset($holder[$no]) || (bk_place_manual($a, $sessionOrder) && !bk_place_manual($holder[$no], $sessionOrder))) $holder[$no] = $a;
     }
     $dup = array();
+    $orgWishes = null;   // read only when an organiser's entry is to place
     foreach ($archers as $a) {
         $id = intval($a->EnId);
         $rows[$id] = $a;
@@ -175,12 +178,18 @@ function bk_plan_read($tourId, $sessionOrder, $cfg = null, $replan = false)
             continue;
         }
         if ($placed) $cur[$id] = $here;
-        $want = bk_clean_licence($a->BrWantWith ?? '');
+        if (empty($a->BrEnId) && ($use['with'] || $use['letter'])) {
+            if ($orgWishes === null) $orgWishes = bk_org_wishes($tourId);
+            $a->BrWantLetter = $orgWishes[$id]['letter'] ?? '';
+            $a->BrWantWith = $orgWishes[$id]['with'] ?? '';
+        }
+        $want = $use['with'] ? bk_clean_licence($a->BrWantWith ?? '') : '';
         $one['with'] = ($want !== '' && isset($byLicence[$want]) && $byLicence[$want] !== $id) ? $byLicence[$want] : null;
         // bytes: target letters are ASCII
-        $one['letter'] = strtoupper(trim((string) ($a->BrWantLetter ?? '')));
-        // Seniority of the wishes: the oldest registration is served first.
-        $one['since'] = intval($a->BrSince ?? 0) ?: PHP_INT_MAX;
+        $one['letter'] = $use['letter'] ? strtoupper(trim((string) ($a->BrWantLetter ?? ''))) : '';
+        // Seniority of the wishes: those the organiser chose for their own entries first, then the
+        // oldest registration.
+        $one['since'] = empty($a->BrEnId) || $a->BrByRole === 'IMPORT' ? 0 : (intval($a->BrSince ?? 0) ?: PHP_INT_MAX);
         $in['archers'][] = $one;
     }
     return array('in' => $in, 'rows' => $rows, 'type' => $type, 'disc' => $disc, 'nDist' => $nDist, 'classes' => $classes,

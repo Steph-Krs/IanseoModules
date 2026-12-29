@@ -42,7 +42,7 @@ if ($act === 'set' || $act === 'batch') {
     $groups = array();
     if ($act === 'set') {
         $groups[] = array('t' => $_POST['targets'] ?? array(), 'f' => $_POST['f'] ?? array(),
-            'def' => $_POST['def'] ?? 0, 'min' => $_POST['min'] ?? 0, 'max' => $_POST['max'] ?? 0);
+            'min' => $_POST['min'] ?? 0, 'max' => $_POST['max'] ?? 0);
     } else {
         $groups = json_decode((string) ($_POST['groups'] ?? ''), true);
         if (!is_array($groups)) JsonOut(array('error' => 1, 'msg' => bk_t('FjSaveFail')));
@@ -58,12 +58,11 @@ if ($act === 'set' || $act === 'batch') {
     foreach ($groups as $g) {
         if (!is_array($g)) continue;
         $f = array_values(array_intersect(array_map('intval', (array) ($g['f'] ?? array())), $okF));
-        $def = $borne($g['def'] ?? 0);
         $dmin = $borne($g['min'] ?? 0);
         $dmax = $borne($g['max'] ?? 0);
         foreach (array_map('intval', (array) ($g['t'] ?? array())) as $t) {
             if ($t < $tmin || $t > $tmax) continue;
-            bk_caps_set($TOUR, $ses, $t, $def, $dmin, $dmax, $f);
+            bk_caps_set($TOUR, $ses, $t, $dmin, $dmax, $f);
             $n++;
         }
     }
@@ -71,9 +70,18 @@ if ($act === 'set' || $act === 'batch') {
         'events' => bk_field_events($TOUR, $ses)));
 }
 
+// The order and the wishes are kept on the competition's row of BookingCompetitions: that row counts as
+// booking data of its own, after which a re-imported competition would no longer adopt its former
+// registrations. The adoption therefore runs first (as on the payments page).
+if (in_array($act, array('clear', 'copy', 'copyfrom', 'reverse', 'order', 'wish'), true)) {
+    require_once dirname(__DIR__) . '/lib/adopt.php';
+    bk_adopt_check($TOUR);
+}
+
+// Whole departure: order, direction, wishes, distances and faces. The page reloads when it is its own.
 if ($act === 'clear') {
-    bk_caps_clear($TOUR, $ses);
-    JsonOut(array('error' => 0, 'msg' => '', 'caps' => (object) array(), 'events' => bk_field_events($TOUR, $ses)));
+    bk_field_clear($TOUR, $ses);
+    JsonOut(array('error' => 0, 'msg' => bk_t('FjDepCleared')));
 }
 
 if ($act === 'copy') {
@@ -81,7 +89,7 @@ if ($act === 'copy') {
     if (!isset($capacity[$to]) || $to === $ses) {
         JsonOut(array('error' => 1, 'msg' => bk_t('AdmBadDestDep')));
     }
-    bk_caps_copy($TOUR, $ses, $to);
+    bk_field_copy($TOUR, $ses, $to);
     JsonOut(array('error' => 0, 'msg' => bk_t('AdmCapsCopiedTo', $to)));
 }
 
@@ -91,18 +99,8 @@ if ($act === 'copyfrom') {
     if (!isset($capacity[$from]) || $from === $ses) {
         JsonOut(array('error' => 1, 'msg' => bk_t('AdmBadSrcDep')));
     }
-    bk_caps_copy($TOUR, $from, $ses);
-    // capabilities of the current departure sent back → the grid refreshes at once
-    JsonOut(array('error' => 0, 'msg' => bk_t('AdmCapsCopiedFrom', $from),
-        'caps' => (object) bk_caps_get($TOUR, $ses), 'events' => bk_field_events($TOUR, $ses)));
-}
-
-// The order is kept on the competition's row of BookingCompetitions: that row counts as booking
-// data of its own, after which a re-imported competition would no longer adopt its former
-// registrations. The adoption therefore runs first (as on the payments page).
-if ($act === 'reverse' || $act === 'order') {
-    require_once dirname(__DIR__) . '/lib/adopt.php';
-    bk_adopt_check($TOUR);
+    bk_field_copy($TOUR, $from, $ses);
+    JsonOut(array('error' => 0, 'msg' => bk_t('AdmCapsCopiedFrom', $from)));
 }
 
 if ($act === 'reverse') {
@@ -111,11 +109,19 @@ if ($act === 'reverse') {
     JsonOut(array('error' => 0, 'msg' => bk_t('FjOrderSaved')));
 }
 
+if ($act === 'wish') {
+    // A wish the placement of this departure takes into account, or not.
+    $wish = (string) ($_POST['wish'] ?? '');
+    if (!in_array($wish, array('letter', 'with'), true)) JsonOut(array('error' => 1, 'msg' => bk_t('AdmUnknownAction')));
+    bk_place_wish_save($TOUR, $ses, $wish, !empty($_POST['on']));
+    JsonOut(array('error' => 0, 'msg' => bk_t('FjWishSaved')));
+}
+
 if ($act === 'order') {
-    // Order of the criteria and of the bows, for the whole competition. Only known criteria and
+    // Order of the criteria and of the bows of this departure. Only known criteria and
     // the divisions of the competition are kept (bk_place_order_save filters the rest).
     if (!empty($_POST['reset'])) {
-        bk_place_order_save($TOUR, null, null);
+        bk_place_order_save($TOUR, $ses, null, null);
         JsonOut(array('error' => 0, 'msg' => bk_t('FjOrderSaved')));
     }
     $crit = array();
@@ -123,9 +129,9 @@ if ($act === 'order') {
         $p = explode(':', (string) $c, 2);
         $crit[] = array($p[0], intval($p[1] ?? 1));
     }
-    $known = array_keys(bk_place_order($TOUR)['bows']);
+    $known = array_keys(bk_place_order($TOUR, null, $ses)['bows']);
     $bows = array_values(array_intersect(array_map('strval', (array) ($_POST['bows'] ?? array())), $known));
-    bk_place_order_save($TOUR, $crit, $bows);
+    bk_place_order_save($TOUR, $ses, $crit, $bows);
     JsonOut(array('error' => 0, 'msg' => bk_t('FjOrderSaved')));
 }
 

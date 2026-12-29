@@ -28,6 +28,7 @@ define('BK_ADOPT_LOADED', true);
 require_once __DIR__ . '/schema.php';
 require_once __DIR__ . '/registration.php';   // bk_register, bk_lookup_licence, bk_comp_finished
 require_once __DIR__ . '/payment.php';        // bk_shp (points of sale follow a re-import)
+require_once __DIR__ . '/orgwishes.php';      // wishes of the organiser's own entries
 
 /** ToCode (stable) of a LIVE competition. '' when the tournament does not exist (any more). */
 function bk_tour_code($tourId)
@@ -632,6 +633,7 @@ function bk_adopt($newId)
                 array('division' => $e->EnDivision, 'class' => $e->EnClass, 'session' => $e->QuSession));
         }
     }
+    bk_org_wishes_adopt($newId);
 
     return $rep;
 }

@@ -27,7 +27,7 @@ Page **Contraintes d'affectation du terrain**, section « Ordre de placement » 
 
 - le **sens** se règle départ par départ : depuis la cible 1 (défaut) ou depuis la dernière cible,
   selon la configuration du terrain ;
-- les **réglages avancés** (repliés, facultatifs) valent pour toute la compétition : l'ordre des
+- les **réglages avancés** (repliés, facultatifs), départ par départ eux aussi : l'ordre des
   critères, le sens de chacun, l'ordre des armes. Toute division de la compétition y figure, quelle
   que soit la discipline (les libellés sont ceux d'ianseo : en 3D et en Nature, le set FR appelle
   « CL » l'arc nu).
@@ -168,10 +168,13 @@ seulement prévenu). Au-delà de 4, ancienne règle : jamais 4 archers sur sa ci
 7. **Équilibrage** : 6 archers sur 2 cibles font 3 + 3, pas 4 + 2.
 8. Vœu « **sur la même cible que** », puis vœu de **lettre**, **la plus ancienne inscription
    d'abord** : deux archers qui demandent la même lettre, c'est le premier inscrit qui l'obtient.
+   Les vœux des inscriptions manuelles, choisis par l'organisateur, passent avant tous les autres.
    Pour satisfaire un vœu, le placement peut échanger deux archers d'une même cible, ou un archer
    avec un autre **du même profil** (même distance, blason, arme, âge, sexe) sur une autre cible —
    jamais en enfreignant une règle ci-dessus ni en défaisant un vœu plus ancien. Un vœu qui ne peut
-   être tenu qu'au prix d'une règle n'est pas pris en compte.
+   être tenu qu'au prix d'une règle, ou d'une place, n'est pas pris en compte. L'organisateur
+   peut aussi choisir, départ par départ, de ne pas tenir compte des lettres, ou des vœux « sur la
+   même cible que » (page « Contraintes du terrain »).
 
 ## Contrôle du règlement
 
@@ -228,11 +231,13 @@ sont pleines. La composition finale se fait donc de préférence une fois les in
 3. Les cibles sont posées sur le terrain dans le sens du départ, en respectant les contraintes.
 4. Échanges d'un archer, puis de deux, pour le quota et les paires d'un même club.
 5. Les archers restants vont là où ils peuvent ; derniers déplacements pour les règles B.1.2.
-6. Vœux de lettre encore non tenus, du plus ancien au plus récent : échanges qui n'aggravent aucune
+6. Vœux de lettre encore non tenus, dans le même ordre : échanges qui n'aggravent aucune
    règle.
 7. S'il reste des archers sans cible : la même chose avec une découpe par blason (voir « Tout le
    monde a une cible »), gardée si elle en laisse moins ; puis tout le plan avec le dernier recours (un
-   trispot classique et un trispot poulies de 40 sur une moitié), à la même condition.
+   trispot classique et un trispot poulies de 40 sur une moitié), à la même condition. S'il en reste
+   encore, ou si une moitié est mélangée, le tout une fois de plus sans rapprocher les archers des vœux
+   « sur la même cible que » : une place passe avant un vœu.
 8. Si des archers qui ne bougent pas tiennent une partie d'une cible : second plan où leurs places
    libres sont d'abord données à des archers du même profil, gardé s'il est meilleur.
 9. Amélioration locale (voir « Qui est replacé »).

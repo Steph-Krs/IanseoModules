@@ -138,21 +138,10 @@
 
   /* ---- Actions ---- */
   var busy = false;
-  root.addEventListener('submit', function (e) {
-    var f = e.target;
-    if (!f.hasAttribute || !f.hasAttribute('data-tp')) return;
-    e.preventDefault();
-    if (busy) return;
-    var c = f.getAttribute('data-confirm');
-    if (c && !window.confirm(c)) {
-      // A box ticked by mistake goes back as it was.
-      each('input[type="checkbox"]', function (b) { b.checked = !b.checked; }, f);
-      return;
-    }
+  /* Sends an action and puts the blocks of the answer in place; $undo: when nothing came back. */
+  function send(data, undo, done) {
     busy = true;
-    var data = new FormData(f);
     data.append('ajax', '1');
-    each('button, input', function (b) { b.disabled = true; }, f);
     root.classList.add('bk-tp-busy');
     fetch(location.href, { method: 'POST', body: data, credentials: 'same-origin' })
       .then(function (r) { return r.json(); })
@@ -168,16 +157,79 @@
         });
         if (j.nav) label(j.nav);
         apply();
+        if (done) done();
         say(j.msg, j.error !== 0);
       })
       .catch(function () {
-        each('button, input', function (b) { b.disabled = false; }, f);
+        undo();
         say(BK_TP.failed, true);
       })
       .then(function () {
         busy = false;
         root.classList.remove('bk-tp-busy');
       });
+  }
+  root.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f.hasAttribute || !f.hasAttribute('data-tp')) return;
+    e.preventDefault();
+    if (busy) return;
+    var c = f.getAttribute('data-confirm');
+    if (c && !window.confirm(c)) {
+      // A box ticked by mistake goes back as it was.
+      each('input[type="checkbox"]', function (b) { b.checked = !b.checked; }, f);
+      return;
+    }
+    var data = new FormData(f);
+    each('button, input', function (b) { b.disabled = true; }, f);
+    send(data, function () { each('button, input', function (b) { b.disabled = false; }, f); });
+  });
+
+  /* ---- Organiser's entries: wishes, duels and team events ---- */
+  /* "Same target as" comes with its present choice only: the archers of the departure are added the
+     first time it is reached, those of the archer's club first (as in the registration form). */
+  function fill(sel) {
+    var form = document.getElementById('bk-tp-org');
+    if (!form || sel.getAttribute('data-full')) return;
+    sel.setAttribute('data-full', '1');
+    var list = JSON.parse(form.getAttribute('data-mates') || '{}')[sel.getAttribute('data-ses')] || [];
+    var me = parseInt(sel.getAttribute('data-enid'), 10);
+    var kept = sel.value;
+    var club = sel.getAttribute('data-club');
+    var seen = {};
+    [true, false].forEach(function (mate) {
+      list.forEach(function (m) {
+        if (m[3] === me || seen[m[0]] || (m[2] === club) !== mate) return;
+        seen[m[0]] = true;
+        if (m[0] === kept) return;
+        var o = document.createElement('option');
+        o.value = m[0];
+        o.textContent = mate ? m[1] : m[1] + ' — ' + m[2];
+        sel.appendChild(o);
+      });
+    });
+  }
+  ['mousedown', 'touchstart', 'focusin'].forEach(function (ev) {
+    root.addEventListener(ev, function (e) {
+      if (e.target.getAttribute && e.target.getAttribute('data-tp-org') === 'with') fill(e.target);
+    }, { passive: true });
+  });
+  root.addEventListener('change', function (e) {
+    var s = e.target;
+    var field = s.getAttribute && s.getAttribute('data-tp-org');
+    var form = document.getElementById('bk-tp-org');
+    if (!field || !form) return;
+    var before = Array.prototype.filter.call(s.options, function (o) { return o.defaultSelected; })[0];
+    function undo() { s.value = before ? before.value : ''; }
+    if (busy) { undo(); return; }
+    var data = new FormData(form);
+    data.append('enid', s.getAttribute('data-enid'));
+    data.append('field', field);
+    data.append('value', s.value);
+    send(data, undo, function () {
+      var now = root.querySelector('[data-tp-org="' + field + '"][data-enid="' + s.getAttribute('data-enid') + '"]');
+      if (now) now.focus({ preventScroll: true });
+    });
   });
 
   apply();

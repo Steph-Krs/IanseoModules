@@ -289,6 +289,11 @@ function aut_anon_bk_tables($lic)
         safe_w_sql("UPDATE BookingRegistrations SET BrBy = $a WHERE BrBy = $l");   // registered others
         safe_w_sql("UPDATE BookingRegistrations SET BrWantWith = '' WHERE BrWantWith = $l");
     }
+    // Wishes the organiser wrote for them, or for someone who wanted their target.
+    if (aut_anon_table('BookingOrgWishes')) {
+        safe_w_sql("DELETE FROM BookingOrgWishes WHERE OwLicence = $l");
+        safe_w_sql("UPDATE BookingOrgWishes SET OwWith = '' WHERE OwWith = $l");
+    }
     // Payments journal: the money did come in (and, for a competition to come, is to be given
     // back): the lines stay, under the anonymous code. No unique key there.
     if (aut_anon_table('BookingLedger')) {
