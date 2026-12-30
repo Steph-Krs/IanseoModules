@@ -266,7 +266,7 @@ la colonne voisine (« Archers / cible » ou « Archers / peloton »).
 | `18m` | stepper | 24 | | | `Cibles autorisées` | `cible` |
 | `Beursault` | stepper | 24 | | | `Pelotons autorisés` | `peloton` |
 | `Campagne` | toggle | | 24 | 48 | `Pelotons autorisés` | `peloton` |
-| `3D` | toggle | | 21 | 42 | `Pelotons autorisés` | `peloton` |
+| `3D` | toggle | | 24 | 48 | `Pelotons autorisés` | `peloton` |
 | `Nature` | toggle | | 21 | 42 | `Pelotons autorisés` | `peloton` |
 
 ### C. Durée du départ (minutes)

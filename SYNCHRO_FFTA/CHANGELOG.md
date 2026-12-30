@@ -2,6 +2,11 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 0.12.2 — 2026-12-30
+
+Création d'une compétition 3D : 24 pelotons sont proposés par départ, et 48 avec les pelotons bis. Le tableau donnait 21
+et 42, qui sont les valeurs du Tir Nature.
+
 ## 0.12.1 — 2026-12-27
 
 Synchronisation des licenciés (page des tables de correspondance d'ianseo) :
