@@ -64,12 +64,10 @@ function shp_till_refund_limits($me)
 }
 
 /** Means of payment a volunteer can collect: [['code', 'label']], without "on account". */
-function shp_till_methods()
+function shp_till_methods($tourId)
 {
     $out = array();
-    foreach (shp_pay_methods() as $code => $label) {
-        if ($code !== 'tab') $out[] = array('code' => (string) $code, 'label' => (string) $label);
-    }
+    foreach (shp_collect_methods($tourId) as $code => $label) $out[] = array('code' => (string) $code, 'label' => (string) $label);
     return $out;
 }
 
@@ -140,7 +138,7 @@ function shp_till_state($me, $standId = 0)
     $state = array(
         'me' => array('id' => intval($me->SfId), 'name' => shp_till_first_name($me), 'refund_max' => $lim['max'], 'refund_left' => $lim['left']),
         'stands' => $stands, 'stand' => $cur ? $cur['id'] : 0,
-        'methods' => shp_till_methods(), 'tab_on' => $set && intval($set->SgTab) === 1,
+        'methods' => shp_till_methods($tour), 'tab_on' => $set && intval($set->SgTab) === 1,
         'catalog' => array(), 'to_pay' => array(), 'queue' => array(), 'ready' => array(), 'preorders' => array(), 'recent' => array(),
         'eta_next' => 0, 'lead' => SHP_SCHEDULE_LEAD,
     );
@@ -389,6 +387,8 @@ function shp_till_order_action($me, array $in)
         if (!shp_till_can_any($me, array('sell'), $standId)) return shp_err('forbidden', 'ShStfErrForbidden');
         $res = $action === 'cancel' ? shp_order_cancel($id, $staffId, false)
             : shp_order_cancel_line($id, intval($in['line'] ?? 0), intval($in['qty'] ?? 0), $staffId);
+        // On an account, it may have been paid already: the volunteer and the organiser are told.
+        if (empty($res['error']) && ($back = shp_order_money_back($o, $staffId)) !== '') $res['back'] = $back;
     } elseif ($action === 'undo') {
         if (!shp_till_can_any($me, array('sell'), $standId)) return shp_err('forbidden', 'ShStfErrForbidden');
         $res = shp_till_undo($me, $id);

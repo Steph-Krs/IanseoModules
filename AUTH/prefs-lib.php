@@ -10,7 +10,8 @@
  * null means that nobody is signed in with an account here (server console, volunteer, page without
  * the accounts): the module then keeps its own way of remembering. '' means no choice made yet.
  *
- * ARCHERS. 'look' (theme-lib.php) and 'decor' (season-lib.php), saved by booking/public/look.php.
+ * ARCHERS. 'look' (theme-lib.php) and 'decor' (season-lib.php), saved by booking/public/look.php; 'moved' = the last
+ * change of dates of a competition they have seen (booking/lib/postpone.php).
  * While an administrator observes an account, it is neither followed nor changed.
  */
 

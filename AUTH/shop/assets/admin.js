@@ -123,6 +123,22 @@
     }
   });
 
+  /* Articles are paid at the stand: no choice of when on their line, and the notice that says why. */
+  function goodsNote() {
+    var note = document.getElementById('goods-note'), any = false;
+    $all('#stand-rows select[name$="[kind]"]').forEach(function (s) {
+      var goods = s.value === 'shop', row = s.closest('tr');
+      var pay = row && row.querySelector('select[name$="[paywhen]"]'), text = row && row.querySelector('[data-goods-pay]');
+      any = any || goods;
+      if (pay) pay.hidden = goods;
+      if (text) text.hidden = !goods;
+    });
+    if (note) note.hidden = !any;
+  }
+  goodsNote();
+  document.addEventListener('change', goodsNote);
+  document.addEventListener('click', function () { setTimeout(goodsNote, 0); });
+
   document.addEventListener('submit', function (e) {
     var f = e.target;
     if (f.hasAttribute && f.hasAttribute('data-confirm') && !window.confirm(f.getAttribute('data-confirm'))) e.preventDefault();

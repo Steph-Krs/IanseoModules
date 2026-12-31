@@ -70,7 +70,7 @@ $texts = shp_ts(array(
 )) + shp_base_texts();
 
 $methods = array();
-foreach (shp_desk_pay_methods() as $code => $label) $methods[] = array('code' => $code, 'label' => $label);
+foreach (shp_collect_methods($TOUR) as $code => $label) $methods[] = array('code' => $code, 'label' => $label);
 $rights = shp_desk_rights($me);
 $title = shp_t($post === 'equip' ? 'DkPostJudges' : 'DkMenu');
 shp_head($title, array('layout' => 'app', 'css' => array('desk.css')));

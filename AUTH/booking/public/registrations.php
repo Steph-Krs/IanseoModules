@@ -16,6 +16,7 @@ require_once dirname(__DIR__) . '/lib/waitlist.php';
 require_once dirname(__DIR__) . '/lib/events.php';   // tags of the events chosen
 require_once dirname(__DIR__, 2) . '/shop/lib/link.php';   // shop of a competition
 require_once dirname(__DIR__) . '/lib/comptheme.php';   // look of each competition
+require_once dirname(__DIR__) . '/lib/postpone.php';   // competition moved to other days
 
 $archer = bk_require_archer();
 
@@ -111,6 +112,14 @@ function rg_action()
     return bk_e(bk_public_url('registrations.php' . ($onlyTour ? '?t=' . $onlyTour : '')));
 }
 
+/** Balance of an account (bk_due_total), computed once per display: buttons and balance both read it. */
+function rg_due($t, $lic)
+{
+    static $seen = array();
+    $k = intval($t) . '|' . $lic;
+    return $seen[$k] ?? ($seen[$k] = bk_due_total($t, $lic));
+}
+
 /**
  * The "Change" and "Cancel" buttons of a registration, each while its deadline runs
  * (bk_change_window: by default until the registration closes / the eve of the competition, or
@@ -118,23 +127,51 @@ function rg_action()
  * bk_unregister: a suspended registration follows the departure it was taken from, an entry of the
  * organiser is left to them on a competition they did not publish.
  */
-function rg_action_buttons($r, $confirmKey, $labelKey)
+function rg_action_buttons($r, $own, $confirmKey, $labelKey)
 {
+    global $archer;
     static $cfgs = array();
     $t = intval($r->BrTournament);
     if (!isset($cfgs[$t])) $cfgs[$t] = bk_comp_config($t);
     $w = bk_change_window($t, $cfgs[$t], intval(!empty($r->BrLicHold) ? $r->BrHoldSession : $r->QuSession));
     $mine = (string) ($r->BrByRole ?? '') !== 'IMPORT' || intval($cfgs[$t]->BcOpen ?? 0) === 1;
+    // The archer's own rows carry no licence (bk_my_registrations): it is theirs.
+    $account = bk_account_key(bk_clean_licence($own ? $archer->BaLicence : $r->EnCode), $r->BrEnId);
     return ($w['modify']['ok'] && empty($r->BrLicHold) ? rg_modify_link($r->BrEnId) : '')
-         . ($w['cancel']['ok'] && $mine ? rg_cancel_form($r->BrEnId, $confirmKey, $labelKey) : '');
+         . ($w['cancel']['ok'] && $mine ? rg_cancel_form($r->BrEnId, $confirmKey, $labelKey, rg_due($t, $account)['paid'] > 0.005) : '');
 }
 
-/** Cancellation form of a registration. */
-function rg_cancel_form($enId, $confirmKey, $labelKey)
+/**
+ * Cancellation form of a registration. $paid: something was paid on its account; the amount given
+ * back is then shown, and confirmed, on a card of its own (rg_cancel_card) instead of a question.
+ */
+function rg_cancel_form($enId, $confirmKey, $labelKey, $paid = false)
 {
-    return '<form class="bk-reg-cancel" method="post" action="' . rg_action() . '" onsubmit="return confirm(' . bk_e(json_encode(bk_t($confirmKey), JSON_UNESCAPED_UNICODE)) . ')">'
+    return '<form class="bk-reg-cancel" method="post" action="' . rg_action() . '"'
+        . ($paid ? '' : ' onsubmit="return confirm(' . bk_e(json_encode(bk_t($confirmKey), JSON_UNESCAPED_UNICODE)) . ')"') . '>'
         . bk_csrf_field() . '<input type="hidden" name="action" value="cancel"><input type="hidden" name="enid" value="' . intval($enId) . '">'
         . '<button type="submit" class="bk-btn bk-btn-danger">' . bk_e(bk_t($labelKey)) . '</button></form>';
+}
+
+/**
+ * Before a registration of an account where money was received is cancelled: what goes back, how,
+ * and the confirmation. $e: row of the registration; $q: bk_cancel_quote(); the form sends the
+ * amount shown, asked again when it is no longer the right one ($changed).
+ */
+function rg_cancel_card($e, $q, $changed)
+{
+    bk_head(bk_t('CancelRegConfirm'), 'card');
+    echo '<div class="bk-card"><h1>' . bk_e(bk_t('CancelRegConfirm')) . '</h1>' . ($changed ? bk_msg('err', bk_t('CancelChanged')) : '')
+        . '<p><b>' . bk_e($e->ToName) . '</b><br>' . bk_e(trim($e->EnFirstName . ' ' . $e->EnName)
+        . ($e->BkSession ? ' — ' . bk_t('DepCap', intval($e->BkSession)) : '')) . '</p>'
+        . bk_cancel_quote_html(intval($e->EnTournament), $q)
+        . '<form method="post" action="' . rg_action() . '" class="bk-cancel-act">' . bk_csrf_field()
+        . '<input type="hidden" name="action" value="cancel"><input type="hidden" name="enid" value="' . intval($e->EnId) . '">'
+        . '<input type="hidden" name="back" value="' . number_format($q['back'], 2, '.', '') . '">'
+        . '<button type="submit" class="bk-btn bk-btn-danger">' . bk_e(bk_t('CancelConfirmBtn')) . '</button>'
+        . '<a class="bk-btn" href="' . rg_action() . '">' . bk_e(bk_t('CancelKeepBtn')) . '</a></form></div>';
+    bk_foot();
+    exit;
 }
 
 /** Score sheet (when the organiser allows it) and, for one's own shoot with arrows, its statistics. */
@@ -163,7 +200,7 @@ function rg_doc_buttons($r, $own)
 function rg_buttons($r, $own, $confirmKey, $labelKey)
 {
     $h = '';
-    foreach (array(rg_doc_buttons($r, $own), rg_action_buttons($r, $confirmKey, $labelKey)) as $grp) {
+    foreach (array(rg_doc_buttons($r, $own), rg_action_buttons($r, $own, $confirmKey, $labelKey)) as $grp) {
         if ($grp !== '') $h .= '<div class="bk-reg-grp">' . $grp . '</div>';
     }
     return $h;
@@ -226,7 +263,7 @@ function rg_top($t, $c, $regs, $svOpen)
 function rg_pay($t, $c, $archer)
 {
     $lic   = bk_clean_licence($archer->BaLicence);
-    $due   = bk_due_total($t, $lic);
+    $due   = rg_due($t, $lic);
     $paid  = $due['remaining'] <= 0.005;
     $free  = $due['total'] <= 0 && abs($due['paid']) < 0.005;
     $pastG = bk_is_finished($c->ToWhenTo);
@@ -317,7 +354,7 @@ function rg_card($t, $c, $regs, $archer, $svOpen, $folds)
     $nb = count($regs);
     $past = bk_is_finished($c->ToWhenTo);
     $h = rg_article($t, $c, $folds && $past) . rg_title('h2', $c, 24)
-        . '<div class="bk-meta-row">' . ($nb ? rg_share($t) : '') . rg_meta($c, $nb) . '</div><div class="bk-item-body">';
+        . '<div class="bk-meta-row">' . ($nb ? rg_share($t) : '') . rg_meta($c, $nb) . '</div>' . bk_pp_notice($t, $regs) . '<div class="bk-item-body">';
     if ($nb) {
         $h .= rg_top($t, $c, $regs, $svOpen) . '<div class="bk-reg-list">';
         foreach ($regs as $r) $h .= rg_row($r, false, rg_buttons($r, true, 'CancelDepConfirm', 'CancelDepBtn'), rg_request($r));
@@ -325,7 +362,7 @@ function rg_card($t, $c, $regs, $archer, $svOpen, $folds)
         if (empty($c->BcIsOpen) && !$past) $h .= '<p class="bk-hint">' . bk_e(bk_t('RegsClosed')) . '</p>';
         $h .= rg_pay($t, $c, $archer);
     } else {
-        $due = bk_due_total($t, bk_clean_licence($archer->BaLicence));
+        $due = rg_due($t, bk_clean_licence($archer->BaLicence));
         $h .= '<p class="bk-empty">' . bk_e(bk_t('NoRegsComp')) . '</p>';
         if ($due['total'] > 0 || abs($due['paid']) >= 0.005) $h .= rg_pay($t, $c, $archer);
     }
@@ -336,7 +373,8 @@ function rg_card($t, $c, $regs, $archer, $svOpen, $folds)
 function rg_mates_card($t, $c, $regs)
 {
     $unpaid = false;
-    $h = rg_article($t, $c, false) . rg_title('h3', $c, 22) . rg_meta($c) . '<div class="bk-item-body"><div class="bk-reg-list">';
+    $h = rg_article($t, $c, false) . rg_title('h3', $c, 22) . rg_meta($c) . bk_pp_notice($t, $regs)
+        . '<div class="bk-item-body"><div class="bk-reg-list">';
     foreach ($regs as $r) {
         $h .= rg_row($r, true, rg_buttons($r, false, 'CancelRegConfirm', 'CancelBtn'), rg_mate_balance($t, $r, $unpaid));
     }
@@ -379,7 +417,7 @@ function rg_one_competition($tourId, $archer, $regs, $authored, $waits, $svOpen)
         // Nothing of theirs on a competition the organiser has not published: not even its name — but
         // for an account they have there (payments, orders of the shop).
         if ($c && intval($c->BcOpen) !== 1) {
-            $due = bk_due_total($tourId, bk_clean_licence($archer->BaLicence));
+            $due = rg_due($tourId, bk_clean_licence($archer->BaLicence));
             if ($due['total'] <= 0 && abs($due['paid']) < 0.005) $c = null;
         }
     }
@@ -399,7 +437,7 @@ function rg_one_competition($tourId, $archer, $regs, $authored, $waits, $svOpen)
 /** Balance of a registration made for a clubmate, with the means they declared; flags $unpaid. */
 function rg_mate_balance($tourId, $r, &$unpaid)
 {
-    $dueA = bk_due_total($tourId, $r->BrLicence);
+    $dueA = rg_due($tourId, bk_clean_licence($r->BrLicence));
     if ($dueA['total'] > 0 && $dueA['remaining'] > 0.005) $unpaid = true;
     if ($dueA['total'] <= 0 && abs($dueA['paid']) < 0.005) return '';
     $pyA = bk_payment_get($tourId, $r->BrLicence);
@@ -412,12 +450,15 @@ $onlyTour = intval($_GET['t'] ?? 0);   // one competition only (see the head of 
 
 $err = '';
 $ok  = !empty($_GET['ok']) ? bk_t('RegSaved') : (!empty($_GET['wait']) ? bk_t('WaitSaved') : (!empty($_GET['mod']) ? bk_t('RegModSaved') : ''));
+// Money given back by the change just made (register-comp.php), said once.
+$okBack = $ok !== '' ? (string) ($_SESSION['BK_GiveBack'] ?? '') : '';
+unset($_SESSION['BK_GiveBack']);
 
-// Registration confirmed: amount + means of payment of the competition just registered for,
-// shown prominently (when the archer expects them).
+// Registration confirmed or changed: amount + means of payment of the competition just registered
+// for, shown prominently (when the archer expects them).
 $okDue = null; $okPay = array(); $okSubject = null;
 $okTour = $onlyTour;
-if (!empty($_GET['ok']) && $okTour > 0) {
+if ((!empty($_GET['ok']) || !empty($_GET['mod'])) && $okTour > 0) {
     // Group registration: ?s=<licence> names the clubmate registered. Someone else's details
     // are shown only after checking AGAIN that it is a clubmate of the signed-in archer
     // (guard against a forged ?s=).
@@ -444,8 +485,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } elseif (($_POST['action'] ?? '') === 'cancel') {
         $enid = intval($_POST['enid'] ?? 0);
         // Keep the competition BEFORE the removal: the row is gone afterwards.
-        $rsT = safe_r_sql("SELECT EnTournament AS BrTournament, EnCode FROM Entries WHERE EnId = $enid");
+        $rsT = safe_r_sql("SELECT EnId, EnTournament, EnTournament AS BrTournament, EnCode, EnFirstName, EnName, ToName,
+                IF(BrLicHold IS NULL, QuSession, BrHoldSession) AS BkSession
+            FROM Entries INNER JOIN Qualifications ON QuId = EnId INNER JOIN Tournament ON ToId = EnTournament
+            LEFT JOIN BookingRegistrations ON BrEnId = EnId WHERE EnId = $enid");
         $rT  = safe_fetch($rsT);
+        $acc = $rT ? bk_account_key(bk_clean_licence($rT->EnCode), $enid) : '';
+        // Something was paid: told what goes back first, and nothing is written before they confirm.
+        if ($rT && bk_unregister_check($enid, $archer->BaId, $archer->BaLicence)['ok']) {
+            $quote = bk_cancel_quote(intval($rT->BrTournament), $acc, $enid);
+            $seen = isset($_POST['back']) ? round((float) $_POST['back'], 2) : null;
+            if ($quote['paid'] > 0.005 && ($seen === null || abs($seen - $quote['back']) > 0.005)) {
+                rg_cancel_card($rT, $quote, $seen !== null);
+            }
+        }
         $res = bk_unregister($enid, $archer->BaId, $archer->BaLicence);
         if (!empty($res['ok'])) {
             bk_log('REG_CANCEL', $rT ? bk_clean_licence($rT->EnCode) : $archer->BaLicence);
@@ -453,6 +506,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 // The departure left, never the others: some may be shooting, or have their score sheets printed.
                 if ($res['session']) bk_replan_session(intval($rT->BrTournament), $res['session'], bk_comp_config(intval($rT->BrTournament)));
                 bk_waitlist_process(intval($rT->BrTournament));   // the place goes to the waiting list
+                $okBack = bk_give_back_text(intval($rT->BrTournament), bk_give_back(intval($rT->BrTournament), $acc, $archer->BaLicence));
             }
             $ok = bk_t('RegCancelled');
         } else {
@@ -489,14 +543,20 @@ bk_rcache_scope(true);
 bk_head(bk_t('NavMyRegs'));
 
 if ($ok && $okDue && $okDue['remaining'] > 0.005) {
+    require_once dirname(__DIR__, 2) . '/pay-lib.php';
+    $okLink = aut_pay_online_link($okTour, bk_pay_ctx($okDue) + array('amount' => $okDue['remaining']));
     echo '<div class="bk-confirm"><p>'
-        . ($okSubject ? bk_t('ConfirmSavedFor', bk_e(trim($okSubject->LueFamilyName . ' ' . $okSubject->LueName))) : bk_t('ConfirmSaved'))
+        . (empty($_GET['ok']) ? '<b>' . bk_e($ok) . '</b>' . ($okBack !== '' ? ' ' . bk_e($okBack) : '') : ($okSubject ? bk_t('ConfirmSavedFor', bk_e(trim($okSubject->LueFamilyName . ' ' . $okSubject->LueName))) : bk_t('ConfirmSaved')))
         . ' ' . bk_t('ConfirmLeft', bk_e(bk_eur($okDue['remaining'], false, $okTour)))
         . ' <span class="bk-hint">' . bk_e(bk_t('ConfirmLeftHint')) . '</span></p>';
+    if ($okLink !== '') {
+        $okExtra = aut_pay_extra_text($okTour);
+        echo '<p>' . $okLink . ($okExtra !== '' ? ' <span class="bk-hint">' . bk_e($okExtra) . '</span>' : '') . '</p>';
+    }
     if ($okPay) echo '<p class="bk-confirm-h">' . bk_e(bk_t('PayMeans')) . '</p>' . bk_paylist_html($okPay);
     echo '</div>';
 } elseif ($ok) {
-    echo bk_msg('ok', $ok);
+    echo bk_msg('ok', $ok . ($okBack !== '' ? ' ' . $okBack : ''));
 }
 if (!empty($_GET['ok']) && $okTour > 0) {
     echo '<p class="bk-confirm-share"><a class="bk-btn bk-btn-primary" href="' . bk_e(bk_public_url('share.php?t=' . $okTour)) . '">'
@@ -522,6 +582,8 @@ if ($waits) {
     rg_waits($waits, $archer);
     bk_waitlist_mark_seen($archer->BaId, $archer->BaLicence);
 }
+
+bk_pp_mark_seen($archer, array_merge($regs, $authored));
 
 if (!$regs && !$authored) {
     echo '<p class="bk-empty">' . bk_e(bk_t('NoRegs')) . ' <a href="' . bk_e(bk_public_url('calendar.php')) . '">'
@@ -620,7 +682,8 @@ if ($others) {
     foreach ($others as $x) {
         echo '<div class="bk-reg"><p><b>' . bk_e($x['ToName']) . '</b> <span class="bk-hint">'
             . bk_e(bk_date_range($x['ToWhenFrom'], $x['ToWhenTo']) . ($x['ToWhere'] ? ' — ' . $x['ToWhere'] : '')) . '</span></p>'
-            . '<p class="bk-due">' . bk_balance_line(array('total' => $x['due'], 'paid' => $x['paid'], 'remaining' => $x['remaining']),
+            . '<p class="bk-due">' . bk_balance_line(array('total' => $x['due'], 'paid' => $x['paid'], 'remaining' => $x['remaining'],
+                'account' => bk_clean_licence($archer->BaLicence)),
                 !$x['past'] || $x['tracked'], $x['ToId']) . '</p>'
             . '<p><a class="bk-btn" href="' . bk_e(bk_public_url('receipt.php?comp=' . $x['ToId'])) . '">' . bk_e(bk_t('AccountReceipt')) . '</a>'
             . (!$x['past'] && ($xl = shp_public_links($x['ToId'])['shop']) !== ''

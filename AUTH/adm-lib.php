@@ -87,7 +87,7 @@ function aut_adm_sections($can, $tour, $admin, $logged)
         if ($rw) $p[] = array('booking/admin/mandate.php', bk_t('MnuMandate'));
         if ($tg) $p[] = array('booking/admin/field.php', bk_t('MnuField'));
         if ($tg) $p[] = array('booking/admin/targets.php', aut_adm_state_label($attention));
-        if ($rw && $showPay) $p[] = array('booking/admin/dues.php', bk_t('Payments'));
+        if ($rw && $showPay) $p[] = array('booking/admin/dues.php', bk_t('Payments') . ($attention & 4 ? ' ⚠️' : ''));
         if ($ro && $showSurvey) $p[] = array('booking/admin/survey.php', bk_t('MnuSurvey'));
         $out['booking'] = array('title' => bk_t('Brand'), 'pages' => $p);
 

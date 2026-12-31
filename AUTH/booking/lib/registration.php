@@ -206,7 +206,7 @@ function bk_authored_registrations($archerId, $selfLicence)
                 DivDescription, ClDescription,
                 ToName, ToWhere, ToVenue, ToWhenFrom, ToWhenTo,
                 ToType, ToTypeName, ToTypeSubRule,
-                BcShowAssignment, BcAllowScoresheet, " . bk_comp_calc_sql() . ",
+                BcShowAssignment, BcAllowScoresheet, BcMoved, " . bk_comp_calc_sql() . ",
                 (QuScore > 0 OR QuHits > 0) AS BkHasScore
         FROM BookingRegistrations
         INNER JOIN Entries        ON EnId = BrEnId
@@ -514,7 +514,7 @@ function bk_wheelchair_set($licence, $on)
 /**
  * Removal by the organiser of a registration, online or entered by them in ianseo (registration state
  * page): the participant goes, its online trace too — the archer may register again — and the waiting list takes the
- * place. Not bound by the archer's limits. ['ok' => bool, 'msg' => …].
+ * place. Not bound by the archer's limits. ['ok' => bool, 'msg' => …, 'over' => paid by the archer and now to give back].
  */
 function bk_reg_org_unregister($tourId, $enId)
 {
@@ -536,7 +536,11 @@ function bk_reg_org_unregister($tourId, $enId)
     bk_log('ORG_UNREGISTER', $r->BrLicence);
     require_once __DIR__ . '/waitlist.php';
     bk_waitlist_process($tourId);
-    return array('ok' => true, 'msg' => '');
+    // Money received for it: whether and how it goes back is the organiser's decision here.
+    require_once __DIR__ . '/payment.php';
+    $over = max(0.0, -bk_account($tourId, bk_account_key($r->BrLicence, $enId))['remaining']);
+    if ($over > 0.005) bk_attention_money($tourId, true);
+    return array('ok' => true, 'msg' => '', 'over' => $over);
 }
 
 /** The position an archer asks for on their target, as sent by a form: a letter or two, nothing else. */
@@ -815,6 +819,19 @@ function bk_register_write($tourId, $lue, $division, $class, $sessionOrder, $req
  */
 function bk_unregister($enId, $archerId, $licence, $force = false)
 {
+    $c = bk_unregister_check($enId, $archerId, $licence, $force);
+    if (!$c['ok']) return $c;
+    if (!bk_reg_remove($c['tour'], intval($enId))) return array('ok' => false, 'msg' => bk_t('RgLocked'));
+    return array('ok' => true, 'session' => $c['session']);
+}
+
+/**
+ * May this archer cancel this registration now? The rules of bk_unregister(), without writing
+ * anything: ['ok' => true, 'tour', 'licence' => the archer registered, 'session' => its departure
+ * (0: suspended)] or ['ok' => false, 'msg' => …].
+ */
+function bk_unregister_check($enId, $archerId, $licence, $force = false)
+{
     // $force: the archer deletes their account (lib/other.php, bk_other_self_delete) — their
     // registration goes even once the registration is closed; a competition whose participants
     // the organiser locked still keeps it.
@@ -859,9 +876,7 @@ function bk_unregister($enId, $archerId, $licence, $force = false)
     if (!$w['locked'] && !$w['cancel']['ok']) {
         return array('ok' => false, 'msg' => bk_t(bk_comp_started($tourId) ? 'RgStarted' : 'RgCancelClosed'));
     }
-
-    if (!bk_reg_remove($tourId, $enId)) return array('ok' => false, 'msg' => bk_t('RgLocked'));
-    return array('ok' => true, 'session' => $dep);
+    return array('ok' => true, 'tour' => $tourId, 'licence' => (string) $r->BrLicence, 'session' => $dep);
 }
 
 /**
@@ -973,7 +988,7 @@ function bk_my_registrations_read($licence)
                 ToType, ToTypeName, ToTypeSubRule,
                 BcShowAssignment, BcAllowScoresheet, BcFee, BcMandate, BcIanseoUrl,
                 (QuScore > 0 OR QuHits > 0) AS BkHasScore,
-                BcShowProgram, BcShowParticipants, BcShowResults, BcPublishLevel,
+                BcShowProgram, BcShowParticipants, BcShowResults, BcPublishLevel, BcMoved,
                 (TRIM(QuD1Arrowstring) <> '' OR TRIM(QuD2Arrowstring) <> '' OR TRIM(QuD3Arrowstring) <> ''
                     OR TRIM(QuD4Arrowstring) <> '' OR TRIM(QuD5Arrowstring) <> '' OR TRIM(QuD6Arrowstring) <> ''
                     OR TRIM(QuD7Arrowstring) <> '' OR TRIM(QuD8Arrowstring) <> '') AS BkHasArrows,

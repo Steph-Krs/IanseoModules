@@ -39,6 +39,16 @@ function shp_cus_mode($tourId)
     return $w['clients_open'] ? array('mode' => 'closed', 'why' => 'before', 'date' => (string) $w['open_from']) : $out;
 }
 
+/** Until when the pre-orders are taken, for people: the time set, else the eve of the competition. */
+function shp_cus_preorder_until($tourId)
+{
+    $set = shp_settings($tourId);
+    $until = $set ? trim((string) $set->SgPreorderUntil) : '';
+    if ($until !== '') return bk_date_time($until);
+    $w = shp_window($tourId);
+    return $w ? bk_date_fr($w['open_from']) : '';   // open_from: the eve
+}
+
 /** Name of a competition. */
 function shp_cus_tour_name($tourId)
 {
@@ -82,11 +92,13 @@ function shp_cus_owns(array $order, array $customer)
 /**
  * Catalogue as the shop page reads it: the stands that can be ordered from, and their products.
  * Onsite: stands open to phone orders (open or not: a closed one is shown "closed"). Pre-order:
- * the stands that have something to pre-order. Plain lists (their order matters).
+ * the stands that have something to pre-order. 'reserve': articles, only reserved from a phone
+ * (shp_stand_goods). 'note': what to say above its products. Plain lists (their order matters).
  */
 function shp_cus_catalog($tourId, $mode, array $tab)
 {
     $context = $mode === 'preorder' ? 'preorder' : 'onsite';
+    $until = $mode === 'preorder' ? shp_cus_preorder_until($tourId) : '';
     $products = shp_catalog($tourId, 0, $context);
     $withProducts = array();
     foreach ($products as $p) $withProducts[$p['stand']] = true;
@@ -98,14 +110,21 @@ function shp_cus_catalog($tourId, $mode, array $tab)
             if (empty($withProducts[$id])) continue;
             $open = true;
             $pay = array('tab');
+            $note = shp_t('ShCusPreorderBanner', $until);
         } else {
             if (intval($s->SdOnline) !== 1) continue;
             $open = intval($s->SdOpen) === 1;
             $pay = array((string) $s->SdPayWhen === 'pickup' ? 'pickup' : 'now');
             if ($tab['show']) $pay[] = 'tab';
+            $note = '';
+        }
+        $reserve = shp_stand_goods($s);
+        if ($reserve) {
+            $pay = array('pickup');
+            $note = $mode === 'preorder' ? shp_t('ShCusReserveBanner', $until) : shp_t('ShCusReserveHint');
         }
         $stands[] = array('id' => $id, 'name' => (string) $s->SdName, 'mode' => (string) $s->SdMode,
-            'open' => $open, 'pay' => $pay);
+            'open' => $open, 'pay' => $pay, 'reserve' => $reserve, 'note' => $note);
     }
     $ids = array();
     foreach ($stands as $s) $ids[$s['id']] = true;
@@ -131,7 +150,8 @@ function shp_cus_catalog($tourId, $mode, array $tab)
 
 /**
  * One order as the customer's page reads it. No other customer's data: no label, no staff.
- * can_cancel: still "received" and nothing paid on it. watch: worth asking the server about
+ * can_cancel: still "received" and nothing paid on it; articles reserved, until they are handed
+ * over. reserve: articles reserved, nothing bought yet. watch: worth asking the server about
  * (a pre-order waiting for the day is not).
  */
 function shp_cus_order_view(array $o, array $stands)
@@ -143,6 +163,7 @@ function shp_cus_order_view(array $o, array $stands)
         if ($q > 0) $lines[] = array('label' => $l['label'], 'qty' => $q, 'amount' => $l['amount']);
     }
     $active = in_array($o['status'], array('placed', 'preparing', 'ready'), true);
+    $goods = $o['channel'] !== 'counter' && $s && shp_stand_goods($s);
     // Waiting for its service time; an order still to pay at the counter says so first.
     $later = $o['status'] === 'placed' && $o['wanted'] !== '' && empty($o['to_pay']) && shp_minutes_to($o['tournament'], $o['wanted']) > SHP_SCHEDULE_LEAD;
     return array(
@@ -151,7 +172,8 @@ function shp_cus_order_view(array $o, array $stands)
         'status' => $o['status'], 'channel' => $o['channel'], 'pay_mode' => $o['pay_mode'], 'pay_state' => $o['pay_state'],
         'total' => $o['total'], 'paid' => $o['paid'], 'to_pay' => !empty($o['to_pay']),
         'position' => intval($o['position'] ?? 0), 'eta' => intval($o['eta'] ?? 0),
-        'can_cancel' => $o['status'] === 'placed' && $o['paid'] <= 0.004,
+        'can_cancel' => ($o['status'] === 'placed' || ($goods && $active)) && $o['paid'] <= 0.004,
+        'reserve' => $goods && $o['pay_mode'] === 'pickup',
         'seen' => (bool) $o['seen'], 'active' => $active,
         'watch' => $active && !($o['channel'] === 'preorder' && $o['status'] === 'placed'),
         'lines' => $lines, 'created' => $o['created'], 'wanted' => $o['wanted'], 'later' => $later,
@@ -208,6 +230,8 @@ function shp_cus_texts()
         'ShCusInstrCancelled', 'ShCusSuffixPickup', 'ShCusSuffixTab', 'ShCusReadyTitle', 'ShCusReadyGo', 'ShCusReadyOk',
         'ShCusNotifBtn', 'ShCusNotifOn', 'ShCusNotifTitle', 'ShCusWait', 'ShCusChanged',
         'ShCusWhen', 'ShCusWhenAsap', 'ShCusWhenNoTime', 'ShCusWhenAt', 'ShCusWhenDay', 'ShCusWhenTime',
+        'ShCusReserveBtn', 'ShCusReserveTitle', 'ShCusResWho', 'ShCusResAs', 'ShCusReserveHint', 'ShCusReserved', 'ShCusResCancel', 'ShCusResCancelSure',
+        'ShCusResCancelled', 'ShCusResInstr', 'ShCusResInstrDay', 'ShCusResInstrOff', 'ShCusResInstrDone',
         'ShCusWantedAt', 'ShCusInstrScheduled', 'ShCusPushBtn', 'ShCusPushOn', 'ShCusPushIos', 'ShErrWanted',
     )) + shp_base_texts();
 }

@@ -33,6 +33,7 @@ bk_schema();
 $TOUR = intval($_SESSION['TourId']);
 $cfg  = bk_comp_config($TOUR);
 $msg = ''; $err = '';
+$ask = '';   // question to answer before a removal (bk_tp_unreg_ask)
 // Validating, refusing or removing a registration changes the participants: their own right.
 $canRegs = hasFullACL(AclParticipants, 'pEntries', AclReadWrite);
 $AJAX = !empty($_POST['ajax']);
@@ -577,6 +578,9 @@ function bk_tp_block_regs($tourId, $cfg, $d, $canRegs)
     // A bow registered online too: its duels and team events are the archer's choice.
     $online = array();
     foreach ($d['regs'] as $r) $online[$r->EnCode . '|' . $r->EnDivision] = true;
+    // Someone who gave money is not removed on a plain confirmation: the server asks about it (bk_tp_unreg_ask).
+    require_once dirname(__DIR__) . '/lib/payment.php';
+    $money = $canRegs ? bk_accounts_money($tourId) : array();
     $rhythm = array();
     foreach ($d['sessions'] as $s) $rhythm[intval($s->SesOrder)] = intval($s->SesAth4Target);
     $whenFmt = explode(' ', bk_t('CpWhenFmt'));   // the date first, the time last
@@ -641,12 +645,14 @@ function bk_tp_block_regs($tourId, $cfg, $d, $canRegs)
 
         $act = '';
         if ($canRegs) {
+            $paid = !$wait && isset($money[bk_account_key($r->EnCode, $r->EnId)]);
             if ($it['kind'] === 'reg' || $it['kind'] === 'org') {
                 $act = bk_tp_form(array('action' => 'unreg', 'enid' => intval($r->EnId)), bk_t('TpUnreg'), 'bk-btn',
-                    bk_t($it['kind'] === 'org' ? 'TpUnregConfirmOrg' : 'TpUnregConfirm', $name));
+                    $paid ? '' : bk_t($it['kind'] === 'org' ? 'TpUnregConfirmOrg' : 'TpUnregConfirm', $name));
             } elseif ($it['kind'] === 'pend') {
                 $act = bk_tp_form(array('action' => 'validate', 'enid' => intval($r->EnId)), bk_t('TpValidate'), 'bk-btn bk-btn-ok')
-                    . bk_tp_form(array('action' => 'pend_refuse', 'enid' => intval($r->EnId)), bk_t('TpRefuse'), 'bk-btn bk-btn-ko', bk_t('TpRefuseConfirm', $name));
+                    . bk_tp_form(array('action' => 'pend_refuse', 'enid' => intval($r->EnId)), bk_t('TpRefuse'), 'bk-btn bk-btn-ko',
+                        $paid ? '' : bk_t('TpRefuseConfirm', $name));
             } elseif ($wait) {
                 $to = intval($d['waitSes'][intval($r->BwId)] ?? 0);
                 if ($to > 0) {
@@ -750,7 +756,74 @@ function bk_tp_blocks($tourId, $cfg, $d, $canRegs)
     );
 }
 
-/** One action of the page (form or AJAX). Returns [message, error]. */
+/**
+ * Removing someone who paid: what the organiser is told, and asked, before anything is removed.
+ * Money received by hand is theirs to give back. Money paid online can go back at once: they say
+ * who bears what the payment provider never returns, them or the archer; the answer stays in the
+ * payments journal. null when nothing was paid.
+ */
+function bk_tp_unreg_ask($tourId, $act, $enId, $q, $say = '')
+{
+    if ($q === null || $q['paid'] <= 0.005) return null;
+    $f = function ($v) use ($tourId) { return bk_e(bk_eur($v, false, $tourId)); };
+    $r = safe_fetch(safe_r_sql("SELECT EnFirstName, EnName FROM Entries WHERE EnId = " . intval($enId) . " AND EnTournament = " . intval($tourId)));
+    $h = '<h2>' . bk_e(bk_t($act === 'unreg' ? 'TpAskTitle' : 'TpAskTitleRefuse', $r ? trim($r->EnFirstName . ' ' . $r->EnName) : '')) . '</h2>'
+        . ($say !== '' ? '<div class="sa-msg sa-err">' . bk_e($say) . '</div>' : '') . bk_unreg_quote_html($tourId, $q)
+        . '<form method="post" data-tp data-tp-ask>' . bk_csrf_field() . '<input type="hidden" name="action" value="' . bk_e($act) . '">'
+        . '<input type="hidden" name="enid" value="' . intval($enId) . '"><input type="hidden" name="sure" value="' . bk_e(bk_tp_unreg_mark($q)) . '">';
+    if ($q['auto'] > 0.005) {
+        $lost = $q['lost'] > 0.005;
+        $opt = array('archer' => bk_t($lost ? 'TpAskArcher' : 'TpAskNow', $f($q['total'])));
+        if ($lost) $opt['organiser'] = bk_t('TpAskOrganiser', array('back' => $f($q['total'] + $q['lost']), 'lost' => $f($q['lost'])));
+        $opt['later'] = bk_t('TpAskLater');
+        $h .= '<fieldset><legend>' . ($lost ? bk_t('TpAskWho', $f($q['lost'])) : bk_e(bk_t('TpAskCard'))) . '</legend>';
+        foreach ($opt as $k => $label) $h .= '<label><input type="radio" name="bear" value="' . $k . '" required> <span>' . $label . '</span></label>';
+        $h .= '<p class="bk-hint">' . bk_e(bk_t($lost ? 'TpAskKeep' : 'TpAskKeepCard')) . '</p></fieldset>';
+    }
+    return $h . '<p class="bk-tp-ask-go"><button type="submit" class="bk-btn bk-btn-ko">' . bk_e(bk_t($act === 'unreg' ? 'TpUnreg' : 'TpAskRefuse')) . '</button> '
+        . '<a class="bk-btn" data-tp-close href="' . bk_e(strtok((string) $_SERVER['REQUEST_URI'], '?')) . '">' . bk_e(bk_t('TpAskCancel')) . '</a></p></form>';
+}
+
+/** The amounts said in that question: sent back with the answer, which stands for these amounts only. */
+function bk_tp_unreg_mark($q)
+{
+    return implode('|', array_map(function ($k) use ($q) { return number_format($q[$k], 2, '.', ''); }, array('paid', 'total', 'lost', 'hand')));
+}
+
+/**
+ * Removes a registration, or refuses one that waits: at once when nothing was paid, else once the
+ * question of bk_tp_unreg_ask() is answered. Returns [message, error, question].
+ */
+function bk_tp_unreg($tourId, $act, $post)
+{
+    $enId = intval($post['enid'] ?? 0);
+    $r = safe_fetch(safe_r_sql("SELECT EnCode FROM Entries WHERE EnId = $enId AND EnTournament = $tourId"));
+    $account = $r ? bk_account_key($r->EnCode, $enId) : '';
+    $q = $r ? bk_cancel_quote($tourId, $account, $enId) : null;
+    $bear = (string) ($post['bear'] ?? '');
+    $ask = null;
+    if (!isset($post['sure'])) $ask = bk_tp_unreg_ask($tourId, $act, $enId, $q);
+    elseif ($q && (string) $post['sure'] !== bk_tp_unreg_mark($q)) $ask = bk_tp_unreg_ask($tourId, $act, $enId, $q, bk_t('CancelChanged'));
+    elseif ($q && $q['auto'] > 0.005 && !in_array($bear, array('archer', 'organiser', 'later'), true)) $ask = bk_tp_unreg_ask($tourId, $act, $enId, $q, bk_t('TpAskMissing'));
+    if ($ask !== null) return array('', '', $ask);
+
+    $own = $act === 'unreg' && bk_org_entry($tourId, $enId);
+    $r = bk_reg_org_unregister($tourId, $enId);
+    if (empty($r['ok'])) return array('', (string) $r['msg'], '');
+    // Left for later: all of it is said, also what an unpaid purchase hides in the balance.
+    $money = array('auto' => 0.0, 'hand' => max($r['over'], $q ? $q['back'] : 0.0));
+    if ($money['hand'] > 0.005) bk_attention_money($tourId, true);
+    if ($bear === 'archer' || $bear === 'organiser') {
+        // The payment provider answers here: this browser's other pages are not held meanwhile.
+        $by = (string) ($_SESSION['AUTH_User'] ?? bk_t('DuOrganiser'));
+        session_write_close();
+        $money = bk_give_back($tourId, $account, $by, $bear);
+        @session_start();
+    }
+    return array(trim(bk_t($own ? 'TpUnregDoneOrg' : ($act === 'unreg' ? 'TpUnregDone' : 'TpRefused')) . ' ' . bk_give_back_org_text($tourId, $money)), '', '');
+}
+
+/** One action of the page (form or AJAX). Returns [message, error, question to ask first (markup)]. */
 function bk_tp_action($tourId, &$cfg, $post, $canRegs)
 {
     $act = (string) ($post['action'] ?? '');
@@ -793,9 +866,7 @@ function bk_tp_action($tourId, &$cfg, $post, $canRegs)
             return array(bk_t('TgValidatedN', bk_validate_all($tourId, $cfg)), '');
         case 'pend_refuse':
         case 'unreg':
-            $own = $act === 'unreg' && bk_org_entry($tourId, intval($post['enid'] ?? 0));
-            $r = bk_reg_org_unregister($tourId, intval($post['enid'] ?? 0));
-            return !empty($r['ok']) ? array(bk_t($own ? 'TpUnregDoneOrg' : ($act === 'unreg' ? 'TpUnregDone' : 'TpRefused')), '') : array('', (string) $r['msg']);
+            return bk_tp_unreg($tourId, $act, $post);
         case 'org_set':
             // A wish, or the duels and team events, of an organiser's entry.
             // The adoption check first: after a new import, the wish belongs in the row it gives the entry.
@@ -833,9 +904,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $msg = $r['msg'];
         $err = $r['err'];
     } else {
-        list($msg, $err) = bk_tp_action($TOUR, $cfg, $_POST, $canRegs);
+        $done = bk_tp_action($TOUR, $cfg, $_POST, $canRegs);
+        list($msg, $err) = $done;
+        $ask = (string) ($done[2] ?? '');
     }
 }
+
+// Nothing done yet: the question alone, the page stays as it is.
+if ($AJAX && $ask !== '') JsonOut(array('error' => 0, 'msg' => '', 'ask' => $ask));
 
 // Places freed in ianseo's own screens go to the waiting list as soon as the organiser looks here.
 if (!$AJAX) bk_waitlist_process($TOUR);
@@ -930,12 +1006,25 @@ include($CFG->DOCUMENT_PATH . 'Common/Templates/head.php');
 #bkadm .bk-pl { min-width:40px; padding:4px 6px; text-align:center; border-radius:4px; border:1px solid #c9daf0;
     background:#eaf1fb; color:#01367c; font-size:13px; font-weight:700; }
 #bkadm .bk-pl.zero { background:#eceeef; border-color:#d2d4d6; color:#7d8183; font-weight:400; }
+/* Question before the removal of someone who paid: a dialog, or a block at the top without the script. */
+#bkadm .bk-tp-ask { background:#fff; border:2px solid #a80000; border-radius:10px; padding:12px 16px; max-width:620px; color:#20263d; font-size:13px; }
+#bkadm dialog.bk-tp-ask { margin:auto; }
+#bkadm dialog.bk-tp-ask::backdrop { background:rgba(0, 0, 0, .45); }
+#bkadm div.bk-tp-ask { margin:0 0 12px; }
+#bkadm .bk-tp-ask h2 { margin:0 0 8px; font-size:15px; color:#a80000; }
+#bkadm .bk-tp-ask ul { margin:0 0 10px; padding-left:18px; }
+#bkadm .bk-tp-ask li { margin:3px 0; }
+#bkadm .bk-tp-ask fieldset { border:1px solid #d2d4d6; border-radius:8px; padding:6px 12px 8px; margin:0 0 10px; }
+#bkadm .bk-tp-ask legend { font-weight:600; padding:0 4px; }
+#bkadm .bk-tp-ask fieldset label { display:flex; gap:6px; align-items:flex-start; margin:6px 0; cursor:pointer; }
+#bkadm .bk-tp-ask-go { margin:0; text-align:right; }
 #bkadm .bk-pl-at { margin:6px 0 0; color:#5b6470; font-size:12px; }
 </style>
 <?php
 $out = aut_adm_open('booking/admin/targets.php', bk_t('MnuTargets')) . '<div id="bkadm">'
     . '<div id="bk-tp-msg">' . ($msg ? '<div class="sa-msg sa-ok" data-sa-toast>' . bk_e($msg) . '</div>' : '')
     . ($err ? '<div class="sa-msg sa-err">' . bk_e($err) . '</div>' : '') . '</div>';
+if ($ask !== '') $out .= '<div class="bk-tp-ask">' . $ask . '</div>';
 if ($trust) {
     if (in_array(aut_trust_mode(), array('alert', 'block'), true) && $data['pending']) {   // one query for the whole list
         $subjects = array();

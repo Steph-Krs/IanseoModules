@@ -136,6 +136,19 @@
     });
   }
 
+  /* ---- Question of the server before a removal (someone who paid): its form is one of the page's ---- */
+  function question(html) {
+    var box = document.createElement('dialog');
+    box.className = 'bk-tp-ask';
+    box.innerHTML = html;
+    box.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('[data-tp-close]')) { e.preventDefault(); box.close(); }
+    });
+    box.addEventListener('close', function () { box.remove(); });
+    root.appendChild(box);
+    box.showModal();
+  }
+
   /* ---- Actions ---- */
   var busy = false;
   /* Sends an action and puts the blocks of the answer in place; $undo: when nothing came back. */
@@ -146,6 +159,11 @@
     fetch(location.href, { method: 'POST', body: data, credentials: 'same-origin' })
       .then(function (r) { return r.json(); })
       .then(function (j) {
+        if (j.ask) {   // nothing done yet: the server asks something first
+          undo();
+          question(j.ask);
+          return;
+        }
         Object.keys(j.blocks || {}).forEach(function (id) {
           var old = document.getElementById(id);
           var html = j.blocks[id];
@@ -182,7 +200,8 @@
     }
     var data = new FormData(f);
     each('button, input', function (b) { b.disabled = true; }, f);
-    send(data, function () { each('button, input', function (b) { b.disabled = false; }, f); });
+    var box = f.closest('dialog');
+    send(data, function () { each('button, input', function (b) { b.disabled = false; }, f); if (box) box.close(); }, function () { if (box) box.close(); });
   });
 
   /* ---- Organiser's entries: wishes, duels and team events ---- */

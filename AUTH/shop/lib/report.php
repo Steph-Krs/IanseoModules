@@ -178,10 +178,12 @@ function shp_rep_orders($tourId, $standId, $status, $pay, $q, $limit = 200)
     $today = $win ? substr((string) $win['today'], 0, 10) : '';   // bytes: an ISO date
     $rows = array();
     foreach ($orders as $o) {
-        $lines = array();
+        $lines = $items = array();
         foreach ($o['lines'] as $l) {
             $left = $l['qty'] - $l['cancelled'];
-            if ($left > 0) $lines[] = $left . ' × ' . $l['label'];
+            if ($left <= 0) continue;
+            $lines[] = $left . ' × ' . $l['label'];
+            $items[] = array('id' => $l['id'], 'label' => $l['label'], 'left' => $left, 'unit' => $l['unit']);
         }
         $stand = $stands[$o['stand']] ?? null;
         $mode = $stand ? (string) $stand->SdMode : 'direct';
@@ -200,6 +202,7 @@ function shp_rep_orders($tourId, $standId, $status, $pay, $q, $limit = 200)
             'pay_mode' => $o['pay_mode'], 'mode_label' => shp_pay_mode_label($o['pay_mode']),
             'total' => $o['total'], 'paid' => $o['paid'], 'customer' => $cust, 'channel' => $o['channel'],
             'created' => shp_rep_time($o['created'], $today), 'lines' => implode(', ', $lines), 'note' => $o['note'],
+            'items' => $o['status'] === 'delivered' && $stand && (string) $stand->SdKind === 'shop' ? $items : array(),   // may be given back
             'moves' => $moves, 'can_cancel' => !in_array($o['status'], array('delivered', 'cancelled'), true),
         );
     }

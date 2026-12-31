@@ -132,6 +132,7 @@ function shp_stands_save($tourId, array $rows)
         if (!array_key_exists($mode, shp_stand_modes())) { $errors[] = shp_t('ShSetErrStandMode', $who); $mode = 'direct'; }
         $paywhen = (string) ($in['paywhen'] ?? '');
         if (!array_key_exists($paywhen, shp_stand_paywhens())) { $errors[] = shp_t('ShSetErrStandPay', $who); $paywhen = 'order'; }
+        if ($kind === 'shop') $paywhen = 'pickup';   // articles are paid at the stand (shp_stand_goods)
         $prepmin = shp_int_parse($in['prepmin'] ?? '', 0, 240);
         if ($prepmin === false || $prepmin === null) { $errors[] = shp_t('ShSetErrStandPrep', $who); $prepmin = 3; }
         $parallel = shp_int_parse($in['parallel'] ?? '', 1, 20);

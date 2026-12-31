@@ -59,6 +59,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $d['guest_max_open'] = intval($max);
         $d['notice'] = $notice;
         $standRows = (array) ($_POST['stand'] ?? array());
+        $standsWere = shp_stands($TOUR, false);
+        $goods = false;   // a point of sale of articles is being added
+        foreach ($standRows as $row) {
+            $was = is_array($row) ? ($standsWere[intval($row['id'] ?? 0)] ?? null) : null;
+            if (is_array($row) && ($row['kind'] ?? '') === 'shop' && trim((string) ($row['name'] ?? '')) !== '' && (!$was || (string) $was->SdKind !== 'shop')) $goods = true;
+        }
         if (!$errors) {
             $r = shp_stands_save($TOUR, $standRows);
             $errors = $r['errors'];
@@ -67,7 +73,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $settingsIn = $d;
         } else {
             shp_settings_save($TOUR, $d);
-            shp_adm_flash_set('ok', array(shp_t('ShSetSaved')));
+            if ($goods) shp_adm_flash_set('info', array_merge(array(shp_t('ShSetSaved'), shp_t('ShSetGoodsTitle') . '.'), shp_goods_notice()));
+            else shp_adm_flash_set('ok', array(shp_t('ShSetSaved')));
             header('Location: ' . $SELF);
             exit;
         }
@@ -174,7 +181,8 @@ function shp_adm_stand_row($i, array $r, $hasOrders)
         . $sel('kind', shp_stand_kinds(), $r['kind'], shp_t('ShSetColKind')) . '</td>'
         . '<td data-label="' . shp_e(shp_t('ShSetColName')) . '">' . $in('name', $r['name'], 'type="text" maxlength="60" class="sa-name" aria-label="' . shp_e(shp_t('ShSetColName')) . '"') . '</td>'
         . '<td data-label="' . shp_e(shp_t('ShSetColMode')) . '">' . $sel('mode', shp_stand_modes(), $r['mode'], shp_t('ShSetColMode')) . '</td>'
-        . '<td data-label="' . shp_e(shp_t('ShSetColPay')) . '">' . $sel('paywhen', shp_stand_paywhens(), $r['paywhen'], shp_t('ShSetColPay')) . '</td>'
+        . '<td data-label="' . shp_e(shp_t('ShSetColPay')) . '">' . $sel('paywhen', shp_stand_paywhens(), $r['paywhen'], shp_t('ShSetColPay'))
+        . '<span data-goods-pay hidden>' . shp_e(shp_t('ShSetPayStand')) . '</span></td>'
         . '<td data-label="' . shp_e(shp_t('ShSetColPhone')) . '" class="sa-c">' . $chk('online', $r['online'], shp_t('ShSetColPhone')) . '</td>'
         . '<td data-label="' . shp_e(shp_t('ShSetColPrep')) . '">' . $in('prepmin', $r['prepmin'], 'type="number" min="0" max="240" class="sa-num" aria-label="' . shp_e(shp_t('ShSetColPrep')) . '"') . '</td>'
         . '<td data-label="' . shp_e(shp_t('ShSetColParallel')) . '">' . $in('parallel', $r['parallel'], 'type="number" min="1" max="20" class="sa-num" aria-label="' . shp_e(shp_t('ShSetColParallel')) . '"') . '</td>'
@@ -318,12 +326,18 @@ $customersForm = '<div class="sa-card" id="clients">' . aut_adm_title('h2', shp_
     . ($onlineStands ? '' : '<p class="sa-hint">' . shp_e(shp_t('ShSetPostersNoStand')) . '</p>')
     . '</details></div>';
 
+// Articles are only reserved online and paid at the stand: the organiser knows why. Shown by the
+// script as soon as a line becomes a shop.
+$hasGoods = strpos($rowsHtml, '<option value="shop" selected') !== false;
+$goodsNote = '<div class="sa-msg sa-info" id="goods-note" style="margin-top:10px"' . ($hasGoods ? '' : ' hidden') . '><b>' . shp_e(shp_t('ShSetGoodsTitle')) . '</b><ul><li>'
+    . implode('</li><li>', array_map('shp_e', shp_goods_notice())) . '</li></ul></div>';
+
 $standsForm = '<div class="sa-card" id="stands">'
     . aut_adm_title('h2', shp_t('ShSetSectStands'), shp_e(shp_t('ShSetStandsHint')))
     . '<div class="sa-scroll"><table class="sa-table sa-stands"><thead><tr>' . $standHead . '<th></th></tr></thead>'
     . '<tbody id="stand-rows" data-next="' . $nextIndex . '">' . $rowsHtml . '</tbody></table></div>'
     . '<template id="stand-tpl"><table><tbody>' . shp_adm_stand_row('__i__', array(), false) . '</tbody></table></template>'
-    . '<div class="sa-bar"><button type="button" class="sa-btn" data-add="stand-tpl" data-into="stand-rows">' . shp_e(shp_t('ShSetAddStand')) . '</button></div></div>';
+    . '<div class="sa-bar"><button type="button" class="sa-btn" data-add="stand-tpl" data-into="stand-rows">' . shp_e(shp_t('ShSetAddStand')) . '</button></div>' . $goodsNote . '</div>';
 
 // Settings, customers and points of sale: one form, one save button (fixed at the bottom right).
 // The openings and the new key send forms of their own, outside it.

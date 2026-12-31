@@ -23,6 +23,7 @@ $lang['O_CGU_ACCEPT'] = 'Ein Veranstalter hat die Nutzungsbedingungen des Server
 $lang['O_COMP_ADOPT'] = 'Ein von diesem Konto erstellter oder importierter Wettkampf wurde ihm als Eigentümer zugeordnet. Detail: Konto und Wettkampfcode.';
 $lang['O_COMP_IMPORT'] = 'Ein Wettkampf wurde aus einer Datei importiert (Seite „Turnier importieren“). Detail: Konto und Code; „replaced“: ein Wettkampf mit diesem Code war bereits auf dem Server.';
 $lang['O_COMP_IMPORT_BACK'] = 'Ein Import brach unterwegs ab: Der auf dem Server vorhandene Wettkampf wurde aus der unmittelbar zuvor angelegten Kopie wiederhergestellt. Detail: Konto und Code; „FAILED“: Wiederherstellung nicht möglich, Sicherung des Servers verwenden.';
+$lang['O_COMP_POSTPONE']    = 'Ein Veranstalter hat einen Wettkampf verschoben (Seite „Wettkampf verschieben“): Alle Daten wurden versetzt. Detail: Konto und Code des Wettkampfs.';
 $lang['O_CONFIG_EDIT'] = 'Die Serverkonfiguration (config.local.json) wurde auf der Seite Serverkonfiguration geändert.';
 $lang['O_DEPLOY'] = 'Die Authentifizierungsdateien wurden nach Modules/Authentication bereitgestellt (Seite Bereitstellung oder nächtliche Wartung).';
 $lang['O_EXTRANET_FAIL'] = 'Nach der Anmeldung eines Veranstalters ist das automatische Öffnen seiner FFTA-Extranet-Sitzung fehlgeschlagen: Das Senden der Ergebnisse verlangt eine Anmeldung.';

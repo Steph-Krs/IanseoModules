@@ -21,6 +21,8 @@
  *    nearest archer in the order, the one that changes the least important criterion first, so
  *    that categories are mixed as little as possible;
  *  - field settings of each target: distance range and the exact faces (TfId) it accepts;
+ *  - the order of the faces comes before the wishes: two archers of two faces who ask for each other
+ *    meet on the target between these two faces, or not at all (bk_plan_clusters);
  *  - archers already placed never move.
  */
 
@@ -40,6 +42,9 @@ const BK_PLACE_BOWS = array('BB', 'CL', 'CO');
 
 /** Changes weighed at most by one local improvement (bk_plan_improve). */
 const BK_IMPROVE_MAX = 20000;
+
+/** Where each value of bk_plan_tvec goes in the score of a plan (bk_plan_score). */
+const BK_SCORE_TARGET = array(1, 2, 3, 5, 6);
 
 /* ---- Families of faces -------------------------------------------------------------------- */
 
@@ -238,6 +243,7 @@ function bk_target_layout_calc($disc, $rhythm, $byLetter, $phys)
  * face (TfId), club, wheelchair, with (id), letter, div, cls, age (ClAgeFrom, null = no age
  * range), sex (ClSex: 1 woman, 0 man, -1 mixed), fsize (optional: [diameter, reduced] per distance).
  * loose: a recurve and a compound 40 triple face may share a half (last resort, bk_plan_session).
+ * apart, inside: how the "with someone" wishes gather the archers (bk_plan_session).
  */
 function bk_plan_ctx($in)
 {
@@ -251,13 +257,14 @@ function bk_plan_ctx($in)
         'disc' => $disc, 'rhythm' => $rhythm, 'letters' => bk_rhythm_letters($rhythm),
         'halves' => bk_plan_halves_model($disc, $rhythm) ? bk_plan_halves($rhythm) : null,
         'loose' => !empty($in['loose']),
+        'inside' => !empty($in['inside']),
         'max' => max(1, intval($in['maxPerClub'] ?? 99)),
         'minTargets' => max(0, intval($in['minTargets'] ?? 0)),
         'caps' => $in['caps'] ?? array(),
         'targets' => $targets,
         'crit' => bk_plan_criteria($in['order'] ?? null),
         'bows' => (array) ($in['bows'] ?? array()),
-        'archers' => array(), 'fixed' => array(), 'cluster' => array(),
+        'archers' => array(), 'fixed' => array(), 'cluster' => array(), 'cross' => array(),
     );
     foreach (($in['fixed'] ?? array()) as $f) {
         $f = bk_plan_norm($f);
@@ -393,6 +400,9 @@ function bk_plan_gap($ctx, $x, $y)
  * two faces on one target and lose the places beside them (a barebow archer asking for a recurve
  * one). When somebody is left out after all this, or a half is mixed, the same plans again without
  * gathering anybody ('apart').
+ *
+ * A place prevails over the order of the faces too: when somebody is still left out, a last plan brings
+ * an archer beside the one of another face they asked for, wherever that one stands ('inside').
  */
 function bk_plan_session($in, $quick = false)
 {
@@ -400,12 +410,16 @@ function bk_plan_session($in, $quick = false)
     // The gauge only counts who is left out: a mixed half changes nothing to it.
     if (!$res['unplaced'] && ($quick || !$res['mixedHalf'])) return $res;
     if (!bk_plan_has_with($in)) return $res;
-    // Quick first: it tells who is left out, the local improvement never changes that.
-    if (!$quick && !$res['mixedHalf']
-        && count(bk_plan_session_mix(array('apart' => true) + $in, true)['unplaced']) >= count($res['unplaced'])) return $res;
-    $alt = bk_plan_session_mix(array('apart' => true) + $in, $quick);
     $rank = function ($r) { return array(count($r['unplaced']), $r['mixedHalf']); };
-    return ($rank($alt) <=> $rank($res)) < 0 ? $alt : $res;
+    foreach (array('apart', 'inside') as $how) {
+        if ($how === 'inside' && (!$res['unplaced'] || !bk_plan_has_with($in, true))) break;
+        // Quick first: it tells who is left out, the local improvement never changes that.
+        if (!$quick && !$res['mixedHalf']
+            && count(bk_plan_session_mix(array($how => true) + $in, true)['unplaced']) >= count($res['unplaced'])) continue;
+        $alt = bk_plan_session_mix(array($how => true) + $in, $quick);
+        if (($rank($alt) <=> $rank($res)) < 0) $res = $alt;
+    }
+    return $res;
 }
 
 /** bk_plan_session, the archers gathered or not ('apart'): the strict plan, then the last resort. */
@@ -417,12 +431,14 @@ function bk_plan_session_mix($in, $quick)
     return count($alt['unplaced']) < count($res['unplaced']) ? $alt : $res;
 }
 
-/** Does an archer to place ask for the target of another one to place? */
-function bk_plan_has_with($in)
+/** Does an archer to place ask for the target of another one to place ($cross: of another face)? */
+function bk_plan_has_with($in, $cross = false)
 {
     $ids = array();
-    foreach ($in['archers'] as $a) $ids[intval($a['id'])] = true;
-    foreach ($in['archers'] as $a) if (isset($a['with'], $ids[intval($a['with'])])) return true;
+    foreach ($in['archers'] as $a) $ids[intval($a['id'])] = $cross ? bk_plan_norm($a)['fk'] : '';
+    foreach ($in['archers'] as $a) {
+        if (isset($a['with'], $ids[intval($a['with'])]) && (!$cross || $ids[intval($a['with'])] !== $ids[intval($a['id'])])) return true;
+    }
     return false;
 }
 
@@ -480,22 +496,104 @@ function bk_plan_session_rules($in, $quick)
  * [archers left out, targets impossible (layout, settings: 1000 each) and halves mixing two
  * drawings of 40 triple faces (1 each, last resort), rules of the regulations broken (club
  * over its quota, archer alone, two of a club alone, place beside a wheelchair taken), targets used,
- * 40 with a triple face, targets carrying several kinds of face, − wishes kept, archers moved from
- * $cur]. The regulations come before the targets and the wishes (user's rule, 2026-12-19: "the
- * regulations prevail over the archers' wishes; only the field prevails over the regulations").
+ * targets sharing two faces out of the order of the faces (bk_plan_face_breaks), 40 with a triple
+ * face, targets carrying several kinds of face, − wishes kept, archers moved from $cur]. The
+ * regulations come before the targets and the wishes (user's rule, 2026-12-19: "the regulations prevail
+ * over the archers' wishes; only the field prevails over the regulations").
  * $cur: [id => ['t', 'l']] where the archers stand now (null: nobody stands anywhere yet).
  */
 function bk_plan_score($ctx, $places, $cur = null)
 {
-    $v = array(0, 0, 0, 0, 0, 0, 0, 0);
+    $v = array(0, 0, 0, 0, 0, 0, 0, 0, 0);
     foreach (array_keys($ctx['archers']) as $id) if (!isset($places[$id])) $v[0]++;
+    $spans = array();
     foreach (bk_plan_occupants($ctx, $places) as $t => $here) {
         $tv = bk_plan_tvec($ctx, $t, $here);
-        for ($i = 0; $i < 5; $i++) $v[$i + 1] += $tv[$i];
+        foreach (BK_SCORE_TARGET as $i => $k) $v[$k] += $tv[$i];
+        $spans[$t] = bk_plan_face_span($ctx, $here);
     }
-    $v[6] = -bk_plan_wishes($ctx, $places)['kept'];
-    if ($cur) foreach ($ctx['archers'] as $id => $a) $v[7] += bk_plan_moved($cur, $places, $id);
+    $v[4] = bk_plan_face_breaks($ctx, $spans);
+    $v[7] = -bk_plan_wishes($ctx, $places)['kept'];
+    if ($cur) foreach ($ctx['archers'] as $id => $a) $v[8] += bk_plan_moved($cur, $places, $id);
     return $v;
+}
+
+/**
+ * Rank of each face in the order of the organiser, per distance series: [dk => [face => rank]].
+ * Null for a series whose order does not group the faces (age before face…): no order to keep.
+ */
+function bk_plan_face_ranks($ctx)
+{
+    static $memo = array(), $uid = null;
+    if ($uid === $ctx['uid']) return $memo;
+    $all = array_values($ctx['archers']);
+    foreach ($ctx['fixed'] as $f) $all[] = $f + array('key' => bk_plan_key($ctx, $f));
+    usort($all, function ($x, $y) { return bk_plan_cmp($x['key'], $y['key']); });
+    $ranks = array();
+    $last = array();
+    foreach ($all as $a) {
+        $dk = $a['dk'];
+        if (!array_key_exists($dk, $ranks)) $ranks[$dk] = array();
+        if ($ranks[$dk] === null || ($last[$dk] ?? null) === $a['fk']) continue;
+        $last[$dk] = $a['fk'];
+        if (isset($ranks[$dk][$a['fk']])) $ranks[$dk] = null;
+        else $ranks[$dk][$a['fk']] = count($ranks[$dk]);
+    }
+    $uid = $ctx['uid'];
+    return $memo = $ranks;
+}
+
+/**
+ * First and last face of a target in the order of the faces, and whether its halves are the wrong
+ * way round (the later face on A-C): [dk, rank, rank, bool]; null: no order to keep.
+ */
+function bk_plan_face_span($ctx, $here)
+{
+    if (!$here) return null;
+    $ranks = bk_plan_face_ranks($ctx);
+    $dk = reset($here)['dk'];
+    if (empty($ranks[$dk])) return null;
+    $r = array();
+    foreach ($here as $l => $o) $r[$l] = $ranks[$dk][$o['fk']] ?? 0;
+    $turned = false;
+    if ($ctx['halves'] && count(array_unique($r)) > 1) {
+        $left = array_intersect_key($r, array_flip($ctx['halves'][0]));
+        $right = array_diff_key($r, $left);
+        $turned = $left && $right && min($left) > max($right);
+    }
+    return array($dk, min($r), max($r), $turned);
+}
+
+/**
+ * Targets mixing two faces elsewhere than where these faces meet on the field — a single face among
+ * the targets of triple ones, brought there to keep a "with someone" wish — or with their halves the
+ * wrong way round for a letter. The order of the faces comes before the wishes (user's rule,
+ * 2027-01-01). $spans: [target => bk_plan_face_span()].
+ */
+function bk_plan_face_breaks($ctx, $spans)
+{
+    $mixed = false;
+    foreach ($spans as $x) if ($x !== null && $x[1] !== $x[2]) { $mixed = true; break; }
+    if (!$mixed) return 0;
+    $seq = array();
+    foreach ($ctx['targets'] as $t) if (isset($spans[$t])) $seq[$spans[$t][0]][] = $spans[$t];
+    $n = 0;
+    foreach ($seq as $list) {
+        // A target entirely of a later face before it, or entirely of an earlier one after it.
+        $bad = array();
+        $max = -1;
+        foreach ($list as $i => $x) {
+            if ($x[3] || ($x[1] !== $x[2] && $max > $x[1])) $bad[$i] = true;
+            $max = max($max, $x[1]);
+        }
+        $min = PHP_INT_MAX;
+        for ($i = count($list) - 1; $i >= 0; $i--) {
+            if ($list[$i][1] !== $list[$i][2] && $min < $list[$i][2]) $bad[$i] = true;
+            $min = min($min, $list[$i][2]);
+        }
+        $n += count($bad);
+    }
+    return $n;
 }
 
 /** Compares two score vectors (bk_plan_score) in order: -1, 0 or 1. */
@@ -561,33 +659,38 @@ function bk_plan_tvec($ctx, $t, $here)
  * included: the letters); the archers of its face on that target also move as one block (to free
  * places, or in exchange for a block of another face). Each step takes the change that improves
  * the score the most (bk_plan_score, counted on the targets touched), until none does. Archers already placed
- * ($ctx['fixed']) never move; no target is opened.
+ * ($ctx['fixed']) never move; no target is opened. A change that only keeps one more wish, or moves
+ * fewer archers, stays within one target or one profile (bk_plan_gap = 0): a wish comes after the order.
  */
 function bk_plan_improve($ctx, $places, $cur = null)
 {
     if (!$places) return $places;
     $occ = bk_plan_occupants($ctx, $places);
     $tv = array();
-    foreach ($occ as $t => $here) $tv[$t] = bk_plan_tvec($ctx, $t, $here);
+    $spans = array();
+    foreach ($occ as $t => $here) {
+        $tv[$t] = bk_plan_tvec($ctx, $t, $here);
+        $spans[$t] = bk_plan_face_span($ctx, $here);
+    }
     $where = array();
     foreach ($ctx['fixed'] as $id => $f) $where[$id] = array('t' => $f['t'], 'l' => $f['l']);
     foreach ($places as $id => $p) $where[$id] = $p;
     // Part of the score two targets carry: their vectors, the wishes of their archers, the moves.
     $part = function ($occ, $where, $ts, $moved) use ($ctx, $cur, $places) {
-        $v = array(0, 0, 0, 0, 0, 0, 0, 0);
+        $v = array(0, 0, 0, 0, 0, 0, 0, 0, 0);
         $ids = array();
         foreach ($ts as $t) {
             $x = bk_plan_tvec($ctx, $t, $occ[$t] ?? array());
-            for ($i = 0; $i < 5; $i++) $v[$i + 1] += $x[$i];
+            foreach (BK_SCORE_TARGET as $i => $k) $v[$k] += $x[$i];
             foreach ($occ[$t] ?? array() as $o) $ids[$o['id']] = true;
         }
         foreach ($moved as $id) $ids[$id] = true;
         foreach (array_keys($ids) as $id) {
             if (!isset($ctx['archers'][$id])) continue;
             $a = $ctx['archers'][$id];
-            if (($a['letter'] !== '' || $a['with'] !== null) && bk_plan_wish_met($ctx, $where, $id)) $v[6]--;
+            if (($a['letter'] !== '' || $a['with'] !== null) && bk_plan_wish_met($ctx, $where, $id)) $v[7]--;
         }
-        if ($cur) foreach ($moved as $id) $v[7] += bk_plan_moved($cur, $where, $id);
+        if ($cur) foreach ($moved as $id) $v[8] += bk_plan_moved($cur, $where, $id);
         return $v;
     };
     $total = bk_plan_score($ctx, $places, $cur);
@@ -606,6 +709,12 @@ function bk_plan_improve($ctx, $places, $cur = null)
                 foreach ($ctx['letters'] as $l) if (!isset($here[$l])) $tries[] = array($x => array('t' => $t, 'l' => $l));
             }
             foreach ($places as $y => $py) if ($y !== $x && $ctx['archers'][$y]['dk'] === $dk) $tries[] = array($x => $py, $y => $px);
+            // The two halves of its target exchanged (A with B, C with D).
+            if ($spans[$px['t']][3] ?? false) {
+                $turn = array();
+                foreach ($occ[$px['t']] as $l => $o) $turn[$o['id']] = array('t' => $px['t'], 'l' => strtr((string) $l, 'ABCD', 'BADC'));
+                if (!array_diff_key($turn, $places) && !array_diff(array_column($turn, 'l'), $ctx['letters'])) $tries[] = $turn;
+            }
             // The archers of x's face on its target, as one block: to the free places of another
             // target, or in exchange for a block of another face of the same size. One archer at a
             // time cannot clear a target of a face (each step leaves two targets mixed).
@@ -649,14 +758,24 @@ function bk_plan_improve($ctx, $places, $cur = null)
                 $after = $part($occ2, $where2, array_keys($ts), array_keys($mv));
                 $v = $total;
                 foreach ($v as $i => $n) $v[$i] = $n - $before[$i] + $after[$i];
-                if (bk_plan_vec_cmp($v, $bestV) < 0) { $best = array($mv, $occ2, $where2); $bestV = $v; }
+                // The order of the faces is read on the whole field: only for a change that may
+                // still win, and that puts other faces on the targets it touches.
+                if (bk_plan_vec_cmp(array_slice($v, 0, 4), $bestV) > 0) continue;
+                $spans2 = $spans;
+                foreach ($occ2 as $t => $here) $spans2[$t] = bk_plan_face_span($ctx, $here);
+                if ($spans2 !== $spans) $v[4] = bk_plan_face_breaks($ctx, $spans2);
+                if (bk_plan_vec_cmp($v, $bestV) >= 0) continue;
+                if (array_slice($v, 0, 7) === array_slice($total, 0, 7) && count($ts) > 1
+                    && (count($mv) !== 2 || bk_plan_gap($ctx, $x, array_keys($mv)[1]) !== 0)) continue;
+                $best = array($mv, $occ2, $where2);
+                $bestV = $v;
             }
         }
         if ($best === null) break;
         list($mv, $occ2, $where2) = $best;
         foreach ($occ2 as $t => $here) {
-            if ($here) { $occ[$t] = $here; $tv[$t] = bk_plan_tvec($ctx, $t, $here); }
-            else { unset($occ[$t], $tv[$t]); }
+            if ($here) { $occ[$t] = $here; $tv[$t] = bk_plan_tvec($ctx, $t, $here); $spans[$t] = bk_plan_face_span($ctx, $here); }
+            else { unset($occ[$t], $tv[$t], $spans[$t]); }
         }
         foreach ($mv as $id => $p) $places[$id] = $p;
         $where = $where2;
@@ -712,10 +831,17 @@ function bk_plan_session_one($in, $split)
     $ctx['split'] = $split;
     $places = array();
     if ($ctx['archers']) {
-        $seq = bk_plan_order($ctx);
-        if (empty($in['apart'])) $seq = bk_plan_clusters($ctx, $seq);
-        $plan = bk_plan_numbered($ctx, bk_plan_cut($ctx, $seq));
-        $plan = bk_plan_swaps($ctx, $plan);
+        $order = bk_plan_order($ctx);
+        // Archers brought to the border between two faces (bk_plan_clusters) who do not end up on
+        // one target left their place in the order for nothing: planned again without them.
+        $aside = array();
+        do {
+            $seq = empty($in['apart']) ? bk_plan_clusters($ctx, $order, $aside) : $order;
+            $plan = bk_plan_numbered($ctx, bk_plan_cut($ctx, $seq));
+            $plan = bk_plan_swaps($ctx, $plan);
+            $lost = array_diff_key($ctx['cross'], bk_plan_cross_kept($ctx, array_column($plan, 'ids')));
+            $aside += $lost;
+        } while ($lost);
         foreach ($plan as $c) {
             $fit = bk_plan_fit($ctx, $c['ids'], true);
             if ($fit === null) continue;   // never: every target of the plan was checked
@@ -772,9 +898,19 @@ function bk_plan_alternate($ctx, $ids)
  * (same distance only), so that the cut keeps them on one target. The ANCHOR — the one the others
  * asked for — stays where the order put them: when the group does not fit on one target, the
  * askers end up with the person they asked for rather than together without them.
+ *
+ * Archers of two different faces (a barebow archer asking for a recurve one): a wish never changes
+ * the order of the faces (user's rule, 2027-01-01). Both come to the border between their two faces,
+ * the only place where one target may carry them — the first target of the triple faces, with the
+ * last of the single ones — and the oldest wish is the nearest to it. Two faces that do not follow
+ * each other in the order have no border: the wish is left aside, like the one of an archer of
+ * $aside (bk_plan_session_one). $ctx['cross']: asker => anchor, for the archers brought there.
  */
-function bk_plan_clusters(&$ctx, $seq)
+function bk_plan_clusters(&$ctx, $seq, $aside = array())
 {
+    $ctx['cluster'] = array();
+    $ctx['cross'] = array();
+    $borders = array();
     $root = array();
     $find = function ($x) use (&$root) { while (isset($root[$x]) && $root[$x] !== $x) $x = $root[$x]; return $x; };
     foreach ($ctx['archers'] as $id => $a) {
@@ -805,21 +941,80 @@ function bk_plan_clusters(&$ctx, $seq)
         // As many as one target can take: the rhythm, and the club quota.
         $clubs = array($an['club'] => 1);
         $take = array();
+        $cross = array();
+        $other = null;   // the one other face of the group: a border is between two
         foreach ($ids as $id) {
             if ($id === $anchor) continue;
             $a = $ctx['archers'][$id];
-            if ($a['dk'] !== $an['dk'] || count($take) + 1 >= $ctx['rhythm']) continue;
+            if ($a['dk'] !== $an['dk'] || count($take) + count($cross) + 1 >= $ctx['rhythm']) continue;
             if (($clubs[$a['club']] ?? 0) >= $ctx['max']) continue;
+            if ($a['fk'] !== $an['fk'] && !$ctx['inside']) {
+                if (isset($aside[$id]) || ($other !== null && $a['fk'] !== $other)) continue;
+                if (bk_plan_face_border($ctx, $seq, $anchor, $a['fk']) === null) continue;
+                $other = $a['fk'];
+                $cross[] = $id;
+            } else {
+                $take[] = $id;
+            }
             $clubs[$a['club']] = ($clubs[$a['club']] ?? 0) + 1;
-            $take[] = $id;
         }
-        if (!$take) continue;
+        if (!$take && !$cross) continue;
+        foreach (array_merge(array($anchor), $take, $cross) as $id) $ctx['cluster'][$id] = $anchor;
+        if ($cross) {
+            foreach ($cross as $id) $ctx['cross'][$id] = $anchor;
+            $since = min(array_map(function ($id) use ($ctx) { return $ctx['archers'][$id]['since'] ?? PHP_INT_MAX; }, $cross));
+            $borders[] = array('since' => $since, 'anchor' => $anchor, 'take' => $take, 'cross' => $cross);
+            continue;
+        }
         $seq = array_values(array_diff($seq, $take));
         array_splice($seq, array_search($anchor, $seq, true) + 1, 0, $take);
         $pos = array_flip($seq);
-        foreach (array_merge(array($anchor), $take) as $id) $ctx['cluster'][$id] = $anchor;
+    }
+    // The newest first: each group comes right against the border, the oldest one in the end.
+    usort($borders, function ($x, $y) { return ($y['since'] <=> $x['since']) ?: $y['anchor'] <=> $x['anchor']; });
+    foreach ($borders as $g) {
+        $at = bk_plan_face_border($ctx, $seq, $g['anchor'], $ctx['archers'][$g['cross'][0]]['fk']);
+        if ($at === null) continue;
+        $all = array_merge(array($g['anchor']), $g['take'], $g['cross']);
+        $left = array_values(array_diff(array_slice($seq, 0, $at), $all));
+        $right = array_values(array_diff(array_slice($seq, $at), $all));
+        // The anchor against the border, then those of the same face who asked for them.
+        $mid = $ctx['archers'][$seq[$at]]['fk'] === $ctx['archers'][$g['anchor']]['fk']
+             ? array_merge($g['cross'], array($g['anchor']), $g['take'])
+             : array_merge(array_reverse($g['take']), array($g['anchor']), $g['cross']);
+        $seq = array_merge($left, $mid, $right);
     }
     return $seq;
+}
+
+/**
+ * Where the face of archer $anchor meets the face $fk in the order, in the same distance series: the
+ * position of the first archer after the border (the nearest to the anchor), null when they never do.
+ */
+function bk_plan_face_border($ctx, $seq, $anchor, $fk)
+{
+    $an = $ctx['archers'][$anchor];
+    $from = array_search($anchor, $seq, true);
+    $best = null;
+    for ($i = 1; $i < count($seq); $i++) {
+        $x = $ctx['archers'][$seq[$i - 1]];
+        $y = $ctx['archers'][$seq[$i]];
+        if ($x['dk'] !== $an['dk'] || $y['dk'] !== $an['dk']) continue;
+        if (!($x['fk'] === $an['fk'] && $y['fk'] === $fk) && !($x['fk'] === $fk && $y['fk'] === $an['fk'])) continue;
+        if ($best === null || abs($i - $from) < abs($best - $from)) $best = $i;
+    }
+    return $best;
+}
+
+/** The archers of $ctx['cross'] who stand with their anchor in one of the groups: [asker => anchor]. */
+function bk_plan_cross_kept($ctx, $groups)
+{
+    if (!$ctx['cross']) return array();
+    $at = array();
+    foreach ($groups as $i => $ids) foreach ($ids as $id) $at[$id] = $i;
+    $out = array();
+    foreach ($ctx['cross'] as $id => $anchor) if (isset($at[$id], $at[$anchor]) && $at[$id] === $at[$anchor]) $out[$id] = $anchor;
+    return $out;
 }
 
 /**
@@ -875,8 +1070,9 @@ function bk_plan_cut($ctx, $seq)
         $cut = null;
         for ($k = $r['k']; $k <= count($r['ids']) && $cut === null; $k++) $cut = bk_plan_dp($ctx, $r['ids'], $k);
         if ($cut === null) continue;   // nothing possible: every archer of the run goes to the leftovers
-        // A 40 with a triple face is a last resort: one more target when the field has it.
-        if ($cut['mix40tri'] && $total < count($ctx['free'])) {
+        // A 40 with a triple face is a last resort: one more target when the field has it — unless
+        // that target keeps together two archers who asked for it, without one target more.
+        if ($cut['mix40tri'] && $total < count($ctx['free']) && !bk_plan_cross_kept($ctx, $cut['chunks'])) {
             $more = bk_plan_dp($ctx, $r['ids'], count($cut['chunks']) + 1);
             if ($more !== null && !$more['mix40tri']) { $cut = $more; $total++; }
         }
@@ -1041,6 +1237,9 @@ function bk_plan_fit_rules($ctx, $ids, $wishes, $mix)
             if ($r['kept'] > $bestKept) { $best = $r['letters']; $bestKept = $r['kept']; }
             if (!$wishes) break 2;
         }
+        // The first face of the order keeps the left half whatever the letters asked for: the other
+        // orientation only serves a wheelchair archer this one has no room for.
+        if ($best !== null) break;
     }
     if ($best === null) return null;
 
@@ -1660,10 +1859,11 @@ function bk_plan_wish_swaps($ctx, $places)
             if (!in_array($W, $ctx['letters'], true)) continue;
             $px = $places[$x];
             $moves = array();
-            // Same target: take the letter, swapping with whoever stands on it.
+            // Same target: take the letter, swapping with whoever stands on it (indoors, an archer
+            // of the same face: the halves of a shared target stay in the order of the faces).
             $h = $occ[$px['t']][$W] ?? null;
             if ($h === null) $moves[] = array($x => array('t' => $px['t'], 'l' => $W));
-            elseif (isset($places[$h['id']])) $moves[] = array($x => array('t' => $px['t'], 'l' => $W), $h['id'] => $px);
+            elseif (isset($places[$h['id']]) && (!$ctx['halves'] || $h['fk'] === $ctx['archers'][$x]['fk'])) $moves[] = array($x => array('t' => $px['t'], 'l' => $W), $h['id'] => $px);
             // Another target: swap with an archer of the same profile there.
             foreach ($places as $y => $py) {
                 if ($y === $x || $py['t'] === $px['t'] || bk_plan_gap($ctx, $x, $y) !== 0) continue;

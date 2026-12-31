@@ -253,6 +253,7 @@
         var st = standById(current);
         renderTabs(root);
         if (cfg.mode !== 'closed' && !st.open) root.appendChild(el('div', 'shp-msg shp-msg-warn', t('ShCusClosedNow')));
+        else if (cfg.mode !== 'closed' && st.note) root.appendChild(el('div', 'shp-msg shp-msg-info', st.note));
         renderProducts(root, st);
         renderBar();
     }
@@ -298,7 +299,7 @@
         txt.appendChild(document.createTextNode(' · ' + (s.count === 1 ? t('ShCusItemOne') : t('ShCusItemMany', s.count)) + ' · '));
         txt.appendChild(el('b', null, Shp.money(s.total)));
         bar.appendChild(txt);
-        bar.appendChild(button('shp-btn shp-btn-primary cus-bar-btn', t('ShCusOrderBtn'), openSheet));
+        bar.appendChild(button('shp-btn shp-btn-primary cus-bar-btn', t(st.reserve ? 'ShCusReserveBtn' : 'ShCusOrderBtn'), openSheet));
     }
 
     /* ================================================================== */
@@ -446,7 +447,7 @@
         var keepNote = $('cus-note') ? $('cus-note').value : '';
         clear(box);
         var me = cfg.customer;
-        box.appendChild(el('h1', null, t('ShCusSheetTitle', sheet.st.name)));
+        box.appendChild(el('h1', null, t(sheet.st.reserve ? 'ShCusReserveTitle' : 'ShCusSheetTitle', sheet.st.name)));
         var live = el('div', 'cus-sheet-msg');
         live.id = 'cus-sheet-msg';
         live.setAttribute('aria-live', 'polite');
@@ -476,13 +477,13 @@
         tot.appendChild(el('span', null, t('ShCusTotal')));
         tot.appendChild(el('b', 'shp-total', Shp.money(sheetTotal())));
         box.appendChild(tot);
-        if (cfg.mode === 'preorder') box.appendChild(el('p', 'shp-muted', t('ShCusPreorderRecap')));
+        if (cfg.mode === 'preorder' && !sheet.st.reserve) box.appendChild(el('p', 'shp-muted', t('ShCusPreorderRecap')));
         if (whenOffered()) renderWhen(box);
 
         /* Who */
-        box.appendChild(el('h2', null, t('ShCusWho')));
+        box.appendChild(el('h2', null, t(sheet.st.reserve ? 'ShCusResWho' : 'ShCusWho')));
         if (me && me.kind === 'ARCHER') {
-            box.appendChild(el('p', null, t('ShCusOrderingAs', me.label)));
+            box.appendChild(el('p', null, t(sheet.st.reserve ? 'ShCusResAs' : 'ShCusOrderingAs', me.label)));
         } else {
             if (cfg.mode === 'preorder' || !cfg.guests) {
                 box.appendChild(el('div', 'shp-msg shp-msg-info', t('ShCusLoginNeeded')));
@@ -502,11 +503,12 @@
             box.appendChild(a);
         }
 
-        /* Payment */
-        box.appendChild(el('h2', null, t('ShCusPay')));
+        /* Payment: none for articles, only reserved */
+        if (sheet.st.reserve) box.appendChild(el('div', 'shp-msg shp-msg-info', t('ShCusReserveHint')));
+        else box.appendChild(el('h2', null, t('ShCusPay')));
         var grp = el('div', 'cus-pays');
         grp.setAttribute('role', 'radiogroup');
-        sheet.st.pay.forEach(function (mode) {
+        (sheet.st.reserve ? [] : sheet.st.pay).forEach(function (mode) {
             var off = mode === 'tab' && !(cfg.tab && cfg.tab.allowed);
             var lb = el('label', 'cus-pay' + (sheet.pay === mode ? ' on' : '') + (off ? ' off' : ''));
             var r = el('input');
@@ -532,7 +534,7 @@
 
         /* Buttons */
         var foot = el('div', 'cus-sheet-foot');
-        var go = button('shp-btn shp-btn-primary shp-btn-big shp-btn-block', t('ShCusOrderBtn'), submitOrder);
+        var go = button('shp-btn shp-btn-primary shp-btn-big shp-btn-block', t(sheet.st.reserve ? 'ShCusReserveBtn' : 'ShCusOrderBtn'), submitOrder);
         go.id = 'cus-go';
         foot.appendChild(go);
         foot.appendChild(button('shp-btn shp-btn-block', t('ShClose'), closeSheet));
@@ -607,7 +609,7 @@
         delete cart[sid];
         cartSave();
         closeSheet();
-        Shp.toast(t('ShCusPlaced', res.number));
+        Shp.toast(t((standById(sid) || {}).reserve ? 'ShCusReserved' : 'ShCusPlaced', res.number));
         renderShop();
         fetchStatus().then(function () { showView('orders'); highlight(res.order); }, function () { showView('orders'); });
     }
@@ -642,6 +644,11 @@
 
     function instruction(o) {
         var a = { stand: o.stand_name, number: o.number };
+        if (o.reserve) {
+            if (o.status === 'cancelled') return t('ShCusResInstrOff');
+            if (o.status === 'delivered') return t('ShCusResInstrDone');
+            return fmt(o.channel === 'preorder' && o.status === 'placed' ? 'ShCusResInstrDay' : 'ShCusResInstr', a);
+        }
         var unpaid = o.pay_state === 'unpaid' || o.pay_state === 'partial';
         var suffix = o.pay_mode === 'tab' ? ' ' + t('ShCusSuffixTab') : (unpaid && o.pay_mode === 'pickup' ? ' ' + t('ShCusSuffixPickup') : '');
         if (o.status === 'cancelled') return t('ShCusInstrCancelled');
@@ -706,7 +713,7 @@
         foot.appendChild(el('span', null, t('ShCusTotal')));
         foot.appendChild(el('b', null, Shp.money(o.total)));
         var pb = payBadge(o);
-        if (pb && o.status !== 'cancelled') foot.appendChild(pb);
+        if (pb && o.status !== 'cancelled' && !(o.reserve && o.active && o.paid < 0.005)) foot.appendChild(pb);   // reserved: nothing owed
         card.appendChild(foot);
         if (o.can_cancel) card.appendChild(cancelControl(o));
         return card;
@@ -714,9 +721,9 @@
 
     function cancelControl(o) {
         var box = el('div', 'cus-cancel');
-        var ask = button('shp-btn shp-btn-danger shp-btn-block', t('ShCusCancel'), function () {
+        var ask = button('shp-btn shp-btn-danger shp-btn-block', t(o.reserve ? 'ShCusResCancel' : 'ShCusCancel'), function () {
             clear(box);
-            box.appendChild(el('p', 'cus-instr', t('ShCusCancelSure', o.number)));
+            box.appendChild(el('p', 'cus-instr', t(o.reserve ? 'ShCusResCancelSure' : 'ShCusCancelSure', o.number)));
             var row = el('div', 'shp-btn-row');
             row.appendChild(button('shp-btn shp-btn-danger', t('ShCusCancelYes'), function () { doCancel(o, box); }));
             row.appendChild(button('shp-btn', t('ShCusCancelNo'), function () { renderOrders(); }));
@@ -730,7 +737,7 @@
         clear(box);
         box.appendChild(el('p', 'shp-muted', t('ShLoading')));
         Shp.api(urls.cancel, { k: key, order: o.id }).then(function (res) {
-            if (res && !res.error) Shp.toast(t('ShCusCancelled', o.number));
+            if (res && !res.error) Shp.toast(t(o.reserve ? 'ShCusResCancelled' : 'ShCusCancelled', o.number) + (res.back ? ' ' + res.back : ''), null, res.back ? 9000 : null);
             fetchStatus().then(function () {
                 if (res && res.error) {
                     var card = document.querySelector('#cus-orders .cus-order[data-id="' + o.id + '"] .cus-cancel');

@@ -910,7 +910,8 @@
         var na = nextAction(o), who = o.label || '';
         var meta = [];
         if (who) meta.push(who);
-        if (o.channel === 'preorder') meta.push(T('ShPosPreorder'));
+        if (o.channel !== 'counter' && o.pay_mode === 'pickup' && (stand() || {}).kind === 'shop') meta.push(T('ShPosReserve'));
+        else if (o.channel === 'preorder') meta.push(T('ShPosPreorder'));
         else if (o.channel === 'online') meta.push(T('ShPosOnline'));
         var lines = o.lines.map(function (l) { return l.qty + '× ' + l.label; }).join(', ');
         var card = h('div', { class: 'pos-card' + (o.status === 'ready' ? ' is-ready' : '') + (o.status === 'cancelled' ? ' is-off' : ''), role: 'button', tabindex: '0',
@@ -1059,7 +1060,8 @@
             }
             if (res.order) applyOrder(res.order);
             sh.data.error = '';
-            if (res.status === 'cancelled') { closeSheet(); note(T('ShPosOrderCancelled', o.number)); } else drawSheet();
+            if (res.status === 'cancelled') { closeSheet(); note(T('ShPosOrderCancelled', o.number) + (res.back ? ' ' + res.back : '')); }
+            else { drawSheet(); if (res.back) note(res.back); }
             refresh();
         });
     }
@@ -1075,7 +1077,7 @@
                 return;
             }
             closeSheet();
-            note(T('ShPosOrderCancelled', o.number));
+            note(T('ShPosOrderCancelled', o.number) + (res.back ? ' ' + res.back : ''));
             refresh();
         });
     }

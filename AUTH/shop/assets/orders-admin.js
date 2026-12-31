@@ -11,7 +11,7 @@
     var state = C.state || { stands: [], orders: [], total: 0, shown: 0 };
     var filters = C.filters || { stand: 0, status: 'open', pay: 'all', q: '' };
     var expanded = {};      // order id → true, rows whose detail is open
-    var refunding = null;   // {id, idem}: refund panel open (the list is not redrawn meanwhile)
+    var refunding = null;   // {id, idem, back}: refund panel, or that of articles given back, open (the list is not redrawn meanwhile)
     var flashTimer = null;
 
     function $(id) { return document.getElementById(id); }
@@ -125,7 +125,7 @@
         return Shp.api(C.self, body).then(function (res) {
             if (res && res.state) { state = res.state; draw(true); }
             if (res && res.error) flash(res.msg || T('ShErrNetwork'), 'err');
-            else flash(T('ShRepDone'), 'ok');
+            else flash((res && res.msg) || T('ShRepDone'), 'ok');
             return res;
         }, function () { flash(T('ShErrNetwork'), 'err'); });
     }
@@ -154,7 +154,60 @@
             });
             box.appendChild(c);
         }
+        if (o.items.length) {
+            var g = el('button', 'sa-btn');
+            g.type = 'button';
+            g.textContent = T('ShRetBtn');
+            g.addEventListener('click', function () { refunding = { id: o.id, idem: Shp.uuid(), back: true }; draw(true); });
+            box.appendChild(g);
+        }
         return box;
+    }
+
+    /* Articles given back by the buyer: how many of each, back on the shelf or not, and, when the
+       order was paid at the stand, how the money is given back. */
+    function returnPanel(o) {
+        var p = el('div', 'sr-refund');
+        p.appendChild(el('h3', '', esc(T('ShRetTitle', o.number))));
+        p.appendChild(el('p', 'sa-hint', esc(T('ShRetHint') + (C.goods_note ? ' ' + C.goods_note : ''))));
+        var fields = o.items.map(function (i) {
+            var n = el('input');
+            n.type = 'number'; n.min = '0'; n.max = String(i.left); n.className = 'sa-num';
+            n.value = o.items.length === 1 && i.left === 1 ? '1' : '0';
+            var l = el('label', 'sr-item');
+            l.appendChild(n);
+            l.appendChild(el('span', '', ' / ' + i.left + ' × ' + esc(i.label) + ' <small>' + esc(money(i.unit)) + '</small>'));
+            p.appendChild(l);
+            return { id: i.id, input: n };
+        });
+        var stock = el('label', 'sr-item'), tick = el('input');
+        tick.type = 'checkbox'; tick.checked = true;
+        stock.appendChild(tick);
+        stock.appendChild(el('span', '', ' ' + esc(T('ShRetRestock'))));
+        p.appendChild(stock);
+        var m = null;
+        if (o.paid > 0.004) {
+            m = el('select');
+            C.methods.forEach(function (x) { var op = el('option'); op.value = x.code; op.textContent = x.label; m.appendChild(op); });
+            var lm = el('label', 'sa-f'); lm.appendChild(el('span', '', esc(T('ShRetMethod')))); lm.appendChild(m);
+            p.appendChild(lm);
+        }
+        var bar = el('div', 'sa-bar');
+        var go = el('button', 'sa-btn sa-danger'); go.type = 'button'; go.textContent = T('ShRetGo');
+        go.addEventListener('click', function () {
+            var lines = {}, any = false;
+            fields.forEach(function (f) { var q = parseInt(f.input.value, 10) || 0; if (q > 0) { lines[f.id] = q; any = true; } });
+            if (!any) { flash(T('ShRetNone'), 'err'); fields[0].input.focus(); return; }
+            var idem = refunding.idem;
+            refunding = null;
+            go.disabled = true;
+            act({ act: 'return', id: o.id, lines: lines, restock: tick.checked, method: m ? m.value : '', idem: idem });
+        });
+        var back = el('button', 'sa-btn'); back.type = 'button'; back.textContent = T('ShRepBack');
+        back.addEventListener('click', function () { refunding = null; draw(true); });
+        bar.appendChild(go); bar.appendChild(back);
+        p.appendChild(bar);
+        return p;
     }
 
     function refundPanel(o) {
@@ -221,7 +274,7 @@
                 td.appendChild(el('div', 'sr-lines', esc(o.lines !== '' ? o.lines : '—')
                     + (o.note !== '' ? '<br><small>' + esc(T('ShRepNote')) + ' ' + esc(o.note) + '</small>' : '')
                     + '<br><small>' + esc(o.mode_label) + '</small>'));
-                td.appendChild(refunding && refunding.id === o.id ? refundPanel(o) : actions(o));
+                td.appendChild(refunding && refunding.id === o.id ? (refunding.back ? returnPanel(o) : refundPanel(o)) : actions(o));
                 dr.appendChild(td);
                 body.appendChild(dr);
             }

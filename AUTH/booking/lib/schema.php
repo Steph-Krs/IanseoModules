@@ -11,7 +11,7 @@
  * already" — otherwise the ALTER fails on a new installation and stops the whole function.
  */
 
-if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 63);
+if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 64);
 
 // Every library of the module loads this file: the right "now" and the texts come with it.
 require_once __DIR__ . '/clock.php';
@@ -1064,6 +1064,10 @@ function bk_schema()
         PRIMARY KEY (OwEnId),
         KEY OwTournamentIdx (OwTournament)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+    // v64 — days the competition was announced on before each postponement (JSON list, the oldest
+    // first: from, to, at): what the archers registered by then are told (lib/postpone.php, bk_pp_was).
+    bk_colonne('BookingCompetitions', 'BcMoved', "TEXT NULL");
 
     $_SESSION[$flag] = true;
 }

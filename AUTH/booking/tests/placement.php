@@ -815,7 +815,7 @@ test_case('local improvement: an archer alone joins the others, then the drawing
     $s = bk_plan_score($ctx, $after, $cur);
     same(0, $s[2], 'no rule broken');
     same(2, $s[3], 'two targets');
-    same(0, $s[5], 'no target with two drawings');
+    same(0, $s[6], 'no target with two drawings');
     same($after[$co[0]], $cur[$co[0]], 'the compound archers stay');
 });
 test_case('local improvement: two compound archers beside a fixed recurve archer swap with two recurve archers as a block', function () {
@@ -826,13 +826,13 @@ test_case('local improvement: two compound archers beside a fixed recurve archer
     $ctx = bk_plan_ctx($p->in);
     $cur = array($co[0] => array('t' => 1, 'l' => 'B'), $co[1] => array('t' => 1, 'l' => 'D'),
                  $cl[0] => array('t' => 2, 'l' => 'A'), $cl[1] => array('t' => 2, 'l' => 'B'));
-    same(1, bk_plan_score($ctx, $cur, $cur)[5], 'one target with two drawings before');
+    same(1, bk_plan_score($ctx, $cur, $cur)[6], 'one target with two drawings before');
     $after = bk_plan_improve($ctx, $cur, $cur);
     $s = bk_plan_score($ctx, $after, $cur);
-    same(0, $s[5], 'no target with two drawings');
+    same(0, $s[6], 'no target with two drawings');
     same(0, $s[2], 'no rule broken');
     same(2, $s[3], 'two targets');
-    same(4, $s[7], 'four archers moved');
+    same(4, $s[8], 'four archers moved');
 });
 
 section('Last resort: a recurve and a compound 40 triple face on one half (1.33.1)');
@@ -937,6 +937,92 @@ test_case('a departure of 96 places, 15 barebow, 58 recurve, 16 compound: the 7 
     $res = $p->run();
     same(array(), $res['unplaced']);
     same(0, $res['overQuota']);
+});
+
+section('The order of the faces comes before the wishes (1.34.0)');
+
+/** Families met target by target, in the order of the field: ['40', '40', '40+tri', 'tri'…]. */
+$faces = function ($p, $res) {
+    $info = $p->info();
+    $by = array();
+    foreach ($res['places'] as $id => $x) $by[$x['t']][$info[$id]['fams'][0]] = true;
+    ksort($by);
+    return array_values(array_map(function ($f) { ksort($f); return implode('+', array_keys($f)); }, $by));
+};
+test_case('17 barebow and 58 recurve, a barebow archer asking for a recurve one in the middle: both on target 5, between the two faces, the single face on A-C', function () use ($BB, $CLF, $faces) {
+    $p = new Plan('salle', 24, 4, 2);
+    $bb = $p->add(17, '40', $BB); $cl = $p->add(58, 'tri', $CLF);
+    $p->wish($bb[6], $cl[30]);
+    $res = $p->run();
+    same(array(), $res['unplaced']);
+    same(array_merge(array_fill(0, 4, '40'), array('40+tri'), array_fill(0, 14, 'tri')), $faces($p, $res));
+    same(5, Plan::at($res, $bb[6])['t']);
+    same(5, Plan::at($res, $cl[30])['t']);
+    truthy(in_array(Plan::at($res, $bb[6])['l'], array('A', 'C'), true), 'the single face on the left half');
+    same(1, $res['wishes']['kept']);
+});
+test_case('the same departure asked the other way (the recurve archer asks): same targets', function () use ($BB, $CLF, $faces) {
+    $p = new Plan('salle', 24, 4, 2);
+    $bb = $p->add(17, '40', $BB); $cl = $p->add(58, 'tri', $CLF);
+    $p->wish($cl[30], $bb[6]);
+    $res = $p->run();
+    same(array_merge(array_fill(0, 4, '40'), array('40+tri'), array_fill(0, 14, 'tri')), $faces($p, $res));
+    same(array(5, 5), array(Plan::at($res, $bb[6])['t'], Plan::at($res, $cl[30])['t']));
+});
+test_case('a letter wish does not turn the shared target round: the recurve archer asking for C stays on B-D', function () use ($BB, $CLF) {
+    $p = new Plan('salle', 24, 4, 2);
+    $bb = $p->add(17, '40', $BB); $cl = $p->add(58, 'tri', $CLF);
+    $p->wish($bb[6], $cl[30]); $p->wish($cl[30], null, 'C');
+    $res = $p->run();
+    truthy(in_array(Plan::at($res, $bb[6])['l'], array('A', 'C'), true), 'the single face on the left half');
+    truthy(in_array(Plan::at($res, $cl[30])['l'], array('B', 'D'), true), 'the triple face on the right half');
+});
+test_case('16 barebow, no target to share: the wish is left aside and the recurve archer keeps their place in the order', function () use ($BB, $CLF, $faces) {
+    $plan = function ($wish) use ($BB, $CLF) {
+        $p = new Plan('salle', 24, 4, 2);
+        $bb = $p->add(16, '40', $BB); $cl = $p->add(56, 'tri', $CLF);
+        if ($wish) $p->wish($bb[6], $cl[30]);
+        return array($p, $p->run());
+    };
+    list($p, $res) = $plan(true);
+    same(array_merge(array_fill(0, 4, '40'), array_fill(0, 14, 'tri')), $faces($p, $res));
+    same(0, $res['wishes']['kept']);
+    same($plan(false)[1]['places'], $res['places'], 'the plan without the wish');
+});
+test_case('a barebow archer asking for a compound one, recurve archers between them: the wish is left aside', function () use ($BB, $CLF, $CO, $faces) {
+    $p = new Plan('salle', 24, 4, 2);
+    $bb = $p->add(9, '40', $BB); $p->add(16, 'tri', $CLF); $co = $p->add(8, 'tri', $CO + array('face' => 3));
+    $p->wish($bb[2], $co[4]);
+    $res = $p->run();
+    truthy(Plan::at($res, $bb[2])['t'] < Plan::at($res, $co[4])['t'], 'the barebow archer stays before');
+    $f = $faces($p, $res);
+    same($f, array_merge(array_fill(0, count(array_keys($f, '40')), '40'), array_fill(0, count(array_keys($f, '40+tri')), '40+tri'), array_fill(0, count(array_keys($f, 'tri')), 'tri')));
+});
+test_case('two such wishes for one shared place: the oldest one is kept', function () use ($BB, $CLF) {
+    $p = new Plan('salle', 23, 4, 2);
+    $bb = $p->add(17, '40', $BB); $cl = $p->add(75, 'tri', $CLF);
+    unset($p->in['archers'][91]);
+    $p->wish($bb[9], $cl[40]); $p->wish($bb[3], $cl[20]);
+    foreach ($p->in['archers'] as &$a) if ($a['id'] === $bb[9]) $a['since'] = 500; elseif ($a['id'] === $bb[3]) $a['since'] = 400;
+    unset($a);
+    $res = $p->run();
+    same(array(), $res['unplaced']);
+    same(Plan::at($res, $cl[20])['t'], Plan::at($res, $bb[3])['t'], 'the oldest');
+});
+test_case('the score: a single face standing among the triple ones is worse than a wish not kept', function () use ($BB, $CLF) {
+    $p = new Plan('salle', 4, 4, 4);
+    $bb = $p->add(5, '40', $BB); $cl = $p->add(10, 'tri', $CLF);
+    $p->wish($bb[4], $cl[9]);
+    $ctx = bk_plan_ctx($p->in);
+    $at = function ($list) { $o = array(); foreach ($list as $t => $ids) foreach ($ids as $l => $id) $o[$id] = array('t' => $t, 'l' => $l); return $o; };
+    $here = $at(array(1 => array('A' => $bb[0], 'B' => $bb[1], 'C' => $bb[2], 'D' => $bb[3]), 2 => array('A' => $cl[0], 'B' => $cl[1], 'C' => $cl[2], 'D' => $cl[3]),
+        3 => array('A' => $bb[4], 'B' => $cl[9], 'D' => $cl[8]), 4 => array('A' => $cl[4], 'B' => $cl[5], 'C' => $cl[6], 'D' => $cl[7])));
+    $good = $at(array(1 => array('A' => $bb[0], 'B' => $bb[1], 'C' => $bb[2], 'D' => $bb[3]), 2 => array('A' => $bb[4], 'B' => $cl[0], 'D' => $cl[1]),
+        3 => array('A' => $cl[2], 'B' => $cl[3], 'C' => $cl[4], 'D' => $cl[5]), 4 => array('A' => $cl[6], 'B' => $cl[7], 'C' => $cl[8], 'D' => $cl[9])));
+    $turned = $good; $turned[$bb[4]]['l'] = 'B'; $turned[$cl[0]]['l'] = 'A'; $turned[$cl[1]]['l'] = 'C';
+    same(array(1, 0, 1), array(bk_plan_score($ctx, $here)[4], bk_plan_score($ctx, $good)[4], bk_plan_score($ctx, $turned)[4]));
+    truthy(bk_plan_vec_cmp(bk_plan_score($ctx, $good), bk_plan_score($ctx, $here)) < 0, 'the plan in order wins');
+    same('A', bk_plan_improve($ctx, $turned, $turned)[$bb[4]]['l'], 'the two halves are put back');
 });
 
 section('A large departure');

@@ -60,6 +60,7 @@ function bk_period_forget($tourId)
     foreach (array_keys($GLOBALS['_bk_period'] ?? array()) as $k) {
         if (strpos($k, intval($tourId) . '|') === 0) unset($GLOBALS['_bk_period'][$k]);
     }
+    unset($GLOBALS['_bk_first_day'][intval($tourId)]);
 }
 
 /**
@@ -295,7 +296,6 @@ function bk_comp_now($tourId)
  */
 function bk_session_start_at($tourId, $order, $s = null)
 {
-    static $first = array();
     $tourId = intval($tourId);
     if ($s === null) {
         foreach (bk_comp_sessions($tourId) as $x) if (intval($x->SesOrder) === intval($order)) $s = $x;
@@ -303,11 +303,11 @@ function bk_session_start_at($tourId, $order, $s = null)
     $v = $s ? bk_session_start($s) : '';
     // bytes: an ASCII date and time
     if ($v !== '') return strlen($v) === 16 ? $v . ':00' : $v;
-    if (!isset($first[$tourId])) {
+    if (!isset($GLOBALS['_bk_first_day'][$tourId])) {   // forgotten with the period (bk_period_forget)
         $t = safe_fetch(safe_r_sql("SELECT ToWhenFrom FROM Tournament WHERE ToId = $tourId"));
-        $first[$tourId] = $t ? substr((string) $t->ToWhenFrom, 0, 10) . ' 00:00:00' : '';   // bytes: ASCII date
+        $GLOBALS['_bk_first_day'][$tourId] = $t ? substr((string) $t->ToWhenFrom, 0, 10) . ' 00:00:00' : '';   // bytes: ASCII date
     }
-    return $first[$tourId];
+    return $GLOBALS['_bk_first_day'][$tourId];
 }
 
 /**
@@ -317,7 +317,12 @@ function bk_session_start_at($tourId, $order, $s = null)
  */
 function bk_session_limit_at($tourId, $order, $s = null)
 {
-    $start = bk_session_start_at($tourId, $order, $s);
+    return bk_session_limit_of(bk_session_start_at($tourId, $order, $s));
+}
+
+/** The same default for a departure starting at $start ('Y-m-d H:i:s'). */
+function bk_session_limit_of($start)
+{
     if ($start === '') return '';
     // bytes: an ASCII date and time
     if (substr($start, 11, 8) === '00:00:00') return date('Y-m-d H:i:s', strtotime($start) - 60);
@@ -471,9 +476,10 @@ function bk_session_rules_save($tourId, $rows)
  * Checks the dates of the departures table (A3, user's rule): opening < closing <= change limit <=
  * cancel limit < start of the departure. $rows as bk_session_rules_save, '' = the default. Returns
  * the errors, each naming the departure and the rule broken (displayable). Also refused: departures
- * waiting for each other, which would never open.
+ * waiting for each other, which would never open. $starts: [SesOrder => start], for departures being
+ * moved (lib/postpone.php); the others start as ianseo says.
  */
-function bk_session_dates_check($tourId, $rows)
+function bk_session_dates_check($tourId, $rows, $starts = array())
 {
     $tourId = intval($tourId);
     $errors = array();
@@ -486,8 +492,8 @@ function bk_session_dates_check($tourId, $rows)
         $o = intval($s->SesOrder);
         if (!isset($rows[$o])) continue;
         $r = $rows[$o];
-        $start = bk_session_start_at($tourId, $o, $s);
-        $limit = bk_session_limit_at($tourId, $o, $s);
+        $start = $starts[$o] ?? bk_session_start_at($tourId, $o, $s);
+        $limit = bk_session_limit_of($start);
         $v = array();
         foreach (array('from', 'to', 'mod', 'cancel') as $k) {
             $raw = trim((string) ($r[$k] ?? ''));

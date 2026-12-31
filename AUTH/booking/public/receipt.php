@@ -123,13 +123,17 @@ echo '<h2 class="bk-acc-h">' . bk_e(bk_t('Payments')) . '</h2>';
 if (!$a['moves']) {
     echo '<p class="bk-hint">' . bk_e(bk_t('NoPaymentYet')) . '</p>';
 } else {
+    require_once dirname(__DIR__, 2) . '/pay-lib.php';
+    $notes = aut_pay_line_notes($tourId, $a['moves']);   // what was really debited, for a payment through a provider
     echo '<div class="bk-doc-scroll"><table class="bk-acc"><tr><th>' . bk_e(bk_t('ColDate')) . '</th><th>' . bk_e(bk_t('ColMove')) . '</th>'
         . '<th class="n">' . bk_e(bk_t('ColAmount')) . '</th></tr>';
     foreach ($a['moves'] as $m) {
         $off = intval($m->BlgCancelled) > 0;
+        $note = (string) ($notes[intval($m->BlgId)]['text'] ?? '');
         echo '<tr' . ($off ? ' class="off"' : '') . '><td>' . bk_e(bk_date_fr($m->BlgWhen)) . '</td><td>'
             . bk_e(($kinds[$m->BlgKind] ?? $m->BlgKind) . (isset($methods[$m->BlgMethod]) ? ' — ' . $methods[$m->BlgMethod] : ''))
-            . ($m->BlgLabel !== '' ? '<br><span class="bk-hint">' . bk_e($m->BlgLabel) . '</span>' : '')
+            . ($note !== '' || $m->BlgLabel !== '' ? '<br><span class="bk-hint">' . bk_e($note !== '' ? $note : $m->BlgLabel) . '</span>' : '')
+            . ((string) $m->BlgStatus === 'pending' ? ' <span class="bk-hint">(' . bk_e(bk_t('CsvStatusPending')) . ')</span>' : '')
             . ($off ? ' <span class="bk-hint">(' . bk_e(bk_ledger_off_word($m)) . ')</span>' : '') . '</td><td class="n">' . rc_eur($m->BlgAmount) . '</td></tr>';
     }
     echo '<tr class="tot"><td colspan="2">' . bk_e(bk_t('TotalPaid')) . '</td><td class="n">' . rc_eur($a['paid']) . '</td></tr>'
@@ -145,7 +149,7 @@ if (!$known) {
     echo '<p class="bk-acc-bal ok">' . bk_e(bk_t($state === 'none' ? 'StateNone' : 'SettledThanks')) . '</p>';
 } else {
     require_once dirname(__DIR__, 2) . '/pay-lib.php';
-    $payLink = aut_pay_online_link($tourId);
+    $payLink = aut_pay_online_link($tourId, bk_pay_ctx($a));
     echo '<p class="bk-acc-bal due">' . bk_e(bk_t('LeftToPayX', bk_eur($a['remaining']))) . ($payLink !== '' ? ' ' . $payLink : '') . '</p>';
     $pay = bk_payinfo_get(bk_comp_config($tourId));
     if ($pay) {

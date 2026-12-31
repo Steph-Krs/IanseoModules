@@ -23,6 +23,7 @@ $lang['O_CGU_ACCEPT'] = 'Un organizzatore ha accettato le condizioni d\'uso del 
 $lang['O_COMP_ADOPT'] = 'Una gara creata o importata da questo account gli è stata attribuita come proprietario. Dettaglio: account e codice della gara.';
 $lang['O_COMP_IMPORT'] = 'Una gara è stata importata da un file (pagina «Importare una competizione»). Dettaglio: account e codice; «replaced»: una gara con questo codice era già sul server.';
 $lang['O_COMP_IMPORT_BACK'] = 'Un\'importazione si è interrotta a metà: la gara presente sul server è stata ripristinata dalla copia fatta subito prima. Dettaglio: account e codice; «FAILED»: non è stato possibile ripristinarla, usare il backup del server.';
+$lang['O_COMP_POSTPONE']    = 'Un organizzatore ha rinviato una gara (pagina «Rinviare la gara»): tutte le sue date sono state spostate. Dettaglio: account e codice della gara.';
 $lang['O_CONFIG_EDIT'] = 'La configurazione del server (config.local.json) è stata modificata dalla pagina Configurazione del server.';
 $lang['O_DEPLOY'] = 'I file di autenticazione sono stati distribuiti in Modules/Authentication (pagina Distribuzione, o manutenzione notturna).';
 $lang['O_EXTRANET_FAIL'] = 'Dopo l\'accesso di un organizzatore, l\'apertura automatica della sua sessione sull\'extranet FFTA è fallita: l\'invio dei risultati gli chiederà di accedere.';

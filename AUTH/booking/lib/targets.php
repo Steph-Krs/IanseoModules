@@ -405,8 +405,8 @@ function bk_profile_ctx($tourId, $sessionOrder, $except = 0)
  * stand ($inKeep: the departure as it stands, only those without a target placed). Each then
  * improved locally (bk_plan_improve: an archer alone or two drawings on a half are fixed by moving
  * the fewest archers), and the better kept by bk_plan_score: archers left out, targets impossible,
- * rules of the regulations, targets used, mixed faces, wishes, then archers moved — a full tie
- * keeps everyone where they stand. Re-planning from scratch around fixed archers spread over the
+ * rules of the regulations, targets used, order of the faces, mixed faces, wishes, then archers moved —
+ * a full tie keeps everyone where they stand. Re-planning from scratch around fixed archers spread over the
  * field can fail, or spread the others onto new targets, where the places held were a solution.
  * $cur: [id => ['t', 'l']] where the archers of $inAll stand now (default: read from $inKeep).
  * $quick (the gauge): only the archers left out count, which the improvement never changes (it
@@ -1061,6 +1061,7 @@ function bk_session_plan($tourId, $sessionOrder)
 
 if (!defined('BK_ATT_RULES')) define('BK_ATT_RULES', 1);   // a departure breaks the rules
 if (!defined('BK_ATT_WAIT')) define('BK_ATT_WAIT', 2);     // a waiting registration can be validated now
+if (!defined('BK_ATT_MONEY')) define('BK_ATT_MONEY', 4);   // an account was paid too much: money to give back (payments page)
 if (!defined('BK_ATT_TTL')) define('BK_ATT_TTL', 300);     // seconds before a passing look computes again
 
 /**
@@ -1092,15 +1093,31 @@ function bk_attention_wait_sessions($tourId)
 
 /**
  * Stores the flags (one row, read by the menu with the query it already makes). Written when
- * they change, or to date a computation older than BK_ATT_TTL — never more than that.
+ * they change, or to date a computation older than BK_ATT_TTL — never more than that. The money
+ * flag has its own life (bk_attention_money): kept as it is.
  */
 function bk_attention_save($tourId, $flags)
 {
     $tourId = intval($tourId);
     $c = bk_comp_config($tourId);
     if (!isset($c->BcAttention)) return;   // no BookingCompetitions row yet, or the column is not there
+    $flags = (intval($flags) & ~BK_ATT_MONEY) | (intval($c->BcAttention) & BK_ATT_MONEY);
     if (intval($c->BcAttention) === intval($flags) && !bk_attention_old($c)) return;
     safe_w_sql("UPDATE BookingCompetitions SET BcAttention = " . intval($flags) . ", BcAttentionAt = UTC_TIMESTAMP()
+        WHERE BcTournament = $tourId", false, array(0, 1054));
+    bk_rcache(null);
+}
+
+/**
+ * Money to give back on some account of the competition, or not: set when a cancellation leaves an
+ * account paid too much (bk_give_back), then by the payments page, which reads every account.
+ */
+function bk_attention_money($tourId, $on)
+{
+    $tourId = intval($tourId);
+    $c = bk_comp_config($tourId);
+    if (!isset($c->BcAttention) || (bool) (intval($c->BcAttention) & BK_ATT_MONEY) === (bool) $on) return;
+    safe_w_sql("UPDATE BookingCompetitions SET BcAttention = " . ($on ? "BcAttention | " . BK_ATT_MONEY : "BcAttention & ~" . BK_ATT_MONEY) . "
         WHERE BcTournament = $tourId", false, array(0, 1054));
     bk_rcache(null);
 }

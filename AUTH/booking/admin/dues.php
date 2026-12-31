@@ -38,7 +38,9 @@ $adopted = bk_adopt_check($TOUR);
 $WHO = (string) ($_SESSION['AUTH_User'] ?? bk_t('DuOrganiser'));
 bk_money_tour($TOUR);   // amounts of this page in the competition's currency
 $SELF = $CFG->ROOT_DIR . 'Modules/Custom/AUTH/booking/admin/dues.php';
-$methods = bk_payment_methods();
+$methods = bk_payment_methods();       // every means: what the history may hold
+$collect = bk_collect_methods($TOUR);  // those a payment may be recorded with
+$ORDERS = $CFG->ROOT_DIR . 'Modules/Custom/AUTH/shop/admin/orders.php';
 
 function due_eur($n) { return bk_eur($n); }
 /** An amount for an input field: 2 decimals, the language's separator, no grouping. */
@@ -51,6 +53,43 @@ function due_url($params = array())
     global $SELF;
     $q = http_build_query(array_filter($params, function ($v) { return $v !== '' && $v !== null; }));
     return $SELF . ($q !== '' ? '?' . $q : '');
+}
+
+/** May a payment be recorded with this means? None at all ('') may. */
+function due_can_collect($method)
+{
+    global $collect;
+    return (string) $method === '' || isset($collect[(string) $method]);
+}
+
+/** Link to the orders of an account on the page of the orders: $status '' all of them, 'open', 'delivered'. */
+function due_orders_link($a, $label, $status = 'all', $q = null)
+{
+    global $ORDERS;
+    // A visitor is found by their nickname, the counter by nothing: all its orders then.
+    if ($q === null) $q = $a['licence'] !== '' ? $a['licence'] : ($a['account'] === 'C' || !empty($a['synthetic']) ? '' : $a['name']);
+    return '<a href="' . bk_e($ORDERS . '?' . http_build_query(array_filter(array('status' => $status, 'q' => $q)))) . '">' . bk_e($label) . '</a>';
+}
+
+/** What is left to pay on the orders of an account, those handed over told from those that wait, under the amount left. */
+function due_left_lines($a)
+{
+    $h = '';
+    if ($a['left']['served'] > 0.005) $h .= '<br>' . due_orders_link($a, bk_t('DuLeftServed', due_eur($a['left']['served'])), 'delivered');
+    if ($a['left']['waiting'] > 0.005) $h .= '<br>' . due_orders_link($a, bk_t('DuLeftWaiting', due_eur($a['left']['waiting'])), 'open');
+    return $h === '' ? '' : '<span class="due-mut">' . $h . '</span>';
+}
+
+/** State shown for an account: 'wait' when nothing but orders not served yet is left to pay. */
+function due_state($a)
+{
+    $s = bk_account_state($a);
+    return ($s === 'due' || $s === 'partial') && $a['left']['waiting'] > 0.005 && $a['left']['waiting'] >= $a['remaining'] - 0.005 ? 'wait' : $s;
+}
+
+function due_state_label($state)
+{
+    return $state === 'wait' ? bk_t('DuStateWait') : bk_account_state_label($state);
 }
 
 /** Display name of an account. */
@@ -70,6 +109,14 @@ function due_mark()
 }
 
 $accounts = bk_accounts($TOUR);
+
+/** Is this journal line the record of a movement made through a payment provider? */
+function due_ext_line($id)
+{
+    global $TOUR;
+    return (bool) safe_fetch(safe_r_sql("SELECT BlgId FROM BookingLedger WHERE BlgId = " . intval($id) . " AND BlgTournament = $TOUR
+        AND BlgProvider <> 'manual'"));
+}
 
 /** bk_accounts() row of an account that can be opened and written to (summary line excluded). */
 function due_row($acc)
@@ -97,6 +144,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $done = 'unknown';
         } elseif ($amount <= 0) {
             $done = 'amount';
+        } elseif ($act === 'pay' && !due_can_collect($_POST['method'] ?? '')) {
+            $done = 'means';
         } else {
             $note = trim((string) ($_POST['note'] ?? ''));
             $method = (string) ($_POST['method'] ?? '');
@@ -122,17 +171,28 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $ok = bk_ledger_waive($TOUR, $acc, $left, (string) $_POST['reason'], $WHO, 0, bk_idem_of($form, 'waive', $acc));
             $done = !$ok ? 'waive_none' : (bk_ledger_existing() ? 'again' : 'waive');
         }
+    } elseif ($act === 'ext') {
+        // An action of a payment provider (pay-lib.php): refund made through it…
+        $done = '';
+        foreach (aut_pay_ask('admin_post', $TOUR, $_POST, $WHO) as $r) {
+            if (is_array($r)) $_SESSION['BK_DuesMsg'] = array(!empty($r['ok']) ? 'ok' : 'err', (string) ($r['msg'] ?? ''));
+        }
+    } elseif (($act === 'cancel' || $act === 'reject') && due_ext_line(intval($_POST['id'] ?? 0))) {
+        // Money moved at the provider: the line follows it, never the other way round.
+        $done = $act . '_no';
     } elseif ($act === 'cancel') {
         $done = bk_ledger_cancel($TOUR, intval($_POST['id'] ?? 0), $WHO) ? 'cancel' : 'cancel_no';
     } elseif ($act === 'reject') {
         $done = bk_ledger_reject($TOUR, intval($_POST['id'] ?? 0), $WHO) ? 'reject' : 'reject_no';
     } elseif ($act === 'club') {
         $amounts = array();
+        $r = array('count' => 0, 'total' => 0.0, 'existing' => false);
+        $means = due_can_collect($_POST['method'] ?? '');
         foreach ((array) ($_POST['amt'] ?? array()) as $k => $v) $amounts[(string) $k] = bk_money_in($v);
-        $r = bk_ledger_pay_club($TOUR, (string) ($_POST['club'] ?? ''), $amounts, (string) ($_POST['method'] ?? ''),
+        if ($means) $r = bk_ledger_pay_club($TOUR, (string) ($_POST['club'] ?? ''), $amounts, (string) ($_POST['method'] ?? ''),
             (string) ($_POST['date'] ?? ''), (string) ($_POST['note'] ?? ''), $WHO, (string) ($_POST['ref'] ?? ''), $form);
         $back = array('sort' => (string) ($_POST['sort'] ?? ''), 'n' => $r['count'], 'tot' => $r['total']);
-        $done = !$r['count'] ? 'club_none' : ($r['existing'] ? 'again' : 'club');
+        $done = !$means ? 'means' : (!$r['count'] ? 'club_none' : ($r['existing'] ? 'again' : 'club'));
     }
     header('Location: ' . due_url($back + array('done' => $done)));
     exit;
@@ -172,6 +232,7 @@ $messages = array(
     'refund_done' => array('ok', bk_t('DuRefundDoneMsg')),
     'unknown' => array('err', bk_t('DuUnknownAcc')),
     'amount' => array('err', bk_t('DuBadAmount', due_in(12.5))),
+    'means' => array('err', bk_t('DuBadMeans')),
     'pay' => array('ok', bk_t('DuPaySaved')),
     'refund' => array('ok', bk_t('DuRefundSaved')),
     'again' => array('ok', bk_t('DuAlready')),
@@ -186,6 +247,7 @@ $messages = array(
     'club_none' => array('err', bk_t('DuClubNone')),
 );
 $msg = $messages[(string) ($_GET['done'] ?? '')] ?? null;
+if (isset($_SESSION['BK_DuesMsg'])) { $msg = $_SESSION['BK_DuesMsg']; unset($_SESSION['BK_DuesMsg']); }
 
 $sort = (string) ($_GET['sort'] ?? 'name');
 if (!in_array($sort, array('name', 'club', 'due', 'remaining'), true)) $sort = 'name';
@@ -197,10 +259,14 @@ usort($rows, function ($x, $y) use ($sort) {
     return strcasecmp(due_name($x), due_name($y));
 });
 
-$tot = array('due' => 0.0, 'paid' => 0.0, 'waived' => 0.0, 'remaining' => 0.0, 'over' => 0.0);
+$tot = array('due' => 0.0, 'paid' => 0.0, 'waived' => 0.0, 'remaining' => 0.0, 'over' => 0.0, 'ext_paid' => 0.0, 'waiting' => 0.0);
 $clubs = array();   // club code => [name, count, total] of what is left to pay
+$nOver = $nExt = $nWait = 0;   // accounts to give money back to, with a movement of a payment provider, with orders not served and not paid
 foreach ($rows as $a) {
-    $tot['due'] += $a['due']; $tot['paid'] += $a['paid']; $tot['waived'] += $a['waived'];
+    $tot['due'] += $a['due']; $tot['paid'] += $a['paid']; $tot['waived'] += $a['waived']; $tot['ext_paid'] += $a['ext_paid'] ?? 0;
+    if ($a['remaining'] < -0.005) $nOver++;
+    if (!empty($a['ext'])) $nExt++;
+    if ($a['left']['waiting'] > 0.005) { $nWait++; $tot['waiting'] += $a['left']['waiting']; }
     if ($a['remaining'] > 0) $tot['remaining'] += $a['remaining']; else $tot['over'] -= $a['remaining'];
     if ($a['remaining'] > 0.005 && $a['club_code'] !== '') {
         if (!isset($clubs[$a['club_code']])) $clubs[$a['club_code']] = array('name' => $a['club_name'], 'count' => 0, 'total' => 0.0);
@@ -210,17 +276,23 @@ foreach ($rows as $a) {
 }
 ksort($clubs);
 
+// The warning of the menu follows what this page just read.
+require_once dirname(__DIR__) . '/lib/targets.php';
+bk_attention_money($TOUR, $nOver > 0);
 $cfg = bk_comp_config($TOUR);
 $noTariff = (float) $cfg->BcFee <= 0 && !bk_pricing_is_advanced(bk_pricing_norm($cfg->BcPricing ?? ''));
 $tour = safe_fetch(safe_r_sql("SELECT ToName FROM Tournament WHERE ToId = $TOUR"));
 $today = bk_today();
 
-/** Method options, $sel selected. */
-function due_methods($sel)
+/**
+ * Method options, $sel selected. A payment: the means the server allows. Money given back may
+ * leave another way than it came: every means, the online one only when it is allowed.
+ */
+function due_methods($sel, $act = 'pay')
 {
-    global $methods;
+    global $methods, $collect;
     $h = '<option value="">—</option>';
-    foreach ($methods as $k => $l) $h .= '<option value="' . bk_e($k) . '"' . ($k === $sel ? ' selected' : '') . '>' . bk_e($l) . '</option>';
+    foreach ($act === 'pay' ? $collect : array_diff_key($methods, array('online' => 1)) + $collect as $k => $l) $h .= '<option value="' . bk_e($k) . '"' . ($k === $sel ? ' selected' : '') . '>' . bk_e($l) . '</option>';
     return $h;
 }
 
@@ -240,7 +312,7 @@ function due_form($act, $acc, $amount, $method, $sort, $label)
         . '<input type="hidden" name="sort" value="' . bk_e($sort) . '">'
         . '<label>' . bk_e(bk_t('ColAmount')) . ' <input type="text" name="amount" inputmode="decimal" size="7" value="'
         . ($amount > 0 ? bk_e(due_in($amount)) : '') . '" required> ' . bk_e(bk_currency(bk_money_tour())) . '</label>'
-        . '<label>' . bk_e(bk_t('ColMeans')) . ' <select name="method">' . due_methods($method) . '</select></label>'
+        . '<label>' . bk_e(bk_t('ColMeans')) . ' <select name="method">' . due_methods($method, $act) . '</select></label>'
         . ($act === 'pay' ? due_cheque_field() : '')
         . '<label>' . bk_e(bk_t('ColDate')) . ' <input type="date" name="date" value="' . bk_e($today) . '" max="' . bk_e($today) . '"></label>'
         . '<label class="due-note">' . bk_e(bk_t('DuNote')) . ' <input type="text" name="note" maxlength="120" placeholder="' . bk_e(bk_t('DuNotePh')) . '"></label>'
@@ -304,11 +376,15 @@ echo '<style>
 #bkdue .due-state { display:inline-block; padding:2px 8px; border-radius:10px; font-size:12px; font-weight:600; white-space:nowrap; }
 #bkdue .st-due { background:#fdf0ef; color:#a32019; }
 #bkdue .st-partial { background:#fff3d6; color:#8a5a00; }
+#bkdue .st-wait { background:#e3edfb; color:#01367c; }
+#bkdue .due-parts { margin:0 0 4px; padding-left:20px; font-size:13px; }
+#bkdue .due-mut a { color:#0254a8; }
 #bkdue .st-settled { background:#d2f4cd; color:#1d6b21; }
 #bkdue .st-over { background:#e7defa; color:#5b2a9e; }
 #bkdue .st-none { background:#eceff1; color:#4c4e50; }
 #bkdue .due-filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 10px; }
 #bkdue .due-filters button { padding:5px 11px; border:1px solid #c9d6ee; border-radius:14px; background:#fff; cursor:pointer; font-size:13px; }
+#bkdue .due-filters button.warn { border-color:#c0392b; color:#a32019; font-weight:600; }
 #bkdue .due-filters button.on { background:#0254a8; border-color:#0254a8; color:#fff; }
 #bkdue .due-filters input { padding:5px 9px; border:1px solid #d2d4d6; border-radius:6px; font-size:13px; min-width:220px; }
 #bkdue .due-form { display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; margin:6px 0; }
@@ -340,9 +416,11 @@ if (!bk_comp_payments_on($cfg)) {
 
 echo '<div class="due-kpis">'
     . '<div class="due-kpi"><b>' . due_eur($tot['due']) . '</b><span>' . bk_e(bk_t('TotalDue')) . '</span></div>'
-    . '<div class="due-kpi"><b>' . due_eur($tot['paid'] - $tot['waived']) . '</b><span>' . bk_e(bk_t('DuCollected')) . '</span></div>'
+    . '<div class="due-kpi"><b>' . due_eur($tot['paid'] - $tot['waived']) . '</b><span>' . bk_e(bk_t('DuCollected')
+        . ($nExt ? ' — ' . bk_t('DuOnlinePart', due_eur($tot['ext_paid'])) : '')) . '</span></div>'
     . ($tot['waived'] > 0.005 ? '<div class="due-kpi"><b>' . due_eur($tot['waived']) . '</b><span>' . bk_e(bk_t('DuOffered')) . '</span></div>' : '')
-    . '<div class="due-kpi' . ($tot['remaining'] > 0.005 ? ' warn' : '') . '"><b>' . due_eur($tot['remaining']) . '</b><span>' . bk_e(bk_t('DuToCollect')) . '</span></div>'
+    . '<div class="due-kpi' . ($tot['remaining'] > 0.005 ? ' warn' : '') . '"><b>' . due_eur($tot['remaining']) . '</b><span>' . bk_e(bk_t('DuToCollect')
+        . ($tot['waiting'] > 0.005 ? ' — ' . bk_t('DuWaitPart', due_eur($tot['waiting'])) : '')) . '</span></div>'
     . ($tot['over'] > 0.005 ? '<div class="due-kpi warn"><b>' . due_eur($tot['over']) . '</b><span>' . bk_e(bk_t('DuOverToReturn')) . '</span></div>' : '')
     . '</div>';
 
@@ -389,13 +467,13 @@ if ($open === BK_SHOP_SUMMARY && isset($accounts[$open])) {
         . '<th class="num">' . bk_e(bk_t('ColPaid')) . '</th><th class="num">' . bk_e(bk_t('ColLeft')) . '</th><th>'
         . bk_e(bk_t('ColState')) . '</th><th></th></tr>';
     foreach ($sum['accounts'] as $k => $t) {
-        $state = bk_account_state($t);
+        $state = due_state($t);
         echo '<tr><td>' . bk_e(due_name($t)) . '</td><td class="num">' . due_eur($t['due']) . '</td>'
-            . '<td class="num">' . due_eur($t['paid']) . '</td><td class="num"><b>' . due_eur($t['remaining']) . '</b></td>'
-            . '<td><span class="due-state st-' . $state . '">' . bk_e(bk_account_state_label($state)) . '</span></td>'
+            . '<td class="num">' . due_eur($t['paid']) . '</td><td class="num"><b>' . due_eur($t['remaining']) . '</b>' . due_left_lines($t) . '</td>'
+            . '<td><span class="due-state st-' . $state . '">' . bk_e(due_state_label($state)) . '</span></td>'
             . '<td><a class="due-btn due-btn-sm' . ($state === 'due' || $state === 'partial' ? '' : ' due-btn-light') . '" href="'
             . bk_e(due_url(array('a' => $k, 'sort' => $sort))) . '#detail">'
-            . bk_e(bk_t($state === 'due' || $state === 'partial' ? 'DuCollect' : 'DuDetail')) . '</a></td></tr>';
+            . bk_e(bk_t(in_array($state, array('due', 'partial', 'wait'), true) ? 'DuCollect' : 'DuDetail')) . '</a></td></tr>';
     }
     echo '<tr class="tot"><td>' . bk_e(bk_t('SsTotal')) . '</td><td class="num">' . due_eur($sum['due']) . '</td>'
         . '<td class="num">' . due_eur($sum['paid']) . '</td><td class="num">' . due_eur($sum['remaining']) . '</td><td colspan="2"></td></tr>'
@@ -403,7 +481,8 @@ if ($open === BK_SHOP_SUMMARY && isset($accounts[$open])) {
 } elseif ($open !== '' && ($row = due_row($open))) {
     $acc = bk_account($TOUR, $open);
     $kinds = bk_ledger_kinds();
-    $state = bk_account_state($acc);
+    $acc['left'] = $row['left'];
+    $state = due_state($acc);
     echo '<div class="due-panel" id="detail"><p style="float:right;margin:0">'
         . '<a class="due-btn due-btn-light" href="' . bk_e(due_url(array('a' => $open, 'pdf' => 'acc'))) . '" target="_blank">'
         . '<img src="' . $CFG->ROOT_DIR . 'Common/Images/pdf_small.gif" alt="" style="vertical-align:middle"> ' . bk_e(bk_t('ReceiptTitle')) . '</a> '
@@ -427,8 +506,9 @@ if ($open === BK_SHOP_SUMMARY && isset($accounts[$open])) {
     foreach ($acc['shp_lines'] as $s) {
         if ($s['order'] !== $lastOrder) {
             $lastOrder = $s['order'];
-            echo '<tr><td colspan="2"><b>' . bk_e(bk_t('DuShpLine', array('stand' => $s['stand'] !== '' ? $s['stand'] : bk_t('DuShpTitle'),
-                'number' => $s['number']))) . '</b> <span class="due-mut">' . bk_e(bk_date_fr($s['date']) . ' ' . due_hm($s['date'])
+            echo '<tr><td colspan="2"><b>' . due_orders_link($row, bk_t('DuShpLine', array('stand' => $s['stand'] !== '' ? $s['stand'] : bk_t('DuShpTitle'),
+                'number' => $s['number'])), 'all', $s['number']) . '</b> <span class="due-state st-' . ($s['status'] === 'delivered' ? 'settled' : 'wait') . '">'
+                . bk_e(shp_status_label($s['status'])) . '</span> <span class="due-mut">' . bk_e(bk_date_fr($s['date']) . ' ' . due_hm($s['date'])
                 . ($s['tab'] ? ' · ' . bk_t('DuOnTab') : '')) . '</span></td></tr>';
         }
         echo '<tr class="due-line"><td>&nbsp;&nbsp;&nbsp;' . bk_e($s['label']) . ' <span class="due-mut">' . intval($s['qty']) . ' × '
@@ -446,18 +526,24 @@ if ($open === BK_SHOP_SUMMARY && isset($accounts[$open])) {
         echo '<div class="due-scroll"><table><tr><th>' . bk_e(bk_t('ColDate')) . '</th><th>' . bk_e(bk_t('ColKind')) . '</th><th>'
             . bk_e(bk_t('ColMeans')) . '</th><th>' . bk_e(bk_t('ColLabel')) . '</th><th class="num">' . bk_e(bk_t('ColAmount')) . '</th><th>'
             . bk_e(bk_t('DuEnteredBy')) . '</th><th></th></tr>';
+        $notes = aut_pay_line_notes($TOUR, $acc['moves'], true);
         foreach ($acc['moves'] as $m) {
             $cancelled = intval($m->BlgCancelled) > 0;
+            $ext = (string) $m->BlgProvider !== 'manual';   // follows the provider: neither cancelled nor rejected by hand
+            $note = $notes[intval($m->BlgId)] ?? array();
             echo '<tr' . ($cancelled ? ' class="is-cancelled"' : '') . '><td>' . bk_e(bk_date_fr($m->BlgWhen)) . '</td>'
                 . '<td>' . bk_e($kinds[$m->BlgKind] ?? $m->BlgKind) . '</td>'
                 . '<td>' . bk_e($methods[$m->BlgMethod] ?? '')
                 . ($m->BlgMethod === 'cheque' && $m->BlgRef !== '' ? ' <span class="due-mut">' . bk_e(bk_t('DuChequeNoX', $m->BlgRef)) . '</span>' : '') . '</td>'
-                . '<td>' . bk_e($m->BlgLabel) . (intval($m->BlgGroup) ? ' <span class="due-mut">(' . bk_e(bk_t('DuGrouped')) . ')</span>' : '') . '</td>'
+                . '<td>' . bk_e(($note['text'] ?? '') !== '' ? $note['text'] : $m->BlgLabel) . (intval($m->BlgGroup) ? ' <span class="due-mut">(' . bk_e(bk_t('DuGrouped')) . ')</span>' : '')
+                . ((string) $m->BlgStatus === 'pending' ? ' <span class="due-mut">(' . bk_e(bk_t('CsvStatusPending')) . ')</span>' : '') . '</td>'
                 . '<td class="num">' . due_eur($m->BlgAmount) . '</td>'
                 . '<td class="keep due-mut">' . bk_e(due_by($m, $standNames)) . ' — ' . bk_e(bk_date_fr($m->BlgCreated) . ' ' . due_hm($m->BlgCreated)) . '</td>'
                 . '<td class="keep">';
             if ($cancelled) {
                 echo '<span class="due-mut">' . bk_e(bk_ledger_off_word($m)) . '</span>';
+            } elseif ($ext) {
+                echo $note['html'] ?? '';
             } elseif ($m->BlgKind !== 'cancel') {
                 echo due_line_form('cancel', $open, $m->BlgId, bk_t('CancelBtn'), bk_t('DuCancelConfirm'));
                 if ($m->BlgKind === 'payment' && $m->BlgStatus === 'done') {
@@ -474,9 +560,16 @@ if ($open === BK_SHOP_SUMMARY && isset($accounts[$open])) {
     }
 
     echo '<p style="font-size:16px;margin:12px 0 4px"><span class="due-state st-' . $state . '">'
-        . bk_e(bk_account_state_label($state)) . '</span> '
+        . bk_e(due_state_label($state)) . '</span> '
         . ($state === 'over' ? bk_e(bk_t('DuOverX')) . ' <b>' . due_eur(-$acc['remaining']) . '</b>'
-            : bk_e(bk_t('DuLeftX')) . ' <b>' . due_eur(max(0, $acc['remaining'])) . '</b>') . '</p>';
+            : bk_e(bk_t('DuLeftX')) . ' <b>' . due_eur(max(0, $acc['remaining'])) . '</b>') . '</p>'
+        . ($acc['left']['shop'] > 0.005 ? '<ul class="due-parts">'
+            . ($acc['left']['reg'] > 0.005 ? '<li>' . bk_e(bk_t('DuLeftRegs', due_eur($acc['left']['reg']))) . '</li>' : '')
+            . ($acc['left']['served'] > 0.005 ? '<li>' . due_orders_link($row, bk_t('DuLeftServed', due_eur($acc['left']['served'])), 'delivered') . '</li>' : '')
+            . ($acc['left']['waiting'] > 0.005 ? '<li>' . due_orders_link($row, bk_t('DuLeftWaiting', due_eur($acc['left']['waiting'])), 'open') . '</li>' : '')
+            . '</ul><p class="due-mut" style="margin:0 0 6px">' . bk_e(bk_t('DuLeftHint')) . '</p>' : '');
+    $extHtml = implode('', aut_pay_ask('admin', $TOUR, $open));
+    echo $extHtml;
     echo due_form('pay', $open, max(0, $acc['remaining']), $row['decl_method'], $sort, bk_t('DuCollect'));
     if ($CAN_WAIVE && $acc['remaining'] > 0.005) {
         // Offer the rest: settles the account without money (organising club, volunteer, judge…).
@@ -491,12 +584,14 @@ if ($open === BK_SHOP_SUMMARY && isset($accounts[$open])) {
             . '<button type="submit" class="due-btn due-btn-light">' . bk_e(bk_t('DuWaiveBtn', due_eur($acc['remaining']))) . '</button></form></details>';
     }
     if ($acc['paid'] > 0.005) {
-        echo '<details class="due-box" style="margin-top:8px"' . ($state === 'over' ? ' open' : '') . '><summary>' . bk_e(bk_t('DuRefund')) . '</summary>'
+        echo '<details class="due-box" style="margin-top:8px"' . ($state === 'over' && $extHtml === '' ? ' open' : '') . '><summary>' . bk_e(bk_t('DuRefund')) . '</summary>'
             . due_form('refund', $open, $state === 'over' ? -$acc['remaining'] : 0, '', $sort, bk_t('DuRefundSave'))
             . '</details>';
     }
     echo '</div>';
 }
+
+echo implode('', aut_pay_ask('admin', $TOUR, ''));
 
 if (!$rows) {
     echo '<p class="due-mut"><i>' . bk_e(bk_t('DuNobody')) . '</i></p>';
@@ -524,7 +619,7 @@ if (!$rows) {
             $sum = array('rest' => 0.0, 'reg' => 0.0, 'shop' => 0.0);
             $lines = '';
             foreach ($members as $a) {
-                $p = bk_account_left_parts($a);
+                $p = $a['left'];
                 $sum['rest'] += $a['remaining']; $sum['reg'] += $p['reg']; $sum['shop'] += $p['shop'];
                 $lines .= '<tr><td>' . bk_e(due_name($a)) . ($a['licence'] !== '' ? ' <span class="due-mut">' . bk_e($a['licence']) . '</span>' : '') . '</td>'
                     . '<td class="num">' . due_eur($a['remaining']) . '</td><td class="num">' . due_eur($p['reg']) . '</td>'
@@ -563,9 +658,13 @@ if (!$rows) {
         . '<button type="button" class="on" data-f="all">' . bk_e(bk_t('DuFAll')) . '</button>'
         . '<button type="button" data-f="open">' . bk_e(bk_t('StateDue')) . '</button>'
         . '<button type="button" data-f="settled">' . bk_e(bk_t('DuFSettled')) . '</button>'
-        . '<button type="button" data-f="over">' . bk_e(bk_t('StateOver')) . '</button>'
+        . '<button type="button" data-f="over"' . ($nOver ? ' class="warn"' : '') . '>' . bk_e(bk_t('DuFOver') . ($nOver ? ' (' . $nOver . ')' : '')) . '</button>'
+        . ($nWait ? '<button type="button" data-f="wait">' . bk_e(bk_t('DuFWait') . ' (' . $nWait . ')') . '</button>' : '')
+        . ($nExt ? '<button type="button" data-f="ext">' . bk_e(bk_t('PayOnline') . ' (' . $nExt . ')') . '</button>' : '')
         . '<input type="search" id="due-q" placeholder="' . bk_e(bk_t('DuSearchPh')) . '" aria-label="' . bk_e(bk_t('DuSearch')) . '">'
-        . '<a class="due-btn due-btn-light" style="margin-left:auto" href="' . bk_e(due_url(array('pdf' => 'list'))) . '" target="_blank">'
+        . (bk_shp() && shp_settings($TOUR) ? '<a class="due-btn due-btn-light" style="margin-left:auto" href="' . bk_e($ORDERS . '?status=all') . '">' . bk_e(bk_t('DuOrders')) . '</a>'
+            : '<span style="margin-left:auto"></span>')
+        . '<a class="due-btn due-btn-light" href="' . bk_e(due_url(array('pdf' => 'list'))) . '" target="_blank">'
         . '<img src="' . $CFG->ROOT_DIR . 'Common/Images/pdf_small.gif" alt="" style="vertical-align:middle"> ' . bk_e(bk_t('DuList')) . '</a>'
         . '<a class="due-btn due-btn-light" href="' . bk_e(due_url(array('pdf' => 'cheques'))) . '" target="_blank">'
         . '<img src="' . $CFG->ROOT_DIR . 'Common/Images/pdf_small.gif" alt="" style="vertical-align:middle"> ' . bk_e(bk_t('DuSlip')) . '</a>'
@@ -586,23 +685,24 @@ if (!$rows) {
         . '<th class="num">' . bk_e(bk_t('ColDeps')) . '</th>' . $th('due', bk_t('TotalDue'), true) . '<th class="num">' . bk_e(bk_t('ColPaid')) . '</th>'
         . $th('remaining', bk_t('ColLeft'), true) . '<th>' . bk_e(bk_t('ColState')) . '</th><th></th></tr>';
     foreach ($rows as $a) {
-        $state = bk_account_state($a);
+        $state = due_state($a);
         $filter = in_array($state, array('due', 'partial'), true) ? 'open' : ($state === 'none' ? 'settled' : $state);
+        if ($state !== 'wait' && $a['left']['waiting'] > 0.005) $filter .= ' wait';
         $search = mb_strtolower(due_name($a) . ' ' . $a['licence'] . ' ' . $a['club_code'] . ' ' . $a['club_name']);
-        echo '<tr data-f="' . $filter . '" data-q="' . bk_e($search) . '"' . ($a['account'] === $open ? ' style="background:#eef4fb"' : '') . '>'
+        echo '<tr data-f="' . $filter . (!empty($a['ext']) ? ' ext' : '') . '" data-q="' . bk_e($search) . '"' . ($a['account'] === $open ? ' style="background:#eef4fb"' : '') . '>'
             . '<td>' . bk_e(due_name($a)) . ($a['licence'] !== '' ? ' <span class="due-mut">' . bk_e($a['licence']) . '</span>' : '')
             . ($trust ? aut_trust_badge($a['account'], $TOUR) : '')
             . ($a['decl'] !== '' ? '<br><span class="due-mut">' . bk_e(bk_t('DuPlannedShort', $a['decl'])) . '</span>' : '') . '</td>'
             . '<td>' . bk_e($a['club_name'] !== '' ? $a['club_name'] : $a['club_code']) . '</td>'
             . '<td class="num">' . ($a['count'] ? intval($a['count']) : '') . '</td>'
             . '<td class="num">' . due_eur($a['due']) . ($a['shop'] > 0 && $a['shop'] < $a['due'] - 0.004
-                ? '<br><span class="due-mut">' . bk_e(bk_t($a['shp'] > 0 ? 'DuOfSalesX' : 'DuOfShopX', due_eur($a['shop']))) . '</span>' : '') . '</td>'
+                ? '<br><span class="due-mut">' . due_orders_link($a, bk_t($a['shp'] > 0 ? 'DuOfSalesX' : 'DuOfShopX', due_eur($a['shop']))) . '</span>' : '') . '</td>'
             . '<td class="num">' . due_eur($a['paid']) . '</td>'
-            . '<td class="num"><b>' . due_eur($a['remaining']) . '</b></td>'
-            . '<td><span class="due-state st-' . $state . '">' . bk_e(bk_account_state_label($state)) . '</span></td>'
-            . '<td><a class="due-btn due-btn-sm' . ($state === 'due' || $state === 'partial' ? '' : ' due-btn-light') . '" href="'
-            . bk_e(due_url(array('a' => $a['account'], 'sort' => $sort))) . '#detail">'
-            . bk_e(bk_t($state === 'due' || $state === 'partial' ? 'DuCollect' : 'DuDetail')) . '</a></td></tr>';
+            . '<td class="num"><b>' . due_eur($a['remaining']) . '</b>' . due_left_lines($a) . '</td>'
+            . '<td><span class="due-state st-' . $state . '">' . bk_e(due_state_label($state)) . '</span></td>'
+            . '<td><a class="due-btn due-btn-sm' . (in_array($state, array('due', 'partial', 'over'), true) ? '' : ' due-btn-light')
+            . ($state === 'over' ? ' due-btn-warn' : '') . '" href="' . bk_e(due_url(array('a' => $a['account'], 'sort' => $sort))) . '#detail">'
+            . bk_e(bk_t($state === 'over' ? 'DuRefund' : (in_array($state, array('due', 'partial', 'wait'), true) ? 'DuCollect' : 'DuDetail'))) . '</a></td></tr>';
     }
     echo '<tr class="tot"><td colspan="3">' . bk_e(bk_t(count($rows) > 1 ? 'TotalAccountsMany' : 'TotalAccountsOne', count($rows))) . '</td>'
         . '<td class="num">' . due_eur($tot['due']) . '</td><td class="num">' . due_eur($tot['paid']) . '</td>'
@@ -618,7 +718,7 @@ if (!$rows) {
   function apply() {
     var s = q.value.trim().toLowerCase();
     Array.prototype.forEach.call(rows, function (r) {
-      var ok = (f === "all" || r.getAttribute("data-f") === f) && (s === "" || r.getAttribute("data-q").indexOf(s) >= 0);
+      var ok = (f === "all" || r.getAttribute("data-f").split(" ").indexOf(f) >= 0) && (s === "" || r.getAttribute("data-q").indexOf(s) >= 0);
       r.style.display = ok ? "" : "none";
     });
   }

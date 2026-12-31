@@ -23,6 +23,7 @@ $lang['O_CGU_ACCEPT'] = 'An organiser accepted the server\'s terms of use.';
 $lang['O_COMP_ADOPT'] = 'A competition created or imported by this account was given to it as owner. Detail: account and competition code.';
 $lang['O_COMP_IMPORT'] = 'A competition was imported from a file (page "Import a competition"). Detail: account and code; "replaced": a competition with this code was already on the server.';
 $lang['O_COMP_IMPORT_BACK'] = 'An import stopped halfway: the competition that was on the server was put back from the copy taken just before. Detail: account and code; "FAILED": it could not be put back, use the server\'s backup.';
+$lang['O_COMP_POSTPONE']    = 'An organiser postponed a competition (page "Postpone the competition"): all its dates were moved. Detail: account and code of the competition.';
 $lang['O_CONFIG_EDIT'] = 'The server configuration (config.local.json) was changed from the Server settings page.';
 $lang['O_DEPLOY'] = 'The authentication files were deployed into Modules/Authentication (Deployment page, or nightly maintenance).';
 $lang['O_EXTRANET_FAIL'] = 'After an organiser signed in, opening their FFTA extranet session automatically failed: sending the results will ask them to sign in.';

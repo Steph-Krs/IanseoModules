@@ -17,9 +17,11 @@ require_once dirname(__DIR__) . '/lib/registration.php';
 require_once dirname(__DIR__) . '/lib/pricing.php';
 require_once dirname(__DIR__) . '/lib/mandate.php';   // bk_mandate_visible
 require_once dirname(__DIR__) . '/lib/payment.php';
+require_once dirname(__DIR__, 2) . '/pay-lib.php';
 require_once dirname(__DIR__) . '/lib/sessionrules.php';
 require_once dirname(__DIR__) . '/lib/ffta-event.php';   // itinerary links
 require_once dirname(__DIR__) . '/lib/comptheme.php';   // look of each competition
+require_once dirname(__DIR__) . '/lib/postpone.php';   // competition moved to other days
 
 $archer = bk_require_archer();
 
@@ -85,6 +87,8 @@ echo '<div' . bk_ct_attrs($tourId, 'bk-detail') . '><div class="bk-detail-head">
     . bk_itinerary_html($tourId)
     . '</div></div>';
 
+echo bk_pp_notice($tourId, $mineRows ?: $mateRows);
+
 if ($blocked) {
     echo bk_msg('err', $blocked);
 }
@@ -122,8 +126,34 @@ if (!$sessions) {
     echo '</ul>';
 }
 
+// The archer's account on this competition, and what is left on those of the clubmates they
+// registered: something to pay online is offered right under the head buttons.
+$lic = bk_clean_licence($archer->BaLicence);
+$due = bk_due_total($tourId, $lic);
+$over = bk_is_finished($c->ToWhenTo);
+$payTop = '';
+if (!$over && aut_pay_online_available($tourId)) {
+    $rest = max(0.0, $due['remaining']);
+    $regRest = !empty(bk_pay_ctx($due)['regs']);
+    $accounts = array($lic);
+    $seenMates = array($lic => true);
+    foreach ($mateRows as $r) {
+        $ml = bk_clean_licence($r->BrLicence);
+        if ($ml === '' || isset($seenMates[$ml])) continue;
+        $seenMates[$ml] = true;
+        $md = bk_due_total($tourId, $ml);
+        $rest += max(0.0, $md['remaining']);
+        $regRest = $regRest || !empty(bk_pay_ctx($md)['regs']);
+        $accounts[] = $ml;
+    }
+    if ($rest > 0.005) {
+        $payTop = aut_pay_online_link($tourId, array('regs' => $regRest, 'accounts' => $accounts, 'amount' => round($rest, 2)));
+    }
+}
+
 echo '<div class="bk-detail-act">';
 $cp = bk_pricing_public(bk_pricing_get($c));   // free registrations: only said to the archers concerned, when they register
+$priced = bk_pricing_is_advanced($cp) || (float) $c->BcFee > 0;
 if (bk_pricing_is_advanced($cp)) {
     // The fixed prices (base, then "Young tariff: …" per category rule); the other adjustments
     // (origin, several sessions, session chosen) are too many to detail here.
@@ -134,9 +164,10 @@ if (bk_pricing_is_advanced($cp)) {
 } elseif ((float) $c->BcFee > 0) {
     echo '<p class="bk-fee">' . bk_e(bk_t('Fee', bk_eur($c->BcFee))) . '</p>';
 }
+if ($priced && !$over && ($extraText = aut_pay_extra_text($tourId)) !== '') echo '<p class="bk-hint">' . bk_e($extraText) . '</p>';
+echo $payTop;
 $regs  = ($mine + $mates) > 0 ? '<a class="bk-btn" href="' . bk_e(bk_public_url('registrations.php?t=' . $tourId)) . '">' . bk_e(bk_t('NavMyRegs')) . '</a>' : '';
 $toReg = bk_e(bk_public_url('register-comp.php?t=' . $tourId));
-$over  = bk_is_finished($c->ToWhenTo);
 if ($over) {
     echo '<p class="bk-tag">' . bk_e(bk_t('CompOver')) . '</p>' . $regs;
 } elseif ($blocked) {
@@ -175,8 +206,6 @@ echo '</div>';
 
 // The archer's account on this competition: what they owe, how to pay it, the receipt, the
 // survey once it is over.
-$lic = bk_clean_licence($archer->BaLicence);
-$due = bk_due_total($tourId, $lic);
 $free = $due['total'] <= 0 && abs($due['paid']) < 0.005;
 require_once dirname(__DIR__) . '/lib/survey.php';
 $sv = bk_survey_open_for($archer->BaLicence)[$tourId] ?? null;
@@ -184,7 +213,7 @@ if ($mine > 0 || !$free || $sv) {
     $known = !$over || bk_ledger_tracked($tourId);
     $paid  = $due['remaining'] <= 0.005;
     echo '<section class="bk-comp-acc"><h2>' . bk_e(bk_t('AccountTitle')) . '</h2>';
-    if (!$free) echo '<p class="bk-due">' . bk_balance_line($due, $known, $tourId) . '</p>';
+    if (!$free) echo '<p class="bk-due">' . bk_balance_line($due, $known, $tourId, $payTop === '') . '</p>';
     if (!$free && !$paid && $known) {
         echo bk_payinfo_box(bk_payinfo_get(bk_comp_config($tourId)), bk_payment_get($tourId, $archer->BaLicence));
     }

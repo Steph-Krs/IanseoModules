@@ -123,13 +123,27 @@ function shp_minutes_to($tourId, $dateTime)
 }
 
 /**
+ * Does this point of sale ($stand: row or id) sell articles? From a phone they are only RESERVED: the customer sees
+ * them at the stand, decides and pays there, never before. The sale is thus made at the stand: something bought at a
+ * distance could be given back within 14 days of being received, at the organiser's charge. For that to hold, a
+ * reservation binds the customer to nothing: no money, no account, no trust index, cancelled freely until it is
+ * handed over. Food and drink, for a set date, have no such period: ordered, and paid in advance if wished.
+ */
+function shp_stand_goods($stand)
+{
+    $s = is_object($stand) ? $stand : shp_stand($stand);
+    return $s && (string) $s->SdKind === 'shop';
+}
+
+/**
  * Creates an order.
  * $lines    [['product' => id, 'variant' => id (0 if none), 'qty' => n], …]
  * $customer from shp_customer(), or ['kind' => 'COUNTER', 'label' => ''] for a counter sale,
  *           or ['kind' => 'ARCHER', 'licence', 'label'] for a licensee served at the counter
  * $opts     channel   'online' (customer's phone), 'counter' (volunteer), 'preorder'
  *           pay_mode  'now' (paid before preparation / at once), 'pickup', 'tab' (on account);
- *                     empty = the usual one for the stand
+ *                     empty = the usual one for the stand; not read for articles reserved from a
+ *                     phone, always 'pickup' (shp_stand_goods)
  *           idem      UUID sent by the phone (required from a phone; generated otherwise)
  *           staff     volunteer id (counter)
  *           note      free text
@@ -218,7 +232,10 @@ function shp_order_create($tourId, $standId, array $lines, array $customer, arra
         'counter'  => array('now', 'pickup', 'tab'),
         'preorder' => array('tab'),
     );
-    if ($payMode === '') {
+    if ($channel !== 'counter' && shp_stand_goods($stand)) {
+        $payMode = 'pickup';
+        $allowedPay[$channel] = array('pickup');
+    } elseif ($payMode === '') {
         $payMode = $channel === 'preorder' ? 'tab' : (($channel === 'online' && $stand->SdPayWhen === 'pickup') ? 'pickup' : 'now');
     }
     if (!in_array($payMode, $allowedPay[$channel], true)) return shp_err('pay_mode', 'ShErrPayMode');
@@ -447,7 +464,8 @@ function shp_order_set_wait($orderId, $minutes)
 
 /**
  * Cancels a whole order and gives its stock back. Refused once handed over, or while money is
- * held on it (refund first: lib/pay.php). A customer may only cancel an order not started.
+ * held on it (refund first: lib/pay.php). A customer may only cancel an order not started, but
+ * articles they reserved at any time (shp_stand_goods).
  */
 function shp_order_cancel($orderId, $staffId = 0, $byCustomer = false)
 {
@@ -457,7 +475,7 @@ function shp_order_cancel($orderId, $staffId = 0, $byCustomer = false)
     $from = (string) $o->ShStatus;
     if ($from === 'cancelled') return array('error' => 0, 'status' => 'cancelled');
     if ($from === 'delivered') return shp_err('delivered', 'ShErrDelivered', null, array('status' => $from));
-    if ($byCustomer && $from !== 'placed') return shp_err('started', 'ShErrStarted', null, array('status' => $from));
+    if ($byCustomer && $from !== 'placed' && !((string) $o->ShChannel !== 'counter' && shp_stand_goods($o->ShStand))) return shp_err('started', 'ShErrStarted', null, array('status' => $from));
     if ((float) $o->ShPaid > 0.004) return shp_err('refund_first', 'ShErrRefundFirst', null, array('status' => $from));
 
     $tourId = intval($o->ShTournament);
@@ -577,6 +595,53 @@ function shp_orders_fetch($where, $orderBy = 'ShId', $limit = 0)
         );
     }
     return $out;
+}
+
+/**
+ * Articles given back by their buyer, after the order was handed over: $qty = [line id => how
+ * many]. Only for a point of sale of articles. The lines are taken off the order (the whole of it
+ * given back: the order is cancelled), and go back to the shelf when $restock. The money is the
+ * caller's business: before for what the order itself holds, after for the account
+ * (shp_order_money_back). Returns ['error' => 0, 'status', 'total'] or an error.
+ */
+function shp_order_return($orderId, array $qty, $restock = true, $staffId = 0)
+{
+    shp_schema();
+    $o = shp_order_row($orderId);
+    if (!$o) return shp_err('order', 'ShErrOrder');
+    $id = intval($o->ShId);
+    $tourId = intval($o->ShTournament);
+    $stand = shp_stand($o->ShStand);
+    if ((string) $o->ShStatus !== 'delivered' || !shp_stand_goods($stand)) return shp_err('return', 'ShErrReturn');
+    safe_w_BeginTransaction();
+    $fresh = safe_fetch(safe_w_sql("SELECT ShStatus FROM ShopOrders WHERE ShId = $id FOR UPDATE"));
+    $rs = safe_w_sql("SELECT SnId, SnProduct, SnVariant, SnQty - SnCancelled AS Kept FROM ShopOrderLines WHERE SnOrder = $id ORDER BY SnProduct, SnVariant");
+    $lines = array();
+    while ($r = safe_fetch($rs)) if (intval($qty[intval($r->SnId)] ?? 0) !== 0) $lines[] = $r;
+    foreach ($lines as $l) {
+        $q = intval($qty[intval($l->SnId)]);
+        if ($q < 0 || $q > intval($l->Kept)) {
+            safe_w_Rollback();
+            return shp_err('qty', 'ShErrQty', intval($l->Kept));
+        }
+    }
+    if (!$lines || (string) $fresh->ShStatus !== 'delivered') {
+        safe_w_Rollback();
+        return $lines ? shp_err('changed', 'ShErrChanged') : shp_err('lines', 'ShRetNone');
+    }
+    foreach ($lines as $l) {
+        $q = intval($qty[intval($l->SnId)]);
+        safe_w_sql("UPDATE ShopOrderLines SET SnCancelled = SnCancelled + $q WHERE SnId = " . intval($l->SnId));
+        if ($restock) shp_stock_release($l->SnProduct, $l->SnVariant, $q, $id, $tourId, $staffId);
+    }
+    $r = safe_fetch(safe_w_sql("SELECT COALESCE(SUM((SnQty - SnCancelled) * SnUnit), 0) AS Total,
+        COALESCE(SUM(SnQty - SnCancelled), 0) AS Kept FROM ShopOrderLines WHERE SnOrder = $id"));
+    $empty = intval($r->Kept) <= 0;
+    safe_w_sql("UPDATE ShopOrders SET ShTotal = " . StrSafe_DB(number_format((float) $r->Total, 2, '.', ''))
+        . ($empty ? ", ShStatus = 'cancelled', ShCancelledAt = " . shp_local_now_sql($tourId) : '') . " WHERE ShId = $id");
+    safe_w_Commit();
+    if (function_exists('shp_order_pay_state')) shp_order_pay_state($id);
+    return array('error' => 0, 'status' => $empty ? 'cancelled' : 'delivered', 'total' => (float) $r->Total);
 }
 
 /** One order with its lines (array), or null. With $tourId, only if it belongs to it. */

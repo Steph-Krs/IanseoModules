@@ -51,6 +51,8 @@
 #shpadm .sr-lines { margin: 0 0 8px; }
 #shpadm .sr-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 #shpadm .sr-refund { border: 1px solid #e8b4ae; border-radius: 8px; padding: 10px 12px; background: #fff; max-width: 560px; }
+#shpadm .sr-item { display: flex; align-items: center; gap: 4px; margin: 0 0 6px; cursor: pointer; }
+#shpadm .sr-item input[type=number] { width: 60px; }
 #shpadm .sr-refund h3 { margin: 0 0 6px; font-size: 14px; color: #a80000; }
 
 /* ---- Reports ---- */

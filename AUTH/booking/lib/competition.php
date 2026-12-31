@@ -330,7 +330,7 @@ function bk_comp_defaults($tourId)
         'BcIanseoUrl' => null, 'BcShowProgram' => 0, 'BcShowParticipants' => 0, 'BcShowResults' => 0,
         'BcShowDossard' => 0, 'BcSurvey' => 1, 'BcWaitlist' => 1, 'BcSingleReg' => 0,
         'BcModUntilStart' => 0, 'BcCancelUntilStart' => 0,
-        'BcPublishLevel' => 1, 'BcAdvancedBackup' => null, 'BcPayments' => 0, 'BcOfficial' => null,
+        'BcPublishLevel' => 1, 'BcAdvancedBackup' => null, 'BcPayments' => 0, 'BcOfficial' => null, 'BcMoved' => null,
         'BcIsOpen' => 0, 'BcAllOpen' => 1,
     );
 }

@@ -65,7 +65,7 @@ $texts = array(
     'ShPosNoStand', 'ShPosNote', 'ShPosNothingToSell', 'ShPosNow', 'ShPosOk', 'ShPosOnAccountOf',
     'ShPosOnline', 'ShPosOnlyLeft', 'ShPosOpenIt', 'ShPosOrderCancelled',
     'ShPosOrderTitle', 'ShPosOut', 'ShPosPaidAmount', 'ShPosPayFailed', 'ShPosPayPickup',
-    'ShPosPayTab', 'ShPosPreorder', 'ShPosQty', 'ShPosQtyTitleLoss', 'ShPosQtyTitleRestock',
+    'ShPosPayTab', 'ShPosPreorder', 'ShPosReserve', 'ShPosQty', 'ShPosQtyTitleLoss', 'ShPosQtyTitleRestock',
     'ShPosQuit', 'ShPosReady', 'ShPosReasonLeft', 'ShPosReasonMistake', 'ShPosReasonPh',
     'ShPosReasonSoldOut', 'ShPosReceived', 'ShPosRefund', 'ShPosRefundAmount', 'ShPosRefundCancel',
     'ShPosRefundLeft', 'ShPosRefundMax', 'ShPosRefundMethod', 'ShPosRefundNoLimit',

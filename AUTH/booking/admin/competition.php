@@ -343,6 +343,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         if ($err === '') {
             bk_official_save($TOUR, $_POST['official'] ?? '');
+            require_once dirname(__DIR__, 2) . '/pay-lib.php';
+            aut_pay_ask('settings_save', $TOUR, $_POST, (string) ($_SESSION['AUTH_User'] ?? ''));
             header('Location: ' . $SELF . '?saved=1');
             exit;
         }
@@ -794,7 +796,10 @@ $copyBox = '<details class="sa-copy"><summary>' . bk_e(bk_t('AcCopySummary')) . 
     . '<form method="post" onsubmit="return confirm(' . htmlspecialchars(json_encode(bk_t('AcCopyConfirm'), JSON_UNESCAPED_UNICODE), ENT_QUOTES) . ')">'
     . bk_csrf_field() . $copy . '</form></div></details>';
 
-$out = aut_adm_open('booking/admin/competition.php', bk_t('Brand'), $copyBox) . '<div id="bkadm">'
+// Moving every date at once needs the right on the competition's own data too.
+$postpone = hasFullACL(AclCompetition, 'cData', AclReadWrite)
+    ? '<a class="sa-btn" href="' . bk_e($ADMIN . 'postpone.php') . '">' . bk_e(bk_t('PpTitle')) . '</a> ' : '';
+$out = aut_adm_open('booking/admin/competition.php', bk_t('Brand'), $postpone . $copyBox) . '<div id="bkadm">'
     . ($msg ? '<div class="sa-msg sa-ok" data-sa-toast>' . bk_e($msg) . '</div>' : '')
     . ($err ? '<div class="sa-msg sa-err">' . bk_e($err) . '</div>' : '');
 
@@ -898,7 +903,7 @@ $panel = function ($levels, $tab, $html) use ($level, $tabsOf, $cfg) {
     $shown = in_array($level, $lv, true);
     // $tab may name several tabs ("fin restrict": a block shown in a tab of each level).
     if ($shown && $tab !== '' && isset($tabsOf[$level])) $shown = in_array(array_keys($tabsOf[$level])[0], explode(' ', $tab), true);
-    if ($shown && $tab === 'tariffs' && $level === 1) $shown = !empty($cfg->BcPayments);
+    if ($shown && $level === 1 && in_array('tariffs', explode(' ', $tab), true)) $shown = !empty($cfg->BcPayments);
     return '<div class="bk-panel" data-lvl="' . $levels . '"' . ($tab !== '' ? ' data-tab="' . $tab . '"' : '')
         . ($shown ? '' : ' hidden') . '>' . $html . '</div>';
 };
@@ -1298,6 +1303,10 @@ $out .= $panel('1 3', 'tariffs', '<input type="hidden" name="tariffs_present" va
     . '</div><div class="bk-sim-out"><table class="bk-sim-t"><tbody id="sim-lines"></tbody></table>'
     . '<p class="bk-sim-tot">' . bk_e(bk_t('AcSimTotal')) . ' <b id="sim-total">—</b></p></div></div></div>'
     . '<div class="bk-sec">' . bk_title('h2', bk_t('PayMeansTitle'), bk_e(bk_t('AcPayHint'))) . $payRows . '</div>');
+// Settings of a payment provider (pay-lib.php), with the tariffs of each level.
+foreach (aut_pay_ask('settings', $TOUR) as $html) {
+    if ((string) $html !== '') $out .= $panel('1 2 3', 'tariffs fin', '<div class="bk-sec">' . $html . '</div>');
+}
 
 // End of the form (its save button is fixed at the bottom right).
 $out .= '</form>' . aut_adm_save('bk-cfg');

@@ -10,7 +10,9 @@
  *
  * Reading needs the read-only right; acting (cancel an order, force a step) needs read-write and
  * uses the engine's own functions, as the organiser ($staffId = 0). Cancelling an order that was
- * paid refunds it first (shp_refund) with the means and reason given on the page.
+ * paid refunds it first (shp_refund) with the means and reason given on the page. An article handed
+ * over by a point of sale of articles can be given back: the same, and what was paid online on the
+ * buyer's account goes back to them at once, in full (shp_order_money_back).
  *
  * The public screen of the orders (television at a stand) is opened from here, for all the
  * stands or one of those that prepare.
@@ -104,7 +106,30 @@ if ((string) ($_SERVER['HTTP_X_SHP'] ?? '') === '1') {
                 $refund = is_array($in['refund'] ?? null) ? $in['refund'] : array();
                 $r = shp_refund($id, null, (string) ($refund['method'] ?? ''), 0, (string) ($refund['idem'] ?? ''), (string) ($refund['reason'] ?? ''));
             }
+            $was = shp_order_row($id);
             if (empty($r['error'])) $r = shp_order_cancel($id, 0, false);
+            if (empty($r['error'])) $r['msg'] = shp_order_money_back($was, 0);
+            break;
+        case 'return':
+            if ($o['status'] !== 'delivered' || !shp_stand_goods($o['stand'])) shp_json_error('return', shp_t('ShErrReturn'));
+            $qty = array();
+            $given = 0.0;
+            foreach ($o['lines'] as $l) {
+                $q = intval($in['lines'][$l['id']] ?? 0);
+                if ($q < 0 || $q > $l['qty'] - $l['cancelled']) shp_json_error('qty', shp_t('ShErrQty', $l['qty'] - $l['cancelled']));
+                if ($q > 0) $qty[$l['id']] = $q;
+                $given += $q * $l['unit'];
+            }
+            if (!$qty) shp_json_error('lines', shp_t('ShRetNone'));
+            $r = array('error' => 0);
+            // Paid on the order itself, at the stand: given back by hand, noted before the articles leave the order.
+            $over = round(shp_order_paid($id, $TOUR) - ($o['total'] - $given), 2);
+            if ($over > 0.004) {
+                $r = shp_refund($id, $over, (string) ($in['method'] ?? ''), 0, (string) ($in['idem'] ?? ''), shp_t('ShRetReason'));
+            }
+            $was = shp_order_row($id);
+            if (empty($r['error'])) $r = shp_order_return($id, $qty, !empty($in['restock']), 0);
+            if (empty($r['error'])) $r['msg'] = trim(shp_t('ShRetDone') . ' ' . shp_order_money_back($was, 0));
             break;
         default:
             shp_json_error('bad_request', shp_t('ShErrBadRequest'), 400);
@@ -157,9 +182,11 @@ echo shp_json_script('shp-texts', shp_ts(array(
         'ShRepShown', 'ShRepMoveTo', 'ShRepCancelOrder', 'ShRepCancelConfirm', 'ShRepCancelPaidTitle', 'ShRepRefundMethod',
         'ShRepRefundReason', 'ShRepRefundGo', 'ShRepBack', 'ShRepDone', 'ShRepPreorder', 'ShRepNote', 'ShRepUpdated',
         'ShStPlaced', 'ShStPreparing', 'ShStReady', 'ShStDelivered', 'ShStCancelled', 'ShPayUnpaid', 'ShPayPartial', 'ShPayPaid',
-        'ShPayTab', 'ShPayRefunded',     )) + shp_base_texts())
+        'ShPayTab', 'ShPayRefunded', 'ShRetBtn', 'ShRetTitle', 'ShRetHint', 'ShRetRestock', 'ShRetMethod', 'ShRetGo', 'ShRetNone',
+        )) + shp_base_texts())
     . shp_json_script('shp-cfg', shp_page_cfg($TOUR, 'orders-admin', array(
         'self' => $SELF, 'csrf' => bk_csrf_token(), 'can_write' => $canWrite, 'methods' => $methods,
+        'goods_note' => aut_pay_notice($TOUR, 'goods'),
         'filters' => array('stand' => $f_stand, 'status' => $f_status, 'pay' => $f_pay, 'q' => $f_q),
         'state' => so_state($TOUR, $f_stand, $f_status, $f_pay, $f_q), 'poll' => 10000,
     )));

@@ -1,7 +1,7 @@
 <?php
 /**
  * public/index.php — home of the signed-in licensee: survey invitations, waiting-list news,
- * sums still owed, then licence, history, next registrations, competitions suggested to the
+ * competitions moved to other days, sums still owed, then licence, history, next registrations, competitions suggested to the
  * archer (lib/suggest.php), and the federation news below.
  */
 require_once __DIR__ . '/boot.php';
@@ -92,6 +92,19 @@ foreach (bk_waitlist_for_archer($archer->BaId, $archer->BaLicence) as $w) {
        . '<a class="bk-btn bk-btn-primary" style="width:auto" href="' . bk_e(bk_public_url('registrations.php')) . '">'
        . bk_e(bk_t('NavMyRegs')) . '</a></div>';
 }
+
+// Competitions moved to other days since the archer registered (or registered clubmates), until they
+// open "My registrations", where it stays written on the competition.
+require_once dirname(__DIR__) . '/lib/postpone.php';
+$moved = array();
+foreach (array_merge(bk_my_registrations($archer->BaLicence), bk_pp_mates_moved($archer)) as $r) {
+    $t = intval($r->BrTournament);
+    if (isset($moved[$t]) || !($was = bk_pp_was($r)) || bk_pp_seen($archer, $was['at'])) continue;
+    $moved[$t] = '<div class="bk-sv-banner"><span class="bk-sv-banner-txt">' . bk_e($r->ToName) . '<br>' . bk_pp_moved_html($r, $was) . '</span>'
+       . '<a class="bk-btn bk-btn-primary" style="width:auto" href="' . bk_e(bk_public_url('registrations.php')) . '">'
+       . bk_e(bk_t('NavMyRegs')) . '</a></div>';
+}
+echo implode('', $moved);
 
 // Sums still owed to the organisers of competitions that are over, shown until paid: an
 // account is often opened on site and settled at the end, and easily forgotten. Only where

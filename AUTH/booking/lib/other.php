@@ -394,9 +394,11 @@ function bk_other_self_delete($archer)
         if (!empty($res['ok'])) { $out['deleted']++; $replan[intval($r->BrTournament)][intval($res['session'])] = true; }
         else $out['kept'][] = $r->ToName;
     }
+    require_once __DIR__ . '/payment.php';
     foreach ($replan as $t => $left) {
         foreach (array_keys($left) as $o) if ($o) bk_replan_session($t, $o, bk_comp_config($t));
         bk_waitlist_process($t);   // the places freed go to the waiting list
+        bk_give_back($t, $lic, $lic);   // what was paid for them, or the organiser is told
     }
     safe_w_sql("DELETE BookingWaitlist FROM BookingWaitlist INNER JOIN Tournament ON ToId = BwTournament
         WHERE BwLicence = " . StrSafe_DB($lic) . " AND ToWhenFrom > " . bk_local_today_sql('ToTimeZone'));

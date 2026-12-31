@@ -79,6 +79,8 @@ body {
     box-sizing: border-box; margin-left: auto; margin-right: auto; background: var(--bk-card, #fff); padding: 4px 10px; font-size: 10px; }
 #bk a.bk-btn.bk-logo-btn img { height: 16px; width: auto; }
 #bk .bk-msg-warn { background: var(--bk-warn-bg, #fff4d6); border: 1px solid var(--bk-warn-bd, #d9a441); color: var(--bk-warn, #8a5a00); }
+#bk .bk-item .bk-moved { margin: 10px 0 0; }
+#bk .bk-detail > .bk-moved { margin-top: 14px; }
 
 /* ---- Maintenance coming (warning banner) ---- */
 #bk .bk-maint { position: sticky; top: 0; z-index: 70; background: #8a4b00; color: #fff;
@@ -289,6 +291,9 @@ body {
 #bk .bk-confirm-h { font-weight: 600; color: var(--bk-title, #01367c); margin-top: 8px; }
 #bk .bk-confirm ul { margin: 4px 0 0; padding-left: 18px; }
 #bk .bk-confirm li { margin: 2px 0; }
+#bk .bk-cancel-q { margin: 12px 0; padding-left: 18px; line-height: 1.5; }
+#bk .bk-cancel-q li { margin: 4px 0; }
+#bk .bk-cancel-act { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 0; }
 #bk .bk-reg-filters { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center;
     margin: 0 0 14px; padding: 10px 12px; background: var(--bk-card, #fff); border: 1px solid var(--bk-line, #d2d4d6); border-radius: 8px; }
 #bk .bk-rf-status { display: flex; gap: 6px; }
@@ -335,6 +340,7 @@ body {
 /* Several buttons after a title: side by side on the right, each wrapping inside itself. */
 #bk .bk-block-btns { display: flex; justify-content: flex-end; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; }
 #bk .bk-btn-sm { margin-top: 0; padding: 6px 12px; font-size: 13px; }
+#bk .bk-btn-sm.bk-btn-primary { width: auto; }
 #bk .bk-btn-xs { margin-top: 0; padding: 3px 10px; font-size: 12px; flex: 0 0 auto; }
 /* An item of a short list: its title and a small button on its first line. */
 #bk .bk-mini-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -593,6 +599,7 @@ body {
 #bk .bk-dep-gauge { display:flex; align-items:center; gap:8px; }
 #bk .bk-dep-num { font-size:12px; color:var(--bk-text2, #4c4e50); min-width:64px; text-align:right; }
 #bk .bk-detail-act { margin-top:18px; display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+#bk .bk-detail-act > .bk-hint { flex-basis:100%; margin:0; }
 #bk .bk-comp-acc { margin-top: 18px; border-top: 1px solid var(--bk-line2, #e3e6ea); }
 #bk .bk-comp-acc-act { margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 10px; }
 #bk .bk-payinfo a { color: var(--bk-link, #0254a8); word-break: break-all; }

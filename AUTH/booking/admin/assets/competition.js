@@ -59,7 +59,7 @@
       var vis = p.getAttribute('data-lvl').split(' ').indexOf(l) >= 0;
       var t = p.getAttribute('data-tab');
       if (vis && t && bar) vis = t.split(' ').indexOf(tab) >= 0;   // a block may sit in a tab of each level
-      if (vis && t === 'tariffs' && l === '1') vis = !!pay && pay.checked;
+      if (vis && t && l === '1' && t.split(' ').indexOf('tariffs') >= 0) vis = !!pay && pay.checked;
       p.hidden = !vis;
     });
   }

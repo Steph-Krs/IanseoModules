@@ -13,6 +13,7 @@ require_once dirname(__DIR__) . '/lib/caps.php';
 require_once dirname(__DIR__) . '/lib/targets.php';
 require_once dirname(__DIR__) . '/lib/documents.php';   // bk_doc_distances
 require_once dirname(__DIR__) . '/lib/payment.php';     // means of payment
+require_once dirname(__DIR__, 2) . '/pay-lib.php';      // what paying online adds to a price
 require_once dirname(__DIR__) . '/lib/waitlist.php';
 require_once dirname(__DIR__) . '/lib/events.php';
 require_once dirname(__DIR__) . '/lib/modify.php';
@@ -322,6 +323,7 @@ foreach ($sessions as $s) {
 
 $err = '';
 $askWait = 0;   // a change that no longer fits: position it would take on the waiting list
+$askPrice = null;   // a change of the price of a paid registration: what it does (bk_modify_quote)
 $geo = bk_comp_archer_blocked($cfg, $lue->LueCountry);
 
 // Events offered to the category (lib/events.php): boxes kept from the form, or — a new shoot
@@ -375,21 +377,40 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['go'] ?? '') === '1
             'events' => $evOpts, 'letter' => (string) ($_POST['letter'] ?? ''),
             'with' => $wantWith, 'request' => $request,
         );
+        $modAcc = bk_account_key(bk_clean_licence($editRow->EnCode), $editId);
         if (!empty($_POST['wait_ok'])) {
             // Confirmed: the registration is given up for the waiting list.
             $res = bk_reg_modify_to_wait($editId, $archer, array('face' => $curFace) + $modNew,
                 array('role' => $byRole, 'who' => $archer->BaLicence, 'archer' => $archer->BaId), $payDecl);
             if (!empty($res['ok'])) {
                 bk_log('REG_MODIFY_WAIT', $subjectLicence);
+                $_SESSION['BK_GiveBack'] = bk_give_back_text($tourId, bk_give_back($tourId, $modAcc, $archer->BaLicence));
                 bk_redirect('registrations.php?wait=1&t=' . $tourId);
             }
             $err = $res['msg'] ?? bk_t('RegFailed');
         } else {
+            // Something was paid and the price changes: told first, nothing is written before they
+            // confirm. A change the rules refuse goes on to the refusal.
+            $face = intval($_POST['face'] ?? 0);
+            $modAs = array('enid' => $editId, 'division' => $division, 'class' => $class, 'session' => $sessionOrder,
+                'moved' => $division !== (string) $editRow->EnDivision || $class !== (string) $editRow->EnClass
+                    || $sessionOrder !== intval($editRow->QuSession) || ($face && $face !== intval($editRow->EnTargetFace))
+                    || !empty($_POST['wheelchair']) !== (intval($editRow->EnWChair) > 0));
+            $askPrice = bk_modify_quote($tourId, $modAcc, $modAs);
+            if ($askPrice && ((string) ($_POST['price_ok'] ?? '') === number_format($askPrice['new'], 2, '.', '')
+                || bk_reg_blocked($tourId, $cfg, $subjectLicence, $lue->LueCountry, $division, $class, $sessionOrder, $lue, true, $editId) !== '')) {
+                $askPrice = null;
+            }
+        }
+        if (empty($_POST['wait_ok']) && !$askPrice) {
             $res = bk_reg_modify($editId, $archer, $modNew);
             if (!empty($res['ok'])) {
                 bk_log('REG_MODIFY', $subjectLicence);
                 bk_reg_modify_after($tourId, $res);
-                bk_redirect('registrations.php?mod=1&t=' . $tourId);
+                // Cheaper than what was already paid: the difference goes back.
+                $_SESSION['BK_GiveBack'] = bk_give_back_text($tourId, bk_give_back($tourId, $modAcc, $archer->BaLicence));
+                bk_redirect('registrations.php?mod=1&t=' . $tourId
+                    . ($groupMode ? '&s=' . rawurlencode($subjectLicence) : ''));
             }
             // No place for this change: nothing is written, the archer is asked first.
             if (!empty($res['full']) && $waitOn && bk_reg_modify_wait_blocked($editRow, $modNew) === '') {
@@ -467,10 +488,20 @@ if ($geo !== '') {
     exit;
 }
 echo ($err ? bk_msg('err', $err) : '') . ($clubErr ? bk_msg('err', $clubErr) : '');
+if ($askPrice) {
+    // Nothing written yet either: same way.
+    echo '<div class="bk-block bk-modwait" style="margin-bottom:16px;border-left:4px solid var(--bk-err-bd, #c0392b)"><h2>' . bk_e(bk_t('ModPriceTitle')) . '</h2>'
+        . bk_cancel_quote_html($tourId, $askPrice)
+        . '<p style="display:flex;flex-wrap:wrap;gap:10px">'
+        . '<button type="submit" form="bkreg" name="price_ok" value="' . number_format($askPrice['new'], 2, '.', '') . '" class="bk-btn bk-btn-primary">'
+        . bk_e(bk_t('ModPriceGo')) . '</button>'
+        . '<a class="bk-btn" href="' . bk_e(bk_public_url('registrations.php?t=' . $tourId)) . '">' . bk_e(bk_t('RegModWaitKeep')) . '</a></p></div>';
+}
 if ($askWait) {
     // Nothing written yet: the button sends the form below again (form attribute) with the confirmation.
     echo '<div class="bk-block bk-modwait" style="margin-bottom:16px;border-left:4px solid var(--bk-err-bd, #c0392b)"><h2>' . bk_e(bk_t('RegModWaitTitle')) . '</h2>'
         . '<p>' . bk_t($groupMode ? 'RegModWaitMate' : 'RegModWaitSelf', array('dep' => intval($sessionOrder), 'pos' => intval($askWait))) . '</p>'
+        . (($waitQuote = bk_cancel_quote($tourId, $modAcc, $editId))['paid'] > 0.005 ? bk_cancel_quote_html($tourId, $waitQuote) : '')
         . '<p style="display:flex;flex-wrap:wrap;gap:10px">'
         . '<button type="submit" form="bkreg" name="wait_ok" value="1" class="bk-btn bk-btn-primary">' . bk_e(bk_t('RegModWaitGo')) . '</button>'
         . '<a class="bk-btn" href="' . bk_e(bk_public_url('registrations.php?t=' . $tourId)) . '">' . bk_e(bk_t('RegModWaitKeep')) . '</a></p></div>';
@@ -751,7 +782,8 @@ if ($showPrice) {
         echo '<tr><td>' . bk_e($ln['label']) . '</td><td class="bk-price-num">' . bk_e(bk_eur($ln['amount'], $i > 0)) . '</td></tr>';
     }
     echo '</tbody></table><p class="bk-price-tot">' . bk_e(bk_t('TotalLbl')) . ' <b id="bk-price-total">'
-        . bk_e(bk_eur($calc['total'])) . '</b></p><p class="bk-hint">' . bk_e(bk_t('PriceEstimate')) . '</p></div>';
+        . bk_e(bk_eur($calc['total'])) . '</b></p><p class="bk-hint">' . bk_e(bk_t('PriceEstimate')) . '</p>'
+        . (($extraText = aut_pay_extra_text($tourId)) !== '' ? '<p class="bk-hint">' . bk_e($extraText) . '</p>' : '') . '</div>';
 }
 
 if ($payChoices && !$editRow) {

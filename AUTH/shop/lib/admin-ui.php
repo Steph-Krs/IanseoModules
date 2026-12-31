@@ -89,6 +89,12 @@ function shp_adm_options(array $opts, $sel)
     return $html;
 }
 
+/** What an organiser must know before they sell articles (a point of sale of kind 'shop'), as lines of plain text. */
+function shp_goods_notice()
+{
+    return array(shp_t('ShSetGoods1'), shp_t('ShSetGoods2'), shp_t('ShSetGoods3'));
+}
+
 /** An amount for a text field: 2 decimals, the decimal separator of the language, no grouping; '' for null. */
 function shp_adm_amount($v)
 {

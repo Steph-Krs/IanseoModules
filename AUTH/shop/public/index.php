@@ -32,13 +32,12 @@ $catalog = $mode['mode'] === 'closed'
 $orders = $customer ? shp_cus_orders($tourId, $customer, true) : array('orders' => array(), 'watch' => 0);
 $tourName = shp_cus_tour_name($tourId);
 
-// A message above the shop when nothing can be ordered from the phone (browsing stays possible).
+// A message above the shop when nothing can be ordered from the phone (browsing stays possible);
+// how to order from a stand is said with its products (shp_cus_catalog, 'note').
 $banner = '';
 if ($mode['mode'] === 'closed') {
     $banner = $mode['why'] === 'over' ? shp_t('ShCusOver')
         : ($mode['why'] === 'before' ? shp_t('ShCusOpensOn', bk_date_fr($mode['date'])) : shp_t('ShErrNotNow'));
-} elseif ($mode['mode'] === 'preorder') {
-    $banner = shp_t('ShCusPreorderBanner', bk_date_time((string) $set->SgPreorderUntil));
 }
 
 $loginUrl = shp_url('public/login.php?k=' . rawurlencode($key));

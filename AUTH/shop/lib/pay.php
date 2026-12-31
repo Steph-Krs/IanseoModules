@@ -41,6 +41,18 @@ function shp_pay_methods()
     return aut_pay_methods('shop');
 }
 
+/**
+ * Means offered where money is collected, at a stand or at the check-in desk: those the server
+ * allows on this competition (aut_pay_offerable), without "on the account". Only the lists are
+ * narrowed: money a volunteer has already taken is always recorded.
+ */
+function shp_collect_methods($tourId)
+{
+    $m = shp_pay_methods();
+    unset($m['tab']);
+    return array_intersect_key($m, array_flip(aut_pay_offerable($tourId, array_keys($m))));
+}
+
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
@@ -288,9 +300,32 @@ function shp_due_where()
 /** Part of the food & shop in what account $account owes on competition $tourId. */
 function shp_account_due($tourId, $account)
 {
-    $r = safe_fetch(safe_r_sql("SELECT COALESCE(SUM(ShTotal), 0) AS t FROM ShopOrders
-        WHERE ShTournament = " . intval($tourId) . " AND " . shp_account_where($account) . " AND " . shp_due_where()));
-    return $r ? round((float) $r->t, 2) : 0.0;
+    return shp_account_sums($tourId, $account)['due'];
+}
+
+/**
+ * SQL columns: what the orders of shp_due_where() come to, and what they do not hold themselves
+ * (money collected on the order), apart for those handed over and those not served yet.
+ */
+function shp_sums_sql()
+{
+    $open = "GREATEST(ShTotal - ShPaid, 0)";
+    return "COALESCE(SUM(ShTotal), 0) AS Total, COALESCE(SUM(IF(ShStatus = 'delivered', $open, 0)), 0) AS Served,
+        COALESCE(SUM(IF(ShStatus = 'delivered', 0, $open)), 0) AS Waiting";
+}
+
+/** A row of shp_sums_sql(): ['due', 'served', 'waiting']. */
+function shp_sums_row($r)
+{
+    return array('due' => $r ? round((float) $r->Total, 2) : 0.0, 'served' => $r ? round((float) $r->Served, 2) : 0.0,
+        'waiting' => $r ? round((float) $r->Waiting, 2) : 0.0);
+}
+
+/** The food & shop of an account: ['due', 'served' and 'waiting' (shp_sums_sql)]. */
+function shp_account_sums($tourId, $account)
+{
+    return shp_sums_row(safe_fetch(safe_r_sql("SELECT " . shp_sums_sql() . " FROM ShopOrders
+        WHERE ShTournament = " . intval($tourId) . " AND " . shp_account_where($account) . " AND " . shp_due_where())));
 }
 
 /** Part of shp_account_due() made of the orders moved from the former shop of the online registration. */
@@ -301,24 +336,25 @@ function shp_account_legacy($tourId, $account)
     return $r ? round((float) $r->t, 2) : 0.0;
 }
 
-/** Same for every account of a competition, one query: [account => ['due', 'label']]. */
+/** Same for every account of a competition, one query: [account => ['due', 'served', 'waiting', 'label']]. */
 function shp_accounts_due($tourId)
 {
     $out = array();
-    $rs = safe_r_sql("SELECT " . shp_account_sql() . " AS k, SUM(ShTotal) AS t, MAX(ShCustLabel) AS l FROM ShopOrders
+    $rs = safe_r_sql("SELECT " . shp_account_sql() . " AS k, " . shp_sums_sql() . ", MAX(ShCustLabel) AS l FROM ShopOrders
         WHERE ShTournament = " . intval($tourId) . " AND " . shp_due_where() . " GROUP BY k");
-    while ($r = safe_fetch($rs)) $out[(string) $r->k] = array('due' => round((float) $r->t, 2), 'label' => (string) $r->l);
+    while ($r = safe_fetch($rs)) $out[(string) $r->k] = shp_sums_row($r) + array('label' => (string) $r->l);
     return $out;
 }
 
 /**
  * Lines bought by an account (orders that count in its due), for the receipts:
- * [['order', 'number', 'stand', 'date', 'label', 'qty', 'unit', 'amount', 'tab']].
+ * [['order', 'number', 'status', 'stand', 'kind' (of the stand: bar, food, shop), 'date', 'label',
+ * 'qty', 'unit', 'amount', 'tab']].
  */
 function shp_account_lines($tourId, $account)
 {
     $tourId = intval($tourId);
-    $rs = safe_r_sql("SELECT ShId, ShNumber, ShStand, ShCreated, ShPayMode, SnLabel, SnUnit, SnQty - SnCancelled AS q
+    $rs = safe_r_sql("SELECT ShId, ShNumber, ShStatus, ShStand, ShCreated, ShPayMode, SnLabel, SnUnit, SnQty - SnCancelled AS q
         FROM ShopOrderLines INNER JOIN ShopOrders ON ShId = SnOrder
         WHERE ShTournament = $tourId AND " . shp_account_where($account) . " AND " . shp_due_where() . "
           AND SnQty > SnCancelled
@@ -330,8 +366,9 @@ function shp_account_lines($tourId, $account)
     $out = array();
     foreach ($rows as $r) {
         $s = $stands[intval($r->ShStand)] ?? null;
-        $out[] = array('order' => intval($r->ShId), 'number' => (string) $r->ShNumber,
-            'stand' => $s ? (string) $s->SdName : '', 'date' => (string) $r->ShCreated, 'label' => (string) $r->SnLabel,
+        $out[] = array('order' => intval($r->ShId), 'number' => (string) $r->ShNumber, 'status' => (string) $r->ShStatus,
+            'stand' => $s ? (string) $s->SdName : '', 'kind' => $s ? (string) $s->SdKind : '',
+            'date' => (string) $r->ShCreated, 'label' => (string) $r->SnLabel,
             'qty' => intval($r->q), 'unit' => (float) $r->SnUnit, 'amount' => round(intval($r->q) * (float) $r->SnUnit, 2),
             'tab' => (string) $r->ShPayMode === 'tab');
     }
@@ -457,6 +494,30 @@ function shp_pay_account($tourId, $account, $amount, $method, $staffId, $idem, $
 /* ------------------------------------------------------------------ */
 /* Refunds                                                             */
 /* ------------------------------------------------------------------ */
+
+/**
+ * After an order $o (row, as it was) put on an account was cancelled in whole or in part, or its
+ * articles given back, by a volunteer or the organiser: the account may have been paid already.
+ * Articles, and the organiser acting: what was paid through a provider goes back at once, in full.
+ * Otherwise nothing leaves by itself — a volunteer has their refund ceilings, and who bears the
+ * provider's part is the organiser's choice: they are told, on the Payments page. Returns what to
+ * say, '' when no money is concerned.
+ */
+function shp_order_money_back($o, $staffId)
+{
+    $account = shp_order_account($o);
+    if ((string) $o->ShPayMode !== 'tab' || bk_account_is_tech($account)) return '';
+    $tourId = intval($o->ShTournament);
+    if (intval($staffId) === 0 && shp_stand_goods($o->ShStand)) {
+        return bk_give_back_org_text($tourId, bk_give_back($tourId, $account, shp_pay_by(0), 'organiser'));
+    }
+    $a = bk_account($tourId, $account);
+    $back = max(-$a['remaining'], aut_pay_refundable($tourId, $account, $a['reg'])['amount']);
+    if ($back <= 0.005) return '';
+    require_once dirname(__DIR__, 2) . '/booking/lib/targets.php';
+    bk_attention_money($tourId, true);
+    return bk_give_back_org_text($tourId, array('auto' => 0.0, 'hand' => $back));
+}
 
 /**
  * Refunds money held on an order. Never more than what the journal holds for that order; a

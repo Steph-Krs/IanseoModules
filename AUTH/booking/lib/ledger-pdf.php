@@ -174,14 +174,19 @@ function bk_ledger_pdf_account($pdf, $a, $newPage = true, $known = true)
     } else {
         bk_pdf_row($pdf, array(array($wd, bk_t('ColDate'), 'L', 'B'), array($wk, bk_t('ColKind'), 'L', 'B'), array($wm, bk_t('ColMeans'), 'L', 'B'),
             array($wlab, bk_t('ColLabel'), 'L', 'B'), array($wa, bk_t('ColAmount'), 'R', 'B')));
+        require_once dirname(__DIR__, 2) . '/pay-lib.php';
+        $notes = aut_pay_line_notes(intval($a['moves'][0]->BlgTournament), $a['moves']);
         foreach ($a['moves'] as $m) {
             $cancelled = intval($m->BlgCancelled) > 0;
             if ($cancelled) $pdf->SetTextColor(130, 130, 130);
+            $words = array_filter(array($notes[intval($m->BlgId)]['text'] ?? $m->BlgLabel,
+                (string) $m->BlgStatus === 'pending' ? bk_t('CsvStatusPending') : '', $cancelled ? bk_ledger_off_word($m) : ''),
+                function ($t) { return (string) $t !== ''; });
             bk_pdf_row($pdf, array(
                 array($wd, bk_date_dmy($m->BlgWhen), 'L'),
                 array($wk, $kinds[$m->BlgKind] ?? $m->BlgKind, 'L'),
                 array($wm, $methods[$m->BlgMethod] ?? '', 'L'),
-                array($wlab, trim($m->BlgLabel . ($cancelled ? ' — ' . bk_ledger_off_word($m) : ''), ' —'), 'L'),
+                array($wlab, implode(' — ', $words), 'L'),
                 array($wa, bk_pdf_eur($m->BlgAmount), 'R'),
             ));
             $pdf->SetTextColor(0, 0, 0);

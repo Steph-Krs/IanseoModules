@@ -76,7 +76,9 @@ celle qui, dans l'ordre :
 3. enfreint le moins de règles du règlement (quota de club, archer seul, 2 archers d'un même club
    seuls) ;
 4. occupe le moins de cibles ;
-5. a le moins de 40 avec un trispot, puis de cibles qui mélangent des blasons ;
+5. a le moins de cibles qui mélangent des blasons **hors de l'ordre des blasons** (voir « Une cible
+   partagée entre deux blasons »), puis le moins de 40 avec un trispot, puis de cibles qui mélangent des
+   blasons ;
 6. tient le plus de vœux ;
 7. déplace le moins d'archers — à égalité complète, **personne ne bouge**. Une composition finale
    n'est donc pas défaite par les inscriptions qui suivent.
@@ -113,6 +115,13 @@ blasons. Jamais avec des trispots de 60 : les deux archers de la moitié tirent 
 Exemple : un 60 en A peut côtoyer un 40 en B ou en D, **jamais en C**. Un 40 à côté d'un trispot
 est possible mais évité (une cible de plus si le terrain l'a), et signalé.
 
+**Une cible partagée entre deux blasons** se trouve toujours **à la frontière** entre ces deux blasons :
+après la dernière cible du premier, avant la première cible du second. Le blason qui vient en premier
+dans l'ordre est sur la moitié gauche (A-C), l'autre sur la droite (B-D). Exemple : 17 arcs nus sur
+blason unique puis des classiques sur trispot ; cibles 1 à 4 en blasons uniques, cible 5 avec un blason
+unique en A et deux trispots en B et D, puis les trispots. Aucun vœu ne change cet ordre, ni « sur la
+même cible que », ni une lettre : jamais un blason unique au milieu des trispots.
+
 La famille vient du **type de blason d'ianseo** (`TargetFaces.TfT<n>`, `TfW<n>` = diamètre), pas de
 son nom. En **salle 25 + 18**, elle est prise à chaque distance (« 60cm/40cm » = 60 à 25 m puis 40
 à 18 m) et une cible doit être possible à chaque distance.
@@ -127,7 +136,7 @@ de règle de blason.
 **extrêmes**, pour laisser de la place entre eux sur le pas de tir (2 archers en ABC : A et C, pas
 B ; 2 en ABCD : A et D) — même règle que REPARTITION_EPREUVES. En salle, quand deux familles de
 blasons partagent la cible, ce sont les moitiés de butte qui décident. Un vœu de lettre passe
-avant.
+avant les lettres extrêmes, jamais avant l'ordre des deux moitiés.
 
 **Archer en fauteuil ou avec une potance** (case de l'inscription, champ « fauteuil roulant »
 d'ianseo) : il occupe **deux places**, la sienne et la place voisine, qui reste vide — **A et B** en
@@ -171,7 +180,10 @@ seulement prévenu). Au-delà de 4, ancienne règle : jamais 4 archers sur sa ci
    Les vœux des inscriptions manuelles, choisis par l'organisateur, passent avant tous les autres.
    Pour satisfaire un vœu, le placement peut échanger deux archers d'une même cible, ou un archer
    avec un autre **du même profil** (même distance, blason, arme, âge, sexe) sur une autre cible —
-   jamais en enfreignant une règle ci-dessus ni en défaisant un vœu plus ancien. Un vœu qui ne peut
+   jamais en enfreignant une règle ci-dessus ni en défaisant un vœu plus ancien. Deux archers de
+   blasons différents (un arc nu qui demande un classique) se retrouvent sur la cible partagée entre
+   leurs deux blasons, s'il y en a une ; sinon le vœu n'est pas tenu et chacun garde sa place dans
+   l'ordre. Un vœu qui ne peut
    être tenu qu'au prix d'une règle, ou d'une place, n'est pas pris en compte. L'organisateur
    peut aussi choisir, départ par départ, de ne pas tenir compte des lettres, ou des vœux « sur la
    même cible que » (page « Contraintes du terrain »).
@@ -223,7 +235,9 @@ sont pleines. La composition finale se fait donc de préférence une fois les in
 ## Méthode
 
 1. Les archers sont triés selon les critères ; les vœux « sur la même cible que » rapprochent les
-   demandeurs de la personne demandée.
+   demandeurs de la personne demandée. De blasons différents, tous viennent à la frontière entre les
+   deux blasons, le vœu le plus ancien au plus près ; s'ils ne finissent pas sur la même cible, le
+   placement est refait sans les déplacer.
 2. Pour chaque distance, le nombre de cibles est calculé (rythme, fauteuils, quota de club, puis
    6 cibles occupées), puis la suite d'archers est **découpée** en cibles au meilleur coût
    (programmation dynamique) : écart à la taille moyenne, archer seul, deux familles de blasons sur
@@ -237,7 +251,9 @@ sont pleines. La composition finale se fait donc de préférence une fois les in
    monde a une cible »), gardée si elle en laisse moins ; puis tout le plan avec le dernier recours (un
    trispot classique et un trispot poulies de 40 sur une moitié), à la même condition. S'il en reste
    encore, ou si une moitié est mélangée, le tout une fois de plus sans rapprocher les archers des vœux
-   « sur la même cible que » : une place passe avant un vœu.
+   « sur la même cible que » : une place passe avant un vœu. En tout dernier, s'il reste toujours quelqu'un,
+   le demandeur est mis à côté de l'archer demandé, même d'un autre blason : une place passe aussi avant
+   l'ordre des blasons.
 8. Si des archers qui ne bougent pas tiennent une partie d'une cible : second plan où leurs places
    libres sont d'abord données à des archers du même profil, gardé s'il est meilleur.
 9. Amélioration locale (voir « Qui est replacé »).

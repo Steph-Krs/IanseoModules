@@ -67,6 +67,20 @@ function bk_payment_methods()
         'cb' => bk_t('PayCard'), 'online' => bk_t('PayOnline'), 'autre' => bk_t('PayOther'));
 }
 
+/**
+ * Means of payment a person may record as received on competition $tourId: those the server allows
+ * (aut_pay_offerable), all of them when nothing narrows the list. Where the site has its own online
+ * payment, which records itself, 'online' can only be the organiser's own form: it is named so.
+ */
+function bk_collect_methods($tourId)
+{
+    require_once dirname(__DIR__, 2) . '/pay-lib.php';
+    $all = bk_payment_methods();
+    $out = array_intersect_key($all, array_flip(aut_pay_offerable($tourId, array_keys($all))));
+    if (isset($out['online']) && aut_pay_online_available($tourId)) $out['online'] = bk_t('PayOwnForm');
+    return $out;
+}
+
 /** When a means of payment is available. */
 function bk_payinfo_when_labels()
 {
@@ -122,29 +136,39 @@ function bk_payinfo_choices($payinfo)
  * currency of competition $tourId. $known false: competition over and its organiser records no
  * payment here (bk_ledger_tracked) — the amount only.
  */
-function bk_balance_line($d, $known, $tourId)
+function bk_balance_line($d, $known, $tourId, $link = true)
 {
     if (!$known) return bk_t('BalanceUnknown', bk_e(bk_eur($d['total'], false, $tourId)));
-    $p = bk_balance_parts($d, $tourId);
+    $p = bk_balance_parts($d, $tourId, $link);
     return bk_t('BalanceLine', array('due' => $p['dueAmt'], 'paid' => $p['paidAmt'], 'state' => $p['state']));
 }
 
 /**
  * The pieces of bk_balance_line(), for a layout of its own: amounts (escaped), the due and paid
- * labels, and the state (settled, overpaid, or what remains with the online payment link).
+ * labels, and the state (settled, overpaid, or what remains with the online payment link, unless
+ * $link is false: the page already has it).
  */
-function bk_balance_parts($d, $tourId)
+function bk_balance_parts($d, $tourId, $link = true)
 {
     $f = function ($v) use ($tourId) { return bk_e(bk_eur($v, false, $tourId)); };
     if ($d['remaining'] < -0.005) $st = '<span class="bk-tag">' . bk_t('BalanceOver', $f(-$d['remaining'])) . '</span>';
     elseif ($d['remaining'] <= 0.005) $st = '<span class="bk-tag bk-tag-on">' . bk_e(bk_t('StateSettled')) . '</span>';
     else {
         require_once dirname(__DIR__, 2) . '/pay-lib.php';
-        $link = aut_pay_online_link($tourId);
-        $st = '<span class="bk-due-wait">' . bk_t('BalanceLeft', $f($d['remaining'])) . '</span>' . ($link !== '' ? ' ' . $link : '');
+        $html = $link ? aut_pay_online_link($tourId, bk_pay_ctx($d)) : '';
+        $st = '<span class="bk-due-wait">' . bk_t('BalanceLeft', $f($d['remaining'])) . '</span>' . ($html !== '' ? ' ' . $html : '');
     }
     return array('dueAmt' => $f($d['total']), 'paidAmt' => $f($d['paid']), 'state' => $st,
         'due' => bk_t('BalDue', $f($d['total'])), 'paid' => bk_t('BalPaid', $f($d['paid'])));
+}
+
+/** What the online payment link may need to know of an account (bk_due_total or bk_account row). */
+function bk_pay_ctx($d)
+{
+    // What was paid counts on the registrations first (bk_account_left_parts).
+    $ctx = isset($d['reg']) ? array('regs' => $d['reg'] - max(0.0, $d['paid']) > 0.005) : array();
+    if (($d['account'] ?? '') !== '') $ctx['accounts'] = array($d['account']);
+    return $ctx;
 }
 
 /**
@@ -281,14 +305,16 @@ function bk_ledger_kinds()
  * Registrations charged by the tariff, grouped by account: [account => ['name', 'club_code',
  * 'club_name', 'licence', 'online' => bool, 'reg' => total, 'rows' => [['enid', 'session',
  * 'category', 'online', 'price', 'lines' => tariff detail]]]]. $account: one account, or null
- * for the whole competition (one query).
+ * for the whole competition (one query). $skip: an EnId left out, as if it were already cancelled.
+ * $as: a registration counted as it would be once changed ('enid', 'division', 'class', 'session',
+ * 'moved' => the change dates it from now, bk_reg_modify).
  *
  * The rank (multi-registration discount) follows the order: online registrations first, by
  * date — as bk_rank_map() has always done — then the participants entered in ianseo, by EnId.
  * Qualifications in LEFT JOIN on purpose: a competition just imported may lack the rows until
  * the core repairs them (Partecipants/index.php); its participants must still be charged.
  */
-function bk_account_registrations($tourId, $account = null)
+function bk_account_registrations($tourId, $account = null, $skip = 0, $as = array())
 {
     $tourId = intval($tourId);
     $cfg = bk_comp_config($tourId);
@@ -299,6 +325,7 @@ function bk_account_registrations($tourId, $account = null)
         $id = bk_account_enid($account);
         $where .= $id ? " AND EnId = $id AND EnCode = ''" : " AND EnCode = " . StrSafe_DB($account);
     }
+    if ($skip) $where .= " AND EnId <> " . intval($skip);
     $rs = safe_r_sql("SELECT EnId, EnCode, EnFirstName, EnName, EnDivision, EnClass, CoCode, CoName,
             QuSession, BrEnId, DivDescription, ClDescription
         FROM Entries
@@ -308,9 +335,14 @@ function bk_account_registrations($tourId, $account = null)
         LEFT JOIN Divisions ON DivTournament = EnTournament AND DivId = EnDivision
         LEFT JOIN Classes ON ClTournament = EnTournament AND ClId = EnClass
         WHERE $where
-        ORDER BY (BrEnId IS NULL), BrCreated, BrId, EnId");
+        ORDER BY (BrEnId IS NULL), " . (empty($as['moved']) ? '' : '(EnId = ' . intval($as['enid']) . '), ') . "BrCreated, BrId, EnId");
     $out = array();
     while ($r = safe_fetch($rs)) {
+        if ($as && intval($as['enid']) === intval($r->EnId)) {
+            $r->EnDivision = $as['division'];
+            $r->EnClass = $as['class'];
+            $r->QuSession = $as['session'];
+        }
         $k = bk_account_key($r->EnCode, $r->EnId);
         if (!isset($out[$k])) {
             $out[$k] = array('name' => trim($r->EnFirstName . ' ' . $r->EnName), 'club_code' => (string) $r->CoCode,
@@ -360,17 +392,19 @@ function bk_ledger_migrate($tourId)
 /**
  * What an account owes, without the journal: ['reg', 'shop' and 'shp' (food & shop: everything
  * that is not a registration), 'shop_old' (the part of 'shp' that came from the former shop of
- * the online registration), 'due', 'registrations' => […]].
+ * the online registration), 'served' and 'waiting' (what the orders handed over, or not yet, do
+ * not hold themselves), 'due', 'registrations' => […]].
  */
 function bk_account_due($tourId, $account)
 {
     $tech = bk_account_is_tech($account);
     $regs = $tech ? array() : bk_account_registrations($tourId, $account);
     $a = $regs[$account] ?? null;
-    $shp = bk_shp() ? shp_account_due($tourId, $account) : 0.0;
+    $o = bk_shp() ? shp_account_sums($tourId, $account) : array('due' => 0.0, 'served' => 0.0, 'waiting' => 0.0);
+    $shp = $o['due'];
     $old = ($shp > 0 && !$tech) ? shp_account_legacy($tourId, $account) : 0.0;
     $reg = $a ? $a['reg'] : 0.0;
-    return array('reg' => $reg, 'shop' => $shp, 'shop_old' => $old, 'shp' => $shp,
+    return array('reg' => $reg, 'shop' => $shp, 'shop_old' => $old, 'shp' => $shp, 'served' => $o['served'], 'waiting' => $o['waiting'],
         'due' => round($reg + $shp, 2), 'registrations' => $a);
 }
 
@@ -386,13 +420,15 @@ function bk_account_tech_name($tourId, $account)
 /**
  * Journal lines of an account, oldest first. Each line gets CounterKind: the kind of the line
  * that cancelled it ('cancel', or 'reject' for a payment that did not go through), '' if none.
+ * An online payment given up ('failed') moved no money: it is not a movement of the account (the
+ * CSV of the journal still has it, with its state).
  */
 function bk_ledger_moves($tourId, $account)
 {
     $out = array();
     $kinds = array();
     $rs = safe_r_sql("SELECT * FROM BookingLedger WHERE BlgTournament = " . intval($tourId) . "
-        AND BlgAccount = " . StrSafe_DB($account) . " ORDER BY BlgWhen, BlgId");
+        AND BlgAccount = " . StrSafe_DB($account) . " AND BlgStatus <> 'failed' ORDER BY BlgWhen, BlgId");
     while ($r = safe_fetch($rs)) { $out[] = $r; $kinds[intval($r->BlgId)] = (string) $r->BlgKind; }
     foreach ($out as $r) $r->CounterKind = intval($r->BlgCancelled) > 0 ? ($kinds[intval($r->BlgCancelled)] ?? 'cancel') : '';
     return $out;
@@ -437,9 +473,160 @@ function bk_account($tourId, $account)
         'club_name' => $a ? $a['club_name'] : '', 'registrations' => $a ? $a['rows'] : array(),
         'shp_lines' => bk_shp() ? shp_account_lines($tourId, $account) : array(),
         'reg' => $d['reg'], 'shop' => $d['shop'], 'shop_old' => $d['shop_old'], 'shp' => $d['shp'],
-        'due' => $d['due'], 'moves' => $moves,
+        'served' => $d['served'], 'waiting' => $d['waiting'], 'due' => $d['due'], 'moves' => $moves,
         'paid' => round($paid, 2), 'waived' => $waived, 'remaining' => round($d['due'] - $paid, 2),
     );
+}
+
+/**
+ * What the cancellation of registration $enId changes for its account, told to the archer before
+ * they confirm: ['paid' => money received on the account, 'back' => what would then go back to
+ * them, 'auto' => the part a payment provider gives back by itself, 'total' => that part with the
+ * fees given back with it, 'lost' => what the provider never returns and 'total' leaves out, 'hand' => the part the organiser gives back, 'shop' => what is then left
+ * to pay on their purchases, 'kept' => what was paid and now goes to these purchases, 'stay' => all
+ * that was paid and stays for them, 'text' => what the provider has to say]. The offers are no money: never owed back.
+ */
+function bk_cancel_quote($tourId, $account, $enId)
+{
+    $a = bk_account($tourId, $account);
+    if ($a['paid'] - $a['waived'] <= 0.005) return bk_quote_share($tourId, $a, null);
+    $left = bk_account_registrations($tourId, $account, $enId)[$account] ?? null;
+    return bk_quote_share($tourId, $a, $left ? $left['reg'] : 0.0);
+}
+
+/**
+ * What a change of registration $as (bk_account_registrations) does to an account where money was
+ * received: bk_cancel_quote()'s keys, and 'old' / 'new' => total of its registrations before and
+ * after, 'more' => what is then left to pay on them. null when the change moves no price, or
+ * nothing was paid.
+ */
+function bk_modify_quote($tourId, $account, $as)
+{
+    $a = bk_account($tourId, $account);
+    $new = bk_account_registrations($tourId, $account, 0, $as)[$account] ?? null;
+    if (!$new || $a['paid'] <= 0.005 || abs($new['reg'] - $a['reg']) <= 0.005) return null;
+    return array('old' => $a['reg'], 'new' => $new['reg']) + bk_quote_share($tourId, $a, $new['reg']);
+}
+
+/**
+ * What goes back, by whom, and what is left to pay on account $a (bk_account) once its
+ * registrations come to $reg; $reg null: no money was received, nothing moves. What was not paid
+ * before is taken to be the purchases first, the registrations next.
+ */
+function bk_quote_share($tourId, $a, $reg)
+{
+    $out = array('paid' => round($a['paid'] - $a['waived'], 2), 'back' => 0.0, 'auto' => 0.0, 'total' => 0.0, 'lost' => 0.0, 'hand' => 0.0,
+        'more' => 0.0, 'shop' => 0.0, 'kept' => 0.0, 'stay' => 0.0, 'text' => '');
+    if ($reg === null) return $out;
+    require_once dirname(__DIR__, 2) . '/pay-lib.php';
+    $r = aut_pay_refundable($tourId, $a['account'], $reg);
+    $out['auto'] = $r['amount'];
+    $out['total'] = $r['total'];
+    $out['lost'] = $r['lost'];
+    $out['text'] = $r['text'];
+    $out['hand'] = round(max(0.0, $out['paid'] - $r['amount'] - $reg - $a['shop']), 2);
+    $out['back'] = round($out['auto'] + $out['hand'], 2);
+    $before = min($a['shop'], max(0.0, $a['remaining']));
+    $left = round(max(0.0, $reg + $a['shop'] - $a['paid'] + $r['amount']), 2);
+    $out['shop'] = round(min($before, $left), 2);
+    $out['kept'] = round($before - $out['shop'], 2);
+    $out['more'] = round($left - $out['shop'], 2);
+    $out['stay'] = round(min($a['shop'], max(0.0, $out['paid'] - $out['back'] - $reg)), 2);
+    return $out;
+}
+
+/** The quote of a cancellation or of a change (bk_cancel_quote, bk_modify_quote) in sentences, as a list. */
+function bk_cancel_quote_html($tourId, $q)
+{
+    $f = function ($v) use ($tourId) { return bk_e(bk_eur($v, false, $tourId)); };
+    $l = array();
+    if (isset($q['new'])) $l[] = bk_t('ModPriceNew', array('new' => $f($q['new']), 'old' => $f($q['old'])));
+    if ($q['auto'] > 0.005) $l[] = bk_t('CancelBackAuto', $f($q['total']));
+    if ($q['hand'] > 0.005) $l[] = bk_t('CancelBackHand', $f($q['hand']));
+    if (isset($q['new']) && $q['more'] > 0.005) {
+        require_once dirname(__DIR__, 2) . '/pay-lib.php';
+        $l[] = bk_t(aut_pay_online_available($tourId) ? 'ModPriceMoreOnline' : 'ModPriceMore', $f($q['more']));
+    }
+    if ($q['text'] !== '') $l[] = bk_e($q['text']);
+    if (!$l) $l[] = bk_t('CancelBackNone', $f($q['paid']));
+    // The purchases are not cancelled with it: what is kept or still asked for them is said apart.
+    if ($q['kept'] > 0.005) $l[] = bk_t('CancelShopKept', $f($q['kept']));
+    if ($q['shop'] > 0.005) $l[] = bk_t('CancelShopLeft', $f($q['shop']));
+    return '<ul class="bk-cancel-q"><li>' . implode('</li><li>', $l) . '</li></ul>';
+}
+
+/**
+ * The quote of a removal by the organiser, in sentences said to them: what goes back on the card,
+ * what they have to give back themselves, what is kept for the purchases.
+ */
+function bk_unreg_quote_html($tourId, $q)
+{
+    $f = function ($v) use ($tourId) { return '<b>' . bk_e(bk_eur($v, false, $tourId)) . '</b>'; };
+    $l = array(bk_t('TpAskPaid', $f($q['paid'])));
+    if ($q['auto'] > 0.005) $l[] = bk_t('TpAskOnline', $f($q['total'] + $q['lost']));
+    if ($q['hand'] > 0.005) $l[] = bk_t('TpAskHand', $f($q['hand']));
+    if ($q['back'] <= 0.005) $l[] = bk_t('TpAskNone');
+    if ($q['stay'] > 0.005) $l[] = bk_t('TpAskKept', $f($q['stay']));
+    if ($q['shop'] > 0.005) $l[] = bk_t('TpAskShop', $f($q['shop']));
+    return '<ul><li>' . implode('</li><li>', $l) . '</li></ul>';
+}
+
+/**
+ * After a cancellation or a change: what was paid through a provider goes back by itself, and the
+ * organiser is told of the rest (menu, bk_attention_money). $bear 'organiser': what the provider
+ * never returns is at the organiser's charge (aut_pay_give_back), the archer's otherwise. Returns
+ * ['auto' => given back, fees included, 'hand' => left for the organiser, 'failed' => the provider
+ * could not do it all and will be asked again].
+ */
+function bk_give_back($tourId, $account, $by, $bear = '')
+{
+    require_once dirname(__DIR__, 2) . '/pay-lib.php';
+    require_once __DIR__ . '/targets.php';
+    $r = aut_pay_give_back($tourId, $account, $by, $bear);
+    $out = array('auto' => $r['total'], 'hand' => 0.0, 'failed' => $r['failed']);
+    $a = bk_account($tourId, $account);
+    if ($a['remaining'] < -0.005) $out['hand'] = -$a['remaining'];
+    if ($out['hand'] > 0) bk_attention_money($tourId, true);
+    return $out;
+}
+
+/** Sentence said to the archer once a paid registration is cancelled ($r: bk_give_back). '' when no money moves. */
+function bk_give_back_text($tourId, $r)
+{
+    $t = array();
+    if ($r['auto'] > 0.005) $t[] = bk_t('CancelledAuto', bk_eur($r['auto'], false, $tourId));
+    if ($r['hand'] > 0.005) $t[] = bk_t('CancelledHand', bk_eur($r['hand'], false, $tourId));
+    return implode(' ', $t);
+}
+
+/** The same said to the organiser, who has to give back what is left themselves. '' when no money moves. */
+function bk_give_back_org_text($tourId, $r)
+{
+    $t = array();
+    if ($r['auto'] > 0.005) $t[] = bk_t('DuBackAuto', bk_eur($r['auto'], false, $tourId));
+    if ($r['hand'] > 0.005) $t[] = bk_t('DuUnregPaid', bk_eur($r['hand'], false, $tourId));
+    if (!empty($r['failed'])) $t[] = bk_t('DuBackRetry');
+    return implode(' ', $t);
+}
+
+/**
+ * Who gave money for something on competition $tourId: [account => amount], the offers left out.
+ * One query, for a page that must warn before it removes one of them.
+ */
+function bk_accounts_money($tourId)
+{
+    $tourId = intval($tourId);
+    $out = array();
+    $rs = safe_r_sql("SELECT BlgAccount, SUM(BlgAmount) AS Total FROM BookingLedger
+        WHERE BlgTournament = $tourId AND BlgStatus = 'done' AND NOT " . bk_offer_sql($tourId) . " GROUP BY BlgAccount HAVING Total > 0.005");
+    while ($r = safe_fetch($rs)) $out[(string) $r->BlgAccount] = round((float) $r->Total, 2);
+    return $out;
+}
+
+/** SQL condition: a journal line that is an offer, or the cancellation of one (no money). */
+function bk_offer_sql($tourId)
+{
+    return "(BlgKind = 'waiver' OR BlgCancels IN (SELECT BlgId FROM BookingLedger WHERE BlgTournament = " . intval($tourId) . " AND BlgKind = 'waiver'))";
 }
 
 /** Part of the offers that settles an account: what the money left unpaid, at most what was offered. */
@@ -452,8 +639,8 @@ function bk_waived_in_use($due, $money, $offered)
  * Every account of a competition, for the payments page: participants (any origin), food &
  * shop customers and accounts with journal lines. [account => ['account',
  * 'licence', 'name', 'club_code', 'club_name', 'count', 'online', 'reg', 'shop', 'shp', 'due',
- * 'paid', 'remaining', 'moves', 'decl']]. A handful of queries whatever the size of the
- * competition.
+ * 'paid', 'remaining', 'left' (what is left, by what it is for: bk_account_left_parts), 'moves',
+ * 'ext' (movements made through a payment provider), 'ext_paid' (their sum), 'decl']]. A handful of queries whatever the size of the competition.
  *
  * The food & shop sales without a name (counter 'C', guests 'G<id>') are not listed one by
  * one: they make ONE summary line, key BK_SHOP_SUMMARY, 'synthetic' => true, its accounts
@@ -467,17 +654,18 @@ function bk_accounts($tourId)
     $out = array();
     $blank = array('licence' => '', 'name' => '', 'club_code' => '', 'club_name' => '', 'count' => 0,
         'online' => false, 'reg' => 0.0, 'shop' => 0.0, 'shp' => 0.0, 'paid' => 0.0, 'offered' => 0.0, 'waived' => 0.0,
-        'moves' => 0, 'decl' => '');
+        'served' => 0.0, 'waiting' => 0.0, 'moves' => 0, 'ext' => 0, 'ext_paid' => 0.0, 'decl' => '');
     foreach (bk_account_registrations($tourId) as $k => $a) {
         $out[$k] = array_merge($blank, array('account' => $k, 'licence' => $a['licence'], 'name' => $a['name'],
             'club_code' => $a['club_code'], 'club_name' => $a['club_name'], 'count' => count($a['rows']),
             'online' => $a['online'], 'reg' => $a['reg']));
     }
     // p: the money; w: the offers and their cancellations (bk_account).
-    $offer = "(BlgKind = 'waiver' OR BlgCancels IN (SELECT BlgId FROM BookingLedger WHERE BlgTournament = $tourId AND BlgKind = 'waiver'))";
+    $offer = bk_offer_sql($tourId);
     $rs = safe_r_sql("SELECT BlgAccount AS k, SUM(IF(BlgStatus = 'done' AND NOT $offer, BlgAmount, 0)) AS p,
-            SUM(IF(BlgStatus = 'done' AND $offer, BlgAmount, 0)) AS w, COUNT(*) AS n FROM BookingLedger
-        WHERE BlgTournament = $tourId GROUP BY BlgAccount");
+            SUM(IF(BlgStatus = 'done' AND $offer, BlgAmount, 0)) AS w, COUNT(*) AS n, SUM(BlgProvider <> 'manual') AS x,
+            SUM(IF(BlgStatus = 'done' AND BlgProvider <> 'manual', BlgAmount, 0)) AS xp
+        FROM BookingLedger WHERE BlgTournament = $tourId AND BlgStatus <> 'failed' GROUP BY BlgAccount");
     while ($r = safe_fetch($rs)) {
         if (!isset($out[$r->k])) {
             $out[$r->k] = array_merge($blank, array('account' => $r->k,
@@ -486,16 +674,24 @@ function bk_accounts($tourId)
         $out[$r->k]['paid'] = round((float) $r->p, 2);
         $out[$r->k]['offered'] = round((float) $r->w, 2);
         $out[$r->k]['moves'] = intval($r->n);
+        $out[$r->k]['ext'] = intval($r->x);
+        $out[$r->k]['ext_paid'] = round((float) $r->xp, 2);
     }
     $shpLabels = array();
+    $online = false;   // someone with orders paid through a provider: it knows what for
     foreach (bk_shp() ? shp_accounts_due($tourId) : array() as $k => $s) {
         if (!isset($out[$k])) {
             $out[$k] = array_merge($blank, array('account' => $k, 'licence' => bk_account_is_tech($k) ? '' : $k));
         }
         $out[$k]['shp'] = $s['due'];
+        $out[$k]['served'] = $s['served'];
+        $out[$k]['waiting'] = $s['waiting'];
+        if ($out[$k]['ext_paid'] > 0.005) $online = true;
         $out[$k]['shop'] = round($out[$k]['shop'] + $s['due'], 2);
         if ($s['label'] !== '') $shpLabels[$k] = $s['label'];
     }
+    if ($online) require_once dirname(__DIR__, 2) . '/pay-lib.php';
+    $online = $online ? aut_pay_shop_paid($tourId) : array();
     $decl = bk_payment_map($tourId);
     foreach ($out as $k => &$a) {
         if ($a['name'] === '' && bk_account_is_tech($k)) {
@@ -513,6 +709,7 @@ function bk_accounts($tourId)
         $a['waived'] = bk_waived_in_use($a['due'], $a['paid'], $a['offered']);
         $a['paid'] = round($a['paid'] + $a['waived'], 2);
         $a['remaining'] = round($a['due'] - $a['paid'], 2);
+        $a['left'] = bk_account_left_parts($a, $online[$k] ?? 0.0);
         $py = $decl[$k] ?? null;
         $a['decl'] = $py ? bk_payment_decl_label($py->PyDeclMethod ?? '', $py->PyDeclWhen ?? '') : '';
         $a['decl_method'] = $py ? (string) ($py->PyDeclMethod ?? '') : '';
@@ -528,8 +725,10 @@ function bk_accounts($tourId)
     if ($tech) {
         uasort($tech, function ($x, $y) { return $y['remaining'] <=> $x['remaining'] ?: strcasecmp($x['name'], $y['name']); });
         $sum = array_merge($blank, array('account' => BK_SHOP_SUMMARY, 'synthetic' => true, 'name' => bk_t('DuShopNoAccount'),
-            'decl_method' => '', 'due' => 0.0, 'remaining' => 0.0, 'accounts' => $tech));
+            'decl_method' => '', 'due' => 0.0, 'remaining' => 0.0, 'accounts' => $tech,
+            'left' => array('reg' => 0.0, 'shop' => 0.0, 'served' => 0.0, 'waiting' => 0.0)));
         foreach ($tech as $a) {
+            foreach ($a['left'] as $f => $v) $sum['left'][$f] = round($sum['left'][$f] + $v, 2);
             foreach (array('shop', 'shp', 'due', 'paid', 'waived', 'remaining') as $f) $sum[$f] = round($sum[$f] + $a[$f], 2);
             $sum['moves'] += $a['moves'];
         }
@@ -791,14 +990,21 @@ function bk_date_dmy($d)
 }
 
 /**
- * What is left to pay on an account (bk_accounts row), split into registrations and shop.
- * Payments are not earmarked: what was paid is counted against the registrations first.
+ * What is left to pay on an account (bk_accounts row, bk_account), by what it is for: ['reg' =>
+ * registrations, 'shop' => food & shop, of which 'served' => orders handed over and 'waiting' =>
+ * orders not served yet, which nobody has to have paid already].
+ * Money collected on an order pays that order; $online, paid through a provider for purchases, pays
+ * the orders; any other payment is not earmarked: it counts on the registrations first, then on the
+ * orders, those handed over first.
  */
-function bk_account_left_parts($a)
+function bk_account_left_parts($a, $online = 0.0)
 {
-    $left = max(0.0, $a['remaining']);
-    $reg = min($left, max(0.0, round($a['reg'] - max(0.0, $a['paid']), 2)));
-    return array('reg' => round($reg, 2), 'shop' => round($left - $reg, 2));
+    $left = max(0.0, (float) $a['remaining']);
+    $open = (float) $a['served'] + (float) $a['waiting'];
+    $shop = min($left, max(0.0, $open - (float) $online));
+    $served = min($shop, max(0.0, (float) $a['served'] - ($open - $shop)));
+    return array('reg' => round($left - $shop, 2), 'shop' => round($shop, 2),
+        'served' => round($served, 2), 'waiting' => round($shop - $served, 2));
 }
 
 /**
@@ -919,7 +1125,7 @@ function bk_due_total($tourId, $licence)
 {
     $a = bk_account($tourId, $licence);
     return array('reg' => $a['reg'], 'shop' => $a['shop'], 'total' => $a['due'], 'count' => count($a['registrations']),
-        'paid' => $a['paid'], 'remaining' => $a['remaining']);
+        'paid' => $a['paid'], 'remaining' => $a['remaining'], 'account' => (string) $licence);
 }
 
 /**
@@ -932,7 +1138,7 @@ function bk_due_total($tourId, $licence)
 function bk_ledger_tracked($tourId)
 {
     return (bool) safe_fetch(safe_r_sql("SELECT BlgId FROM BookingLedger WHERE BlgTournament = " . intval($tourId) . "
-        AND BlgStand = 0 AND BlgOrder = 0 AND BlgAccount <> 'C' AND BlgAccount NOT REGEXP '^G[0-9]+$' LIMIT 1"));
+        AND BlgStand = 0 AND BlgOrder = 0 AND BlgStatus = 'done' AND BlgAccount <> 'C' AND BlgAccount NOT REGEXP '^G[0-9]+$' LIMIT 1"));
 }
 
 /**

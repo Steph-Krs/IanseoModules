@@ -16,8 +16,11 @@
  *   available($tourId)
  *       Can the payers of this competition pay with it?
  *
- *   link($tourId)
- *       HTML of the link that takes a payer to it, shown next to what they still owe.
+ *   link($tourId, $ctx)
+ *       HTML of the link that takes a payer to it, shown next to what they still owe. $ctx (all
+ *       optional): 'regs' (false: the registrations are paid, only purchases are left),
+ *       'accounts' (the licences concerned), 'amount' (what is left, to be written on the button
+ *       at the top of a page).
  *
  *   offerable($tourId, $keys), info($tourId, $text) — optional
  *       The means of payment an organiser may offer, and the text shown with each.
@@ -25,6 +28,37 @@
  *   allows($tourId, $feature) — optional
  *       Whether the organiser may use a feature of the accounts on this competition:
  *       'waive' (offer what is left on an account), 'free' (registrations offered in the tariff).
+ *
+ *   extra($tourId) — optional
+ *       Text said to the archers wherever a price is shown: what paying this way adds to it.
+ *
+ *   refundable($tourId, $account, $regs), give_back($tourId, $account, $by) — optional
+ *       A registration paid through the provider is cancelled, or its price goes down. The first
+ *       tells, before the archer confirms, what it would give back by itself (['amount', 'text']) once
+ *       the registrations of the account come to $regs; the second gives it back (['amount', 'failed']).
+ *       It may be more than the account holds in excess: what is still owed for something else
+ *       (food & shop) stays to be paid rather than being taken out of the refund. 'lost': what the
+ *       provider never returns, which the archer bears unless give_back() is asked with a 4th
+ *       argument, $bear = 'organiser': the archer then gets it too, at the organiser's charge.
+ *
+ *   shop_paid($tourId) — optional
+ *       [account => what was paid through the provider for purchases (food & shop)], to tell what
+ *       is left on the orders from what is left on the registrations.
+ *
+ *   notice($tourId, $about) — optional
+ *       Text the organiser must read before they sell something: 'goods' (a point of sale of articles).
+ *
+ *   lines($tourId, $ids, $organiser) — optional
+ *       What to say under journal lines of the provider: [BlgId => ['text' => plain text,
+ *       'html' => the organiser's actions on it]]. The organiser never cancels such a line by hand:
+ *       it would change the account without moving any money.
+ *
+ *   settings($tourId), settings_save($tourId, $post, $by) — optional
+ *       Block of the tariffs tab of the competition's settings, inside the form of that page.
+ *
+ *   admin($tourId, $account), admin_post($tourId, $post, $by) — optional
+ *       Block of the payments page: for one account, or for the whole competition ($account '').
+ *       Its forms post act = 'ext'; the second handles them (['ok', 'msg']).
  *
  *   session($tourId, $account, $amount, array $orders, $returnUrl, $idem)
  *       Opens a payment on the provider's hosted page for $amount on journal account $account
@@ -39,10 +73,6 @@
  *       pending line becomes 'done' and the shop orders are recomputed; payment failed → the
  *       pending line becomes 'failed'; refund → a 'refund' line; dispute → a 'reject' line
  *       (an incident of the payer trust index). Answers 2xx once recorded, and only then.
- *
- *   refund($ledgerId, $amount, $by)
- *       Asks the provider to give back $amount of a 'done' line it collected; the 'refund'
- *       line is written when the provider confirms it (webhook), not before.
  *
  * Without such a file aut_pay_online_available() is false everywhere and no page offers to pay
  * online.
@@ -166,13 +196,90 @@ function aut_pay_allows($tourId, $feature)
  * HTML of the link to pay online what is left on competition $tourId, given by the first online
  * provider that offers it; '' when none does.
  */
-function aut_pay_online_link($tourId)
+function aut_pay_online_link($tourId, array $ctx = array())
 {
     foreach (aut_pay_providers() as $code => $p) {
         $fn = 'aut_pay_' . $code . '_link';
         if (!$p['online'] || !$p['enabled'] || !function_exists($fn)) continue;
-        $html = (string) $fn(intval($tourId));
+        $html = (string) $fn(intval($tourId), $ctx);
         if ($html !== '') return $html;
     }
     return '';
+}
+
+/** Answers of the enabled providers to an optional operation: [code => answer]. */
+function aut_pay_ask($operation, ...$args)
+{
+    $out = array();
+    foreach (aut_pay_providers() as $code => $p) {
+        $fn = 'aut_pay_' . $code . '_' . $operation;
+        if ($p['enabled'] && function_exists($fn)) $out[$code] = $fn(...$args);
+    }
+    return $out;
+}
+
+/** What paying online adds to the prices shown on competition $tourId, in words; '' for nothing. */
+function aut_pay_extra_text($tourId)
+{
+    return trim(implode(' ', array_filter(aut_pay_ask('extra', intval($tourId)))));
+}
+
+/**
+ * What would go back to the archer by itself once the registrations of the account come to $regs:
+ * ['amount' => float, 'total' => the same with what the provider adds to it (its fees), 'lost' =>
+ * what the provider never returns and 'total' leaves out, 'text' => what else to tell them].
+ */
+function aut_pay_refundable($tourId, $account, $regs)
+{
+    $out = array('amount' => 0.0, 'total' => 0.0, 'lost' => 0.0, 'text' => '');
+    foreach (aut_pay_ask('refundable', intval($tourId), (string) $account, (float) $regs) as $r) {
+        $out['amount'] = round($out['amount'] + (float) ($r['amount'] ?? 0), 2);
+        $out['total'] = round($out['total'] + (float) ($r['card'] ?? $r['amount'] ?? 0), 2);
+        $out['lost'] = round($out['lost'] + (float) ($r['lost'] ?? 0), 2);
+        $out['text'] = trim($out['text'] . ' ' . (string) ($r['text'] ?? ''));
+    }
+    return $out;
+}
+
+/**
+ * Something was cancelled: each provider gives back what was paid through it and is no longer
+ * owed. $bear 'organiser': what the provider never returns is at the organiser's charge, not the
+ * archer's. ['amount' => given back, 'total' => the same with what the provider adds,
+ * 'failed' => something could not be].
+ */
+function aut_pay_give_back($tourId, $account, $by, $bear = '')
+{
+    $out = array('amount' => 0.0, 'total' => 0.0, 'failed' => false);
+    foreach (aut_pay_ask('give_back', intval($tourId), (string) $account, (string) $by, $bear === 'organiser' ? 'organiser' : '') as $r) {
+        $out['amount'] = round($out['amount'] + (float) ($r['amount'] ?? 0), 2);
+        $out['total'] = round($out['total'] + (float) ($r['card'] ?? $r['amount'] ?? 0), 2);
+        if (!empty($r['failed'])) $out['failed'] = true;
+    }
+    return $out;
+}
+
+/** What was paid through a provider for the purchases of each account: [account => amount]. */
+function aut_pay_shop_paid($tourId)
+{
+    $out = array();
+    foreach (aut_pay_ask('shop_paid', intval($tourId)) as $r) {
+        foreach ((array) $r as $k => $v) $out[$k] = round(($out[$k] ?? 0.0) + (float) $v, 2);
+    }
+    return $out;
+}
+
+/** What the providers want the organiser to know before they sell ('goods'), plain text. */
+function aut_pay_notice($tourId, $about)
+{
+    return trim(implode(' ', array_filter(aut_pay_ask('notice', intval($tourId), (string) $about))));
+}
+
+/** What the providers say under the journal lines $moves: [BlgId => ['text', 'html']]. */
+function aut_pay_line_notes($tourId, $moves, $organiser = false)
+{
+    $ids = array();
+    foreach ($moves as $m) if ((string) $m->BlgProvider !== 'manual') $ids[] = intval($m->BlgId);
+    $out = array();
+    if ($ids) foreach (aut_pay_ask('lines', intval($tourId), $ids, (bool) $organiser) as $r) $out += (array) $r;
+    return $out;
 }

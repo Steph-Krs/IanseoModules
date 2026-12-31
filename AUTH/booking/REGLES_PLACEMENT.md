@@ -73,7 +73,8 @@ archers of one face on a target swapped as a block). The one kept, in order:
 3. breaks the fewest rules of the regulations (club quota, archer alone, 2 archers of one club
    alone);
 4. uses the fewest targets;
-5. has the fewest 40 with a triple face, then targets mixing faces;
+5. has the fewest targets mixing faces **out of the order of the faces** (see "A target shared by two
+   faces"), then the fewest 40 with a triple face, then targets mixing faces;
 6. keeps the most wishes;
 7. moves the fewest archers — on a full tie, **nobody moves**. A final layout is therefore not
    undone by the registrations that follow.
@@ -110,6 +111,13 @@ archers of the half shoot the same one.
 Example: a 60 in A may stand beside a 40 in B or in D, **never in C**. A 40 beside a triple face is
 possible but avoided (one more target when the field has it), and reported.
 
+**A target shared by two faces** always stands **at the border** between these two faces: after the last
+target of the first one, before the first target of the second one. The face that comes first in the
+order is on the left half (A-C), the other one on the right (B-D). Example: 17 barebow archers on a
+single face, then recurve archers on a triple one; targets 1 to 4 with single faces, target 5 with a
+single face in A and two triple ones in B and D, then the triple faces. No wish changes this order,
+neither "on the same target as" nor a letter: never a single face among the triple ones.
+
 The family comes from the **ianseo target type** (`TargetFaces.TfT<n>`, `TfW<n>` = diameter), not
 from its name. **Indoor 25 + 18**: it is taken at each distance ("60cm/40cm" = 60 at 25 m then 40
 at 18 m) and a target must be possible at each distance.
@@ -122,7 +130,8 @@ ABC); never a reduced face with another one ([REGLES_COHABITATION.md](REGLES_COH
 **Letters**: a target with fewer archers than letters puts them on the **outer** letters, to leave
 room between them on the shooting line (2 archers at ABC: A and C, not B; 2 at ABCD: A and D) —
 the same rule as REPARTITION_EPREUVES. Indoors, when two families of faces share the target, the
-halves of the buttress decide. A letter wish comes first.
+halves of the buttress decide. A letter wish comes before the outer letters, never before the order of
+the two halves.
 
 **Archer in a wheelchair or with a bow stand** (box of the registration form, "wheelchair" field of
 ianseo): they take **two places**, their own and the one beside it, which stays empty — **A and B**
@@ -165,7 +174,9 @@ organiser is only told). Beyond 4, the former rule: never 4 archers on their tar
    chosen by the organiser, come before all the others. To meet a wish, the placement
    may swap two archers of one target, or an archer with another of **the same profile** (same
    distance, face, bow, age, sex) on another target — never breaking a rule above nor undoing an
-   older wish. A wish that could only be met at the cost of a rule, or of a place, is not taken into
+   older wish. Two archers of different faces (a barebow archer asking for a recurve one) meet on the
+   target shared by their two faces, if there is one; if not, the wish is not kept and both keep their
+   place in the order. A wish that could only be met at the cost of a rule, or of a place, is not taken into
    account. The organiser may also choose, departure by departure, not to take the letters, or the "same
    target" wishes, into account ("Field constraints" page).
 
@@ -213,7 +224,9 @@ is therefore best done once registrations are closed.
 ## Method
 
 1. The archers are sorted on the criteria; "on the same target as" wishes bring the askers next to
-   the person they asked for.
+   the person they asked for. Of different faces, they all come to the border between the two faces,
+   the oldest wish the nearest to it; when they do not end up on one target, the placement is made
+   again without moving them.
 2. For each distance, the number of targets is set (rhythm, wheelchairs, club quota, then 6 targets
    in use), then the sequence of archers is **cut** into targets at the best cost (dynamic
    programming): gap to the average size, archer alone, two families of faces on a target, change
@@ -226,7 +239,9 @@ is therefore best done once registrations are closed.
    target"), kept if it leaves fewer of them; then the whole plan again with the last resort (a recurve
    and a compound 40 triple face on one half), on the same condition. If archers are still left out, or
    a half is mixed, all of it once more without bringing together the archers of an "on the same target
-   as" wish: a place prevails over a wish.
+   as" wish: a place prevails over a wish. At the very last, if somebody is still left out, the asker
+   goes beside the archer asked for, even of another face: a place prevails over the order of the faces
+   too.
 8. When archers who do not move hold part of a target: a second plan where their free places go
    first to archers of the same profile, kept when better.
 9. Local improvement (see "Who is placed again").

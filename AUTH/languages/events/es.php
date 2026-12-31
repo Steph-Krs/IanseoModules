@@ -23,6 +23,7 @@ $lang['O_CGU_ACCEPT'] = 'Un organizador aceptó las condiciones de uso del servi
 $lang['O_COMP_ADOPT'] = 'Una competición creada o importada por esta cuenta se le atribuyó como propietaria. Detalle: cuenta y código de la competición.';
 $lang['O_COMP_IMPORT'] = 'Se importó una competición desde un archivo (página «Importar una competición»). Detalle: cuenta y código; «replaced»: ya había en el servidor una competición con este código.';
 $lang['O_COMP_IMPORT_BACK'] = 'Una importación se detuvo a medias: la competición presente en el servidor se restauró a partir de la copia tomada justo antes. Detalle: cuenta y código; «FAILED»: no se pudo restaurar, use la copia de seguridad del servidor.';
+$lang['O_COMP_POSTPONE']    = 'Un organizador aplazó una competición (página «Aplazar la competición»): se desplazaron todas sus fechas. Detalle: cuenta y código de la competición.';
 $lang['O_CONFIG_EDIT'] = 'La configuración del servidor (config.local.json) se modificó desde la página Configuración del servidor.';
 $lang['O_DEPLOY'] = 'Los archivos de autenticación se desplegaron en Modules/Authentication (página Despliegue, o mantenimiento nocturno).';
 $lang['O_EXTRANET_FAIL'] = 'Tras la conexión de un organizador, falló la apertura automática de su sesión en la extranet FFTA: el envío de resultados le pedirá conectarse.';
