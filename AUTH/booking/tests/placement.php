@@ -947,7 +947,8 @@ $faces = function ($p, $res) {
     $by = array();
     foreach ($res['places'] as $id => $x) $by[$x['t']][$info[$id]['fams'][0]] = true;
     ksort($by);
-    return array_values(array_map(function ($f) { ksort($f); return implode('+', array_keys($f)); }, $by));
+    // As strings: the key '40' is a number, and PHP 8.0 does not sort it against 'tri' as 8.2 does.
+    return array_values(array_map(function ($f) { ksort($f, SORT_STRING); return implode('+', array_keys($f)); }, $by));
 };
 test_case('17 barebow and 58 recurve, a barebow archer asking for a recurve one in the middle: both on target 5, between the two faces, the single face on A-C', function () use ($BB, $CLF, $faces) {
     $p = new Plan('salle', 24, 4, 2);
