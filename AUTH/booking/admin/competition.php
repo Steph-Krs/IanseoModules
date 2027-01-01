@@ -297,6 +297,11 @@ function bk_adm_save_level3($tourId, $post)
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if (!bk_csrf_check()) {
         $err = bk_t('SessionExpired');
+    } elseif (isset($_POST['adopt_any'])) {
+        // Data left by another owner's competition of the same code: the administrator alone gives them.
+        if (bk_adopt_is_admin()) bk_adopt_check($TOUR, true);
+        header('Location: ' . $SELF);
+        exit;
     } elseif (isset($_POST['copy_from'])) {
         // "Copy from…": take the settings of another competition the user can reach.
         $srcId = bk_copy_is_admin()
@@ -815,6 +820,16 @@ if ($ar && !empty($ar['ok'])) {
         . '<b>' . bk_e(bk_t('AcAdTitle')) . '</b> ' . bk_e(bk_t('AcAdText')) . '<ul style="margin:6px 0 0 18px">' . $items . '</ul>'
         . '<p style="margin:8px 0 0">' . bk_e(bk_t('AcAdFoot')) . ' <a href="' . bk_e($ADMIN . 'reimport.php') . '" style="font-weight:600">'
         . bk_e(bk_t('AcAdCheck')) . '</a></p></div>';
+}
+if (($adoptReport['reason'] ?? '') === 'other_owner') {
+    $out .= '<div class="sa-msg sa-warn">' . bk_e(bk_t('AcAdOther')) . ' ';
+    if (bk_adopt_is_admin()) {
+        $out .= '<form method="post" style="display:inline" data-confirm="' . bk_e(bk_t('AcAdOtherConfirm')) . '" onsubmit="return confirm(this.dataset.confirm)">'
+            . bk_csrf_field() . '<button type="submit" name="adopt_any" value="1" class="sa-btn">' . bk_e(bk_t('AcAdOtherBtn')) . '</button></form>';
+    } else {
+        $out .= bk_e(bk_t('AcAdOtherAsk'));
+    }
+    $out .= '</div>';
 }
 // Lasting reminder while gaps remain to settle.
 $openConf = bk_reimport_conflicts($TOUR);

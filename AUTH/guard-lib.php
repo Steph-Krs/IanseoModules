@@ -1,8 +1,8 @@
 <?php
 /**
  * guard-lib.php — what a signed-in request goes through before the page runs (called by
- * aut_request_bootstrap): the competition it works on, the owner of a competition it creates, the
- * name of a printout, the file of an import.
+ * aut_request_bootstrap): the competition it works on, the owner of a competition it creates, who
+ * may delete one, the name of a printout, the file of an import.
  *
  * Including it does nothing. The server console (localhost) keeps the classic ianseo behaviour:
  * only the check of an imported file runs there too.
@@ -87,19 +87,31 @@ function aut_tour_refuse() {
  * imports ask for the code first (aut_can_use_code → AuthClaim); other modules create one and
  * open it at once: at the end of the request, the open competition is newer than any known at its
  * beginning. Opening an older one without an owner gives nothing: the administrator assigns it.
+ *
+ * These modules do not ask for the code: when the register still says another owner, it is the one of
+ * a deleted competition (aut_can_use_code refuses the code of a living one), and it goes. A
+ * competition that the request itself names existed before it: opened, not created.
  */
 function aut_created_watch($u, $role, $scope) {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || $role === '') return;
     $r = safe_fetch(safe_r_sql("SELECT MAX(ToId) AS Newest FROM Tournament"));
     $newest = intval($r->Newest ?? 0);
+    $before = intval($_SESSION['TourId'] ?? 0);
     $user = (string) $u->AuUsername;
-    register_shutdown_function(function () use ($newest, $user, $role, $scope) {
+    $named = array_intersect_key($_REQUEST, aut_tour_params());
+    register_shutdown_function(function () use ($newest, $before, $named, $user, $role, $scope) {
         $tid = intval($_SESSION['TourId'] ?? 0);
-        if ($tid <= $newest) return;
+        if ($tid <= $newest || $tid === $before) return;
         $t = safe_fetch(safe_r_sql("SELECT ToCode FROM Tournament WHERE ToId = $tid", false, true));
         if (!$t || (string) $t->ToCode === '') return;
-        $own = safe_fetch(safe_r_sql("SELECT AsOwnerRole FROM AuthShare WHERE AsToCode = " . StrSafe_DB($t->ToCode), false, true));
-        if ($own && $own->AsOwnerRole !== '') return;
+        foreach ($named as $name => $value) {
+            if (in_array((string) $t->ToCode, aut_tour_param_codes(aut_tour_params()[$name], $value), true)) return;
+        }
+        $own = safe_fetch(safe_r_sql("SELECT AsOwnerRole, AsOwnerScope FROM AuthShare WHERE AsToCode = " . StrSafe_DB($t->ToCode), false, true));
+        if ($own && $own->AsOwnerRole !== '') {
+            if (strcasecmp($own->AsOwnerRole, $role) === 0 && strcasecmp($own->AsOwnerScope, $scope) === 0) return;
+            aut_code_release($t->ToCode);
+        }
         aut_owner_set($t->ToCode, $role, $scope, $user);
         aut_log('COMP_ADOPT', $user . ' ' . $t->ToCode);
     });
@@ -107,6 +119,7 @@ function aut_created_watch($u, $role, $scope) {
 
 /** Writes the owner of a competition that has none yet. */
 function aut_owner_set($code, $role, $scope, $user) {
+    aut_code_last_owner($code);
     // The assignments of an ON DUPLICATE run left to right: AsOwnerRole, which the others read, last.
     safe_w_sql("INSERT INTO AuthShare (AsToCode, AsOwnerRole, AsOwnerScope, AsOwnerUser) VALUES ("
         . StrSafe_DB($code) . "," . StrSafe_DB($role) . "," . StrSafe_DB($scope) . "," . StrSafe_DB($user) . ")
@@ -114,6 +127,47 @@ function aut_owner_set($code, $role, $scope, $user) {
             AsOwnerScope=IF(AsOwnerRole='', VALUES(AsOwnerScope), AsOwnerScope),
             AsOwnerUser =IF(AsOwnerRole='', VALUES(AsOwnerUser),  AsOwnerUser),
             AsOwnerRole =IF(AsOwnerRole='', VALUES(AsOwnerRole),  AsOwnerRole)");
+}
+
+/* ------------------------------------------------------------------ */
+/* Deletion of a competition                                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The core lets anyone who may write in a competition delete it: the archers, the scores, and then
+ * the code, free for whoever takes it. Here, its owner or the administrator only — neither the
+ * invited clubs nor the committees it is shared with — and from the page itself: the core accepts
+ * any two identical control codes, so a link received would be enough.
+ */
+function aut_delete_guard($u, $role, $scope) {
+    global $CFG;
+    // The file really run, whatever the address looked like (case, doubled slashes, short name).
+    $file = (string) ($_SERVER['SCRIPT_FILENAME'] ?? '');
+    if (strcasecmp(basename(realpath($file) ?: $file), 'TourDelete.php') !== 0) return;
+    $t = safe_fetch(safe_r_sql("SELECT ToCode FROM Tournament WHERE ToId = " . intval($_SESSION['TourId'] ?? 0)));
+    if (!$t) return;
+    $own = !empty($_SESSION['AUTH_ROOT']) || aut_code_status($t->ToCode, $role, $scope) === 'own';
+    // The core's own test: with it, the competition goes.
+    $typed = $_REQUEST['InputCode'] ?? '';
+    $sent = is_string($typed) && preg_match('/^[0-9A-F]{8}$/i', $typed) && $typed === ($_REQUEST['CtrlCode'] ?? '');
+    if ($own && !$sent) return;
+    if ($own && aut_same_site()) {
+        aut_log('COMP_DELETE', $u->AuUsername . ' ' . $t->ToCode);
+        return;
+    }
+    aut_log('COMP_DELETE_BLOCK', $u->AuUsername . ' ' . $t->ToCode);
+    aut_flash_set(aut_t($own ? 'DeleteFromPage' : 'DeleteOwnerOnly'));
+    CD_redirect($CFG->ROOT_DIR . 'Main.php');
+    die();
+}
+
+/** Does the request come from a page of this server? Judged on what the browser says, when it says it. */
+function aut_same_site() {
+    $site = (string) ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '');
+    if ($site !== '') return $site === 'same-origin';
+    $from = parse_url((string) ($_SERVER['HTTP_REFERER'] ?? ''), PHP_URL_HOST);
+    $host = parse_url('http://' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST);
+    return is_string($from) && is_string($host) && strcasecmp($from, $host) === 0;
 }
 
 /* ------------------------------------------------------------------ */

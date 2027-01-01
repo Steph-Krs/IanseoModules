@@ -45,17 +45,45 @@ function bk_tour_code($tourId)
  * competition that still exists under another code was RENAMED by its organiser, and creating a
  * new one with the freed code is a deliberate fresh start — its settings must stay where they
  * are (real bug on the test server: a renamed example lost its settings to the new competition).
+ *
+ * Nor does the code say whose the data are: it is public, and free again once its competition is
+ * deleted. Only what the owner of the new competition had is given back to them ($any: whoever had
+ * it, the administrator's decision).
  */
-function bk_adopt_orphan($newId, $code)
+function bk_adopt_orphan($newId, $code, $any = false)
 {
     $newId = intval($newId);
     $code  = trim((string) $code);
     if ($code === '') return 0;
+    $owner = $any ? null : bk_adopt_owner($code);
     $r = safe_fetch(safe_r_sql("SELECT BcTournament FROM BookingCompetitions
         LEFT JOIN Tournament ON ToId = BcTournament
-        WHERE BcCode = " . StrSafe_DB($code) . " AND BcTournament <> $newId AND ToId IS NULL
+        WHERE BcCode = " . StrSafe_DB($code) . " AND BcTournament <> $newId AND ToId IS NULL"
+        . ($owner === null ? '' : " AND BcLastOwner IN ('', " . StrSafe_DB($owner) . ")") . "
         ORDER BY BcTournament DESC LIMIT 1"));
     return $r ? intval($r->BcTournament) : 0;
+}
+
+/**
+ * Owner of the competition with this code, as BcLastOwner writes it. A competition just created by
+ * an organiser is theirs, before the register says so (aut_adopt_claims, next request). null when
+ * nobody is to be told from another: no accounts, or a competition the administrator or the server
+ * console keeps without an owner.
+ */
+function bk_adopt_owner($code)
+{
+    global $CFG;
+    if (empty($CFG->USERAUTH)) return null;
+    $own = safe_fetch(safe_r_sql("SELECT AsOwnerRole, AsOwnerScope FROM AuthShare WHERE AsToCode = " . StrSafe_DB($code)));
+    if ($own && $own->AsOwnerRole !== '') return $own->AsOwnerRole . ' ' . $own->AsOwnerScope;
+    if (bk_adopt_is_admin()) return null;
+    return ($_SESSION['AUTH_ROLE'] ?? '') . ' ' . ($_SESSION['AUTH_SCOPE'] ?? '');
+}
+
+/** The administrator of the server, or its console: the only ones to give the data to somebody else. */
+function bk_adopt_is_admin()
+{
+    return !empty($_SESSION['AUTH_ROOT']) || aut_is_localhost();
 }
 
 /**
@@ -86,9 +114,10 @@ function bk_has_booking_data($tourId)
  * Cheap trigger, called when a competition is opened on the organiser side. Does nothing (one
  * indexed SELECT) while there is nothing to adopt. Starts the adoption ONLY when the new
  * competition has no booking data of its own yet and an orphan with the same code exists.
- * Keeps the report in the session for the admin page to show. Returns the report or null.
+ * Keeps the report in the session for the admin page to show. Returns the report or null; data of
+ * another owner: ['ok' => false, 'reason' => 'other_owner'], and nothing moves ($any: see bk_adopt_orphan).
  */
-function bk_adopt_check($tourId)
+function bk_adopt_check($tourId, $any = false)
 {
     bk_schema();
     $tourId = intval($tourId);
@@ -100,9 +129,11 @@ function bk_adopt_check($tourId)
 
     $code = bk_tour_code($tourId);
     if ($code === '') return null;
-    if (!bk_adopt_orphan($tourId, $code)) return null;
+    if (!bk_adopt_orphan($tourId, $code, $any)) {
+        return bk_adopt_orphan($tourId, $code, true) ? array('ok' => false, 'reason' => 'other_owner') : null;
+    }
 
-    $report = bk_adopt($tourId);
+    $report = bk_adopt($tourId, $any);
     if ($report && !empty($report['ok'])) {
         $_SESSION['BK_ADOPT_REPORT'] = $report;
         bk_log('REIMPORT_ADOPT', 'tour=' . $tourId . ' from=' . $report['old']);
@@ -445,14 +476,14 @@ function bk_moved_to($id)
  * Adopts the booking data of a previous version into the new competition. Call only through
  * bk_adopt_check() (which ensures the preconditions). Returns a report.
  */
-function bk_adopt($newId)
+function bk_adopt($newId, $any = false)
 {
     bk_schema();
     $newId = intval($newId);
     $code  = bk_tour_code($newId);
     if ($code === '') return array('ok' => false, 'reason' => 'no_code');
 
-    $old = bk_adopt_orphan($newId, $code);
+    $old = bk_adopt_orphan($newId, $code, $any);
     if (!$old) return array('ok' => false, 'reason' => 'no_orphan');
 
     // Guard: never overwrite booking data already on the new competition (ambiguous case: the
@@ -478,7 +509,7 @@ function bk_adopt($newId)
     // ---- Phase A: move the tables tied to the ToId (old → new) ----
     $tables = bk_adopt_tables();   // read before the transaction
     safe_w_sql("START TRANSACTION");
-    safe_w_sql("UPDATE BookingCompetitions SET BcTournament = $newId, BcCode = " . StrSafe_DB($code) . " WHERE BcTournament = $old");
+    safe_w_sql("UPDATE BookingCompetitions SET BcTournament = $newId, BcCode = " . StrSafe_DB($code) . ", BcLastOwner = '' WHERE BcTournament = $old");
     // The settings of the old version win (its public key is the one printed on the posters): an
     // empty row made by a visit to the new version goes.
     if ($shopMove && $shopOld) safe_w_sql("DELETE FROM ShopSettings WHERE SgTournament = $newId");

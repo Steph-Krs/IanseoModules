@@ -110,6 +110,8 @@ $lang['SfaRedirect']       = 'Sur ce serveur, une compétition se crée depuis s
 $lang['QsOff']             = 'La création rapide d\'ianseo est fermée sur ce serveur : ses préréglages (organisateur, lieu, règlement) seraient les mêmes pour tous les organisateurs.';
 $lang['SfaImportNew']      = 'sur ce serveur, une nouvelle compétition se crée depuis l\'extranet FFTA ; seule une compétition déjà présente peut être réimportée.';
 $lang['SaveOwnerOnly']      = 'Seul le propriétaire de la compétition (ou un administrateur) peut changer son code.';
+$lang['DeleteOwnerOnly'] = 'Seuls le propriétaire de la compétition et l\'administrateur du serveur peuvent la supprimer. Si elle appartient à une autre de vos structures, passez d\'abord dans sa vue.';
+$lang['DeleteFromPage'] = 'La compétition n\'a pas été supprimée : la demande ne venait pas de sa page de suppression. Ouvrez « Supprimer » dans le menu et recopiez le code de contrôle.';
 $lang['LoginRequired']      = 'Identifiant et mot de passe requis.';
 $lang['LoginTooMany']       = 'Trop de tentatives. Réessayez dans 15 minutes.';
 $lang['LoginBad']           = 'Identifiant ou mot de passe incorrect.';
@@ -258,7 +260,7 @@ $lang['ShTitle']          = 'Compétitions & partage';
 $lang['ShSessionExpired'] = 'Session expirée : rien n\'a été enregistré, réessayez.';
 $lang['ShBadOwner']       = 'Propriétaire invalide pour « {$a} » (formats : agrément, CD60, CR07, FED, ou vide).';
 $lang['ShSaved']          = 'Enregistré.';
-$lang['ShIntro']          = 'Vous voyez ici les compétitions que vous <b>possédez</b> (créées/importées par votre structure), celles où votre club est <b>invité</b> et celles <b>partagées</b> avec votre niveau. Sur vos compétitions : les cases CD / CR / FFTA les partagent vers votre comité, votre ligue ou la fédération ; le champ <b>Clubs invités</b> donne accès (lecture + écriture, ex. aide à la saisie) aux clubs listés — agréments séparés par des virgules, ex. <code>0760171, 0760023</code>. Le code d\'une nouvelle compétition est libre mais doit être <b>unique</b> sur le serveur.';
+$lang['ShIntro']          = 'Vous voyez ici les compétitions que vous <b>possédez</b> (créées/importées par votre structure), celles où votre club est <b>invité</b> et celles <b>partagées</b> avec votre niveau. Sur vos compétitions : les cases CD / CR / FFTA les partagent vers votre comité, votre ligue ou la fédération ; le champ <b>Clubs invités</b> donne accès (lecture + écriture, ex. aide à la saisie, mais ni suppression ni changement de code) aux clubs listés — agréments séparés par des virgules, ex. <code>0760171, 0760023</code>. Le code d\'une nouvelle compétition est libre mais doit être <b>unique</b> sur le serveur.';
 $lang['ShIntroAdmin']     = '<b>Admin</b> : champ propriétaire = agrément (club), <code>CD60</code>, <code>CR07</code>, <code>FED</code>, ou vide (non attribuée).';
 $lang['ShColCode']        = 'Code';
 $lang['ShColName']        = 'Nom';

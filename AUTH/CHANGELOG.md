@@ -2,6 +2,15 @@
 
 Une entrée par version publiée, la plus récente en haut. Les notes de `version.json` ne gardent que la série en cours.
 
+## 1.35.0 — 2027-01-01
+- **Supprimer une compétition** : réservé à son propriétaire et à l'administrateur du serveur. Jusqu'ici, un club invité ou un comité avec qui elle était partagée pouvait la supprimer avec ses archers et ses scores. Ils gardent tous leurs autres droits ; « Supprimer » disparaît de leur menu et la page leur est fermée. Une suppression, faite ou refusée, est écrite dans le journal (`COMP_DELETE`, `COMP_DELETE_BLOCK`).
+- **Suppression depuis sa page seulement** : un lien reçu, qui porterait déjà le code de contrôle, ne supprime plus rien.
+- **Même code, autre organisateur** : quand une compétition supprimée est recréée sous le même code, ses inscriptions en ligne, ses paiements et ses réglages ne reviennent qu'à son ancien organisateur. Pour un autre compte, rien n'est repris : la page des réglages le dit, et l'administrateur du serveur peut les reprendre d'un bouton.
+- **Code demandé, compétition jamais créée** : un code de compétition réservé par un formulaire abandonné ne donne plus de droit à celui qui l'avait saisi. Une compétition créée ensuite sous ce code revient à celui qui la crée.
+- **Serveur sous Windows** : une page demandée sous une adresse inhabituelle passe par les mêmes contrôles d'accès que les autres.
+- **Plan de cibles pour les archers** : le document « Aménagement du terrain » d'ianseo rejoint les documents de la compétition, sous le programme, aux mêmes conditions. Il n'apparaît que s'il a un contenu : des horaires et des cibles.
+- Base de données : colonne `BcLastOwner` ajoutée à `BookingCompetitions`.
+
 ## 1.34.0 — 2027-01-01
 - **Reporter une compétition** : un bouton en haut des réglages des inscriptions montre les dates actuelles à côté des nouvelles. Le nouveau premier jour décale tout du même nombre de jours, aux mêmes heures : départs, programme, duels, échauffements, matchs de poule, dates limites des inscriptions, ouvertures anticipées, précommandes et heures de retrait de la buvette. Chaque date reste modifiable avant d'enregistrer. Les inscriptions, les places, les paiements et une ouverture déjà passée ne changent pas. Autre saison : les âges des catégories sont adaptés, les archers à revoir sont listés. Refusé si des scores sont saisis ou si les données de la compétition sont bloquées. Avant, ianseo ne changeait que les deux dates de la compétition.
 - **Archers prévenus d'un changement de date** : chaque archer inscrit avant le report voit l'ancienne et la nouvelle date, que son inscription est conservée, et jusqu'à quand il peut l'annuler. Le bandeau est sur son accueil jusqu'à ce qu'il ouvre « Mes inscriptions », puis reste sur la compétition jusqu'à son premier jour. Qui s'inscrit après ne le voit pas. Aucun e-mail n'est envoyé.

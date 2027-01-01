@@ -63,6 +63,19 @@ if (!empty($ret['COMP']) && is_array($ret['COMP']) && aut_sfa_create_only() && !
     }));
 }
 
+/* ---- "Delete" a competition: its owner and the administrator only (aut_delete_guard), the others
+       do not see it. ---- */
+if ($_aut_logged && !$_aut_root && !empty($on) && !empty($ret['COMP']) && is_array($ret['COMP']) && !aut_is_localhost()
+    && !aut_code_allowed((string) ($_SESSION['TourCode'] ?? ''), $GLOBALS['AUT_OWN_CODES'] ?? array())) {
+    foreach ($ret['COMP'] as $_aut_k => $_aut_v) {
+        if (!is_string($_aut_v) || strpos($_aut_v, 'Tournament/TourDelete.php') === false) continue;
+        // The divider above goes too, when another one follows.
+        if (($ret['COMP'][$_aut_k - 1] ?? '') === MENU_DIVIDER && ($ret['COMP'][$_aut_k + 1] ?? '') === MENU_DIVIDER) unset($ret['COMP'][$_aut_k - 1]);
+        unset($ret['COMP'][$_aut_k]);
+    }
+    unset($_aut_k, $_aut_v);
+}
+
 /* ---- ianseo's Quick Setup: closed to the accounts (aut_quick_setup_guard in lib.php), so its
        entry goes too. The server's console keeps both. ---- */
 if ($_aut_on && !aut_is_localhost() && !empty($ret['MODS']) && is_array($ret['MODS'])) {

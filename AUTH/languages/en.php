@@ -112,6 +112,8 @@ $lang['SfaRedirect']       = 'On this server, a competition is created from its 
 $lang['QsOff']             = 'The ianseo Quick Setup is closed on this server: its defaults (organiser, place, rules) would be the same for every organiser.';
 $lang['SfaImportNew']      = 'on this server, a new competition is created from the FFTA extranet; only a competition already here can be imported again.';
 $lang['SaveOwnerOnly']      = 'Only the owner of the competition (or an administrator) can change its code.';
+$lang['DeleteOwnerOnly'] = 'Only the owner of the competition or the administrator of the server can delete it. If it belongs to another of your structures, switch to its view first.';
+$lang['DeleteFromPage'] = 'The competition was not deleted: the request did not come from its deletion page. Open “Delete” from the menu and type the control code.';
 $lang['LoginRequired']      = 'Identifier and password required.';
 $lang['LoginTooMany']       = 'Too many attempts. Try again in 15 minutes.';
 $lang['LoginBad']           = 'Wrong identifier or password.';
@@ -260,7 +262,7 @@ $lang['ShTitle']          = 'Competitions & sharing';
 $lang['ShSessionExpired'] = 'Session expired: nothing was saved, try again.';
 $lang['ShBadOwner']       = 'Invalid owner for "{$a}" (formats: approval number, CD60, CR07, FED, or empty).';
 $lang['ShSaved']          = 'Saved.';
-$lang['ShIntro']          = 'Here you see the competitions you <b>own</b> (created/imported by your structure), those where your club is <b>invited</b> and those <b>shared</b> with your level. On your competitions: the CD / CR / FFTA boxes share them with your committee, your league or the federation; the <b>Invited clubs</b> field gives access (read + write, e.g. help with data entry) to the listed clubs — approval numbers separated by commas, e.g. <code>0760171, 0760023</code>. The code of a new competition is free but must be <b>unique</b> on the server.';
+$lang['ShIntro']          = 'Here you see the competitions you <b>own</b> (created/imported by your structure), those where your club is <b>invited</b> and those <b>shared</b> with your level. On your competitions: the CD / CR / FFTA boxes share them with your committee, your league or the federation; the <b>Invited clubs</b> field gives access (read + write, e.g. help with data entry, but neither deletion nor change of code) to the listed clubs — approval numbers separated by commas, e.g. <code>0760171, 0760023</code>. The code of a new competition is free but must be <b>unique</b> on the server.';
 $lang['ShIntroAdmin']     = '<b>Admin</b>: owner field = approval number (club), <code>CD60</code>, <code>CR07</code>, <code>FED</code>, or empty (not assigned).';
 $lang['ShColCode']        = 'Code';
 $lang['ShColName']        = 'Name';

@@ -110,6 +110,8 @@ $lang['SfaRedirect']       = 'Su questo server, una gara si crea dal suo evento 
 $lang['QsOff']             = 'La creazione rapida di ianseo è chiusa su questo server: le sue preimpostazioni (organizzatore, luogo, regolamento) sarebbero le stesse per tutti gli organizzatori.';
 $lang['SfaImportNew']      = 'su questo server, una nuova gara si crea dall\'extranet FFTA; solo una gara già presente può essere reimportata.';
 $lang['SaveOwnerOnly']      = 'Solo il proprietario della competizione (o un amministratore) può cambiarne il codice.';
+$lang['DeleteOwnerOnly'] = 'Solo il proprietario della competizione e l\'amministratore del server possono eliminarla. Se appartiene a un\'altra delle sue strutture, passi prima alla relativa vista.';
+$lang['DeleteFromPage'] = 'La competizione non è stata eliminata: la richiesta non proveniva dalla sua pagina di eliminazione. Apra «Elimina» nel menu e ricopi il codice di controllo.';
 $lang['LoginRequired']      = 'Sono richiesti identificativo e password.';
 $lang['LoginTooMany']       = 'Troppi tentativi. Riprovi tra 15 minuti.';
 $lang['LoginBad']           = 'Identificativo o password errati.';
@@ -258,7 +260,7 @@ $lang['ShTitle']          = 'Competizioni e condivisione';
 $lang['ShSessionExpired'] = 'Sessione scaduta: non è stato salvato nulla, riprovi.';
 $lang['ShBadOwner']       = 'Proprietario non valido per «{$a}» (formati: affiliazione, CD60, CR07, FED, o vuoto).';
 $lang['ShSaved']          = 'Salvato.';
-$lang['ShIntro']          = 'Qui vede le competizioni che <b>possiede</b> (create/importate dalla sua struttura), quelle a cui la sua società è <b>invitata</b> e quelle <b>condivise</b> con il suo livello. Sulle sue competizioni: le caselle CD / CR / FFTA le condividono con il suo comitato, la sua lega o la federazione; il campo <b>Società invitate</b> dà accesso (lettura + scrittura, es. aiuto per l\'inserimento) alle società elencate — numeri di affiliazione separati da virgole, es. <code>0760171, 0760023</code>. Il codice di una nuova competizione è libero ma deve essere <b>unico</b> sul server.';
+$lang['ShIntro']          = 'Qui vede le competizioni che <b>possiede</b> (create/importate dalla sua struttura), quelle a cui la sua società è <b>invitata</b> e quelle <b>condivise</b> con il suo livello. Sulle sue competizioni: le caselle CD / CR / FFTA le condividono con il suo comitato, la sua lega o la federazione; il campo <b>Società invitate</b> dà accesso (lettura + scrittura, es. aiuto per l\'inserimento, ma né eliminazione né cambio di codice) alle società elencate — numeri di affiliazione separati da virgole, es. <code>0760171, 0760023</code>. Il codice di una nuova competizione è libero ma deve essere <b>unico</b> sul server.';
 $lang['ShIntroAdmin']     = '<b>Admin</b>: campo proprietario = numero di affiliazione (società), <code>CD60</code>, <code>CR07</code>, <code>FED</code>, o vuoto (non assegnata).';
 $lang['ShColCode']        = 'Codice';
 $lang['ShColName']        = 'Nome';

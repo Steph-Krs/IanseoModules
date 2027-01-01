@@ -1011,6 +1011,11 @@ function bk_doc_defs()
             'flag' => 'BcShowProgram', 'has' => 'bk_has_program',
             'draw' => 'program', 'params' => array(),
         ),
+        'fop' => array(
+            'label' => bk_t('DocFop'), 'icon' => '🗺️',
+            'flag' => 'BcShowProgram', 'has' => 'bk_has_fop',
+            'draw' => 'fop', 'params' => array(),
+        ),
         'participants' => array(
             'label' => bk_t('DocByClub'), 'icon' => '👥',
             'flag' => 'BcShowParticipants', 'has' => 'bk_has_participants',
@@ -1119,6 +1124,27 @@ function bk_has_program($tourId)
     $r = safe_fetch(safe_r_sql("SELECT 1 FROM DistanceInformation
         WHERE DiTournament = $tourId AND DiDay > 0 AND (DiStart > 0 OR DiWarmStart > 0) LIMIT 1"));
     return (bool) $r;
+}
+
+/**
+ * Has the field of play something to draw? As Scheduler::FOP() does: at a given time, the targets
+ * typed in the programme, those of the archers placed on a departure, or those of the matches.
+ */
+function bk_has_fop($tourId)
+{
+    $t = intval($tourId);
+    foreach (array(
+        "SELECT 1 FROM DistanceInformation WHERE DiTournament = $t AND DiType = 'Q' AND DiDay > 0 AND (DiStart > 0 OR DiWarmStart > 0)
+            AND (DiTargets <> '' OR EXISTS (SELECT 1 FROM Entries INNER JOIN Qualifications ON QuId = EnId
+                WHERE EnTournament = $t AND QuSession = DiSession AND QuTarget > 0))",
+        "SELECT 1 FROM Scheduler WHERE SchTournament = $t AND SchDay > 0 AND SchStart > 0 AND SchTargets <> ''",
+        "SELECT 1 FROM FinSchedule WHERE FsTournament = $t AND FsScheduledDate > 0 AND FsScheduledTime > 0 AND FsTarget + 0 > 0",
+        "SELECT 1 FROM RoundRobinMatches WHERE RrMatchTournament = $t AND RrMatchScheduledDate > 0 AND RrMatchScheduledTime > 0
+            AND RrMatchTarget + 0 > 0",
+    ) as $sql) {
+        if (safe_fetch(safe_r_sql($sql . ' LIMIT 1'))) return true;
+    }
+    return false;
 }
 
 /** At least one archer on a target? (for the participants BY TARGET list) */

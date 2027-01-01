@@ -11,7 +11,7 @@
  * already" — otherwise the ALTER fails on a new installation and stops the whole function.
  */
 
-if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 64);
+if (!defined('BK_SCHEMA_VERSION')) define('BK_SCHEMA_VERSION', 65);
 
 // Every library of the module loads this file: the right "now" and the texts come with it.
 require_once __DIR__ . '/clock.php';
@@ -229,6 +229,17 @@ function bk_schema()
         SET BcCode = ToCode
         WHERE BcCode = ''");
     if ($newCode) safe_w_sql("ALTER TABLE BookingCompetitions ADD KEY BcCodeIdx (BcCode)");
+    // v65: owner ("CLUB 0123456", "-" = none) of a competition deleted from the server whose code was
+    // taken again: only they bring its registrations back (lib/adopt.php). '' = the register of AUTH
+    // still says it. Deleted before this version and already forgotten by the register: nobody's.
+    if (bk_colonne('BookingCompetitions', 'BcLastOwner', "VARCHAR(30) NOT NULL DEFAULT '' AFTER BcCode")
+        && safe_fetch(safe_r_sql("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'AuthShare'"))) {
+        safe_w_sql("UPDATE BookingCompetitions
+            LEFT JOIN Tournament ON ToId = BcTournament
+            LEFT JOIN AuthShare ON AsToCode COLLATE utf8mb4_unicode_ci = BcCode COLLATE utf8mb4_unicode_ci
+            SET BcLastOwner = '-'
+            WHERE BcCode <> '' AND ToId IS NULL AND AsToCode IS NULL");
+    }
 
     // v17: coordinates of the competition for the MAP (geocoded once from the town ToVenue
     // through the Base Adresse Nationale, then cached). BcGeoSrc = the geocoded value (town) →

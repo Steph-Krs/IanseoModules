@@ -110,6 +110,8 @@ $lang['SfaRedirect']       = 'Auf diesem Server wird ein Wettkampf aus seiner Ve
 $lang['QsOff']             = 'Die Schnellerstellung von ianseo ist auf diesem Server gesperrt: Ihre Voreinstellungen (Veranstalter, Ort, Regelwerk) wären für alle Veranstalter dieselben.';
 $lang['SfaImportNew']      = 'auf diesem Server wird ein neuer Wettkampf aus dem FFTA-Extranet erstellt; nur ein bereits vorhandener Wettkampf kann erneut importiert werden.';
 $lang['SaveOwnerOnly']      = 'Nur der Eigentümer des Turniers (oder ein Administrator) kann dessen Code ändern.';
+$lang['DeleteOwnerOnly'] = 'Nur der Eigentümer des Turniers und der Administrator des Servers können es löschen. Gehört es einer anderen Ihrer Organisationen, wechseln Sie zuerst in deren Ansicht.';
+$lang['DeleteFromPage'] = 'Das Turnier wurde nicht gelöscht: Die Anfrage kam nicht von der Löschseite. Öffnen Sie „Löschen“ im Menü und geben Sie den Kontrollcode ein.';
 $lang['LoginRequired']      = 'Benutzername und Passwort erforderlich.';
 $lang['LoginTooMany']       = 'Zu viele Versuche. Versuchen Sie es in 15 Minuten erneut.';
 $lang['LoginBad']           = 'Benutzername oder Passwort falsch.';
@@ -258,7 +260,7 @@ $lang['ShTitle']          = 'Turniere & Freigabe';
 $lang['ShSessionExpired'] = 'Sitzung abgelaufen: Es wurde nichts gespeichert, bitte erneut versuchen.';
 $lang['ShBadOwner']       = 'Ungültiger Eigentümer für „{$a}“ (Formate: Zulassungsnummer, CD60, CR07, FED, oder leer).';
 $lang['ShSaved']          = 'Gespeichert.';
-$lang['ShIntro']          = 'Hier sehen Sie die Turniere, die Sie <b>besitzen</b> (von Ihrer Struktur angelegt/importiert), jene, zu denen Ihr Verein <b>eingeladen</b> ist, und jene, die mit Ihrer Ebene <b>geteilt</b> werden. Bei Ihren Turnieren: Die Kästchen CD / CR / FFTA geben sie an Ihr Komitee, Ihre Liga oder den Verband frei; das Feld <b>Eingeladene Vereine</b> gewährt den aufgeführten Vereinen Zugriff (Lesen + Schreiben, z. B. Hilfe bei der Erfassung) — Zulassungsnummern durch Kommas getrennt, z. B. <code>0760171, 0760023</code>. Der Code eines neuen Turniers ist frei wählbar, muss aber auf dem Server <b>eindeutig</b> sein.';
+$lang['ShIntro']          = 'Hier sehen Sie die Turniere, die Sie <b>besitzen</b> (von Ihrer Struktur angelegt/importiert), jene, zu denen Ihr Verein <b>eingeladen</b> ist, und jene, die mit Ihrer Ebene <b>geteilt</b> werden. Bei Ihren Turnieren: Die Kästchen CD / CR / FFTA geben sie an Ihr Komitee, Ihre Liga oder den Verband frei; das Feld <b>Eingeladene Vereine</b> gewährt den aufgeführten Vereinen Zugriff (Lesen + Schreiben, z. B. Hilfe bei der Erfassung, aber weder Löschen noch Ändern des Codes) — Zulassungsnummern durch Kommas getrennt, z. B. <code>0760171, 0760023</code>. Der Code eines neuen Turniers ist frei wählbar, muss aber auf dem Server <b>eindeutig</b> sein.';
 $lang['ShIntroAdmin']     = '<b>Admin</b>: Eigentümerfeld = Zulassungsnummer (Verein), <code>CD60</code>, <code>CR07</code>, <code>FED</code>, oder leer (nicht zugewiesen).';
 $lang['ShColCode']        = 'Code';
 $lang['ShColName']        = 'Name';

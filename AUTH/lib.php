@@ -1057,8 +1057,10 @@ function aut_current_token_hash() {
  *  - CR: + shared competitions of CLUBS of the league (approval prefix) AND of CDs of the
  *    league (through the dept→region tree) (AsShareCR);
  *  - FED: + every competition shared with the federation.
+ * $own receives the codes of those the structure owns.
  */
-function aut_compute_comp($role, $scope) {
+function aut_compute_comp($role, $scope, &$own = array()) {
+    $own = array();
     if (!in_array($role, array(AUT_ROLE_CLUB, AUT_ROLE_CD, AUT_ROLE_CR, AUT_ROLE_FED))) return array();
 
     $owned = "(AsOwnerRole=" . StrSafe_DB($role) . " AND AsOwnerScope=" . StrSafe_DB($scope) . ")";
@@ -1084,10 +1086,13 @@ function aut_compute_comp($role, $scope) {
     // The collation goes on the column of the core: on the module's one, its index would be lost
     // (every row of the register read for each competition, on every page of an organiser).
     $codes = array();
-    $q = safe_r_sql("SELECT ToCode FROM Tournament
+    $q = safe_r_sql("SELECT ToCode, $owned AS Own FROM Tournament
         INNER JOIN AuthShare ON AsToCode = ToCode COLLATE utf8mb4_unicode_ci
         WHERE $where");
-    while ($r = safe_fetch($q)) $codes[] = (string) $r->ToCode;
+    while ($r = safe_fetch($q)) {
+        $codes[] = (string) $r->ToCode;
+        if ($r->Own) $own[] = (string) $r->ToCode;
+    }
 
     if ($role == AUT_ROLE_CLUB) {
         $q = safe_r_sql("SELECT ToCode FROM Tournament
@@ -1103,8 +1108,8 @@ function aut_compute_comp($role, $scope) {
  * State of a competition code for a structure (role + scope):
  * 'free' (available), 'own' (its competition), 'other' (another structure),
  * 'unowned' (exists without an owner → admin), 'chars' (would be new, with a character a new code
- * may not have), 'invalid'.
- * Purges on the way the orphan register row of a deleted competition.
+ * may not have), 'invalid'. Reads only: the register row of a deleted competition goes when its
+ * code is taken again (aut_code_release).
  */
 function aut_code_status($code, $role, $scope) {
     aut_ensure_schema();
@@ -1116,13 +1121,7 @@ function aut_code_status($code, $role, $scope) {
     $q = safe_r_sql("SELECT AsOwnerRole, AsOwnerScope FROM AuthShare WHERE AsToCode=" . StrSafe_DB($code));
     $own = safe_fetch($q);
 
-    if (!$exists) {
-        if ($own) {
-            safe_w_sql("DELETE FROM AuthShare WHERE AsToCode=" . StrSafe_DB($code));
-            safe_w_sql("DELETE FROM AuthShareClub WHERE AscToCode=" . StrSafe_DB($code));
-        }
-        return aut_code_valid($code) ? 'free' : 'chars';
-    }
+    if (!$exists) return aut_code_valid($code) ? 'free' : 'chars';
     if (!$own || $own->AsOwnerRole === '') return 'unowned';
     return (strcasecmp($own->AsOwnerRole, $role) === 0 && strcasecmp($own->AsOwnerScope, $scope) === 0)
         ? 'own' : 'other';
@@ -1140,6 +1139,28 @@ function aut_code_valid($code) {
 /** May the code of an existing competition be handed to the core (AUTH_COMP)? "_" may, these never. */
 function aut_code_core_safe($code) {
     return (string) $code !== '' && !preg_match('/[%\'"\\\\,\x00-\x1F]/', (string) $code);
+}
+
+/**
+ * Says whose were the registrations a deleted competition left under this code (see
+ * bk_adopt_orphan): a code is public, taking it again proves nothing. Before the register forgets
+ * that owner. Already said: kept, the first answer is the right one.
+ */
+function aut_code_last_owner($code) {
+    require_once __DIR__ . '/booking/lib/schema.php';
+    bk_schema();
+    $own = safe_fetch(safe_r_sql("SELECT AsOwnerRole, AsOwnerScope FROM AuthShare WHERE AsToCode=" . StrSafe_DB($code)));
+    $who = $own && $own->AsOwnerRole !== '' ? $own->AsOwnerRole . ' ' . $own->AsOwnerScope : '-';
+    safe_w_sql("UPDATE BookingCompetitions LEFT JOIN Tournament ON ToId = BcTournament
+        SET BcLastOwner = " . StrSafe_DB($who) . "
+        WHERE BcCode = " . StrSafe_DB($code) . " AND BcLastOwner = '' AND ToId IS NULL");
+}
+
+/** The code of a deleted competition is taken again: its owner, shares and invited clubs go. */
+function aut_code_release($code) {
+    aut_code_last_owner($code);
+    safe_w_sql("DELETE FROM AuthShare WHERE AsToCode=" . StrSafe_DB($code));
+    safe_w_sql("DELETE FROM AuthShareClub WHERE AscToCode=" . StrSafe_DB($code));
 }
 
 /** User message for a refused code. */
@@ -1164,8 +1185,8 @@ function aut_code_reason($state, $code, $isImport = false) {
  * May a structure (club, CD, CR, FED) create/import a competition under this code? Anti-overwrite
  * rule: a code already carried by an existing competition is NEVER reusable by another
  * structure; the owner may only reuse it by re-import (restoring their own backup), not by a
- * new creation. Free code → claim recorded, ownership is settled by aut_adopt_claims() once the
- * competition is created. $reason receives the message on refusal.
+ * new creation. Free code → claim recorded, settled at the end of the request which creates the
+ * competition (aut_claim_settle). $reason receives the message on refusal.
  */
 function aut_can_use_code($code, $role, $scope, $user, $isImport, &$reason = '') {
     // Competitions created only through SYNCHRO_FFTA: an import may bring back a competition
@@ -1180,9 +1201,11 @@ function aut_can_use_code($code, $role, $scope, $user, $isImport, &$reason = '')
     }
     $state = aut_code_status($code, $role, $scope);
     if ($state == 'free') {
-        safe_w_sql("INSERT INTO AuthClaim (CmCode, CmRole, CmScope, CmUser) VALUES ("
-            . StrSafe_DB(trim($code)) . "," . StrSafe_DB($role) . "," . StrSafe_DB($scope) . "," . StrSafe_DB($user) . ")
-            ON DUPLICATE KEY UPDATE CmRole=VALUES(CmRole), CmScope=VALUES(CmScope), CmUser=VALUES(CmUser), CmWhen=NOW()");
+        aut_code_release(trim($code));
+        safe_w_sql("INSERT INTO AuthClaim (CmCode, CmRole, CmScope, CmUser, CmWhen) VALUES ("
+            . StrSafe_DB(trim($code)) . "," . StrSafe_DB($role) . "," . StrSafe_DB($scope) . "," . StrSafe_DB($user) . ", UTC_TIMESTAMP())
+            ON DUPLICATE KEY UPDATE CmRole=VALUES(CmRole), CmScope=VALUES(CmScope), CmUser=VALUES(CmUser), CmWhen=UTC_TIMESTAMP()");
+        register_shutdown_function('aut_claim_settle', trim($code), $role, $scope, $user);
         return true;
     }
     if ($state == 'own' && $isImport) {
@@ -1191,6 +1214,27 @@ function aut_can_use_code($code, $role, $scope, $user, $isImport, &$reason = '')
     }
     $reason = aut_code_reason($state, $code, $isImport);
     return false;
+}
+
+/**
+ * End of the request that asked for a code: the competition it created is theirs, and the claim goes
+ * either way. Left behind by a form that created nothing, it would give them the competition that
+ * somebody else, the administrator for instance, creates or brings back under this code.
+ */
+function aut_claim_settle($code, $role, $scope, $user) {
+    safe_w_Rollback();   // what a failed import had begun: the deletion below would go with it
+    $t = safe_fetch(safe_r_sql("SELECT ToId, ToCode FROM Tournament WHERE ToCode = " . StrSafe_DB($code), false, true));
+    // The core's form opens what it has just saved.
+    $done = $t && (strcasecmp(aut_script_rel(), '/Tournament/index.php') !== 0 || intval($_SESSION['TourId'] ?? 0) === intval($t->ToId));
+    if ($done) {
+        require_once __DIR__ . '/guard-lib.php';
+        $own = safe_fetch(safe_r_sql("SELECT AsOwnerRole FROM AuthShare WHERE AsToCode = " . StrSafe_DB($t->ToCode), false, true));
+        if (!$own || $own->AsOwnerRole === '') {
+            aut_owner_set($t->ToCode, $role, $scope, $user);
+            aut_log('COMP_ADOPT', $user . ' ' . $t->ToCode);
+        }
+    }
+    safe_w_sql("DELETE FROM AuthClaim WHERE CmCode = " . StrSafe_DB($code) . " AND CmUser = " . StrSafe_DB($user));
 }
 
 /* ------------------------------------------------------------------ */
@@ -1492,11 +1536,11 @@ function aut_guard_tournament_save($role) {
 }
 
 /**
- * Settles the ownership of the competitions actually created from the user's claims (called at
- * every request of a CLUB — creation goes through the ianseo core, this hook is our only safe
- * point).
+ * Settles the claims whose request was cut before its end (see aut_claim_settle), at the next
+ * request of the same account.
  */
 function aut_adopt_claims($u) {
+    safe_w_sql("DELETE FROM AuthClaim WHERE CmWhen < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 10 MINUTE)");
     $q = safe_r_sql("SELECT * FROM AuthClaim WHERE CmUser=" . StrSafe_DB($u->AuUsername));
     $claims = array();
     while ($r = safe_fetch($q)) $claims[] = $r;
@@ -1511,7 +1555,6 @@ function aut_adopt_claims($u) {
             aut_log('COMP_ADOPT', $u->AuUsername . ' ' . $c->CmCode);
         }
     }
-    safe_w_sql("DELETE FROM AuthClaim WHERE CmWhen < DATE_SUB(NOW(), INTERVAL 24 HOUR)");
 }
 
 /** Non-empty $role/$scope = the session's view, otherwise those of the account. */
@@ -1528,7 +1571,8 @@ function aut_session_apply($u, $role = '', $scope = '') {
         $_SESSION['AUTH_COMP'] = array();
     } else {
         unset($_SESSION['AUTH_ROOT']);
-        $_SESSION['AUTH_COMP'] = aut_compute_comp($role, $scope);
+        $_SESSION['AUTH_COMP'] = aut_compute_comp($role, $scope, $own);
+        $GLOBALS['AUT_OWN_CODES'] = $own;   // this request only: what menu.php shows to an owner
     }
 }
 
@@ -1749,13 +1793,30 @@ function aut_code_allowed($code, $list = null) {
 /* Request bootstrap (called by Modules/Authentication/AuthFunctions.php) */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Page of the request, from the root of ianseo. Windows opens the same file under several names (a dot
+ * or a space after it, its short name): the rules below compare the real one.
+ */
 function aut_script_rel() {
     global $CFG;
+    static $real = array();
     $s = $_SERVER['SCRIPT_NAME'] ?? '';
     $root = rtrim($CFG->ROOT_DIR ?? '/', '/');
     // bytes: a path or a file name, compared as the file system does
     if ($root && strpos($s, $root) === 0) $s = substr($s, strlen($root));
-    return $s ?: '/';
+    if ($s === '' || $s === false) return '/';
+    if (DIRECTORY_SEPARATOR !== '\\') return $s;
+    if (!isset($real[$s])) {
+        $real[$s] = $s;
+        $doc  = realpath($CFG->DOCUMENT_PATH);
+        // realpath() refuses a name ending with a dot or a space, which Apache opens: the server says the file.
+        $file = realpath($CFG->DOCUMENT_PATH . ltrim($s, '/')) ?: realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? ''));
+        if ($doc && $file && is_file($file) && stripos($file, rtrim($doc, '\\') . '\\') === 0) {
+            // bytes: same as above
+            $real[$s] = str_replace('\\', '/', substr($file, strlen(rtrim($doc, '\\'))));
+        }
+    }
+    return $real[$s];
 }
 
 /** Paths reachable without signing in (extensible through config.local.json). */
@@ -2216,6 +2277,7 @@ function aut_request_bootstrap() {
             aut_bib_guard();                     // default bib in the colour of the invitation
             aut_isk_guard();                     // scoring phones: allowed mode, phones of the open competition only
             aut_guard_tournament_save($role);    // anti-overwrite barrier (the core's one can be bypassed)
+            aut_delete_guard($u, $role, $scope); // a competition is deleted by its owner or the administrator
             // server pages (update / repair): administrator only
             if (empty($_SESSION['AUTH_ROOT']) && aut_is_admin_only_script()) {
                 aut_log('ADMIN_PATH_BLOCK', $u->AuUsername . ' ' . aut_script_rel());

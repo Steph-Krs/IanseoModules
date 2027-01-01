@@ -66,6 +66,11 @@ function bk_doc_draw($doc, $tint)
             $schedule->getSchedulePDF($pdf);
             return $pdf;
 
+        case 'fop':           // Scheduler/index.php?fop=1, every day and every place
+            require_once 'Common/Lib/Fun_Scheduler.php';
+            require_once 'Common/Lib/Fun_Modules.php';
+            return (new Scheduler())->FOP(false);
+
         case 'participants':          // Partecipants/PrnCountry.php
             $PdfData = getStartListByCountries(false, false, false);
             $pdf = new BkResultPdf($tint, $PdfData->Description);

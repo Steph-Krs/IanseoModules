@@ -43,7 +43,7 @@ define('BK_XFER_KEY', 'AuthTransfer');
 function bk_xfer_plan()
 {
     return array(
-        'BookingCompetitions' => array('tour' => 'BcTournament', 'code' => array('BcCode')),
+        'BookingCompetitions' => array('tour' => 'BcTournament', 'code' => array('BcCode'), 'as' => array('BcLastOwner' => "''")),
         'BookingSessionRules' => array('tour' => 'BdTournament'),
         'BookingTargetCaps'   => array('tour' => 'BtTournament'),
         'BookingAutoPlaces'   => array('tour' => 'BoTournament', 'need' => array('BoEnId')),
